@@ -9,9 +9,10 @@ function h(tag, a) {
     var v = a[n]; if (v == null || v === false) return;
     if (n === 'class') e.className = v; else if (n === 'html') e.innerHTML = v;
     else if (n.slice(0, 2) === 'on') e.addEventListener(n.slice(2), v);
-    else if (n === 'value' || n === 'checked' || n === 'disabled' || n === 'selected') e[n] = v;
+    else if (n === 'value' || n === 'checked' || n === 'disabled' || n === 'selected') e[n] = v;      // (bản 46) h3/h4 đọc là tiêu đề bậc 2/3 cho trình đọc màn hình — trang chỉ có 1 h1
     else e.setAttribute(n, v === true ? '' : v);
   });
+  if ((tag === 'h3' || tag === 'h4') && !(a && a['aria-level'])) e.setAttribute('aria-level', tag === 'h3' ? '2' : '3');
   (function add(list) { list.forEach(function (c) { if (c == null || c === false) return; if (Array.isArray(c)) return add(c); e.appendChild(c.nodeType ? c : document.createTextNode(String(c))); }); })(kids);
   return e;
 }
@@ -44,9 +45,11 @@ function toast(msg, err) {
   }
   return t;
 }
+var PERF_ON = (function () { var q = new URLSearchParams(location.search).get('perf'); try { if (q != null) localStorage.setItem('hatoPerf', q === '1' ? '1' : ''); return localStorage.getItem('hatoPerf') === '1'; } catch (e) { return q === '1'; } })();
 function perfNote(a, tot, ms, ms0) {
   var el = document.getElementById('perfst');
-  if (!el) { el = h('div', { id: 'perfst', style: 'position:fixed;right:14px;bottom:36px;color:#9ca3af;font-size:11px;z-index:40;pointer-events:none' }); document.body.appendChild(el); }
+  if (!PERF_ON) return;      // bản 46: chữ đo thời gian chỉ hiện khi bật (?perf=1, nhớ trong máy) — trước đây đè lên nội dung ở góc dưới
+  if (!el) { el = h('div', { id: 'perfst', style: 'position:fixed;right:14px;bottom:36px;font-size:11px;z-index:40;pointer-events:none' }); document.body.appendChild(el); }
   el.textContent = '⏱ ' + a + ': ' + (tot / 1000).toFixed(1) + 's' + (ms != null ? ' (máy chủ ' + (ms / 1000).toFixed(1) + 's, khởi tạo ' + ((ms0 || 0) / 1000).toFixed(1) + 's)' : '');
 }
 var busyN = 0;
@@ -245,6 +248,7 @@ function opt(list, labelFn, valFn) { return list.map(function (x) { return [valF
 function sel(options, value, onchange, blank) {
   var s = h('select', { onchange: onchange });
   if (blank != null) s.appendChild(h('option', { value: '' }, blank));
+  if (blank) s.setAttribute('aria-label', String(blank).replace(/^[\s—–-]+|[\s—–-]+$/g, ''));   // bản 46: ô chọn có tên cho trình đọc màn hình
   options.forEach(function (o) { s.appendChild(h('option', { value: o[0] }, o[1])); });
   s.value = value == null ? '' : value; return s;
 }
@@ -351,6 +355,16 @@ function modal(o) {
   if (o.draft && S.user) ctl = draftWatch(Object.assign({ root: md.querySelector('.mb'), discard: function () { ov.remove(); } }, o.draft));
   return { close: close, el: md };
 }
+/* Ô chọn tệp tiếng Việt (bản 46): ô gốc của trình duyệt ("Choose Files / No file chosen") ẩn đi, thay bằng nút "Chọn tệp" + tên tệp đã chọn.
+   Tự áp cho mọi ô chọn tệp đang hiện trên trang; ô vẫn giữ nguyên (files, onchange) nên các màn hình cũ không phải sửa. */
+function fileVi(inp) {
+  if (inp._vi || inp.style.display === 'none' || !inp.parentNode) return; inp._vi = true;
+  var st = h('span', { class: 'fst' }, 'Chưa chọn tệp'), bt = h('button', { type: 'button', onclick: function () { inp.click(); } }, inp.multiple ? 'Chọn tệp…' : 'Chọn tệp');
+  var wrap = h('span', { class: 'fpick' }); inp.parentNode.insertBefore(wrap, inp); wrap.append(bt, st, inp); inp.classList.add('fi-hid'); inp.tabIndex = -1;
+  var show = function () { var f = [].slice.call(inp.files || []); st.textContent = !f.length ? 'Chưa chọn tệp' : f.length === 1 ? f[0].name : f.length + ' tệp: ' + f.map(function (x) { return x.name; }).join(', '); };
+  inp.addEventListener('change', show); inp.addEventListener('input', show);
+}
+new MutationObserver(function () { document.querySelectorAll('input[type=file]:not(.fi-hid)').forEach(fileVi); }).observe(document.documentElement, { childList: true, subtree: true });
 /* okLabel: nút ghi rõ việc sẽ làm, vd "Xóa đơn mua DM2611-003" (bản 45) */
 function confirmBox(msg, ok, okLabel) { modal({ title: 'Xác nhận', body: h('div', null, msg), buttons: [{ label: okLabel || 'Đồng ý', cls: 'pri', fn: function (c) { c(); ok(); } }], closeLabel: 'Hủy' }); }
 document.addEventListener('keydown', function (e) {        // Esc: đóng hộp thoại trên cùng (menu thả xuống / lịch đang mở thì để chúng tự đóng trước)

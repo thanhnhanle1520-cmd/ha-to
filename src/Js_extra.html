@@ -101,6 +101,9 @@ function quoteQuickSend(rec, lines) {
   var bar = document.getElementById('bar'); if (!bar) return;
   var box = h('div', { id: 'gsw', style: 'position:relative' }), inp = h('input', { id: 'gs', type: 'search', placeholder: 'Tìm nhanh… (Ctrl+K)', style: 'width:200px;max-width:34vw' }), dd = h('div', { class: 'dd', style: 'display:none;position:absolute;right:0;top:34px;min-width:300px;max-height:60vh;overflow:auto;z-index:60' });
   box.append(inp, dd); bar.insertBefore(box, document.getElementById('acts'));
+  // Bản 46: trên điện thoại ô tìm thu thành nút 🔍 (CSS ẩn #gsw khi màn hẹp), bấm mới mở ô tìm
+  var sb = h('button', { id: 'gsBtn', type: 'button', title: 'Tìm nhanh', 'aria-label': 'Tìm nhanh', 'aria-expanded': 'false', onclick: function () { var on = !bar.classList.contains('srch'); bar.classList.toggle('srch', on); sb.setAttribute('aria-expanded', on ? 'true' : 'false'); if (on) inp.focus(); } }, '🔍');
+  bar.insertBefore(sb, box); inp.setAttribute('aria-label', 'Tìm nhanh khách hàng, dự án, báo giá');
   var t = null, seq = 0;
   function hide() { dd.style.display = 'none'; }
   function nav(kind, x) {
@@ -125,7 +128,7 @@ function quoteQuickSend(rec, lines) {
     clearTimeout(t); var q = inp.value.trim(); if (q.length < 2) { hide(); return; }
     t = setTimeout(function () { var my = ++seq; raw('search', { q: q }, true).then(function (r) { if (my === seq) draw(r); }).catch(function () { }); }, 250);
   });
-  inp.addEventListener('blur', function () { setTimeout(hide, 150); });
+  inp.addEventListener('blur', function () { setTimeout(function () { hide(); if (!inp.value.trim()) { bar.classList.remove('srch'); sb.setAttribute('aria-expanded', 'false'); } }, 150); });
   document.addEventListener('keydown', function (e) { if ((e.ctrlKey || e.metaKey) && (e.key === 'k' || e.key === 'K')) { e.preventDefault(); inp.focus(); inp.select(); } else if (e.key === 'Escape' && document.activeElement === inp) { inp.blur(); } });
 })();
 
@@ -253,7 +256,7 @@ function taskPanel(o) {
       var e = t.end_date || t.start_date, late = taskIsOpen(t) && e && e < td;
       var dot = h('span', { title: 'Ưu tiên ' + t.priority, style: 'color:' + (t.priority === 'Cao' ? '#dc2626' : t.priority === 'Thấp' ? '#9ca3af' : '#f59e0b') + ';margin-right:4px' }, '●');
       var chk = h('input', { type: 'checkbox', checked: !taskIsOpen(t), title: taskIsOpen(t) ? 'Đánh dấu xong' : 'Mở lại việc', onchange: function (ev) { setStatus(t, ev.target.checked ? 'Xong' : 'Chưa làm'); } });
-      var stSel = sel(TASK_STS.map(function (x) { return [x, x]; }), t.status, function (ev) { setStatus(t, ev.target.value); });
+      var stSel = sel(TASK_STS.map(function (x) { return [x, x]; }), t.status, function (ev) { setStatus(t, ev.target.value); }); stSel.setAttribute('aria-label', 'Tình trạng: ' + t.title);
       var meta = [t.remind !== '' && t.remind != null ? '🔔 ' + remLabel(t.remind) : '', t.repeat ? '🔁 ' + REP_LB[t.repeat] : ''].filter(Boolean).join(' · ');
       return (function () {
         var tr = h('tr', { style: late ? 'background:#fff5f5' : '' });
@@ -274,7 +277,7 @@ function taskPanel(o) {
     var notif = (window.Notification && Notification.permission === 'default') ? h('button', { title: 'Hiện thông báo nhắc việc trên máy tính', onclick: function () { Notification.requestPermission().then(draw); } }, '🔔') : null;
     var quick = null;
     if (!pid) {   // thêm nhanh: gõ nội dung + chọn hạn + Enter
-      var ti = h('input', { type: 'text', placeholder: 'Thêm nhanh việc cần làm rồi Enter…', style: 'flex:1 1 260px;min-width:180px' }), du = sel([['0', 'Hạn hôm nay'], ['1', 'Hạn ngày mai'], ['3', 'Hạn +3 ngày'], ['7', 'Hạn +1 tuần']], '0');
+      var ti = h('input', { type: 'text', placeholder: 'Thêm nhanh việc cần làm rồi Enter…', style: 'flex:1 1 260px;min-width:180px' }), du = sel([['0', 'Hạn hôm nay'], ['1', 'Hạn ngày mai'], ['3', 'Hạn +3 ngày'], ['7', 'Hạn +1 tuần']], '0'); ti.setAttribute('aria-label', 'Nội dung việc cần làm'); du.setAttribute('aria-label', 'Hạn của việc');
       var add = function () { var tt = ti.value.trim(); if (!tt) return; safe(call('taskSave', { rec: { title: tt, start_date: today(), end_date: addD(today(), Number(du.value)), remind: '0', priority: 'Thường', status: 'Chưa làm', type: 'Khác' } })).then(function (r) { if (r) { ti.value = ''; reload(); } }); };
       ti.addEventListener('keydown', function (e) { if (e.key === 'Enter') add(); });
       quick = [ti, du];
