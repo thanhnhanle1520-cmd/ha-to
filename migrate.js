@@ -88,7 +88,7 @@
     var d = dialog(), card = d.card, lg = (HatoStore.meta().log || []).slice().reverse();
     card.style.maxHeight = '90vh'; card.style.overflow = 'auto';
     card.appendChild(E('h3', 'margin:0 0 10px', 'Nhật ký đồng bộ (40 sự kiện gần nhất)'));
-    var IC = { pull: '⬇', push: '⬆', merge: '🔀', error: '⚠', backup: '💾', restore: '🗂' };
+    var IC = { pull: '⬇', push: '⬆', merge: '🔀', error: '⚠', retry: '↻', backup: '💾', restore: '🗂' };
     if (!lg.length) card.appendChild(E('p', 'color:#6b7280', 'Chưa có sự kiện nào.'));
     lg.forEach(function (x) { var r = E('div', 'font-size:13px;padding:5px 0;border-bottom:1px solid #f3f4f6;' + (x.k === 'error' ? 'color:#b91c1c' : '')); r.appendChild(E('span', 'color:#6b7280;margin-right:6px', fmtT(x.t))); r.appendChild(E('span', '', (IC[x.k] || '•') + ' ' + x.m)); card.appendChild(r); });
     var b = E('button', 'margin-top:12px;padding:8px 14px;border-radius:8px;border:1px solid #d1d5db;background:#fff;cursor:pointer', 'Đóng'); b.onclick = d.close; card.appendChild(b);

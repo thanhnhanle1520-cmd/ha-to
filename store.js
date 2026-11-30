@@ -22,6 +22,51 @@
   function clone(x) { return x === undefined ? x : JSON.parse(JSON.stringify(x)); }
   function sleep(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
 
+  /* DRIVE_CALL_BEGIN — bản 43: mỗi lần gọi Google Drive có giới hạn thời gian và số lần thử lại (quy tắc 7).
+     Lỗi đổi sang câu tiếng Việt cho người dùng; chi tiết gốc (e.detail) để ghi Nhật ký đồng bộ.
+     POST (tạo tệp / thư mục mới) không thử lại khi mất mạng / quá giờ vì có thể Drive đã tạo xong → tránh tạo trùng. */
+  var DRIVE_CFG = { timeout: 30000, bigTimeout: 120000, tries: 3, wait: [1500, 4000] };
+  function driveErr(status, body) {
+    var b = String(body || ''), m;
+    if (status === 0) m = 'Không kết nối được Google Drive (mất mạng hoặc mạng quá chậm). App sẽ tự thử lại.';
+    else if (status === 401) m = 'Phiên đăng nhập Google đã hết hạn, bấm Đăng nhập lại.';
+    else if (status === 429 || (status === 403 && /rateLimit|quota/i.test(b))) m = 'Google Drive đang giới hạn số lần gọi. App sẽ tự thử lại sau ít phút.';
+    else if (status === 403) m = 'Tài khoản Google này không có quyền với tệp trên Drive.';
+    else if (status === 404) m = 'Không tìm thấy tệp trên Google Drive (có thể đã bị xóa hoặc bỏ vào thùng rác).';
+    else if (status >= 500) m = 'Google Drive đang lỗi tạm thời (mã ' + status + '). App sẽ tự thử lại.';
+    else m = 'Google Drive từ chối yêu cầu (mã ' + status + ').';
+    var e = new Error(m); e.status = status; e.detail = ('Drive ' + status + ': ' + b).slice(0, 300); e.vi = true; return e;
+  }
+  function driveRetryable(e, method) {
+    var s = e.status, b = e.detail || '';
+    if (s === 429 || s === 503 || (s === 403 && /rateLimit/i.test(b))) return true;      // Drive chưa xử lý yêu cầu → thử lại an toàn
+    if (method === 'POST') return false;
+    return s === 0 || s >= 500;
+  }
+  /* Gọi fetch có giới hạn thời gian. o.read(r): đọc thân (json/text…) trong cùng giới hạn. o.ok(r): trạng thái nào coi là được (mặc định r.ok). */
+  function timedFetch(fetchFn, url, opts, o) {
+    o = o || {}; var lim = o.timeout || DRIVE_CFG.timeout, ac = typeof AbortController !== 'undefined' ? new AbortController() : null, timer;
+    var limit = new Promise(function (_, rej) { timer = setTimeout(function () { if (ac) ac.abort(); rej(driveErr(0, 'quá ' + Math.max(1, Math.round(lim / 1000)) + ' giây không trả lời')); }, lim); });
+    var go = Promise.resolve().then(function () { return fetchFn(url, Object.assign({}, opts || {}, ac ? { signal: ac.signal } : {})); }).then(function (r) {
+      if (o.ok ? o.ok(r) : r.ok) return o.read ? o.read(r) : r;
+      return r.text().then(function (t) { throw driveErr(r.status, t); }, function () { throw driveErr(r.status, ''); });
+    }, function (e) { if (e && e.vi) throw e; throw driveErr(0, String((e && e.message) || e)); });
+    return Promise.race([go, limit]).then(function (v) { clearTimeout(timer); return v; }, function (e) { clearTimeout(timer); if (e && !e.vi) e = driveErr(0, String(e.message || e)); throw e; });
+  }
+  function driveCall(fetchFn, url, opts, o) {
+    o = o || {}; var method = String((opts && opts.method) || 'GET').toUpperCase(), tries = o.tries || DRIVE_CFG.tries, wait = o.wait || DRIVE_CFG.wait, nap = o.sleep || sleep;
+    function attempt(i) {
+      return timedFetch(fetchFn, url, opts, o).catch(function (e) {
+        if (i + 1 >= tries || !driveRetryable(e, method)) throw e;
+        if (o.onRetry) o.onRetry(e, i + 1);
+        return nap(wait[Math.min(i, wait.length - 1)]).then(function () { return attempt(i + 1); });
+      });
+    }
+    return attempt(0);
+  }
+  window.__hatoDriveCall = driveCall; window.__hatoDriveErr = driveErr;
+  /* DRIVE_CALL_END */
+
   /* ---------- IndexedDB: bản sao dữ liệu trong máy (mở app tức thì, dùng được khi mất mạng) ---------- */
   var IDB = (function () {
     var dbp = null;
@@ -83,7 +128,7 @@
       sessionStorage.setItem('hato_state', rs); window.__redirecting = true;
       location.href = 'https://accounts.google.com/o/oauth2/v2/auth?' + ['client_id=' + encodeURIComponent(CLIENT_ID), 'redirect_uri=' + encodeURIComponent(location.origin + location.pathname), 'response_type=token', 'scope=' + encodeURIComponent(SCOPE), 'include_granted_scopes=true', 'state=' + rs, hint ? 'login_hint=' + encodeURIComponent(hint) : 'prompt=select_account'].join('&');
     }).then(function () {
-      return fetch('https://www.googleapis.com/oauth2/v3/userinfo', { headers: { Authorization: 'Bearer ' + token.v } }).then(function (r) { return r.json(); }).then(function (u) {
+      return timedFetch(fetch.bind(window), 'https://www.googleapis.com/oauth2/v3/userinfo', { headers: { Authorization: 'Bearer ' + token.v } }, { read: function (r) { return r.json(); } }).then(function (u) {
         if (!u.email) throw new Error('Không lấy được email Google.');
         meta.email = u.email; env.email = u.email; localStorage.setItem('hato_email', u.email); setState({ needLogin: false }); return u.email;
       });
@@ -121,14 +166,17 @@
       };
     }
     var folderIds = {}, API = 'https://www.googleapis.com/drive/v3/', UP = 'https://www.googleapis.com/upload/drive/v3/';
-    function f(url, opts, retry) {
-      return signIn(false).then(function () { opts = opts || {}; opts.headers = Object.assign({ Authorization: 'Bearer ' + token.v }, opts.headers || {}); return fetch(url, opts); }).then(function (r) {
-        if (r.status === 401 && !retry) { token = { v: '', exp: 0 }; return f(url, opts, true); }
-        if (!r.ok) return r.text().then(function (t) { throw new Error('Drive ' + r.status + ': ' + t.slice(0, 200)); });
-        return r;
+    function f(url, opts, retry, o) {        // bản 43: qua driveCall (giới hạn thời gian + thử lại); hết phiên (401) → đăng nhập lại 1 lần
+      return signIn(false).then(function () {
+        opts = opts || {}; opts.headers = Object.assign({}, opts.headers || {}, { Authorization: 'Bearer ' + token.v });     // mã đăng nhập mới nhất (lần gọi lại sau 401 không dùng mã cũ)
+        return driveCall(fetch.bind(window), url, opts, Object.assign({ onRetry: function (e, n) { logEv('retry', 'Thử lại lần ' + n + ' sau lỗi Drive: ' + e.detail); } }, o || {}));
+      }).catch(function (e) {
+        if (e && e.status === 401 && !retry) { token = { v: '', exp: 0 }; return f(url, opts, true, o); }
+        throw e;
       });
     }
-    function j(url, opts) { return f(url, opts).then(function (r) { return r.json(); }); }
+    function rd(how) { return { read: function (r) { return r[how](); } }; }
+    function j(url, opts) { return f(url, opts, false, rd('json')); }
     function q(s) { return encodeURIComponent(s); }
     function esc(s) { return String(s).replace(/\\/g, '\\\\').replace(/'/g, "\\'"); }
     function ensureFolder(name, parent) {
@@ -148,8 +196,8 @@
     return {
       init: function () { return ensurePath([ROOT_NAME, DATA_NAME]).then(function (id) { dataFolder = id; return id; }); },
       list: function () { return j(API + 'files?q=' + q("'" + dataFolder + "' in parents and trashed=false") + '&orderBy=createdTime&fields=files(id,name,version,sha256Checksum,createdTime)&pageSize=200').then(function (r) { return r.files || []; }); },     // bản 41: cũ nhất trước (giữ tệp gốc khi có tệp trùng tên)
-      readText: function (id) { return f(API + 'files/' + id + '?alt=media').then(function (r) { return r.text(); }); },
-      read: function (id) { return f(API + 'files/' + id + '?alt=media').then(function (r) { return r.json(); }); },
+      readText: function (id) { return f(API + 'files/' + id + '?alt=media', null, false, rd('text')); },
+      read: function (id) { return f(API + 'files/' + id + '?alt=media', null, false, rd('json')); },
       version: function (id) { return j(API + 'files/' + id + '?fields=version').then(function (r) { return r.version == null ? null : String(r.version); }); },
       write: function (name, obj, existing) { return multipart(existing ? {} : { name: name, parents: [dataFolder], mimeType: 'application/json' }, JSON.stringify(obj), 'application/json', existing).then(function (r) { return { id: r.id, version: String(r.version) }; }); },
       uploadBig: function (path, file) {       // tải lên dạng "resumable", từng khúc 8MB (file lớn đến 50MB)
@@ -161,12 +209,11 @@
           var loc = r.headers.get('Location'); if (!loc) throw new Error('Drive không trả địa chỉ tải lên.');
           function put(start, tries) {
             var end = Math.min(start + CH, file.size);
-            return fetch(loc, { method: 'PUT', headers: { 'Content-Range': 'bytes ' + start + '-' + (end - 1) + '/' + file.size }, body: file.slice(start, end) }).then(function (x) {
+            // bản 43: mỗi khúc tối đa 2 phút; lỗi mạng / 5xx gửi lại đúng khúc đó (an toàn: Drive ghép theo vị trí byte)
+            return timedFetch(fetch.bind(window), loc, { method: 'PUT', headers: { 'Content-Range': 'bytes ' + start + '-' + (end - 1) + '/' + file.size }, body: file.slice(start, end) }, { timeout: DRIVE_CFG.bigTimeout, ok: function (x) { return x.ok || x.status === 308; } }).then(function (x) {
               if (x.status === 308) { if (window.__hatoUpProgress) window.__hatoUpProgress(end, file.size); return put(end, 0); }
-              if (x.ok) return x.json();
-              if (tries < 3 && x.status >= 500) return new Promise(function (ok) { setTimeout(ok, 1500 * (tries + 1)); }).then(function () { return put(start, tries + 1); });
-              return x.text().then(function (t) { throw new Error('Drive ' + x.status + ': ' + t.slice(0, 160)); });
-            }, function (e) { if (tries < 3) return new Promise(function (ok) { setTimeout(ok, 1500 * (tries + 1)); }).then(function () { return put(start, tries + 1); }); throw e; });
+              return x.json();
+            }, function (e) { if (tries < 3 && (e.status === 0 || e.status >= 500)) { logEv('retry', 'Gửi lại khúc tệp ' + file.name + ' sau lỗi Drive: ' + e.detail); return sleep(1500 * (tries + 1)).then(function () { return put(start, tries + 1); }); } throw e; });
           }
           return put(0, 0);
         }).then(function (r) { return { id: r.id, url: r.webViewLink || ('https://drive.google.com/file/d/' + r.id + '/view') }; });
@@ -176,8 +223,8 @@
         return ensurePath(segs).then(function (par) { return multipart({ name: blob.getName(), parents: [par] }, new Blob([blob.getBytes()], { type: blob.getContentType() }), blob.getContentType() || 'application/octet-stream'); }).then(function (r) { return { id: r.id, url: r.webViewLink || ('https://drive.google.com/file/d/' + r.id + '/view') }; });
       },
       putBlob: function (segs, name, blob) { return ensurePath(segs).then(function (par) { return multipart({ name: name, parents: [par] }, blob, blob.type || 'application/octet-stream'); }).then(function (r) { return { id: r.id, url: r.webViewLink || ('https://drive.google.com/file/d/' + r.id + '/view') }; }); },
-      download: function (id) { return f(API + 'files/' + id + '?alt=media').then(function (r) { return r.arrayBuffer(); }); },
-      trash: function (id) { return j(API + 'files/' + id + '?fields=id', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ trashed: true }) }).catch(function () { }); },
+      download: function (id) { return f(API + 'files/' + id + '?alt=media', null, false, Object.assign(rd('arrayBuffer'), { timeout: DRIVE_CFG.bigTimeout })); },
+      trash: function (id) { return j(API + 'files/' + id + '?fields=id', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ trashed: true }) }).catch(function (e) { logEv('error', 'Chưa bỏ được tệp thừa vào thùng rác Drive (sẽ gộp lại lần sau): ' + (e.detail || e.message)); }); },
       backup: function (name, obj) { return ensurePath([ROOT_NAME, BACKUP_NAME]).then(function (par) { return multipart({ name: name, parents: [par], mimeType: 'application/json' }, JSON.stringify(obj), 'application/json'); }); },
       listBackups: function () { return ensurePath([ROOT_NAME, BACKUP_NAME]).then(function (par) { return j(API + 'files?q=' + q("'" + par + "' in parents and trashed=false") + '&orderBy=createdTime desc&fields=files(id,name,createdTime,size)&pageSize=100'); }).then(function (r) { return (r.files || []).map(function (x) { return { id: x.id, name: x.name, t: Date.parse(x.createdTime) || 0, size: +x.size || 0 }; }); }); },
       pruneBackups: function (keep) {
@@ -444,7 +491,7 @@
       if (e === LOCKED) { setState({ phase: 'idle' }); return; }
       if (e === RETRY) { if (attempt < 3) return doSync(attempt + 1); setState({ phase: 'idle', msg: 'Thiết bị khác đang ghi liên tục — sẽ thử lại.' }); setTimeout(syncNow, 15000); return; }
       var m = String((e && e.message) || e), login = /popup|access_denied|immediate_failed|login|consent|401|Client ID|đăng nhập/i.test(m);
-      if (!login) { logEv('error', m); IDB.set('meta', clone(meta)).catch(function () { }); }
+      if (!login) { logEv('error', m + (e && e.detail ? ' [' + e.detail + ']' : '')); IDB.set('meta', clone(meta)).catch(function (x) { console.error('[HATO] Không lưu được nhật ký đồng bộ vào máy:', x); }); }
       setState({ phase: 'idle', needLogin: login, msg: m, err: !login }); if (!login && !LOCAL) setTimeout(function () { if (Object.keys(meta.dirty).length) syncNow(); }, 30000);
     });
   }

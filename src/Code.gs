@@ -3,7 +3,7 @@
  * Dữ liệu: Google Sheet (script gắn trực tiếp vào file). Giao diện: Index.html
  * Chạy hàm setup() một lần để tạo các sheet, rồi Deploy > Web app.
  */
-const APP_VERSION = '1.35.0';
+const APP_VERSION = '1.36.0';
 const TZ = 'Asia/Ho_Chi_Minh';
 const PRICE_SHEETS = ['DuLieu_Chung', 'Trang tính1']; // sheet bảng giá (cập nhật trực tiếp trên trang tính)
 const CACHE_TTL = 600;      // giây (10 phút); keepWarm làm mới mỗi 5 phút nên cache luôn nóng
@@ -151,7 +151,9 @@ function api(action, p) {
     var u = currentUser_();
     var t1 = Date.now();
     var data = fn(u, p || {});
-    return { ok: true, data: data, ms: Date.now() - t0, ms0: t1 - t0 };
+    var out = { ok: true, data: data, ms: Date.now() - t0, ms0: t1 - t0 };
+    if (RT.warns && RT.warns.length) out.warns = RT.warns;     // bản 43: việc chính đã xong nhưng có việc phụ lỗi → giao diện báo
+    return out;
   } catch (e) {
     var msg = String((e && e.message) || e);
     logError_(action, msg);
@@ -168,8 +170,11 @@ function logError_(action, msg) {
     if (last > 600) sh.deleteRows(2, 100); last = sh.getLastRow();
     ensureRows_(sh, last + 1);
     sh.getRange(last + 1, 1, 1, 4).setValues([[now_(), who, action, String(msg).slice(0, 400)]]);
-  } catch (e) { }
+  } catch (e) { console.error('[HATO] Không ghi được Nhật ký lỗi:', msg, e); }   // chốt cuối: không còn chỗ nào để ghi
 }
+/* Bản 43: việc chính đã làm xong, việc phụ lỗi → không bỏ qua im lặng: trả về giao diện (thông báo đỏ) + ghi Nhật ký lỗi */
+function warn_(msg) { RT.warns = RT.warns || []; if (RT.warns.indexOf(msg) < 0) RT.warns.push(msg); logError_('cảnh báo', msg); }
+function errMsg_(e) { return String((e && e.message) || e); }
 
 
 // ---------- Tiện ích chung ----------
@@ -377,11 +382,11 @@ function audit_(u, action, table, id, projectId, summary) {
     ensureRows_(sh, last + 1);
     sh.getRange(last + 1, 1, 1, 7).setValues([[now_(), u.email, action, table, id || '', projectId || '', String(summary || '').slice(0, 300)]]);
     bump_('AUDIT');
-  } catch (e) { }
+  } catch (e) { warn_('Đã lưu, nhưng chưa ghi được nhật ký thao tác: ' + errMsg_(e)); }
 }
 
 function usedCodes_(pre) {        // mã chứng từ đang dùng (mọi bảng có cột code) bắt đầu bằng pre
-  var u = {}; Object.keys(TABLES).forEach(function (n) { if (TABLES[n].indexOf('code') < 0 || n === 'COUNTERS') return; try { readTable_(n).forEach(function (r) { var c = String(r.code || ''); if (c.indexOf(pre) === 0) u[c] = 1; }); } catch (e) { } });
+  var u = {}; Object.keys(TABLES).forEach(function (n) { if (TABLES[n].indexOf('code') < 0 || n === 'COUNTERS') return; var rows; try { rows = readTable_(n); } catch (e) { throw new Error('Không đọc được bảng ' + n + ' để kiểm tra mã đã dùng, chưa cấp mã mới (tránh trùng mã): ' + errMsg_(e)); } rows.forEach(function (r) { var c = String(r.code || ''); if (c.indexOf(pre) === 0) u[c] = 1; }); });
   return u;
 }
 /* Mã chứng từ (bản 36): Loại + Năm Tháng + số thứ tự, vd BG2611-003 (năm 26, tháng 11, số 003). Số chạy lại mỗi tháng.
@@ -472,6 +477,11 @@ function coefInfo_() {
   var c = cfg_(), br = {};
   try { br = JSON.parse(c.coef_brand || '{}') || {}; } catch (e) { br = {}; }
   return { def: num_(c.coef_default), brand: br };
+}
+/* Bản 43: đọc Bảng giá cho việc phụ (gợi ý mã, mô tả HQ, tên hàng trong kho…). Chưa có sheet Bảng giá là bình thường → [];
+   lỗi khác (thiếu cột…) → cảnh báo + Nhật ký lỗi, không bỏ qua im lặng. */
+function catalogOpt_(why) {
+  try { return catalog_(); } catch (e) { var m = errMsg_(e); if (/Không tìm thấy sheet bảng giá/.test(m)) return []; warn_((why ? why + ': ' : '') + m); return []; }
 }
 function catalog_() {
   if (RT.cat) return RT.cat;
@@ -1359,7 +1369,7 @@ function saveQuote_(u, p) {
       var js = JSON.stringify(tp);
       if (js !== (cu.terms_pref || '')) { upsert_('CUSTOMERS', Object.assign({}, cu, { terms_pref: js })); }
     }
-  } catch (e) { }
+  } catch (e) { warn_('Đã lưu báo giá, nhưng chưa nhớ được điều kiện riêng của khách: ' + errMsg_(e)); }
   return { quote: out, totals: quoteTotals_(out, recs) };
 }
 function validTerms_(terms) {
@@ -2284,7 +2294,7 @@ ACTIONS.purchaseGet = function (u, p) {
     var pr = pjs[it.project_id] || {}; return Object.assign({}, it, { project_code: pr.code || '', project_name: pr.name || '', doc_code: (docs[it.doc_id] || {}).code || '', received: rq[it.id] || 0, cost: it.doc_item_id && plan[it.doc_item_id] != null ? plan[it.doc_item_id] : null });
   });
   /* bản 34: tên mã trong Bảng giá + gợi ý cho dòng chưa có mã (ưu tiên mã của dòng HĐ / PO, rồi mã đã nhớ / model + hãng) */
-  var cat = {}; try { catalog_().forEach(function (x) { cat[x.code] = x; }); } catch (e) { }
+  var cat = {}; catalogOpt_('Chưa gợi ý được mã hàng từ Bảng giá').forEach(function (x) { cat[x.code] = x; });
   var dic = {}, ibd = index_().itemsByDoc; Object.keys(ibd).forEach(function (k) { ibd[k].forEach(function (x) { if (x.code) dic[x.id] = String(x.code).toUpperCase(); }); });
   var nc = its.filter(function (x) { return !x.code; }), sg = impSuggest_(nc.map(function (x) { return { description: x.name, model: x.model, brand: x.brand }; })), sgm = {};
   nc.forEach(function (x, i) { var c = dic[x.doc_item_id]; if (c && cat[c]) sgm[x.id] = { code: c, name: cat[c].name, by: 'hd' }; else if (sg[i] && sg[i].code && sg[i].name) sgm[x.id] = sg[i]; });
@@ -2329,7 +2339,7 @@ ACTIONS.purchaseSave = function (u, p) {
     var nCost = syncPurCost_(out.id);
     puAlias_(recs); var nDoc = docFillCode_(recs);
     var diffs = [];                       // giá mua thực khác giá mua trong bảng giá → hỏi cập nhật
-    if (out.status === 'DA_DAT') { try { var cat = {}; catalog_().forEach(function (x) { cat[x.code] = x; }); var seen = {}; recs.forEach(function (x) { var c = cat[String(x.code || '').toUpperCase()]; if (c && !seen[c.code] && x.price > 0 && Math.round(x.price) !== Math.round(num_(c.cost))) { seen[c.code] = 1; diffs.push({ code: c.code, name: c.name, old: num_(c.cost), new: Math.round(x.price) }); } }); } catch (e) { } }
+    if (out.status === 'DA_DAT') { var cat = {}; catalogOpt_('Chưa so được giá mua với Bảng giá').forEach(function (x) { cat[x.code] = x; }); var seen = {}; recs.forEach(function (x) { var c = cat[String(x.code || '').toUpperCase()]; if (c && !seen[c.code] && x.price > 0 && Math.round(x.price) !== Math.round(num_(c.cost))) { seen[c.code] = 1; diffs.push({ code: c.code, name: c.name, old: num_(c.cost), new: Math.round(x.price) }); } }); }
     return { purchase: out, price_diffs: diffs, cost_filled: nCost, doc_filled: nDoc };
   });
 };
@@ -2457,7 +2467,7 @@ function aliasKeyM_(model, brand) { var m = String(model || '').toUpperCase().re
 /* gợi ý mã hàng cho dòng tờ khai: bộ nhớ ghép mã (mô tả → model+hiệu) → bảng giá theo model (ưu tiên cùng hiệu) */
 function impSuggest_(items) {
   var al = {}; readTable_('ITEM_ALIAS').forEach(function (a) { al[a.akey] = a.item_code; });
-  var cat = []; try { cat = catalog_(); } catch (e) { }
+  var cat = catalogOpt_('Chưa đối chiếu được Bảng giá');
   var byCode = {}, byModel = {}; cat.forEach(function (c) { byCode[c.code] = c; var k = String(c.model || '').toUpperCase().replace(/[^A-Z0-9]/g, ''); if (k) (byModel[k] = byModel[k] || []).push(c); });
   return (items || []).map(function (it) {
     var pick = function (code, by) { var c = byCode[code]; return c ? { code: c.code, name: c.name, model: c.model, brand: c.brand, unit: c.unit, by: by } : by === 'nho' ? { code: code, name: '', by: by } : null; };
@@ -2672,7 +2682,7 @@ ACTIONS.invoiceNames = function (u, p) {
   readTable_('ITEM_ALIAS').forEach(function (a) { if (String(a.akey).indexOf('D:') === 0 && a.item_code && (!byCode[a.item_code] || String(a.updated_at) > String(byCode[a.item_code].t))) byCode[a.item_code] = { d: a.description, t: a.updated_at }; });
   readTable_('IMPORT_ALLOCS').forEach(function (a) { var it = its[a.decl_item_id]; if (it && (!p.doc_ids || p.doc_ids.indexOf(a.doc_id) >= 0)) byLine[a.doc_item_id] = it.description; });
   var codes = {}; Object.keys(byCode).forEach(function (k) { codes[k] = byCode[k].d; });
-  try { catalog_().forEach(function (x) { if (x.hq_desc) codes[x.code] = x.hq_desc; }); } catch (e) { }   // mô tả HQ trong Bảng giá (sửa tay được) ưu tiên
+  catalogOpt_('Chưa lấy được mô tả HQ trong Bảng giá').forEach(function (x) { if (x.hq_desc) codes[x.code] = x.hq_desc; });   // mô tả HQ trong Bảng giá (sửa tay được) ưu tiên
   return { by_code: codes, by_line: byLine };
 };
 /* Chi phí dự án loại "Hải quan / thuế nhập khẩu" trong khi dòng hàng đã lấy giá vốn từ tờ khai có thuế NK → dễ tính trùng */
@@ -2692,7 +2702,7 @@ var STK_KIND = { DAU_KY: 'Tồn đầu kỳ', NHAP_KHAC: 'Nhập khác', NHAP_TR
 var STK_IN = { DAU_KY: 1, NHAP_KHAC: 1, NHAP_TRA: 1 };
 function stkLock_() { return String(cfg_().stock_lock || ''); }
 function stkCheckLock_(date) { var l = stkLock_(); if (l && String(date).slice(0, 10) <= l) throw new Error('Sổ kho đã khóa đến ngày ' + l + '. Không ghi / sửa chứng từ kho ngày ' + String(date).slice(0, 10) + '.'); }
-function stkCat_() { var m = {}; try { catalog_().forEach(function (x) { m[x.code] = x; }); } catch (e) { } return m; }
+function stkCat_() { var m = {}; catalogOpt_('Chưa lấy được tên hàng từ Bảng giá').forEach(function (x) { m[x.code] = x; }); return m; }
 /* Toàn bộ sổ kho: { items: {code: {code,name,unit,moves,lots}}, nocode: [...], picks } — tính 1 lần mỗi lượt gọi */
 function stockLedger_() {
   if (RT.sl) return RT.sl;
@@ -3028,7 +3038,7 @@ ACTIONS.dataCounts = function (u, p) {
     var g = RESET_GROUPS[k], n = 0, parts = [];
     var VN = { PROJECTS: 'dự án', QUOTES: 'báo giá', DOCS: 'HĐ / PO / PL', DELIVERIES: 'phiếu giao', PAYMENTS: 'thanh toán', COSTS: 'chi phí', PURCHASES: 'đơn mua', RECEIPTS: 'đợt hàng về', CUSTOMERS: 'khách hàng', SUPPLIERS: 'nhà cung cấp', TASKS: 'công việc', AUDIT: 'nhật ký', PRICEHIST: 'lịch sử giá' };
     g.tables.forEach(function (t) { var c = TABLES[t] ? rowCount_(t) : 0; n += c; if (c && VN[t]) parts.push(c + ' ' + VN[t]); });
-    if (g.price) { var pc = 0; try { pc = catalog_().length; } catch (e) { } n += pc; if (pc) parts.unshift('mã hàng: ' + pc); }
+    if (g.price) { var pc = catalogOpt_('Chưa đếm được mã trong Bảng giá').length; n += pc; if (pc) parts.unshift('mã hàng: ' + pc); }
     out[k] = { label: g.label, rows: n, detail: parts.join(' · ') };
   });
   return out;
@@ -3121,7 +3131,7 @@ ACTIONS.deleteRecords = function (u, p) {
     var pus = {}; if (tot.PURCHASE_ITEMS || tot.PURCHASES) readTable_('PURCHASE_ITEMS').forEach(function (x) { if ((tot.PURCHASE_ITEMS || {})[x.id] || (tot.PURCHASES || {})[x.purchase_id]) pus[x.purchase_id] = 1; });
     var sum = delSummary_(tot);
     Object.keys(tot).forEach(function (t) { delRows_(t, tot[t]); });
-    Object.keys(pus).forEach(function (id) { try { syncPurCost_(id); } catch (e) { } });       // giá chốt do đơn mua đã xóa điền → bỏ
+    Object.keys(pus).forEach(function (id) { try { syncPurCost_(id); } catch (e) { warn_('Đã xóa, nhưng chưa gỡ được giá chốt do đơn mua đã xóa điền vào HĐ / PO: ' + errMsg_(e)); } });       // giá chốt do đơn mua đã xóa điền → bỏ
     audit_(u, 'Xóa chọn lọc', '', '', '', sum.text);
     return { summary: sum, trashed: nTrash };
   });

@@ -49,7 +49,7 @@ function raw(action, payload, quiet) {
     if (!quiet) busy(1);
     var t0 = Date.now();
     google.script.run
-      .withSuccessHandler(function (r) { if (!quiet) { busy(-1); perfNote(action, Date.now() - t0, r && r.ms, r && r.ms0); } if (r && r.ok) res(r.data); else { var m = (r && r.error) || 'Lỗi không xác định', er = new Error(m); if (!quiet) toast(m, true); er.shown = !quiet; rej(er); } })
+      .withSuccessHandler(function (r) { if (!quiet) { busy(-1); perfNote(action, Date.now() - t0, r && r.ms, r && r.ms0); } if (r && r.ok) { if (r.warns) r.warns.forEach(function (w) { toast(w, true); }); res(r.data); } else { var m = (r && r.error) || 'Lỗi không xác định', er = new Error(m); if (!quiet) toast(m, true); er.shown = !quiet; rej(er); } })
       .withFailureHandler(function (e) { if (!quiet) busy(-1); var m = (e && e.message) || 'Mất kết nối máy chủ', er = new Error(m); if (!quiet) toast(m, true); er.shown = !quiet; rej(er); })
       .api(action, payload || {});
   });
