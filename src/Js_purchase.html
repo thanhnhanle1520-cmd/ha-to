@@ -135,12 +135,12 @@ PAGES.purchase = function (p, q) {
     function draw() {
       tb.innerHTML = ''; var tot = 0;
       lines.forEach(function (l, i) {
-        var amt = num(l.qty) * num(l.price); tot += amt;
+        var amt = lineAmount(l, true); tot += amt;
         var qi = h('input', { type: 'number', step: 'any', value: l.qty, style: 'width:80px', oninput: function () { l.qty = num(qi.value); upd(); } });
         var pi = h('input', { type: 'number', step: 'any', value: l.price, style: 'width:110px', oninput: function () { l.price = num(pi.value); upd(); } });
         var ni = h('input', { type: 'text', value: l.note || '', style: 'width:120px', oninput: function () { l.note = ni.value; } });
         var vi = h('input', { type: 'number', step: 'any', min: 0, max: 20, value: l.vat_line == null ? '' : l.vat_line, placeholder: N(num(f.inputs.vat_pct.value)), title: 'VAT % của dòng (trống = theo VAT chung của đơn)', style: 'width:52px', oninput: function () { l.vat_line = vi.value === '' ? '' : num(vi.value); total(); } });
-        var at = h('td', { class: 'r' }, M(amt)), dif = h('td', { class: 'r' }), upd = function () { at.textContent = M(num(l.qty) * num(l.price)); diff(); total(); };
+        var at = h('td', { class: 'r' }, M(amt)), dif = h('td', { class: 'r' }), upd = function () { at.textContent = M(lineAmount(l, true)); diff(); total(); };
         function diff() { var c = num(l.cost); dif.innerHTML = ''; if (c > 0 && num(l.price) > 0 && Math.round(num(l.price)) !== Math.round(c)) dif.appendChild(h('span', { class: num(l.price) > c ? 'neg' : 'pos', title: 'So với giá mua dự kiến ' + M(c) }, (num(l.price) > c ? '+' : '') + M(num(l.price) - c))); }
         diff();
         tb.appendChild(h('tr', null, h('td', { class: 'c mut' }, i + 1), h('td', null, h('span', { class: 'code' }, l.project_code || ''), h('div', { class: 'mut', style: 'font-size:12px' }, l.doc_code || '')), h('td', null, l.name + (l.model ? ' · ' + l.model : ''), l.brand ? h('div', { class: 'mut', style: 'font-size:12px' }, l.brand) : null), codeCell(l, i), h('td', { class: 'c' }, l.unit || ''),
@@ -178,7 +178,7 @@ PAGES.purchase = function (p, q) {
     function codeBtns() { var n = lines.filter(function (x) { return !x.code; }).length, ns = lines.filter(function (x) { return !x.code && x.suggest; }).length;
       sugBtn.style.display = canEdit && ns ? '' : 'none'; sugBtn.textContent = 'Gán mã gợi ý (' + ns + ' dòng)';
       catBtn.style.display = canEdit && canCat && n ? '' : 'none'; catBtn.textContent = '+ Thêm ' + n + ' dòng chưa có mã vào Bảng giá'; }
-    function total() { codeBtns(); var gs = vatGroups(lines, num(f.inputs.vat_pct.value), function (l) { return num(l.qty) * num(l.price); }), t = 0, vt = 0; gs.forEach(function (g) { t += g.base; vt += g.vat; }); tf.innerHTML = ''; tf.appendChild(h('tr', null, h('td', { colspan: 9, class: 'r' }, 'Cộng (chưa VAT) · ' + gs.map(function (g) { return 'VAT ' + N(g.rate) + '%: ' + M(g.vat); }).join(' · ') + ' · Tổng có VAT'), h('td', { class: 'r' }, h('b', null, M(t)), h('div', { class: 'mut' }, M(t + vt))), h('td', { colspan: 4 }))); }
+    function total() { codeBtns(); var tt = moneyTotals(lines, f.inputs.vat_pct.value, null, true), gs = tt.groups, t = tt.gross, vt = tt.vat; tf.innerHTML = ''; tf.appendChild(h('tr', null, h('td', { colspan: 9, class: 'r' }, 'Cộng (chưa VAT) · ' + gs.map(function (g) { return 'VAT ' + N(g.rate) + '%: ' + M(g.vat); }).join(' · ') + ' · Tổng có VAT'), h('td', { class: 'r' }, h('b', null, M(t)), h('div', { class: 'mut' }, M(t + vt))), h('td', { colspan: 4 }))); }
     f.inputs.vat_pct.addEventListener('input', function () { draw(); });
     var tblWrap = h('div', { class: 'tw' }, h('table', { class: 't' }, h('thead', null, h('tr', null, ['#', 'Dự án / văn bản', 'Hàng hóa', 'Mã hàng', 'ĐVT', 'SL đặt', 'Giá mua dự kiến', 'Giá mua thực', 'Chênh lệch', 'Thành tiền', 'VAT %', 'Đã về', 'Ghi chú', ''].map(function (x, i) { return h('th', { class: i >= 5 && i <= 11 ? 'r' : i === 4 ? 'c' : '' }, x); }))), tb, tf));
     var pickBtn = canEdit ? h('button', { class: 'pri', type: 'button', onclick: function () {

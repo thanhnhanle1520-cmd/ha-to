@@ -21,10 +21,8 @@ function customerTerms(pid, cid) {
 /* ---- Tổng tiền báo giá ---- */
 function quoteSums(lines, vat, rec) {
   var cost = 0; lines.forEach(function (l) { cost += num(l.qty) * num(l.cost); });
-  var gs = vatGroups(lines, vat, function (l) { return num(l.qty) * num(l.price) * (1 - num(l.disc_pct) / 100); }), gross = 0, v = 0;
-  gs.forEach(function (g) { gross += g.base; });
-  var D = discAmt(rec, gross); gs = discGroups(gs, D); gs.forEach(function (g) { v += g.vat; });
-  return { gross: gross, disc: D, sub: gross - D, vat: v, total: gross - D + v, cost: cost, groups: gs };
+  var t = moneyTotals(lines, vat, rec);       // bản 44: công thức trong Code.gs
+  return { gross: t.gross, disc: t.disc, sub: t.sub, vat: t.vat, total: t.total, cost: cost, groups: t.groups };
 }
 
 /* ---- Kiểm tra trước khi xuất / gửi ---- */
@@ -38,8 +36,8 @@ function quoteIssues(rec, lines) {
   lines.forEach(function (l, i) { if (!(num(l.price) > 0)) out.push('Dòng ' + (i + 1) + ' (' + (l.name || '?') + '): đơn giá bằng 0.'); });
   if (minc > 0 && S.perms.canPrice) {
     if (sm.disc && sm.cost > 0 && sm.sub < sm.cost) out.push('Sau giảm giá tổng, cộng tiền hàng ' + M(sm.sub) + ' thấp hơn tổng giá mua ' + M(sm.cost) + ' (đang bán lỗ).');
-    if (sm.cost > 0 && sm.sub / sm.cost < minc) out.push('Hệ số trung bình ' + N(Math.round(sm.sub / sm.cost * 100) / 100) + ' thấp hơn ngưỡng tối thiểu ' + N(minc) + '.');
-    lines.forEach(function (l, i) { if (num(l.cost) > 0 && num(l.price) > 0 && num(l.price) / num(l.cost) < minc) out.push('Dòng ' + (i + 1) + ' (' + (l.name || '?') + '): hệ số ' + N(Math.round(num(l.price) / num(l.cost) * 100) / 100) + ' < ngưỡng ' + N(minc) + '.'); });
+    if (sm.cost > 0 && sm.sub / sm.cost < minc) out.push('Hệ số trung bình ' + N(coefOf_(sm.sub, sm.cost)) + ' thấp hơn ngưỡng tối thiểu ' + N(minc) + '.');
+    lines.forEach(function (l, i) { if (num(l.cost) > 0 && num(l.price) > 0 && num(l.price) / num(l.cost) < minc) out.push('Dòng ' + (i + 1) + ' (' + (l.name || '?') + '): hệ số ' + N(coefOf_(num(l.price), num(l.cost))) + ' < ngưỡng ' + N(minc) + '.'); });
   }
   return out;
 }
@@ -50,7 +48,7 @@ function quoteLastPriceIssues(rec, lines) {
     var out = []; if (!m) return out;
     lines.forEach(function (l, i) {
       var e = (l.code && m[String(l.code).toLowerCase()]) || m[String(l.name || '').toLowerCase()]; if (!e) return;
-      var net = Math.round(num(l.price) * (1 - num(l.disc_pct) / 100));
+      var net = netPrice_(num(l.price), num(l.disc_pct));
       if (net > 0 && net < e.price) out.push('Dòng ' + (i + 1) + ' (' + l.name + '): giá ' + M(net) + ' thấp hơn lần trước ' + M(e.price) + ' (' + e.ref + ', ' + D(e.date) + ').');
     });
     return out;
@@ -76,7 +74,7 @@ function quoteZaloText(rec, lines) {
   if (rec.contact_name) L.push('Kính gửi: ' + rec.contact_name);
   L.push('');
   lines.forEach(function (l, i) {
-    var net = Math.round(num(l.price) * (1 - num(l.disc_pct) / 100)), amt = Math.round(num(l.qty) * net);
+    var net = netPrice_(num(l.price), num(l.disc_pct)), amt = lineAmount(l);      // bản 44: thành tiền giống bản in / tổng (trước đây SL × đơn giá đã làm tròn → lệch 1 đồng)
     L.push((i + 1) + '. ' + l.name + (l.spec ? ' (' + l.spec + ')' : '') + (l.model ? ' – ' + l.model : '') + (l.brand ? ' – ' + l.brand : ''));
     L.push('    ' + N(l.qty) + ' ' + (l.unit || '') + ' × ' + M(net) + ' = ' + M(amt));
   });

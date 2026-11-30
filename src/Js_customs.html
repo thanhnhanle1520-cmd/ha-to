@@ -104,7 +104,7 @@ function impReport(v, tabs) {
       var grp = order.map(function (k) { var x = g[k]; x.nd = Object.keys(x.decls).length; return x; }).sort(function (a, b) { return st.by === 'month' ? String(b.k).localeCompare(String(a.k)) : b.tv - a.tv; });
       var lbl = by.options[by.selectedIndex].text.replace('Theo ', '');
       var T = { nd: 0, n: 0, tv: 0, nk: 0, vat: 0 }; var dset = {}; rows.forEach(function (r) { dset[r.decl_no] = 1; T.n++; T.tv += r.tax_value; T.nk += r.nk_amount; T.vat += r.vat_amount; }); T.nd = Object.keys(dset).length;
-      host.appendChild(h('div', { class: 'grid g3', style: 'margin-bottom:12px' }, [['Số tờ khai', N(T.nd), T.n + ' dòng hàng'], ['Trị giá tính thuế', M(T.tv), 'VND'], ['Thuế nhập khẩu', M(T.nk), T.tv > 0 ? 'bình quân ' + N(Math.round(T.nk / T.tv * 10000) / 100) + '% trị giá' : ''], ['Thuế GTGT nhập khẩu', M(T.vat), 'được khấu trừ, không vào giá vốn']].map(function (k) { return h('div', { class: 'kpi' }, h('div', { class: 'l' }, k[0]), h('div', { class: 'v' }, k[1]), h('div', { class: 'l' }, k[2])); })));
+      host.appendChild(h('div', { class: 'grid g3', style: 'margin-bottom:12px' }, [['Số tờ khai', N(T.nd), T.n + ' dòng hàng'], ['Trị giá tính thuế', M(T.tv), 'VND'], ['Thuế nhập khẩu', M(T.nk), T.tv > 0 ? 'bình quân ' + N(pctOf_(T.nk, T.tv)) + '% trị giá' : ''], ['Thuế GTGT nhập khẩu', M(T.vat), 'được khấu trừ, không vào giá vốn']].map(function (k) { return h('div', { class: 'kpi' }, h('div', { class: 'l' }, k[0]), h('div', { class: 'v' }, k[1]), h('div', { class: 'l' }, k[2])); })));
       host.appendChild(h('div', { class: 'card' }, h('h3', null, 'Tổng hợp ' + lbl.toLowerCase()), table({ rows: grp, xls: 'Thue_NK_tong_hop', empty: 'Không có tờ khai trong kỳ.',
         cols: [{ k: 'k', label: lbl.charAt(0).toUpperCase() + lbl.slice(1), fmt: function (r) { return st.by === 'month' ? r.k.slice(5) + '/' + r.k.slice(0, 4) : r.k; } }, { k: 'nd', label: 'Số tờ khai', cls: 'r' }, { k: 'n', label: 'Dòng hàng', cls: 'r' },
           { k: 'tv', label: 'Trị giá tính thuế', cls: 'r', fmt: function (r) { return M(r.tv); } }, { k: 'nk', label: 'Thuế NK', cls: 'r', fmt: function (r) { return M(r.nk); } }, { k: 'vat', label: 'Thuế GTGT NK', cls: 'r', fmt: function (r) { return M(r.vat); } }, { k: 'oth', label: 'Thuế khác', cls: 'r', fmt: function (r) { return r.oth ? M(r.oth) : ''; } }] })));
@@ -370,7 +370,7 @@ function tkLinkModal(doc, lines) {
 function invoiceListModal(doc, lines) {
   safe(call('invoiceNames', { doc_ids: [doc.id] })).then(function (r) {
     if (!r) return;
-    var rows = lines.filter(function (l) { return num(l.qty) > 0; }).map(function (l) { var nm = r.by_line[l.id] || r.by_code[String(l.code || '').toUpperCase()] || ''; return { tk: !!nm, name: nm || l.name, unit: l.unit || '', qty: num(l.qty), price: num(l.price), amt: Math.round(num(l.qty) * num(l.price)) }; });
+    var rows = lines.filter(function (l) { return num(l.qty) > 0; }).map(function (l) { var nm = r.by_line[l.id] || r.by_code[String(l.code || '').toUpperCase()] || ''; return { tk: !!nm, name: nm || l.name, unit: l.unit || '', qty: num(l.qty), price: num(l.price), amt: lineAmount(l, true) }; });
     var hit = rows.filter(function (x) { return x.tk; }).length;
     var tsv = function () { return rows.map(function (x) { return [x.name, x.unit, x.qty, x.price, x.amt].join('\t'); }).join('\n'); };
     modal({ title: 'Danh sách xuất hóa đơn · ' + doc.code, wide: true, body: h('div', null,

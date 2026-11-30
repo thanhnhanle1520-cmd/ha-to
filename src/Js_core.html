@@ -547,26 +547,13 @@ function hbars(data, labelFn, valFn, fmt, color) {
   }));
 }
 
-/* VAT theo dòng (bản 24): mỗi dòng làm tròn đồng, thuế = round(thành tiền × VAT%) — giống hệt máy chủ (vatGroups_) */
-function lineVat(l, docVat) { return l.vat_line === '' || l.vat_line == null ? num(docVat) : num(l.vat_line); }
-function vatGroups(lines, docVat, amtFn) {
-  var g = {}; lines.forEach(function (l) { var r = lineVat(l, docVat), a = Math.round(amtFn(l)), k = String(r), x = g[k] || (g[k] = { rate: r, base: 0, vat: 0 }); x.base += a; x.vat += Math.round(a * r / 100); });
-  return Object.keys(g).map(function (k) { return g[k]; }).sort(function (a, b) { return a.rate - b.rate; });
-}
-/* Giảm giá tổng (bản 40) — giống hệt máy chủ (discAmt_ / discGroups_) */
-function discAmt(rec, gross) { var v = num(rec && rec.disc_value); if (!(v > 0) || !(gross > 0)) return 0; var d = rec.disc_mode === 'pct' ? Math.round(gross * v / 100) : Math.round(v); return Math.max(0, Math.min(gross, d)); }
-function discGroups(gs, D) {
-  var gross = 0; gs.forEach(function (g) { gross += g.base; }); if (!D || !gross) return gs;
-  var left = D; return gs.map(function (g, i) { var gd = i === gs.length - 1 ? left : Math.round(D * g.base / gross); left -= gd; return { rate: g.rate, base: g.base - gd, vat: g.vat - Math.round(gd * g.rate / 100) }; });
-}
-/* Tổng thanh toán mong muốn → số tiền giảm (thử quanh nghiệm gần đúng, lấy số cho tổng sát nhất) */
-function discForTotal(gs, want) {
-  var gross = 0, vt = 0; gs.forEach(function (g) { gross += g.base; vt += g.vat; }); if (!(gross > 0) || !(want > 0)) return 0;
-  var tot = function (D) { var t = gross - D; discGroups(gs, D).forEach(function (g) { t += g.vat; }); return t; };
-  var d0 = Math.round(gross - want * gross / (gross + vt)), best = Math.max(0, Math.min(gross, d0));
-  for (var k = -60; k <= 60; k++) { var D = Math.max(0, Math.min(gross, d0 + k)); if (Math.abs(tot(D) - want) < Math.abs(tot(best) - want)) best = D; }
-  return best;
-}
+/* MONEY_UI_BEGIN — Bản 44: giao diện KHÔNG tự tính tiền. Mọi công thức (thành tiền, VAT theo dòng, giảm giá tổng, hệ số, %)
+   nằm trong Code.gs (linesTotals_, lineAmt_, netPrice_, coefPrice_, coefOf_, discForTotal_, pctAmt_, pctOf_, withVat_).
+   Ở đây chỉ đổi ô nhập thành số (num) rồi gọi lại. */
+function moneyLines(lines, noDisc) { return lines.map(function (l) { return { qty: num(l.qty), price: num(l.price), disc_pct: noDisc ? 0 : num(l.disc_pct), vat_line: l.vat_line === '' || l.vat_line == null ? '' : num(l.vat_line) }; }); }
+function moneyTotals(lines, docVat, disc, noDisc) { return linesTotals_(moneyLines(lines, noDisc), num(docVat), disc || null); }
+function lineAmount(l, noDisc) { return lineAmt_(num(l.qty), num(l.price), noDisc ? 0 : num(l.disc_pct)); }
+/* MONEY_UI_END */
 /* ================= Bộ sửa dòng hàng ================= */
 /* mode: quote | doc | delivery */
 function lineEditor(o) {
@@ -578,13 +565,12 @@ function lineEditor(o) {
   }[mode];
   if (mode === 'quote' && !lines.some(function (l) { return num(l.disc_pct); })) cols = cols.filter(function (c) { return c[0] !== 'disc_pct'; });   // bản 35: bỏ CK% (chỉ hiện với báo giá cũ đã có chiết khấu)
   if (mode === 'doc' && !(o.buy && Object.keys(o.buy).length)) cols = cols.filter(function (c) { return c[2] !== 'buy'; });      // chưa có đơn mua nào → ẩn cột
-  function rp(c, f) { return Math.round(num(c) * num(f) / 100) * 100; }
   function recalc(l, k) {      // giá mua / hệ số → đơn giá; đơn giá → hệ số
-    if (k === 'price') { if (num(l.cost) > 0) l.coef = Math.round(num(l.price) / num(l.cost) * 100) / 100; }
-    else if (num(l.cost) > 0 && num(l.coef) > 0) l.price = rp(l.cost, l.coef);
+    if (k === 'price') { if (num(l.cost) > 0) l.coef = coefOf_(num(l.price), num(l.cost)); }
+    else if (num(l.cost) > 0 && num(l.coef) > 0) l.price = coefPrice_(num(l.cost), num(l.coef));
   }
-  lines.forEach(function (l) { if (mode === 'quote' && (l.coef == null || l.coef === '' || num(l.coef) === 0) && num(l.cost) > 0 && num(l.price) > 0) l.coef = Math.round(num(l.price) / num(l.cost) * 100) / 100; });
-  function amt(l) { return Math.round(mode === 'quote' ? num(l.qty) * num(l.price) * (1 - num(l.disc_pct) / 100) : num(l.qty) * num(l.price)); }
+  lines.forEach(function (l) { if (mode === 'quote' && (l.coef == null || l.coef === '' || num(l.coef) === 0) && num(l.cost) > 0 && num(l.price) > 0) l.coef = coefOf_(num(l.price), num(l.cost)); });
+  function amt(l) { return lineAmount(l, mode !== 'quote'); }
   function docVat() { return o.getVat ? num(o.getVat()) : 10; }
   function total() { var t = 0; lines.forEach(function (l) { t += amt(l); }); return t; }
   function drawFoot() {
@@ -593,17 +579,17 @@ function lineEditor(o) {
     var t = total(), ai = 0; cols.forEach(function (x, i) { if (x[0] === 'amount') ai = i; });
     var cs = ai + 1, tail = cols.length - ai - 1 + 1;          // # + các cột trước "Thành tiền"; các cột sau + cột xóa
     function row(label, val) { var r = h('tr', null, h('td', { colspan: cs, class: 'r' }, label), h('td', { class: 'r' }, val)); if (tail > 0) r.appendChild(h('td', { colspan: tail })); return r; }
-    var gs = vatGroups(lines, docVat(), amt), gs0 = gs, vt = 0, many = gs.length > 1, dq = mode === 'quote' && o.disc ? o.disc : null, D = dq ? discAmt(dq, t) : 0;
+    var dq = mode === 'quote' && o.disc ? o.disc : null, tt = moneyTotals(lines, docVat(), dq, mode !== 'quote'), gs = tt.groups0, gs0 = gs, vt = 0, many = gs.length > 1, D = tt.disc;
     foot.append(row(mode === 'quote' ? 'Cộng tiền hàng' : 'Tổng giá trị (chưa VAT)', M(t)));
     if (dq) {     // giảm giá tổng: gõ % · số tiền · tổng thanh toán mong muốn — ô nào cũng tính ra 2 ô còn lại
       var setD = function (mode2, val) { dq.disc_mode = val > 0 ? mode2 : ''; dq.disc_value = val > 0 ? val : 0; drawFoot(); if (o.onChange) o.onChange(); };
       var inp = function (id, val, ph, title, fn) { return h('input', { id: id, type: 'text', inputmode: 'decimal', value: val, placeholder: ph, title: title, readOnly: !!o.readOnly, style: 'width:' + (id === 'discPct' ? 58 : 118) + 'px;text-align:right;padding:3px 6px;border:1px solid #cbd5e1;border-radius:6px;background:#fff;font-weight:400', onchange: function (e) { var t = String(e.target.value).trim(); fn(num(id === 'discPct' ? t.replace(',', '.') : t.replace(/[.\s]/g, '').replace(',', '.'))); } }); };
       var pctShow = dq.disc_mode === 'pct' ? N(dq.disc_value) : '';      // gõ số tiền / tổng mong muốn: không hiện % lẻ
-      var gsD = discGroups(gs, D), totD = t - D; gsD.forEach(function (g) { totD += g.vat; });
+      var gsD = tt.groups, totD = tt.total;
       var lab = h('span', { style: 'display:inline-flex;gap:6px;align-items:center;flex-wrap:wrap;justify-content:flex-end' }, 'Giảm giá',
         inp('discPct', pctShow, '%', 'Giảm theo % tổng tiền hàng', function (v) { setD('pct', Math.min(100, v)); }), '%  hoặc số tiền',
         inp('discAmt', D ? M(D) : '', 'số tiền', 'Gõ thẳng số tiền giảm (làm tròn)', function (v) { setD('amt', Math.round(v)); }), 'hoặc tổng thanh toán',
-        inp('discWant', D ? M(totD) : '', 'tổng mong muốn', 'Gõ tổng thanh toán mong muốn (đã gồm VAT) → tự tính số tiền giảm', function (v) { setD('amt', v > 0 ? discForTotal(gs0, Math.round(v)) : 0); }));
+        inp('discWant', D ? M(totD) : '', 'tổng mong muốn', 'Gõ tổng thanh toán mong muốn (đã gồm VAT) → tự tính số tiền giảm', function (v) { setD('amt', v > 0 ? discForTotal_(gs0, Math.round(v)) : 0); }));
       foot.append(row(lab, D ? '−' + M(D) : '0'));
       if (D) foot.append(row('Cộng sau giảm giá', M(t - D)));
       gs = gsD; t = t - D; many = gs.length > 1;
@@ -614,7 +600,7 @@ function lineEditor(o) {
       var tc = 0; lines.forEach(function (l) { tc += num(l.qty) * num(l.cost); });
       if (tc > 0 && canPrice) { var rr = function (a, b) { var r = row(a, b); r.style.cssText = 'color:#6b7280;background:#f9fafb;font-size:12px'; r.classList.add('hide-sm'); return r; };
         var lg = rr('Lãi gộp' + (D ? ' (sau giảm giá)' : ''), M(t - tc)); if (t < tc) { lg.style.color = '#b91c1c'; lg.style.fontWeight = '700'; lg.cells[0].textContent = 'Lãi gộp (sau giảm giá) — ĐANG BÁN DƯỚI GIÁ MUA'; }
-        foot.append(rr('Nội bộ (không in) — Tổng giá mua', M(tc)), lg, rr('Hệ số trung bình (bán/mua)', N(Math.round(t / tc * 100) / 100))); }
+        foot.append(rr('Nội bộ (không in) — Tổng giá mua', M(tc)), lg, rr('Hệ số trung bình (bán/mua)', N(coefOf_(t, tc)))); }
     }
   }
   function draw() {

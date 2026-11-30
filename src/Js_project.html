@@ -362,7 +362,7 @@ var ENT = {
 function advanceForm(kind, rec, docs, dels) {
   var isAdv = kind === 'advance', f, info = h('div', { class: 'mut', style: 'grid-column:1/-1;margin:2px 0' }), cur = Object.assign({ date: today(), vat: 'KHONG', kind: 'PHAI_THU', term_index: 0 }, rec);
   function docNow() { var id = f ? f.get().doc_id : cur.doc_id; return docs.filter(function (x) { return x.id === id; })[0]; }
-  function totOf(d) { return d.total != null ? d.total : Math.round(num(d.type === 'HD' ? d.current_value : d.value) * (1 + num(d.vat_pct) / 100)); }
+  function totOf(d) { return d.total != null ? d.total : withVat_(num(d.type === 'HD' ? d.current_value : d.value), num(d.vat_pct)); }
   function own(d) { return rec && rec.id && rec.doc_id === d.id ? num(rec.amount) : 0; }
   function showInfo() {
     var d = docNow(); if (!d) { info.textContent = ''; return; }
@@ -374,24 +374,24 @@ function advanceForm(kind, rec, docs, dels) {
     var terms = termsOf(d, docs), t = v.term_index ? terms[v.term_index - 1] : null;
     if (t) f.set('pct', t.pct);
     var base = d.type === 'HD' ? d.current_value : d.value, pct = num(f.inputs.pct.value), den = v.vat === 'CO' ? totOf(d) : base;   // có VAT: theo tổng có VAT của từng dòng
-    f.set('amount', Math.round(den * pct / 100));
+    f.set('amount', pctAmt_(den, pct));
   }
   function amountAdv() {
     var v = f.get(), d = docNow(); if (!d) return;
     var base = d.type === 'HD' ? d.current_value : d.value, den = v.vat === 'CO' ? totOf(d) : base;
-    if (den > 0) f.set('pct', Math.round(num(f.inputs.amount.value) / den * 10000) / 100);
+    if (den > 0) f.set('pct', pctOf_(num(f.inputs.amount.value), den));
   }
   function recalcPay(src) {       // chọn văn bản / đợt -> số tiền và % tự nhảy; sửa % -> số tiền; sửa số tiền -> %
     var v = f.get(), d = docNow(); showInfo(); if (!d) return;
     var T = totOf(d); if (!T) return;
     var terms = termsOf(d, docs), t = v.term_index ? terms[v.term_index - 1] : null;
-    if (src === 'amount') f.set('pct', Math.round(num(f.inputs.amount.value) / T * 10000) / 100);
-    else if (src === 'pct') f.set('amount', Math.round(T * num(f.inputs.pct.value) / 100));
+    if (src === 'amount') f.set('pct', pctOf_(num(f.inputs.amount.value), T));
+    else if (src === 'pct') f.set('amount', pctAmt_(T, num(f.inputs.pct.value)));
     else {
       var amt;
-      if (t) amt = Math.max(0, Math.round(T * num(t.pct) / 100) - num((d.adv_terms || {})[v.term_index]));
+      if (t) amt = Math.max(0, pctAmt_(T, num(t.pct)) - num((d.adv_terms || {})[v.term_index]));
       else amt = Math.max(0, T - num(d.adv_sum) - (num(d.paid_sum) - own(d)));
-      f.set('amount', amt); f.set('pct', Math.round(amt / T * 10000) / 100);
+      f.set('amount', amt); f.set('pct', pctOf_(amt, T));
     }
   }
   function onDel() {    // chọn đợt giao: tự chọn văn bản và số tiền theo giá trị hàng đã giao (gồm VAT)
@@ -399,7 +399,7 @@ function advanceForm(kind, rec, docs, dels) {
     var vb = dl.value_by_doc || {}, ids = Object.keys(vb), cd = f.get().doc_id;
     if (!cd || !vb[cd]) { if (!ids.length) return; f.set('doc_id', ids[0]); refreshTerms(); cd = ids[0]; }
     f.set('term_index', '0'); showInfo();
-    var d = docNow(), T = d ? totOf(d) : 0; f.set('amount', Math.round(vb[cd])); if (T) f.set('pct', Math.round(vb[cd] / T * 10000) / 100);
+    var d = docNow(), T = d ? totOf(d) : 0; f.set('amount', Math.round(vb[cd])); if (T) f.set('pct', pctOf_(vb[cd], T));
   }
   function onDocTerm() { if (isAdv) { recalcAdv(); showInfo(); } else recalcPay('doc'); }
   function termOpts() { var d = docNow(); return [['0', 'Nhập tay']].concat(d ? termsOf(d, docs).map(function (t, i) { return [String(i + 1), (t.name || 'Đợt ' + (i + 1)) + ' – ' + N(t.pct) + '%']; }) : []); }

@@ -281,7 +281,7 @@ function rfqExportCustomer(qt, lines) {
       lines.forEach(function (l) {
         var src = String(l.src_rows || '').split(',').map(Number).filter(function (n) { return n > 0; });
         if (!src.length) { noSrc++; return; }
-        var pr = num(l.price) * (1 - num(l.disc_pct) / 100);
+        var pr = netPrice_(num(l.price), num(l.disc_pct));
         if (!pr) { noPrice++; return; }
         ls.push({ src: src, qty: num(l.qty), price: Math.round(pr), model: l.model, brand: l.brand, origin: l.origin });
       });

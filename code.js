@@ -3,7 +3,7 @@
  * Dữ liệu: Google Sheet (script gắn trực tiếp vào file). Giao diện: Index.html
  * Chạy hàm setup() một lần để tạo các sheet, rồi Deploy > Web app.
  */
-const APP_VERSION = '1.36.0';
+const APP_VERSION = '1.37.0';
 const TZ = 'Asia/Ho_Chi_Minh';
 const PRICE_SHEETS = ['DuLieu_Chung', 'Trang tính1']; // sheet bảng giá (cập nhật trực tiếp trên trang tính)
 const CACHE_TTL = 600;      // giây (10 phút); keepWarm làm mới mỗi 5 phút nên cache luôn nóng
@@ -512,7 +512,7 @@ function catalog_() {
     else if (num_(CI.brand[o.brand]) > 0) { o.coef = num_(CI.brand[o.brand]); o.coef_src = 'hang'; }
     else if (CI.def > 0) { o.coef = CI.def; o.coef_src = 'chung'; }
     else { o.coef = o.cost > 0 && o.sale > 0 ? Math.round(o.sale / o.cost * 100) / 100 : 0; o.coef_src = ''; }
-    if (o.coef_src && o.cost > 0) o.sale = Math.round(o.cost * o.coef / 100) * 100;
+    if (o.coef_src && o.cost > 0) o.sale = coefPrice_(o.cost, o.coef);
     o.s = strip_([o.stt, o.brand, o.name, o.model, o.size, o.group, o.qc, o.hq_desc].join(' '));
     rows.push(o);
   }
@@ -553,14 +553,38 @@ function discGroups_(groups, D) {
   var left = D;
   return groups.map(function (g, i) { var gd = i === groups.length - 1 ? left : round_(D * g.base / gross); left -= gd; return { rate: g.rate, base: g.base - gd, vat: g.vat - lineVatAmt_(gd, g.rate), base0: g.base, disc: gd }; });
 }
-function quoteTotals_(q, items) {
-  var rows = items.map(function (i) { return { amount: lineAmt_(i.qty, i.price, i.disc_pct), rate: lineVat_(i, q) }; });
-  var groups = vatGroups_(rows), gross = 0;
+/* Bản 44: tổng tiền chung cho mọi chứng từ — máy chủ, màn hình nhập, văn bản Zalo đều gọi hàm này (một công thức duy nhất).
+   lines: [{qty, price, disc_pct, vat_line}]; disc: {disc_mode, disc_value} hoặc null. groups0 = trước giảm giá tổng. */
+function linesTotals_(lines, docVat, disc) {
+  var doc = { vat_pct: docVat };
+  var groups = vatGroups_(lines.map(function (i) { return { amount: lineAmt_(i.qty, i.price, i.disc_pct), rate: lineVat_(i, doc) }; })), gross = 0;
   groups.forEach(function (x) { gross += x.base; });
-  var D = discAmt_(q, gross), gs = discGroups_(groups, D), vat = 0;
+  var D = disc ? discAmt_(disc, gross) : 0, gs = discGroups_(groups, D), vat = 0;
   gs.forEach(function (x) { vat += x.vat; });
-  return { gross: gross, disc: D, disc_pct: D && q.disc_mode === 'pct' ? num_(q.disc_value) : 0, sub: gross - D, vat: vat, total: gross - D + vat, groups: gs };
+  return { gross: gross, disc: D, sub: gross - D, vat: vat, total: gross - D + vat, groups: gs, groups0: groups };
 }
+function quoteTotals_(q, items) {
+  var t = linesTotals_(items, q && q.vat_pct, q);
+  return { gross: t.gross, disc: t.disc, disc_pct: t.disc && q.disc_mode === 'pct' ? num_(q.disc_value) : 0, sub: t.sub, vat: t.vat, total: t.total, groups: t.groups };
+}
+/* Tổng thanh toán mong muốn (đã gồm VAT) → số tiền giảm: thử quanh nghiệm gần đúng, lấy số cho tổng sát nhất (bản 40, chuyển từ giao diện về đây ở bản 44) */
+function discForTotal_(groups, want) {
+  var gross = 0, vt = 0; groups.forEach(function (g) { gross += g.base; vt += g.vat; }); if (!(gross > 0) || !(want > 0)) return 0;
+  var tot = function (D) { var t = gross - D; discGroups_(groups, D).forEach(function (g) { t += g.vat; }); return t; };
+  var d0 = round_(gross - want * gross / (gross + vt)), best = Math.max(0, Math.min(gross, d0));
+  for (var k = -60; k <= 60; k++) { var D = Math.max(0, Math.min(gross, d0 + k)); if (Math.abs(tot(D) - want) < Math.abs(tot(best) - want)) best = D; }
+  return best;
+}
+/* Đơn giá sau chiết khấu dòng (CK% của báo giá cũ), làm tròn đồng */
+function netPrice_(price, disc) { return round_(num_(price) * (1 - num_(disc) / 100)); }
+/* Hệ số → đơn giá bán: giá mua × hệ số, làm tròn tới trăm đồng. Đơn giá → hệ số: 2 số lẻ. */
+function coefPrice_(cost, coef) { return Math.round(num_(cost) * num_(coef) / 100) * 100; }
+function coefOf_(price, cost) { return num_(cost) > 0 ? Math.round(num_(price) / num_(cost) * 100) / 100 : 0; }
+/* Tiền theo % (đợt thanh toán, tạm ứng) và ngược lại: % theo tiền, 2 số lẻ */
+function pctAmt_(total, pct) { return round_(num_(total) * num_(pct) / 100); }
+function pctOf_(amount, total) { return num_(total) ? Math.round(num_(amount) / num_(total) * 10000) / 100 : 0; }
+/* Giá trị có VAT từ giá trị trước thuế (khi văn bản chưa có tổng tính sẵn) */
+function withVat_(value, rate) { return round_(num_(value) * (1 + num_(rate) / 100)); }
 
 function index_() {
   if (RT.idx) return RT.idx;
@@ -1600,7 +1624,7 @@ ACTIONS.convertQuote = function (u, p) {
     if (!q) throw new Error('Không tìm thấy báo giá.');
     var type = p.type;
     var items = readTable_('QUOTE_ITEMS').filter(function (x) { return x.quote_id === q.id; }).sort(byLine_).map(function (x) {
-      var net = round_(num_(x.price) * (1 - num_(x.disc_pct) / 100));
+      var net = netPrice_(x.price, x.disc_pct);
       return { code: x.code, name: x.name, model: x.model, brand: x.brand, origin: x.origin, unit: x.unit, qty: x.qty, price_offer: x.price, price: net, cost: '', cost_list: x.cost, source: 'QUOTE', note: x.note, spec: x.spec, vat_line: lineVat_(x, q) };
     });
     var bal = null;
@@ -1634,7 +1658,7 @@ function isCostLine_(x) {
 function costBalance_(lines, o) {
   o = o || {};
   var R = [1, 100, 1000].indexOf(num_(o.round)) >= 0 ? num_(o.round) : 100, mode = o.mode === 'qty' ? 'qty' : o.mode === 'manual' ? 'manual' : 'value';
-  var net = function (x) { return round_(num_(x.price) * (1 - num_(x.disc_pct) / 100)); };
+  var net = function (x) { return netPrice_(x.price, x.disc_pct); };
   var AMT = o.amount != null;      // bản 40: cộng / trừ một số tiền cho sẵn (giảm giá tổng = số âm), không cần dòng chi phí
   var costIdx = AMT ? [] : Array.isArray(o.cost) && o.cost.length ? o.cost.map(Number) : lines.map(function (x, i) { return isCostLine_(x) ? i : -1; }).filter(function (i) { return i >= 0; });
   var isCost = {}; costIdx.forEach(function (i) { if (lines[i]) isCost[i] = 1; });
@@ -1680,7 +1704,7 @@ function quoteLines_(qid) { return readTable_('QUOTE_ITEMS').filter(function (x)
 ACTIONS.costBalancePreview = function (u, p) {      // trả về các dòng (để chọn) + kết quả cân; cân chưa được thì trả lỗi kèm theo, không ném lỗi
   need_(u, 'quotes', 'view');
   var lines = quoteLines_(p.quote_id); if (!lines.length) throw new Error('Báo giá chưa có dòng hàng.');
-  var out = { lines: lines.map(function (x, i) { return { idx: i, name: x.name, unit: x.unit, qty: num_(x.qty), price: round_(num_(x.price) * (1 - num_(x.disc_pct) / 100)), note: x.note || '', auto_cost: isCostLine_(x) }; }) };
+  var out = { lines: lines.map(function (x, i) { return { idx: i, name: x.name, unit: x.unit, qty: num_(x.qty), price: netPrice_(x.price, x.disc_pct), note: x.note || '', auto_cost: isCostLine_(x) }; }) };
   try {
     var r = costBalance_(lines, p.opt || {});
     ['rows', 'costs', 'cost_total', 'before', 'after', 'diff', 'round', 'mode'].forEach(function (k) { out[k] = r[k]; });
@@ -1725,7 +1749,7 @@ ACTIONS.syncDocFromQuote = function (u, p) {    // Cập nhật PO / HĐ / PL đ
     if (why) throw new Error('Văn bản ' + d.code + ' ' + why + ' — không cập nhật thẳng được. Hãy lập Phụ lục HĐ cho phần thay đổi.');
     var old = (index_().itemsByDoc[d.id] || []).slice().sort(byLine_);
     var items = readTable_('QUOTE_ITEMS').filter(function (x) { return x.quote_id === q.id; }).sort(byLine_).map(function (x, i) {
-      var net = round_(num_(x.price) * (1 - num_(x.disc_pct) / 100)), o = old[i], same = o && String(o.name || '') === String(x.name || '');
+      var net = netPrice_(x.price, x.disc_pct), o = old[i], same = o && String(o.name || '') === String(x.name || '');
       return { id: o ? o.id : '', ref_item_id: o ? o.ref_item_id || '' : '', code: x.code, name: x.name, model: x.model, brand: x.brand, origin: x.origin, unit: x.unit, qty: x.qty, price_offer: x.price, price: net,
         cost: same ? o.cost : '', cost_src: same ? o.cost_src || '' : '', cost_list: x.cost, source: 'QUOTE', note: x.note, spec: x.spec, vat_line: lineVat_(x, q) };
     });
@@ -1879,7 +1903,7 @@ ACTIONS.lastPrices = function (u, p) {
   qs.forEach(function (q) {
     (qi[q.id] || []).forEach(function (it) {
       [strip_(it.code), strip_(it.name)].forEach(function (k) {
-        if (k && keys[k] && !res[k]) res[k] = { price: round_(num_(it.price) * (1 - num_(it.disc_pct) / 100)), date: q.date, ref: q.code + ' v' + q.version };
+        if (k && keys[k] && !res[k]) res[k] = { price: netPrice_(it.price, it.disc_pct), date: q.date, ref: q.code + ' v' + q.version };
       });
     });
   });
@@ -3388,7 +3412,7 @@ function hdBody_(dc, items) {
   [['TỔNG', sub, 0]].concat((gsH.length ? gsH : [{ rate: vat, base: sub, vat: 0 }]).map(function (g) { return ['VAT ' + qty_(g.rate) + '%' + (gsH.length > 1 ? ' (trên ' + money_(g.base) + ')' : ''), g.vat, 0]; }), [['TỔNG CỘNG (ĐÃ GỒM VAT)', total, 1]]).forEach(function (x) { tb += '<tr><td colspan="8" style="text-align:right">' + (x[2] ? '<b>' + x[0] + '</b>' : x[0]) + '</td><td class="r">' + (x[2] ? '<b>' + money_(x[1]) + '</b>' : money_(x[1])) + '</td><td></td></tr>'; });
   tb += '</table>';
   var terms = dc.terms || [], payTxt = String(ex.pay_text || '').trim() ? ex.pay_text : ('Chia làm ' + pad2_(terms.length || 1) + ' đợt thanh toán như sau:\n' + (terms.length ? terms : [{ name: 'Thanh toán', pct: 100, days: 30 }]).map(function (t, i) {
-    return '- Đợt ' + (i + 1) + ' "' + (t.name || '') + '": ' + qty_(t.pct) + '% giá trị hợp đồng, tương ứng ' + money_(round_(total * num_(t.pct) / 100)) + ' đồng (đã gồm VAT)' + (num_(t.days) ? ', trong vòng ' + t.days + ' ngày' : '') + '.';
+    return '- Đợt ' + (i + 1) + ' "' + (t.name || '') + '": ' + qty_(t.pct) + '% giá trị hợp đồng, tương ứng ' + money_(pctAmt_(total, t.pct)) + ' đồng (đã gồm VAT)' + (num_(t.days) ? ', trong vòng ' + t.days + ' ngày' : '') + '.';
   }).join('\n'));
   var att = attNorm_(dc.attached).map(function (a) { return '- ' + a.name + ' : ' + pad2_(a.qty) + ' bản' + (a.form ? ' (' + a.form.toLowerCase() + ')' : ''); }).join('\n');
   var out = nationalHead_() + '<h1>HỢP ĐỒNG KINH TẾ</h1><p style="text-align:center;margin:2px 0 6px"><b>Số: ' + esc_(dc.doc_no || dc.code) + '</b></p>' +
