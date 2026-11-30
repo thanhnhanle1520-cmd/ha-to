@@ -33,7 +33,10 @@
   function dialog() {
     var box = document.createElement('div'); box.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:10000;display:flex;align-items:center;justify-content:center;font:15px system-ui,sans-serif';
     var card = document.createElement('div'); card.style.cssText = 'background:#fff;border-radius:12px;padding:20px;max-width:460px;margin:16px;width:100%'; box.appendChild(card); document.body.appendChild(box);
-    return { card: card, close: function () { box.remove(); } };
+    card.setAttribute('role', 'dialog'); card.setAttribute('aria-modal', 'true'); card.tabIndex = -1;
+    var close = function () { box.remove(); document.removeEventListener('keydown', esc); }, esc = function (e) { if (e.key === 'Escape') { e.preventDefault(); close(); } };      // bản 45: Esc đóng
+    document.addEventListener('keydown', esc); setTimeout(function () { card.focus(); }, 0);
+    return { card: card, close: close };
   }
   function openImport() {
     var d = dialog(), card = d.card, info = document.createElement('div'), inp = document.createElement('input'); inp.type = 'file'; inp.accept = '.xlsx';

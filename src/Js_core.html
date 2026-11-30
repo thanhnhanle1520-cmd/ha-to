@@ -27,11 +27,22 @@ function strip(s) { return String(s == null ? '' : s).toLowerCase().normalize('N
 function debounce(fn, ms) { var t; return function () { var a = arguments, c = this; clearTimeout(t); t = setTimeout(function () { fn.apply(c, a); }, ms); }; }
 function by(arr, k) { var m = {}; (arr || []).forEach(function (x) { m[x[k]] = x; }); return m; }
 function num(v) { var n = parseFloat(v); return isFinite(n) ? n : 0; }
+/* Thông báo (bản 45): vào và ra cùng phía; lỗi giữ tới khi bấm ✕ (cần người dùng xử lý); cùng nội dung thì gộp "×2" thay vì chồng;
+   thông báo thường tự tắt sau 3,2 giây nhưng dừng đếm khi rê chuột vào hoặc tab đang ẩn. */
 function toast(msg, err) {
-  var t = h('div', { class: 'toast' + (err ? ' err' : '') }, msg);
-  $('#toasts').appendChild(t);
-  setTimeout(function () { t.remove(); }, err ? 20000 : 3200);   // lỗi giữ 20 giây
-  if (err) t.addEventListener('click', function () { t.remove(); });
+  var box = $('#toasts'), key = (err ? 'e:' : 'i:') + (msg && msg.nodeType ? msg.textContent : String(msg));
+  var old = [].slice.call(box.children).filter(function (x) { return x._key === key && !x._out; })[0];
+  if (old) { old._n = (old._n || 1) + 1; old.querySelector('.tn').textContent = '×' + old._n; old._left = 3200; return old; }
+  var t = h('div', { class: 'toast' + (err ? ' err' : ''), role: err ? 'alert' : 'status' }, h('span', { class: 'tm' }, msg), h('span', { class: 'tn' }));
+  t._key = key;
+  var out = function () { if (t._out) return; t._out = true; t.classList.remove('in'); setTimeout(function () { t.remove(); }, 160); };
+  if (err) { t.appendChild(h('button', { class: 'tx', type: 'button', title: 'Đóng thông báo', 'aria-label': 'Đóng thông báo', onclick: out }, '✕')); t.addEventListener('click', out); }
+  box.appendChild(t); requestAnimationFrame(function () { requestAnimationFrame(function () { t.classList.add('in'); }); });
+  if (!err) {
+    t._left = 3200; var last = Date.now();
+    var tick = setInterval(function () { var now = Date.now(); if (!t.matches(':hover') && !document.hidden) t._left -= now - last; last = now; if (t._left <= 0 || !t.isConnected) { clearInterval(tick); out(); } }, 200);
+  }
+  return t;
 }
 function perfNote(a, tot, ms, ms0) {
   var el = document.getElementById('perfst');
@@ -322,20 +333,32 @@ function draftOpen(d) {
 }
 
 /* ================= Modal ================= */
+/* Hộp thoại (bản 45): Esc đóng hộp trên cùng, con trỏ vào ô đầu tiên (hộp chỉ hỏi thì vào nút Hủy để Enter không xóa nhầm), đóng xong trả con trỏ về nút đã mở */
+var MODAL_SEQ = 0;
 function modal(o) {
-  var ov = h('div', { class: 'ov' }), ctl = null;
-  var close = function () { if (ctl) ctl.end(); ov.remove(); if (o.onclose) o.onclose(); };
-  var closeSaved = function () { if (ctl) ctl.clear(); ov.remove(); if (o.onclose) o.onclose(); };
+  var opener = document.activeElement, ov = h('div', { class: 'ov' }), ctl = null, tid = 'mdT' + (++MODAL_SEQ);
+  var back = function () { if (opener && opener !== document.body && opener.isConnected && typeof opener.focus === 'function') opener.focus(); };
+  var close = function () { if (ctl) ctl.end(); ov.remove(); if (o.onclose) o.onclose(); back(); };
+  var closeSaved = function () { if (ctl) ctl.clear(); ov.remove(); if (o.onclose) o.onclose(); back(); };
   var foot = h('div', { class: 'mf' });
   (o.buttons || []).forEach(function (b) { foot.appendChild(h('button', { class: b.cls || '', onclick: function () { b.fn(closeSaved); } }, b.label)); });
-  foot.appendChild(h('button', { onclick: close }, o.closeLabel || 'Đóng'));
-  var md = h('div', { class: 'md' + (o.wide ? ' wide' : '') }, h('div', { class: 'mh' }, h('b', null, o.title), h('button', { onclick: close }, '✕')), h('div', { class: 'mb' }, o.body), foot);
-  ov.appendChild(md); $('#modals').appendChild(ov);
+  var closeBtn = h('button', { onclick: close }, o.closeLabel || 'Đóng'); foot.appendChild(closeBtn);
+  var md = h('div', { class: 'md' + (o.wide ? ' wide' : ''), role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': tid, tabindex: '-1' }, h('div', { class: 'mh' }, h('b', { id: tid }, o.title), h('button', { onclick: close, title: 'Đóng (Esc)', 'aria-label': 'Đóng' }, '✕')), h('div', { class: 'mb' }, o.body), foot);
+  ov.appendChild(md); $('#modals').appendChild(ov); ov._close = close;
+  var first = window.matchMedia && matchMedia('(pointer: coarse)').matches ? null : md.querySelector('.mb input:not([disabled]):not([readonly]):not([type=hidden]):not([type=checkbox]):not([type=file]):not(.flatpickr-input), .mb select:not([disabled]), .mb textarea:not([readonly])');
+  (first || (o.buttons && o.buttons.length ? closeBtn : md)).focus();
   ov.addEventListener('mousedown', function (e) { if (e.target === ov && o.dismiss) close(); });
   if (o.draft && S.user) ctl = draftWatch(Object.assign({ root: md.querySelector('.mb'), discard: function () { ov.remove(); } }, o.draft));
   return { close: close, el: md };
 }
-function confirmBox(msg, ok) { modal({ title: 'Xác nhận', body: h('div', null, msg), buttons: [{ label: 'Đồng ý', cls: 'pri', fn: function (c) { c(); ok(); } }], closeLabel: 'Hủy' }); }
+/* okLabel: nút ghi rõ việc sẽ làm, vd "Xóa đơn mua DM2611-003" (bản 45) */
+function confirmBox(msg, ok, okLabel) { modal({ title: 'Xác nhận', body: h('div', null, msg), buttons: [{ label: okLabel || 'Đồng ý', cls: 'pri', fn: function (c) { c(); ok(); } }], closeLabel: 'Hủy' }); }
+document.addEventListener('keydown', function (e) {        // Esc: đóng hộp thoại trên cùng (menu thả xuống / lịch đang mở thì để chúng tự đóng trước)
+  if (e.key !== 'Escape' || e.defaultPrevented) return;
+  if (document.querySelector('.pop') || document.querySelector('.flatpickr-calendar.open')) return;
+  var ovs = document.querySelectorAll('#modals .ov'), top = ovs[ovs.length - 1];
+  if (top && top._close) { e.preventDefault(); top._close(); }
+});
 
 /* ================= Form ================= */
 /* Ô ngày: dùng Flatpickr (hiện dd/mm/yyyy, giá trị lưu yyyy-mm-dd); nếu không tải được thư viện thì dùng ô ngày mặc định của trình duyệt */
@@ -553,6 +576,10 @@ function hbars(data, labelFn, valFn, fmt, color) {
 function moneyLines(lines, noDisc) { return lines.map(function (l) { return { qty: num(l.qty), price: num(l.price), disc_pct: noDisc ? 0 : num(l.disc_pct), vat_line: l.vat_line === '' || l.vat_line == null ? '' : num(l.vat_line) }; }); }
 function moneyTotals(lines, docVat, disc, noDisc) { return linesTotals_(moneyLines(lines, noDisc), num(docVat), disc || null); }
 function lineAmount(l, noDisc) { return lineAmt_(num(l.qty), num(l.price), noDisc ? 0 : num(l.disc_pct)); }
+/* Ô nhập tiền (bản 45): hiện 12.345.678.900; đọc lại bỏ dấu chấm nghìn, dấu phẩy là phần thập phân */
+var MONEY_COLS = { price: 1, cost: 1 };
+function moneyShow(v) { return v === '' || v == null ? '' : N(v); }
+function moneyNum(v) { var s = String(v == null ? '' : v).replace(/[\s.]/g, '').replace(',', '.'); return s === '' ? '' : num(s); }
 /* MONEY_UI_END */
 /* ================= Bộ sửa dòng hàng ================= */
 /* mode: quote | doc | delivery */
@@ -608,7 +635,7 @@ function lineEditor(o) {
     lines.forEach(function (l, i) {
       var tr = h('tr', null, h('td', { class: 'c mut', style: 'width:28px' }, i + 1));
       cols.forEach(function (c) {
-        var k = c[0], type = c[2], td = h('td', { class: (type === 'n' || type === 'ro' ? 'n' : '') + (mode === 'quote' && (k === 'cost' || k === 'coef') ? ' hide-sm' : ''), style: 'min-width:' + c[3] + 'px' });
+        var k = c[0], type = c[2], td = h('td', { class: (type === 'n' || type === 'ro' ? 'n' : '') + (mode === 'quote' && (k === 'cost' || k === 'coef') ? ' hide-sm' : ''), style: 'min-width:' + (type === 'n' && MONEY_COLS[k] ? Math.max(c[3], 136) : c[3]) + 'px' });
         if (type === 'vat') {      // VAT riêng của dòng: trống = theo mức VAT chung của văn bản
           var vi = h('input', { type: 'number', step: 'any', min: 0, max: 20, value: l.vat_line == null ? '' : l.vat_line, placeholder: N(docVat()), title: 'VAT % của dòng này (để trống = theo VAT chung ' + N(docVat()) + '%)', style: 'width:52px',
             oninput: function (e) { l.vat_line = e.target.value === '' ? '' : num(e.target.value); drawFoot(); if (o.onChange) o.onChange(); } });
@@ -620,8 +647,10 @@ function lineEditor(o) {
         else if (type === 'src') td.appendChild(h('span', { class: 'badge ' + (l.source === 'QUOTE' ? 'b-info' : 'b-warn'), style: 'margin:4px' }, l.source === 'QUOTE' ? 'Trong BG' : 'Ngoài BG'));
         else {
           var priceLocked = (k === 'price' || k === 'disc_pct' || k === 'cost' || k === 'coef') && !canPrice;
-          var inp = h('input', { type: type === 'n' ? 'number' : 'text', step: 'any', value: l[k] == null ? '' : l[k], disabled: priceLocked, style: k === 'coef' && mode === 'quote' ? (num(l.coef) > 0 && num(l.coef) < 1 ? 'background:#fee2e2;color:#b91c1c;font-weight:600' : '') : k === 'cost' && mode === 'doc' ? (num(l.cost) === 0 && !num(l.cost_list) ? 'background:#fee2e2' : num(l.cost) > 0 ? 'background:#fef3c7' : '') : '', placeholder: k === 'cost' && mode === 'doc' ? 'chưa chốt' : '',
-            oninput: function (e) { l[k] = type === 'n' ? (e.target.value === '' ? '' : num(e.target.value)) : e.target.value; if (k === 'cost' && mode === 'doc') l.cost_src = ''; if (type === 'n') { drawFoot(); var a = tr.querySelector('[data-amt]'); if (a) a.textContent = M(amt(l)); } if (o.onChange) o.onChange(); }, onchange: function () { if (mode === 'quote' && (k === 'cost' || k === 'coef' || k === 'price')) { recalc(l, k); draw(); if (o.onChange) o.onChange(); } else if (k === 'cost' && mode === 'doc') draw(); } });
+          var money = type === 'n' && MONEY_COLS[k];      // bản 45: ô tiền có dấu chấm nghìn (12.345.678.900), gõ có hay không dấu chấm đều được
+          var inp = h('input', { type: money ? 'text' : type === 'n' ? 'number' : 'text', inputmode: money ? 'numeric' : null, step: money ? null : 'any', value: money ? moneyShow(l[k]) : l[k] == null ? '' : l[k], disabled: priceLocked, style: k === 'coef' && mode === 'quote' ? (num(l.coef) > 0 && num(l.coef) < 1 ? 'background:#fee2e2;color:#b91c1c;font-weight:600' : '') : k === 'cost' && mode === 'doc' ? (num(l.cost) === 0 && !num(l.cost_list) ? 'background:#fee2e2' : num(l.cost) > 0 ? 'background:#fef3c7' : '') : '', placeholder: k === 'cost' && mode === 'doc' ? 'chưa chốt' : '',
+            onblur: money ? function (e) { e.target.value = moneyShow(l[k]); } : null,
+            oninput: function (e) { l[k] = money ? moneyNum(e.target.value) : type === 'n' ? (e.target.value === '' ? '' : num(e.target.value)) : e.target.value; if (k === 'cost' && mode === 'doc') l.cost_src = ''; if (type === 'n') { drawFoot(); var a = tr.querySelector('[data-amt]'); if (a) a.textContent = M(amt(l)); } if (o.onChange) o.onChange(); }, onchange: function () { if (mode === 'quote' && (k === 'cost' || k === 'coef' || k === 'price')) { recalc(l, k); draw(); if (o.onChange) o.onChange(); } else if (k === 'cost' && mode === 'doc') draw(); } });
           td.appendChild(inp);
           if (k === 'cost' && mode === 'doc' && o.buy && l.id && o.buy[l.id]) { var bq = o.buy[l.id], same = num(l.cost) === bq.price, tkx = (bq.tk || []).map(function (t) { return 'TK ' + t.decl_no + ' dòng ' + t.line_no + ': ' + M(t.base) + ' + thuế NK ' + M(t.tax) + ' = ' + M(t.cost); }).join('\n'); td.appendChild(h('div', { class: 'buyref', title: 'Giá mua theo ' + (tkx ? 'tờ khai / đơn mua: ' + bq.refs + '\n' + tkx : 'đơn mua: ' + bq.refs), style: 'font-size:11px;line-height:1.2;padding:2px 4px;white-space:normal;color:' + (same ? '#166534' : '#b45309') }, (same ? '✓ ' : '≠ ') + ((bq.tk || []).length ? 'tờ khai: ' : 'đơn mua: ') + M(bq.price))); }
         }

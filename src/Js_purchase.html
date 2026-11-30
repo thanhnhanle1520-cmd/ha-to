@@ -26,7 +26,7 @@ function supplierModal(rec, after) {
     if (!f.check()) return;
     safe(call('supplierSave', { rec: Object.assign({ id: rec.id || '' }, f.get()) })).then(function (r) { if (r) { close(); toast('Đã lưu ' + r.name); if (after) after(r); } });
   } });
-  if (isEdit && S.perms.suppliers.edit && !rec.n_purchases) btns.push({ label: 'Xóa', cls: 'dng', fn: function (close) { confirmBox('Xóa nhà cung cấp ' + rec.name + '?', function () { safe(call('supplierRemove', { id: rec.id })).then(function (x) { if (x) { close(); if (after) after(); } }); }); } });
+  if (isEdit && S.perms.suppliers.edit && !rec.n_purchases) btns.push({ label: 'Xóa', cls: 'dng', fn: function (close) { confirmBox('Xóa nhà cung cấp ' + rec.name + '?', function () { safe(call('supplierRemove', { id: rec.id })).then(function (x) { if (x) { close(); if (after) after(); } }); }, 'Xóa nhà cung cấp'); } });
   modal({ title: isEdit ? 'Nhà cung cấp ' + rec.code : 'Thêm nhà cung cấp', body: f.el, buttons: btns });
 }
 
@@ -215,7 +215,7 @@ PAGES.purchase = function (p, q) {
     }
     var acts = [h('button', { onclick: function () { go('purchases'); } }, 'Danh sách')];
     if (canEdit) acts.push(h('button', { class: 'pri', onclick: save }, 'Lưu'));
-    if (!isNew && S.perms.purchases.edit) acts.push(h('button', { class: 'dng', onclick: function () { confirmBox('Xóa đơn mua ' + pu.code + '?', function () { safe(call('purchaseRemove', { id: pu.id })).then(function (x) { if (x) { toast('Đã xóa'); go('purchases'); } }); }); } }, 'Xóa'));
+    if (!isNew && S.perms.purchases.edit) acts.push(h('button', { class: 'dng', onclick: function () { confirmBox('Xóa đơn mua ' + pu.code + '?', function () { safe(call('purchaseRemove', { id: pu.id })).then(function (x) { if (x) { toast('Đã xóa'); go('purchases'); } }); }, 'Xóa ' + pu.code); } }, 'Xóa'));
     setTitle(isNew ? 'Tạo đơn mua' : 'Đơn mua ' + pu.code + (pu.supplier_name ? ' · ' + pu.supplier_name : ''), acts);
   });
 };
@@ -269,7 +269,7 @@ function receiptModal(pu, d, rc) {
     });
   }
   var btns = [{ label: 'Lưu', cls: 'pri', fn: function (close) { save(close); } }];
-  if (isEdit) btns.push({ label: 'Xóa đợt này', cls: 'dng', fn: function (close) { confirmBox('Xóa đợt hàng về ' + rc.code + '?', function () { safe(call('receiptRemove', { id: rc.id })).then(function (x) { if (x) { close(); route(); } }); }); } });
+  if (isEdit) btns.push({ label: 'Xóa đợt này', cls: 'dng', fn: function (close) { confirmBox('Xóa đợt hàng về ' + rc.code + '?', function () { safe(call('receiptRemove', { id: rc.id })).then(function (x) { if (x) { close(); route(); } }); }, 'Xóa ' + rc.code); } });
   modal({ title: isEdit ? 'Đợt hàng về ' + rc.code : 'Đợt hàng về · ' + pu.code, wide: true, body: body, buttons: btns });
 }
 

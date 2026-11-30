@@ -202,8 +202,8 @@ function stkKhoa(v, tabs) {
     var di = h('input', { type: 'date', value: r.lock || today() });
     v.appendChild(h('div', { class: 'card' }, h('h3', null, r.lock ? '🔒 Sổ kho đang khóa đến ngày ' + D(r.lock) : 'Sổ kho chưa khóa'),
       h('p', { class: 'mut' }, 'Khóa sổ chốt số tồn đến ngày khóa. Sau khi khóa: không lập / sửa / xóa phiếu kho và không đổi lô xuất có ngày trong kỳ đã khóa. Nếu chứng từ gốc (tờ khai, đơn mua, BBGH) trước ngày khóa bị sửa, báo cáo Nhập - Xuất - Tồn sẽ cảnh báo số lệch.'),
-      r.can_lock ? h('div', { class: 'bar2' }, h('label', null, 'Khóa đến ngày ', di), h('button', { class: 'pri', id: 'btnStkLock', onclick: function () { confirmBox('Khóa sổ kho đến ngày ' + D(di.value) + '?', function () { safe(call('stockLock', { date: di.value })).then(function (x) { if (x) { toast('Đã khóa sổ đến ' + D(x.lock) + ' · chốt ' + x.n + ' mã'); MEMO = {}; route(); } }); }); } }, 'Khóa sổ'),
-        r.lock ? h('button', { onclick: function () { confirmBox('Mở khóa sổ kho? Phiếu kho các kỳ trước sẽ sửa được.', function () { safe(call('stockLock', { date: '' })).then(function (x) { if (x) { toast('Đã mở khóa sổ'); MEMO = {}; route(); } }); }); } }, 'Mở khóa') : null) : h('div', { class: 'mut' }, 'Chỉ Quản trị / Giám đốc khóa hoặc mở khóa sổ.')));
+      r.can_lock ? h('div', { class: 'bar2' }, h('label', null, 'Khóa đến ngày ', di), h('button', { class: 'pri', id: 'btnStkLock', onclick: function () { confirmBox('Khóa sổ kho đến ngày ' + D(di.value) + '?', function () { safe(call('stockLock', { date: di.value })).then(function (x) { if (x) { toast('Đã khóa sổ đến ' + D(x.lock) + ' · chốt ' + x.n + ' mã'); MEMO = {}; route(); } }); }, 'Khóa sổ'); } }, 'Khóa sổ'),
+        r.lock ? h('button', { onclick: function () { confirmBox('Mở khóa sổ kho? Phiếu kho các kỳ trước sẽ sửa được.', function () { safe(call('stockLock', { date: '' })).then(function (x) { if (x) { toast('Đã mở khóa sổ'); MEMO = {}; route(); } }); }, 'Mở khóa sổ'); } }, 'Mở khóa') : null) : h('div', { class: 'mut' }, 'Chỉ Quản trị / Giám đốc khóa hoặc mở khóa sổ.')));
     v.appendChild(h('div', { class: 'card' }, h('h3', null, 'Các lần khóa sổ'), r.rows.length ? h('div', { class: 'tw' }, h('table', { class: 't' }, h('thead', null, h('tr', null, ['Khóa đến ngày', 'Số mã chốt', 'Người khóa', 'Lúc'].map(function (x) { return h('th', null, x); }))),
       h('tbody', null, r.rows.map(function (x) { return h('tr', null, h('td', null, D(x.lock_date)), h('td', { class: 'r' }, N(x.n)), h('td', null, x.created_by), h('td', null, fmtTs(x.created_at))); })))) : h('div', { class: 'mut' }, 'Chưa khóa sổ lần nào.')));
   });
@@ -266,7 +266,7 @@ PAGES.stockv = function (p, q) {
     }
     var acts = [h('button', { onclick: function () { go('stock?tab=phieu'); } }, 'Danh sách')];
     if (canEdit) acts.push(h('button', { class: 'pri', id: 'btnStkSave', onclick: save }, 'Lưu phiếu'));
-    if (!isNew && canEdit) acts.push(h('button', { class: 'dng', onclick: function () { confirmBox('Xóa phiếu ' + vc.code + '?', function () { safe(call('stockVoucherRemove', { id: vc.id })).then(function (x) { if (x) { MEMO = {}; toast('Đã xóa'); go('stock?tab=phieu'); } }); }); } }, 'Xóa'));
+    if (!isNew && canEdit) acts.push(h('button', { class: 'dng', onclick: function () { confirmBox('Xóa phiếu ' + vc.code + '?', function () { safe(call('stockVoucherRemove', { id: vc.id })).then(function (x) { if (x) { MEMO = {}; toast('Đã xóa'); go('stock?tab=phieu'); } }); }, 'Xóa ' + vc.code); } }, 'Xóa'));
     setTitle(STK_KIND[kind] + (vc.code ? ' ' + vc.code : ''), acts);
   });
 };

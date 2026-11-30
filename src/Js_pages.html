@@ -182,11 +182,11 @@ function plRemove(codes, done) {
       if (r.blocked.length) modal({ title: r.blocked.length + ' mã không xóa được', wide: true, body: h('div', null, h('p', { class: 'mut', style: 'margin-top:0' }, 'Các mã này đang có trong chứng từ. Nếu là hàng trùng: bấm "Gộp vào mã khác" để chuyển chứng từ sang mã giữ lại. Nếu không bán nữa: "Ngừng bán".'),
         h('div', { class: 'tw' }, h('table', { class: 't' }, h('thead', null, h('tr', null, ['Mã', 'Lý do', ''].map(function (x) { return h('th', null, x); }))), h('tbody', null, r.blocked.map(function (b) {
           return h('tr', null, h('td', { class: 'code' }, b.code), h('td', null, b.reason), h('td', null, h('div', { style: 'display:flex;gap:6px' },
-            h('button', { type: 'button', class: 'mini', onclick: function () { catPick('', function (t) { if (t.code === b.code) return toast('Chọn mã khác ' + b.code, true); confirmBox('Gộp ' + b.code + ' vào ' + t.code + ' (' + t.name + ')? Mọi chứng từ và sổ kho của ' + b.code + ' chuyển sang ' + t.code + ', rồi xóa ' + b.code + '.', function () { safe(call('catalogMerge', { to: t.code, from: [b.code] })).then(function (x) { if (x) { closeAllModals(); MEMO = {}; toast('Đã gộp ' + b.code + ' → ' + t.code + ' (' + x.lines + ' dòng chứng từ)'); done && done(); } }); }); }); } }, 'Gộp vào mã khác…'),
+            h('button', { type: 'button', class: 'mini', onclick: function () { catPick('', function (t) { if (t.code === b.code) return toast('Chọn mã khác ' + b.code, true); confirmBox('Gộp ' + b.code + ' vào ' + t.code + ' (' + t.name + ')? Mọi chứng từ và sổ kho của ' + b.code + ' chuyển sang ' + t.code + ', rồi xóa ' + b.code + '.', function () { safe(call('catalogMerge', { to: t.code, from: [b.code] })).then(function (x) { if (x) { closeAllModals(); MEMO = {}; toast('Đã gộp ' + b.code + ' → ' + t.code + ' (' + x.lines + ' dòng chứng từ)'); done && done(); } }); }, 'Gộp vào ' + t.code); }); } }, 'Gộp vào mã khác…'),
             h('button', { type: 'button', class: 'mini', onclick: function () { safe(call('catalogSave', { rec: { code: b.code, status: 'Ngừng' } })).then(function (x) { if (x) { toast(b.code + ': đã chuyển Ngừng bán'); done && done(); } }); } }, 'Ngừng bán')))); }))))), dismiss: true });
       if (r.removed.length) done && done();
     });
-  });
+  }, 'Xóa ' + (codes.length === 1 ? 'mã ' + codes[0] : codes.length + ' mã'));
 }
 function closeAllModals() { var m = document.getElementById('modals'); if (m) m.innerHTML = ''; }
 function plMergeModal(codes, done) {
@@ -206,7 +206,7 @@ function plDupesModal(done) {
     gs.forEach(function (g, gi) {
       var keep = g.items[0].code;
       body.appendChild(h('div', { class: 'card plgrp', style: 'padding:8px;margin-bottom:8px' }, h('div', { class: 'bar2', style: 'margin-bottom:4px' }, h('b', null, g.by), h('span', { class: 'sp' }), h('button', { type: 'button', class: 'pri mini', onclick: function () { var from = g.items.map(function (x) { return x.code; }).filter(function (c) { return c !== keep; });
-          confirmBox('Gộp ' + from.join(', ') + ' vào ' + keep + '?', function () { safe(call('catalogMerge', { to: keep, from: from })).then(function (x) { if (x) { closeAllModals(); MEMO = {}; toast('Đã gộp ' + x.merged.join(', ') + ' → ' + x.to); done && done(); } }); }); } }, 'Gộp nhóm này')),
+          confirmBox('Gộp ' + from.join(', ') + ' vào ' + keep + '?', function () { safe(call('catalogMerge', { to: keep, from: from })).then(function (x) { if (x) { closeAllModals(); MEMO = {}; toast('Đã gộp ' + x.merged.join(', ') + ' → ' + x.to); done && done(); } }); }, 'Gộp vào ' + keep); } }, 'Gộp nhóm này')),
         h('div', { class: 'tw' }, h('table', { class: 't' }, h('tbody', null, g.items.map(function (x) { return h('tr', null, h('td', { class: 'c' }, h('input', { type: 'radio', name: 'dg' + gi, checked: x.code === keep, 'aria-label': 'Giữ lại ' + x.code, onchange: function () { keep = x.code; } })), h('td', { class: 'code' }, x.code), h('td', null, x.name), h('td', null, x.model), h('td', null, x.brand), h('td', { class: 'r' }, x.cost ? M(x.cost) : ''), h('td', { class: 'mut', style: 'font-size:12px;white-space:normal;min-width:110px' }, x.used ? 'dùng: ' + x.used : 'chưa dùng')); }))))));
     });
     modal({ title: 'Tìm mã trùng trong Bảng giá', wide: true, dismiss: true, body: body });
@@ -269,7 +269,7 @@ function customerModal(c, done) {
     { k: 'short_name', label: 'Tên viết tắt (số hợp đồng: …/HT-<viết tắt>)', ph: 'VD DN', more: true }, { k: 'rep_name', label: 'Người đại diện (ký HĐ)', more: true }, { k: 'rep_title', label: 'Chức vụ', more: true }, { k: 'bank_account', label: 'Số tài khoản (ngân hàng)', full: true, more: true }], Object.assign({ status: 'Hoạt động' }, c));
   var btns = [];
   if (c.id ? S.perms.customers.edit : S.perms.customers.create) btns.push({ label: 'Lưu khách hàng', cls: 'pri', fn: function (close) { if (!f.check()) return; safe(call('save', { table: 'customers', rec: Object.assign({}, c, f.get()) })).then(function (r) { if (r) { close(); reloadLookups().then(function () { toast('Đã lưu khách hàng'); done && done(r); }); } }); } });
-  if (c.id && S.perms.customers.edit) btns.push({ label: 'Xóa', cls: 'dng', fn: function (close) { confirmBox('Xóa khách hàng này?', function () { safe(call('remove', { table: 'customers', id: c.id })).then(function (r) { if (r) { close(); reloadLookups().then(function () { done && done(); }); } }); }); } });
+  if (c.id && S.perms.customers.edit) btns.push({ label: 'Xóa', cls: 'dng', fn: function (close) { confirmBox('Xóa khách hàng ' + (c.name || '') + '?', function () { safe(call('remove', { table: 'customers', id: c.id })).then(function (r) { if (r) { close(); reloadLookups().then(function () { done && done(); }); } }); }, 'Xóa khách hàng'); } });
   if (c.id) btns.push({ label: 'Xem dự án', fn: function (close) { close(); go('projects?customer=' + c.id); } });
   modal({ title: c.id ? 'Khách hàng ' + c.code : 'Thêm khách hàng', body: f.el, buttons: btns, draft: (c.id ? S.perms.customers.edit : S.perms.customers.create) ? { id: 'customer/' + (c.id || 'new'), label: 'Khách hàng ' + (c.id ? c.code : 'mới'), hash: location.hash || '#/customers', re: c.id ? null : { t: 'customer' }, get: f.get, set: function (d) { formSet(f, d); } } : null });
 }
