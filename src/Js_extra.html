@@ -1,7 +1,7 @@
 <script>
 /* ===== Tiện ích bổ sung: tìm kiếm chung, báo giá nhanh, kiểm tra trước khi xuất, gói đối chiếu, tóm tắt dự án ===== */
 function printPreview(title, html, extraBtns) {
-  var fr = h('iframe', { style: 'width:100%;height:72vh;border:1px solid #d1d5db;background:#fff' }); fr.srcdoc = html;
+  var fr = h('iframe', { style: 'width:100%;height:72vh;border:1px solid var(--line-in);background:#fff' }); fr.srcdoc = html;
   return modal({ title: title, wide: true, body: fr, buttons: [{ label: 'In / Lưu PDF', cls: 'pri', fn: function () { try { fr.contentWindow.focus(); fr.contentWindow.print(); } catch (e) { toast('Trình duyệt chặn in.', true); } } }].concat(extraBtns || []) });
 }
 var PRINT_CSS = '<style>*{font-family:"Times New Roman",Times,serif}@page{size:A4;margin:0}body{font-size:13px;margin:0;padding:20mm 15mm 20mm 30mm;color:#000}h2{font-size:16px;margin:0 0 4px}h3{font-size:14px;margin:10px 0 4px}table{border-collapse:collapse;width:100%;margin:8px 0}th,td{border:1px solid #888;padding:3px 5px;vertical-align:top;font-size:13px}th{background:#eee}td.r{text-align:right}.m{color:#555}@page{size:A4 landscape;margin:10mm}</style>';
@@ -162,7 +162,7 @@ function reconModal(projectId) {
       d.rows.forEach(function (r, i) { rows.push(cs.map(function (c) { return c.g(r, i); })); });
       XlsxWrite.download('Doi_chieu_' + d.project.code + '.xlsx', [{ name: 'Doi chieu', rows: rows, widths: cs.map(function (c) { return c.k === 'name' ? 42 : c.k === 'model' ? 20 : 14; }), boldRows: [0] }]);
     }
-    var fr = h('iframe', { style: 'width:100%;height:60vh;border:1px solid #d1d5db;background:#fff' });
+    var fr = h('iframe', { style: 'width:100%;height:60vh;border:1px solid var(--line-in);background:#fff' });
     function draw() {
       ctl.innerHTML = '';
       ctl.appendChild(h('label', null, 'Gửi cho: ', sel([['khach', 'Khách hàng (không giá mua / lãi)'], ['ketoan', 'Kế toán (có giá trị' + (d.can_cost ? ', giá mua, lãi' : '') + ')']], st.mode, function (e) { st.mode = e.target.value; draw(); })));
@@ -254,13 +254,13 @@ function taskPanel(o) {
     var hd = ['', 'Công việc', 'Loại'].concat(pid ? [] : ['Dự án'], ['Bắt đầu', 'Kết thúc', 'Còn lại', 'Tình trạng', 'Nhắc / Lặp', 'Ghi chú', '']);
     return h('div', { class: 'tw' }, h('table', { class: 't' }, h('thead', null, h('tr', null, hd.map(function (x) { return h('th', null, x); }))), h('tbody', null, list.map(function (t) {
       var e = t.end_date || t.start_date, late = taskIsOpen(t) && e && e < td;
-      var dot = h('span', { title: 'Ưu tiên ' + t.priority, style: 'color:' + (t.priority === 'Cao' ? '#dc2626' : t.priority === 'Thấp' ? '#9ca3af' : '#f59e0b') + ';margin-right:4px' }, '●');
+      var dot = h('span', { title: 'Ưu tiên ' + t.priority, style: 'color:' + (t.priority === 'Cao' ? 'var(--bad)' : t.priority === 'Thấp' ? 'var(--mut)' : 'var(--warn)') + ';margin-right:4px' }, '●');
       var chk = h('input', { type: 'checkbox', checked: !taskIsOpen(t), title: taskIsOpen(t) ? 'Đánh dấu xong' : 'Mở lại việc', onchange: function (ev) { setStatus(t, ev.target.checked ? 'Xong' : 'Chưa làm'); } });
       var stSel = sel(TASK_STS.map(function (x) { return [x, x]; }), t.status, function (ev) { setStatus(t, ev.target.value); }); stSel.setAttribute('aria-label', 'Tình trạng: ' + t.title);
       var meta = [t.remind !== '' && t.remind != null ? '🔔 ' + remLabel(t.remind) : '', t.repeat ? '🔁 ' + REP_LB[t.repeat] : ''].filter(Boolean).join(' · ');
       return (function () {
-        var tr = h('tr', { style: late ? 'background:#fff5f5' : '' });
-        tr.append(h('td', null, chk), h('td', { style: 'min-width:200px;' + (!taskIsOpen(t) ? 'text-decoration:line-through;color:#6b7280' : '') }, dot, t.title), h('td', null, h('span', { class: 'badge' }, t.type || 'Khác')));
+        var tr = h('tr', { style: late ? 'background:var(--bad-bg)' : '' });
+        tr.append(h('td', null, chk), h('td', { style: 'min-width:200px;' + (!taskIsOpen(t) ? 'text-decoration:line-through;color:var(--mut)' : '') }, dot, t.title), h('td', null, h('span', { class: 'badge' }, t.type || 'Khác')));
         if (!pid) tr.append(h('td', { class: 'mut', style: 'cursor:' + (t.project_id ? 'pointer' : 'default'), onclick: function () { if (t.project_id) go('project/' + t.project_id); } }, t.project || ''));
         tr.append(h('td', null, D(t.start_date)), h('td', null, D(t.end_date)), h('td', null, taskLeft(t, td)), h('td', null, stSel), h('td', { class: 'mut', style: 'font-size:12px' }, meta), h('td', { class: 'mut', style: 'max-width:200px;font-size:12px' }, t.note || ''),
           h('td', { style: 'white-space:nowrap' }, h('button', { onclick: function () { taskModal(t, pid, reload); } }, '✎ Sửa'), taskIsOpen(t) ? sel([['1', '+1 ngày'], ['3', '+3 ngày'], ['7', '+1 tuần']], '', function (ev) { var n = Number(ev.target.value); if (!n) return; safe(call('taskSave', { rec: Object.assign({}, t, { end_date: addD(t.end_date || today(), n) }) })).then(function (r) { if (r) { toast('Đã dời hạn'); reload(); } }); }, 'Dời hạn') : null, h('button', { title: 'Nhân bản', onclick: function () { taskModal(Object.assign({}, t, { id: '', status: 'Chưa làm', done_at: '' }), pid, reload); } }, '⧉'),
@@ -316,10 +316,10 @@ function paintReminders() {
   var c = { late: 0, today: 0, soon: 0 }, td = REM.td;
   REM.tasks.forEach(function (t) { var s = remState(t, td); if (s) { c[s]++; notify('Nhắc việc: ' + t.title, (s === 'late' ? 'Đã trễ hạn ' : 'Hạn ') + D(t.end_date || t.start_date), 'n:' + t.id + ':' + s + ':' + td); } });
   var n = c.late + c.today + c.soon, bar = document.getElementById('remind');
-  if (!bar) { bar = h('div', { id: 'remind', style: 'display:none;background:#fef3c7;color:#92400e;padding:6px 14px;border-bottom:1px solid #fcd34d;cursor:pointer;font-size:13px' }); var vw = document.getElementById('view'); vw.parentNode.insertBefore(bar, vw); bar.addEventListener('click', function (e) { if (e.target.tagName === 'B' && e.target.title) { REM.hide = true; bar.style.display = 'none'; } else go('tasks'); }); }
+  if (!bar) { bar = h('div', { id: 'remind', style: 'display:none;background:var(--warn-bg);color:var(--warn);padding:6px 14px;border-bottom:1px solid var(--warn-line);cursor:pointer;font-size:13px' }); var vw = document.getElementById('view'); vw.parentNode.insertBefore(bar, vw); bar.addEventListener('click', function (e) { if (e.target.tagName === 'B' && e.target.title) { REM.hide = true; bar.style.display = 'none'; } else go('tasks'); }); }
   bar.innerHTML = ''; bar.append('🔔 ', [c.late ? c.late + ' việc trễ hạn' : '', c.today ? c.today + ' việc đến hạn hôm nay' : '', c.soon ? c.soon + ' việc sắp đến hạn' : ''].filter(Boolean).join(' · '), ' — bấm để xem ', h('b', { title: 'Ẩn', style: 'float:right;cursor:pointer' }, '✕'));
   bar.style.display = n && !REM.hide ? 'block' : 'none';
-  var a = document.querySelector('#nav a[data-k="tasks"]'); if (a) { var b = a.querySelector('.cnt'); if (b) b.remove(); if (n) a.append(h('span', { class: 'cnt', style: 'background:#dc2626;color:#fff;border-radius:9px;padding:0 6px;font-size:11px;margin-left:6px' }, n)); }
+  var a = document.querySelector('#nav a[data-k="tasks"]'); if (a) { var b = a.querySelector('.cnt'); if (b) b.remove(); if (n) a.append(h('span', { class: 'cnt', style: 'background:var(--bad);color:#fff;border-radius:9px;padding:0 6px;font-size:11px;margin-left:6px' }, n)); }
 }
 function remPopup() {
   var td = REM.td, items = REM.tasks.map(function (t) { return { t: t, s: remState(t, td) }; }).filter(function (x) { return x.s; });
@@ -348,15 +348,15 @@ function resetDataModal() {
   safe(call('dataCounts', {})).then(function (cn) {
     if (!cn) return;
     var defs = [['projects', 0], ['purchases', 0], ['customers', 0], ['suppliers', 0], ['tasks', 0], ['pricelist', 0], ['config', 0]], cks = {}, pick = {}, PICKABLE = { projects: 1, purchases: 1, customers: 1, suppliers: 1, tasks: 1 };
-    var list = h('div', { style: 'display:grid;gap:6px' }), prev = h('div', { id: 'delPreview', style: 'margin:8px 0;font-size:13px;color:#b91c1c' });
+    var list = h('div', { style: 'display:grid;gap:6px' }), prev = h('div', { id: 'delPreview', style: 'margin:8px 0;font-size:13px;color:var(--bad)' });
     defs.forEach(function (d) {
       var c = cn[d[0]], ck = h('input', { type: 'checkbox', checked: !!d[1] }); cks[d[0]] = ck;
       ck.onchange = function () { if (ck.checked && pick[d[0]]) { pick[d[0]].ids = {}; pick[d[0]].redraw(); } deps(); };
       var box = h('div', { class: 'pickbox', style: 'display:none;margin-top:6px' }), cnt = h('span', { class: 'mut', style: 'font-size:12px' });
       var tog = PICKABLE[d[0]] && c.rows ? h('a', { href: 'javascript:void 0', class: 'picktog', 'data-g': d[0], style: 'font-size:12px;margin-left:8px', onclick: function () { openPick(d[0], box, tog, cnt); } }, 'Chọn từng dòng ▸') : null;
-      list.appendChild(h('div', { style: 'padding:6px 8px;border:1px solid #e5e7eb;border-radius:6px' },
+      list.appendChild(h('div', { style: 'padding:6px 8px;border:1px solid var(--line);border-radius:6px' },
         h('label', { style: 'display:flex;gap:8px;align-items:flex-start' }, ck,
-          h('div', null, h('div', null, c.label, ' ', h('b', null, '(' + c.rows + ' dòng)'), tog, ' ', cnt), c.detail ? h('div', { class: 'mut', style: 'font-size:12px' }, c.detail) : null, h('div', { class: 'mut dep', style: 'font-size:12px;color:#b45309' }))), box));
+          h('div', null, h('div', null, c.label, ' ', h('b', null, '(' + c.rows + ' dòng)'), tog, ' ', cnt), c.detail ? h('div', { class: 'mut', style: 'font-size:12px' }, c.detail) : null, h('div', { class: 'mut dep', style: 'font-size:12px;color:var(--warn)' }))), box));
     });
     function openPick(g, box, tog, cnt) {        // danh sách từng dòng của nhóm: tick dòng nào xóa dòng đó (kèm chứng từ con)
       if (box.style.display !== 'none') { box.style.display = 'none'; tog.textContent = 'Chọn từng dòng ▸'; return; }
@@ -401,7 +401,7 @@ function resetDataModal() {
     var trash = h('input', { type: 'checkbox', id: 'delTrash' });
     var inp = h('input', { type: 'text', placeholder: 'Gõ XOA để xác nhận', style: 'width:200px;text-transform:uppercase' }), st = h('div', { class: 'mut', style: 'margin-top:6px' });
     var body = h('div', null,
-      h('div', { class: 'card', style: 'background:#fef2f2;border-color:#fca5a5;margin-bottom:10px' }, h('b', null, 'Xóa vĩnh viễn trên Drive. '), 'App tự sao lưu toàn bộ dữ liệu lên Drive (thư mục "HA TO / Sao lưu") trước khi xóa — xóa nhầm thì vào menu ☁ → Khôi phục. Tick cả nhóm: số chứng từ của nhóm bắt đầu lại từ 001. Chọn từng dòng: xóa dòng đó kèm mọi chứng từ con, số chứng từ không đặt lại (không cấp trùng mã).'),
+      h('div', { class: 'card', style: 'background:var(--bad-bg);border-color:var(--bad-line);margin-bottom:10px' }, h('b', null, 'Xóa vĩnh viễn trên Drive. '), 'App tự sao lưu toàn bộ dữ liệu lên Drive (thư mục "HA TO / Sao lưu") trước khi xóa — xóa nhầm thì vào menu ☁ → Khôi phục. Tick cả nhóm: số chứng từ của nhóm bắt đầu lại từ 001. Chọn từng dòng: xóa dòng đó kèm mọi chứng từ con, số chứng từ không đặt lại (không cấp trùng mã).'),
       list, prev,
       h('label', { style: 'display:flex;gap:6px;align-items:center;margin:8px 0' }, trash, 'Xóa luôn tệp đính kèm trên Drive của phần bị xóa (bỏ vào thùng rác Google Drive, khôi phục được trong 30 ngày)'),
       h('div', { class: 'mut', style: 'font-size:12px;margin:0 0 8px' }, 'Không tick thì file gốc vẫn nằm trong thư mục Drive "HA TO". Thư mục trống trên Drive không tự xóa. Tài khoản đăng nhập không bị xóa.'),

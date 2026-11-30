@@ -36,7 +36,7 @@ const SHOT = process.env.SHOT_DIR || '/tmp';
   await E(`document.querySelector('#btnQMore').click()`); await sleep(300);
   m = await pop();
   T('menu "⋯ Thêm": Kiểm tra · Cân chi phí · Xuất Excel · Xuất Word · Xóa báo giá (cuối)', JSON.stringify(m) === JSON.stringify(['Kiểm tra', 'Cân chi phí', 'Xuất Excel', 'Xuất Word', 'Xóa báo giá']), m);
-  T('"Xóa báo giá" chữ đỏ', await E(`getComputedStyle(document.querySelector('#miDelete')).color`) === 'rgb(220, 38, 38)', await E(`getComputedStyle(document.querySelector('#miDelete')).color`));
+  T('"Xóa báo giá" chữ đỏ (màu --bad, bản 47)', await E(`getComputedStyle(document.querySelector('#miDelete')).color`) === 'rgb(185, 28, 28)', await E(`getComputedStyle(document.querySelector('#miDelete')).color`));
   await pg.shot(SHOT + '/s42_2_menu_them.png');
   await E(`document.body.click()`); await sleep(200);
   T('bấm ra ngoài đóng menu', !(await E(`!!document.querySelector('.pop')`)));

@@ -109,7 +109,7 @@ PAGES.rfq = function (p, q) {
     var used = {}; Object.keys(R.map).forEach(function (f) { used[R.map[f]] = f; });
     var start = (R.header_last || 0), samples = R.rows.slice(start, start + 60), W = R.width || 0;
     var opts = [['', '— bỏ qua —']].concat(RfqCore.FIELDS.map(function (f) { return [f[0], f[1]]; }));
-    var COL = { high: '#16a34a', saved: '#2563eb', low: '#d97706', guess: '#d97706' };
+    var COL = { high: 'var(--ok)', saved: 'var(--blue)', low: 'var(--warn)', guess: 'var(--warn)' };
     var grid = h('div', { style: 'display:flex;gap:8px;overflow-x:auto;padding-bottom:6px' });
     for (var c = 0; c < W; c++) (function (c) {
       var vals = samples.map(function (r) { return (r || [])[c]; }).filter(function (x) { return x !== '' && x != null; });
@@ -154,7 +154,7 @@ PAGES.rfq = function (p, q) {
         lastClick = x.r; drawRows();
       };
       var kb = KB[x.kind] || ['', ''], isSec = x.kind === 'section';
-      var tr = h('tr', { style: isSec ? 'background:#eef2ff;font-weight:600' : (x.kind === 'item' ? '' : 'color:#6b7280') },
+      var tr = h('tr', { style: isSec ? 'background:var(--blue-bg);font-weight:600' : (x.kind === 'item' ? '' : 'color:var(--mut)') },
         h('td', null, x.kind === 'item' ? cb : (isSec || x.kind === 'text' ? h('a', { href: 'javascript:void(0)', title: 'Chọn tất cả dòng hàng thuộc mục này', onclick: function () { selectUnder(x); } }, 'chọn mục') : '')),
         h('td', { class: 'mut' }, x.r), h('td', null, kb[0] ? h('span', { class: 'badge ' + kb[1] }, kb[0]) : ''), h('td', null, x.stt),
         h('td', { style: 'min-width:260px;white-space:pre-wrap' }, (x.full || '').slice(0, 300)), h('td', { style: 'min-width:160px;white-space:pre-wrap;font-size:12px' }, (x.spec || '').slice(0, 200)),
