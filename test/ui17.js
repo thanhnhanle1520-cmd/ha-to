@@ -19,7 +19,7 @@ let ok = 0, bad = 0; const T = (n, c, x) => { if (c) { ok++; console.log('  ✓'
   await E(`importCustomers(function(){})`); await sleep(400);
   await E(`(()=>{const dt=new DataTransfer();dt.items.add(new File([${JSON.stringify(csv)}],'kh.csv',{type:'text/csv'}));const fi=document.querySelector('.ov input[type=file]');fi.files=dt.files;fi.dispatchEvent(new Event('change'))})()`); await sleep(800);
   const mb = await E(`document.querySelector('.ov').textContent`);
-  T('tự tìm dòng tiêu đề (dòng 3)', await E(`document.querySelector('.ov input[type=number]').value`) === '3');
+  T('tự tìm dòng tiêu đề (dòng 3)', await E(`document.querySelector('.ov input[data-num]').value`) === '3');
   T('ghép cột theo tên khác (Tên công ty, Mã số thuế, Số điện thoại, Người phụ trách)', await E(`(()=>{const v={};document.querySelectorAll('.ov .fg label').forEach(l=>{const s=l.querySelector('select');if(s)v[l.querySelector('span').textContent]=s.selectedOptions[0].textContent});return v['Tên khách hàng']==='Cột A: Tên công ty'&&v['MST']==='Cột B: Mã số thuế'&&v['Điện thoại']==='Cột C: Số điện thoại'&&v['Liên hệ']==='Cột D: Người phụ trách'})()`));
   T('đếm 1 dòng hợp lệ, 4 dòng lỗi (A và C trùng MST nhau)', /✓ 1 dòng hợp lệ/.test(mb) && /⚠ 4 dòng lỗi/.test(mb), mb.slice(mb.indexOf('dòng hợp lệ') - 20, mb.indexOf('dòng hợp lệ') + 80));
   T('báo đúng lỗi: MST đã có, thiếu tên, MST lặp trong file', /MST 0300000001 đã có trong hệ thống/.test(mb) && /thiếu Tên khách hàng/.test(mb) && /lặp lại trong file/.test(mb));

@@ -387,7 +387,7 @@ var ENT = {
     foot: function (rows) { var t = 0, k = 0; rows.forEach(function (r) { if (r.payer === 'KHACH') k += r.amount; else t += r.amount; }); return h('tr', null, h('td', { colspan: 99 }, 'Ha To TT: ' + M(t) + '   ·   Khách TT: ' + M(k))); },
     build: function (rec, docs, lines, pid, dels) {
       return form([{ k: 'doc_id', label: 'Gắn với HĐ / PO / Phụ lục HĐ', type: 'select', opts: docOpts(docs), blank: '(Chi phí chung của dự án)' }, { k: 'delivery_id', label: 'Gắn với đợt giao hàng (BBGH)', type: 'select', opts: delOpts(dels), blank: '(Không gắn)' }, { k: 'date', label: 'Ngày', type: 'date' }, { k: 'type', label: 'Loại chi phí', type: 'select', opts: S.cfg.cost_types.map(function (x) { return [x, x]; }) }, { k: 'payer', label: 'Bên thanh toán', type: 'select', opts: COST_PAYER },
-        { k: 'amount', label: 'Số tiền (VNĐ)', type: 'number', req: true }, { k: 'file_url', label: 'Link chứng từ (tuỳ chọn)' }, { k: 'note', label: 'Diễn giải', type: 'textarea', full: true }], Object.assign({ date: today(), payer: 'HATO', type: S.cfg.cost_types[0] }, rec));
+        { k: 'amount', label: 'Số tiền', type: 'number', unit: 'đ', req: true }, { k: 'file_url', label: 'Link chứng từ (tuỳ chọn)' }, { k: 'note', label: 'Diễn giải', type: 'textarea', full: true }], Object.assign({ date: today(), payer: 'HATO', type: S.cfg.cost_types[0] }, rec));
     }
   },
   advances: {
@@ -460,7 +460,7 @@ function advanceForm(kind, rec, docs, dels) {
   if (!isAdv) fields.push({ k: 'delivery_id', label: 'Theo đợt giao hàng (BBGH) – tuỳ chọn', type: 'select', opts: delOpts(dels), blank: '(Không gắn)', onchange: onDel });
   if (isAdv) fields.push({ k: 'vat', label: 'VAT', type: 'select', opts: [['KHONG', 'Không VAT'], ['CO', 'Có VAT']], onchange: recalcAdv }, { k: 'pct', label: 'Tỷ lệ %', type: 'number', oninput: recalcAdv });
   else fields.push({ k: 'kind', label: 'Loại', type: 'select', opts: [['PHAI_THU', 'Phải thu'], ['PHAI_TRA', 'Phải trả']] }, { k: 'pct', label: 'Tỷ lệ % thanh toán', type: 'number', oninput: function () { recalcPay('pct'); } });
-  fields.push({ k: 'amount', label: 'Số tiền (VNĐ)', type: 'number', req: true, oninput: function () { if (isAdv) amountAdv(); else recalcPay('amount'); } }, { k: 'date', label: 'Ngày', type: 'date' }, { k: 'note', label: 'Ghi chú', type: 'textarea', full: true });
+  fields.push({ k: 'amount', label: 'Số tiền', type: 'number', unit: 'đ', req: true, oninput: function () { if (isAdv) amountAdv(); else recalcPay('amount'); } }, { k: 'date', label: 'Ngày', type: 'date' }, { k: 'note', label: 'Ghi chú', type: 'textarea', full: true });
   cur.term_index = String(cur.term_index || 0);
   f = form(fields, cur);
   f.el.insertBefore(info, f.el.children[2] || null);

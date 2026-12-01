@@ -17,9 +17,9 @@ let ok = 0, bad = 0; const T = (n, c, x) => { if (c) { ok++; console.log('  ✓'
   await E(`MEMO={};location.hash='#/doc/${po.id}'`); await sleep(2000);
   T('trang PO có nút "Tạo đơn mua"; chưa có đơn → chưa có cột Đơn mua', await E(`!!document.querySelector('#btnQuickBuy') && ![...document.querySelectorAll('#view table.le th')].some(t=>t.textContent==='Đơn mua')`));
   await E(`document.querySelector('#btnQuickBuy').click()`); await sleep(1500);
-  T('hộp tạo đơn mua: 3 dòng còn cần mua, giá mặc định = giá dự kiến', await E(`document.querySelectorAll('#quickBuy tbody tr').length===3 && [...document.querySelectorAll('#quickBuy tbody tr')][0].querySelectorAll('input[type=number]')[1].value==='250000'`));
+  T('hộp tạo đơn mua: 3 dòng còn cần mua, giá mặc định = giá dự kiến', await E(`document.querySelectorAll('#quickBuy tbody tr').length===3 && [...document.querySelectorAll('#quickBuy tbody tr')][0].querySelectorAll('input[data-num]')[1].value==='250000'`));
   // NCC A: bình + tủ; bỏ tick đầu báo
-  await E(`(()=>{const b=document.querySelector('#quickBuy');const sel=b.querySelector('select');sel.value=${JSON.stringify(sA.id)};const tr=[...b.querySelectorAll('tbody tr')];tr[2].querySelector('input[type=checkbox]').checked=false;const p0=tr[0].querySelectorAll('input[type=number]')[1];p0.value='240000';p0.dispatchEvent(new Event('input'))})()`); await sleep(200);
+  await E(`(()=>{const b=document.querySelector('#quickBuy');const sel=b.querySelector('select');sel.value=${JSON.stringify(sA.id)};const tr=[...b.querySelectorAll('tbody tr')];tr[2].querySelector('input[type=checkbox]').checked=false;const p0=tr[0].querySelectorAll('input[data-num]')[1];p0.value='240000';p0.dispatchEvent(new Event('input'))})()`); await sleep(200);
   await pg.shot('/tmp/s28_quick.png');
   await E(`[...document.querySelectorAll('.ov button')].find(b=>b.textContent==='Tạo đơn mua').click()`); await sleep(2500);
   let g = (await A('get', { table: 'docs', id: po.id })).data;
@@ -27,7 +27,7 @@ let ok = 0, bad = 0; const T = (n, c, x) => { if (c) { ok++; console.log('  ✓'
   // NCC B: phần còn lại
   await E(`document.querySelector('#btnQuickBuy').click()`); await sleep(1500);
   T('lần 2: chỉ còn dòng đầu báo cần mua', await E(`document.querySelectorAll('#quickBuy tbody tr').length===1 && /Đầu báo khói/.test(document.querySelector('#quickBuy tbody').textContent)`));
-  await E(`(()=>{const b=document.querySelector('#quickBuy');b.querySelector('select').value=${JSON.stringify(sB.id)};const p=b.querySelector('tbody tr').querySelectorAll('input[type=number]')[1];p.value='110000'})()`);
+  await E(`(()=>{const b=document.querySelector('#quickBuy');b.querySelector('select').value=${JSON.stringify(sB.id)};const p=b.querySelector('tbody tr').querySelectorAll('input[data-num]')[1];p.value='110000'})()`);
   await E(`[...document.querySelectorAll('.ov button')].find(b=>b.textContent==='Tạo đơn mua').click()`); await sleep(2500);
   g = (await A('get', { table: 'docs', id: po.id })).data;
   T('đơn NCC B → đầu báo 110.000', +g.items[2].cost === 110000, g.items.map(x => x.cost));

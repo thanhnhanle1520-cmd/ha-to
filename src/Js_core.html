@@ -13,9 +13,52 @@ function h(tag, a) {
     else e.setAttribute(n, v === true ? '' : v);
   });
   if ((tag === 'h3' || tag === 'h4') && !(a && a['aria-level'])) e.setAttribute('aria-level', tag === 'h3' ? '2' : '3');
+  if (tag === 'input' && a && a.type === 'number') numify(e);      // bản 51: mọi ô số thành ô số kiểu VN (một chỗ, không sửa từng trang)
   (function add(list) { list.forEach(function (c) { if (c == null || c === false) return; if (Array.isArray(c)) return add(c); e.appendChild(c.nodeType ? c : document.createTextNode(String(c))); }); })(kids);
   return e;
 }
+/* ===== Bản 51 — Ô SỐ KIỂU VIỆT NAM =====
+   Ô hiện "1.250.000" / "16,5", gõ được cả "1250000", "16.5", "1,234,567" (dán từ Excel). Lăn chuột không đổi số (không còn type=number).
+   .value của ô vẫn trả số chuẩn như ô number cũ ("1250000", "16.5") nên mọi chỗ đang đọc num(ô.value) không phải sửa.
+   numVN là hàm DUY NHẤT đổi chữ người gõ → số (moneyNum gọi lại). numIn (Js_import) giữ riêng cho số đọc từ file Excel/ECUS. */
+function numVN(v) {
+  if (typeof v === 'number') return isFinite(v) ? v : NaN;
+  var s = String(v == null ? '' : v).replace(/[\s\u00a0đ%]/g, '').replace(/^−/, '-');
+  if (!s) return '';
+  var neg = s.charAt(0) === '-'; if (neg) s = s.slice(1);
+  if (!/^[\d.,]+$/.test(s) || !/\d/.test(s)) return NaN;
+  var lc = s.lastIndexOf(','), ld = s.lastIndexOf('.'), nc = s.split(',').length - 1, nd = s.split('.').length - 1;
+  if (lc > -1 && ld > -1) s = lc > ld ? s.replace(/\./g, '').replace(',', '.') : s.replace(/,/g, '');      // 1.234,5 (VN) | 1,234.5 (Excel)
+  else if (nc) s = nc > 1 ? s.replace(/,/g, '') : s.replace(',', '.');                                         // 1,234,567 | 16,5
+  else if (nd) s = nd > 1 || /^\d{1,3}\.\d{3}$/.test(s) ? s.replace(/\./g, '') : s;                         // 1.250.000 / 1.100 | 16.5
+  var n = Number(s); if (!isFinite(n)) return NaN;
+  return neg ? -n : n;
+}
+var IV_ = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value');
+function numCanon(x) { if (x === '' || x == null) return ''; if (typeof x === 'number') return x; var s = String(x).trim(); return /^-?\d+(\.\d+)?(e-?\d+)?$/i.test(s) ? Number(s) : numVN(s); }      // số từ dữ liệu ("1500000.5") hoặc chữ người gõ
+function numShow(x) { var n = numCanon(x); return n === '' ? '' : isNaN(n) ? String(x) : N(n); }
+function numify(e) {
+  var cur = IV_.get.call(e), mn = e.getAttribute('min'), mx = e.getAttribute('max');
+  e.setAttribute('type', 'text'); e.setAttribute('inputmode', 'decimal'); e.setAttribute('data-num', '1'); e.setAttribute('autocomplete', 'off');
+  ['min', 'max', 'step'].forEach(function (k) { e.removeAttribute(k); });
+  if (mn != null) e.setAttribute('data-min', mn); if (mx != null) e.setAttribute('data-max', mx);
+  Object.defineProperty(e, 'value', { configurable: true,
+    get: function () { var raw = IV_.get.call(e), n = numVN(raw); return n === '' ? '' : isNaN(n) ? raw : String(n); },
+    set: function (x) { IV_.set.call(e, numShow(x)); numMark(e); } });
+  IV_.set.call(e, numShow(cur)); numMark(e);
+  e.addEventListener('blur', function () { var n = numVN(IV_.get.call(e)); if (n !== '' && !isNaN(n)) IV_.set.call(e, N(n)); numMark(e); });
+  e.addEventListener('input', function () { if (e.classList.contains('nbad')) numMark(e); });
+  return e;
+}
+function numErr(e) {      // lời nhắc cho ô số sai (dùng chung: ô trong form, ô trong bảng dòng hàng)
+  var n = numVN(IV_.get.call(e)), mn = e.getAttribute('data-min'), mx = e.getAttribute('data-max');
+  if (n === '') return '';
+  if (isNaN(n)) return 'Chỉ nhập số, ví dụ 1.250.000 hoặc 16,5';
+  if (mn != null && mn !== '' && n < Number(mn)) return Number(mn) === 0 ? 'Không nhập số âm' : 'Nhỏ nhất là ' + N(Number(mn));
+  if (mx != null && mx !== '' && n > Number(mx)) return 'Lớn nhất là ' + N(Number(mx));
+  return '';
+}
+function numMark(e) { var m = numErr(e); e.classList.toggle('nbad', !!m); if (m) { e.setAttribute('aria-invalid', 'true'); e.title = m; } else { e.removeAttribute('aria-invalid'); if (e.title && /^(Chỉ nhập số|Không nhập số âm|Nhỏ nhất|Lớn nhất)/.test(e.title)) e.title = ''; } return m; }
 function N(n) { n = Number(n) || 0; return n.toLocaleString('vi-VN', { maximumFractionDigits: 3 }); }
 function M(n) { return Math.round(Number(n) || 0).toLocaleString('vi-VN'); }
 function P(x) { return (Math.round((Number(x) || 0) * 1000) / 10).toLocaleString('vi-VN') + '%'; }
@@ -376,12 +419,20 @@ document.addEventListener('keydown', function (e) {        // Esc: đóng hộp 
 
 /* ================= Form ================= */
 /* Ô ngày: dùng Flatpickr (hiện dd/mm/yyyy, giá trị lưu yyyy-mm-dd); nếu không tải được thư viện thì dùng ô ngày mặc định của trình duyệt */
+function dateTyped(str) {      // chữ ngày người gõ / giá trị lưu → Date (undefined nếu không hiểu)
+  var t = String(str || '').trim(), m;
+  if ((m = /^(\d{4})-(\d{1,2})-(\d{1,2})/.exec(t))) return new Date(+m[1], +m[2] - 1, +m[3]);
+  if ((m = /^(\d{1,2})[\/.\-](\d{1,2})(?:[\/.\-](\d{2}|\d{4}))?$/.exec(t))) { var y = m[3] ? (+m[3] < 100 ? 2000 + +m[3] : +m[3]) : new Date().getFullYear(), d = new Date(y, +m[2] - 1, +m[1]); return d.getMonth() === +m[2] - 1 ? d : undefined; }
+  return undefined;
+}
 function dateInput(v) {
   var el = h('input', { type: 'date', value: v || '' });
   try {
     if (window.flatpickr) {
       el.type = 'text'; el.value = v || '';
-      flatpickr(el, { dateFormat: 'Y-m-d', altInput: true, altFormat: 'd/m/Y', allowInput: true, locale: (flatpickr.l10ns && flatpickr.l10ns.vn) || 'default', disableMobile: true, defaultDate: v || null });
+      flatpickr(el, { dateFormat: 'Y-m-d', altInput: true, altFormat: 'd/m/Y', allowInput: true, locale: (flatpickr.l10ns && flatpickr.l10ns.vn) || 'default', disableMobile: true, defaultDate: v || null,
+        parseDate: dateTyped,      // bản 51: gõ "1/12" hiểu là năm nay, "01/12/26" là 2026
+        onReady: function (sd, ds, fp) { fp.calendarContainer.appendChild(h('div', { class: 'fp-today' }, h('button', { type: 'button', class: 'mini', onclick: function () { fp.setDate(new Date(), true); fp.close(); } }, 'Hôm nay'))); } });
     }
   } catch (e) { }
   return el;
@@ -425,14 +476,16 @@ function form(fields, vals) {
     var v = vals[f.k], el;
     if (f.type === 'select') el = sel(f.opts, v, f.onchange, f.blank);
     else if (f.type === 'textarea') el = h('textarea', { value: v || '' });
-    else if (f.type === 'number') el = h('input', { type: 'number', step: 'any', value: v == null ? '' : v });
+    else if (f.type === 'number') el = h('input', { type: 'number', value: v == null ? '' : v, min: f.min != null ? f.min : null, max: f.max != null ? f.max : null });
     else if (f.type === 'date') el = dateInput(v);
     else el = h('input', { type: 'text', value: v == null ? '' : v, placeholder: f.ph || '' });
     if (f.list) el = combo(el, f.list);
     if (f.disabled) el.disabled = true;
     if (f.oninput) el.addEventListener('input', f.oninput);
     inputs[f.k] = el;
-    var lb = labels[f.k] = h('label', { class: f.full ? 'full' : '' }, h('span', { class: f.req ? 'req' : '' }, f.label), el._combo || el);
+    var box = f.unit ? h('span', { class: 'unitw' }, el._combo || el, h('span', { class: 'unit', 'aria-hidden': 'true' }, f.unit)) : (el._combo || el);      // bản 51: đơn vị trong ô (đ, %, bản…)
+    var lb = labels[f.k] = h('label', { class: (f.full ? 'full' : '') + (f.short ? ' short' : '') }, h('span', { class: 'fl' + (f.req ? ' req' : '') }, f.label), box);
+    if (f.group && !f.more) root.appendChild(h('div', { class: 'fgrp full' }, f.group));      // bản 51: tiêu đề nhóm trường
     if (f.more) {
       if (!moreGrid) { moreGrid = h('div', { class: 'fg' }); moreBox = h('details', { class: 'full fmore' }, h('summary', null, 'Thông tin thêm'), moreGrid); }
       moreGrid.appendChild(lb); nMore++;
@@ -448,20 +501,21 @@ function form(fields, vals) {
     root.appendChild(moreBox);
   }
   function check() {
-    var first = null;
+    var first = null, nBad = 0;
     fields.forEach(function (f) {
-      if (!f.req) return; var e = inputs[f.k], lb = labels[f.k], val = String(e.value == null ? '' : e.value).trim();
-      var m = lb.querySelector('.ferr'); if (m) m.remove(); lb.classList.remove('bad');
-      if (!val) { lb.classList.add('bad'); lb.appendChild(h('small', { class: 'ferr' }, 'Bắt buộc nhập ' + f.label.toLowerCase().replace(/\s*\(.*\)$/, ''))); if (!first) first = e; }
+      var e = inputs[f.k], lb = labels[f.k], m = lb.querySelector('.ferr'); if (m) m.remove(); lb.classList.remove('bad');
+      var val = String(e.value == null ? '' : e.value).trim(), nm = e.getAttribute && e.getAttribute('data-num') ? numErr(e) : '', name = f.label.replace(/\s*\(.*\)$/, '');
+      var msg = f.req && !val ? 'Bắt buộc nhập ' + name.toLowerCase() : nm ? name + ': ' + nm.charAt(0).toLowerCase() + nm.slice(1) : '';
+      if (msg) { lb.classList.add('bad'); lb.appendChild(h('small', { class: 'ferr', role: 'alert' }, msg)); nBad++; if (!first) first = e; }
     });
-    if (first) { var d = first.closest('details'); if (d) d.open = true; try { first.focus(); } catch (x) { } toast('Còn ô bắt buộc chưa nhập', true); return false; }
+    if (first) { var d = first.closest('details'); if (d) d.open = true; try { first.focus(); } catch (x) { } toast(nBad > 1 ? nBad + ' ô cần sửa' : 'Còn 1 ô cần sửa', true); return false; }
     return true;
   }
   return {
     el: root, inputs: inputs, check: check,
     get: function () {
       var o = {};
-      fields.forEach(function (f) { var e = inputs[f.k]; o[f.k] = f.type === 'number' ? (e.value === '' ? '' : num(e.value)) : e.value; });
+      fields.forEach(function (f) { var e = inputs[f.k]; o[f.k] = f.type === 'number' ? (e.value === '' ? '' : num(e.value)) : e.value; });      // ô số: .value đã là số chuẩn (numify)
       return o;
     },
     set: function (k, v) { setVal(inputs[k], v); }
@@ -593,7 +647,7 @@ function lineAmount(l, noDisc) { return lineAmt_(num(l.qty), num(l.price), noDis
 /* Ô nhập tiền (bản 45): hiện 12.345.678.900; đọc lại bỏ dấu chấm nghìn, dấu phẩy là phần thập phân */
 var MONEY_COLS = { price: 1, cost: 1 };
 function moneyShow(v) { return v === '' || v == null ? '' : N(v); }
-function moneyNum(v) { var s = String(v == null ? '' : v).replace(/[\s.]/g, '').replace(',', '.'); return s === '' ? '' : num(s); }
+function moneyNum(v) { var n = numVN(v); return n === '' ? '' : isNaN(n) ? 0 : n; }      // bản 51: dùng numVN (dán "1,234,567" từ Excel cũng đúng)
 /* MONEY_UI_END */
 /* ================= Bộ sửa dòng hàng ================= */
 /* mode: quote | doc | delivery */
@@ -651,7 +705,7 @@ function lineEditor(o) {
       cols.forEach(function (c) {
         var k = c[0], type = c[2], td = h('td', { class: (type === 'n' || type === 'ro' ? 'n' : '') + (mode === 'quote' && (k === 'cost' || k === 'coef') ? ' hide-sm' : ''), style: 'min-width:' + (type === 'n' && MONEY_COLS[k] ? Math.max(c[3], 136) : c[3]) + 'px' });
         if (type === 'vat') {      // VAT riêng của dòng: trống = theo mức VAT chung của văn bản
-          var vi = h('input', { type: 'number', step: 'any', min: 0, max: 20, value: l.vat_line == null ? '' : l.vat_line, placeholder: N(docVat()), title: 'VAT % của dòng này (để trống = theo VAT chung ' + N(docVat()) + '%)', style: 'width:52px',
+          var vi = h('input', { type: 'number', step: 'any', min: 0, max: 20, 'aria-label': c[1] + ' dòng ' + (i + 1), value: l.vat_line == null ? '' : l.vat_line, placeholder: N(docVat()), title: 'VAT % của dòng này (để trống = theo VAT chung ' + N(docVat()) + '%)', style: 'width:52px',
             oninput: function (e) { l.vat_line = e.target.value === '' ? '' : num(e.target.value); drawFoot(); if (o.onChange) o.onChange(); } });
           td.appendChild(vi);
         }
@@ -662,7 +716,7 @@ function lineEditor(o) {
         else {
           var priceLocked = (k === 'price' || k === 'disc_pct' || k === 'cost' || k === 'coef') && !canPrice;
           var money = type === 'n' && MONEY_COLS[k];      // bản 45: ô tiền có dấu chấm nghìn (12.345.678.900), gõ có hay không dấu chấm đều được
-          var inp = h('input', { type: money ? 'text' : type === 'n' ? 'number' : 'text', inputmode: money ? 'numeric' : null, step: money ? null : 'any', value: money ? moneyShow(l[k]) : l[k] == null ? '' : l[k], disabled: priceLocked, style: k === 'coef' && mode === 'quote' ? (num(l.coef) > 0 && num(l.coef) < 1 ? 'background:var(--bad-bg);color:var(--bad);font-weight:600' : '') : k === 'cost' && mode === 'doc' ? (num(l.cost) === 0 && !num(l.cost_list) ? 'background:var(--bad-bg)' : num(l.cost) > 0 ? 'background:var(--warn-bg)' : '') : '', placeholder: k === 'cost' && mode === 'doc' ? 'chưa chốt' : '',
+          var inp = h('input', { 'aria-label': c[1] + ' dòng ' + (i + 1), type: money ? 'text' : type === 'n' ? 'number' : 'text', inputmode: money ? 'decimal' : null, min: type === 'n' && !money ? 0 : null, step: money ? null : 'any', value: money ? moneyShow(l[k]) : l[k] == null ? '' : l[k], disabled: priceLocked, style: k === 'coef' && mode === 'quote' ? (num(l.coef) > 0 && num(l.coef) < 1 ? 'background:var(--bad-bg);color:var(--bad);font-weight:600' : '') : k === 'cost' && mode === 'doc' ? (num(l.cost) === 0 && !num(l.cost_list) ? 'background:var(--bad-bg)' : num(l.cost) > 0 ? 'background:var(--warn-bg)' : '') : '', placeholder: k === 'cost' && mode === 'doc' ? 'chưa chốt' : '',
             onblur: money ? function (e) { e.target.value = moneyShow(l[k]); } : null,
             oninput: function (e) { l[k] = money ? moneyNum(e.target.value) : type === 'n' ? (e.target.value === '' ? '' : num(e.target.value)) : e.target.value; if (k === 'cost' && mode === 'doc') l.cost_src = ''; if (type === 'n') { drawFoot(); var a = tr.querySelector('[data-amt]'); if (a) a.textContent = M(amt(l)); } if (o.onChange) o.onChange(); }, onchange: function () { if (mode === 'quote' && (k === 'cost' || k === 'coef' || k === 'price')) { recalc(l, k); draw(); if (o.onChange) o.onChange(); } else if (k === 'cost' && mode === 'doc') draw(); } });
           td.appendChild(inp);
@@ -717,7 +771,7 @@ function lineEditor(o) {
   fGroup.addEventListener('change', search); fBrand.addEventListener('change', search);
   q.addEventListener('input', search);
   document.addEventListener('click', function (e) { if (!root.contains(e.target)) dd.style.display = 'none'; });
-  var thead = h('thead', null, h('tr', null, h('th', null, '#'), cols.map(function (c) { return h('th', { class: (c[2] === 'n' || (c[2] === 'ro' && c[0] !== 'doc_code') ? 'r' : '') + (mode === 'quote' && (c[0] === 'cost' || c[0] === 'coef') ? ' hide-sm' : '') }, c[1]); }), h('th')));
+  var thead = h('thead', null, h('tr', null, h('th', null, '#'), cols.map(function (c) { return h('th', { class: (c[2] === 'n' || (c[2] === 'ro' && c[0] !== 'doc_code') ? 'r' : '') + (mode === 'quote' && (c[0] === 'cost' || c[0] === 'coef') ? ' hide-sm' : '') }, c[1]); }), h('th', null, h('span', { class: 'vh' }, 'Xóa dòng'))));
   root.append(h('div', { class: 'tw' }, h('table', { class: 'le' }, thead, body, foot)),
     h('div', { class: 'bar2', style: 'margin-top:8px' }, fGroup, fBrand, h('div', { class: 'pick', style: 'flex:1;min-width:260px' }, q, dd), h('button', { onclick: function () { add({ source: 'EXTRA', price: 0 }); } }, '+ Dòng trống'), mode === 'delivery' ? null : h('button', { onclick: function () { importLines(root, mode); } }, 'Nhập file')));
   root.add = add; root.lines = function () { return lines; }; root.redraw = draw; root.total = total;

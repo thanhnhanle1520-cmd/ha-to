@@ -45,7 +45,7 @@ const SHOT = process.env.SHOT_DIR || '/tmp';
   // gắn dòng 1 cho HĐ
   await E(`[...document.querySelectorAll('table.tkitems tbody tr')][0].querySelector('button.mini:last-child') && [...[...document.querySelectorAll('table.tkitems tbody tr')][0].querySelectorAll('button')].find(b=>b.textContent==='Gắn dự án').click()`); await sleep(900);
   T('gợi ý dòng HĐ cùng model lên đầu', await E(`/cùng model/.test(document.querySelector('.md tbody tr').textContent) && /TY7126/.test(document.querySelector('.md tbody tr').textContent)`), await E(`document.querySelector('.md tbody tr') && document.querySelector('.md tbody tr').textContent`));
-  await E(`(()=>{const tr=document.querySelector('.md tbody tr');tr.querySelector('input[type=checkbox]').click();const q=tr.querySelector('input[type=number]');q.value=500;})()`);
+  await E(`(()=>{const tr=document.querySelector('.md tbody tr');tr.querySelector('input[type=checkbox]').click();const q=tr.querySelector('input[data-num]');q.value=500;})()`);
   await pg.shot(SHOT + '/s31_3_gan_du_an.png');
   await E(`[...document.querySelectorAll('.md .mf button')].find(b=>b.textContent==='Gắn các dòng đã chọn').click()`); await sleep(400);
   T('bảng "Gắn cho dự án" có 1 dòng, SL 500', await E(`/500/.test([...document.querySelectorAll('.card')].find(c=>/Gắn cho dự án/.test(c.textContent)).querySelector('tbody').textContent)`));

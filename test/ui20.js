@@ -63,8 +63,8 @@ let ok = 0, bad = 0; const T = (n, c, x) => { if (c) { ok++; console.log('  ✓'
   await E(`(()=>{const tr=[...document.querySelectorAll('.ov tbody tr')].find(t=>/Tủ chữa cháy/.test(t.textContent));tr.querySelector('input[type=checkbox]').checked=true;[...document.querySelectorAll('.ov tbody tr')].find(t=>/Bình/.test(t.textContent)).querySelector('input[type=checkbox]').checked=true})()`);
   await pg.shot('/tmp/s20_picker.png');
   await E(`[...document.querySelectorAll('.ov button')].find(b=>b.textContent==='Đưa vào đơn mua').click()`); await sleep(600);
-  T('dòng tủ vào đơn, giá mua mặc định = dự kiến 1.000.000', /Tủ chữa cháy/.test(await E(`document.querySelector('#view table').textContent`)) && await E(`[...document.querySelectorAll('#view tbody tr')].find(t=>/Tủ chữa cháy/.test(t.textContent)).querySelectorAll('input[type=number]')[1].value`) === '1000000');
-  await E(`(()=>{const i=[...document.querySelectorAll('#view tbody tr')].find(t=>/Tủ chữa cháy/.test(t.textContent)).querySelectorAll('input[type=number]')[1];i.value='1050000';i.dispatchEvent(new Event('input'))})()`); await sleep(200);
+  T('dòng tủ vào đơn, giá mua mặc định = dự kiến 1.000.000', /Tủ chữa cháy/.test(await E(`document.querySelector('#view table').textContent`)) && await E(`[...document.querySelectorAll('#view tbody tr')].find(t=>/Tủ chữa cháy/.test(t.textContent)).querySelectorAll('input[data-num]')[1].value`) === '1000000');
+  await E(`(()=>{const i=[...document.querySelectorAll('#view tbody tr')].find(t=>/Tủ chữa cháy/.test(t.textContent)).querySelectorAll('input[data-num]')[1];i.value='1050000';i.dispatchEvent(new Event('input'))})()`); await sleep(200);
   T('sửa giá mua → hiện chênh lệch +50.000', /\+50\.000/.test(await E(`document.querySelector('#view tbody').textContent`)));
   await E(`[...document.querySelectorAll('#acts button')].find(b=>b.textContent==='Lưu').click()`); await sleep(2500);
   T('lưu → mở trang đơn mua vừa tạo', /^#\/purchase\/PU/.test(await E('location.hash')) && /Hàng về theo đợt/.test(await E(`document.querySelector('#view').textContent`)), await E('location.hash'));
