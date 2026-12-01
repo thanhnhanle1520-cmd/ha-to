@@ -3,7 +3,7 @@
  * Dữ liệu: Google Sheet (script gắn trực tiếp vào file). Giao diện: Index.html
  * Chạy hàm setup() một lần để tạo các sheet, rồi Deploy > Web app.
  */
-const APP_VERSION = '1.42.0';
+const APP_VERSION = '1.43.0';
 const TZ = 'Asia/Ho_Chi_Minh';
 const PRICE_SHEETS = ['DuLieu_Chung', 'Trang tính1']; // sheet bảng giá (cập nhật trực tiếp trên trang tính)
 const CACHE_TTL = 600;      // giây (10 phút); keepWarm làm mới mỗi 5 phút nên cache luôn nóng
@@ -1923,7 +1923,88 @@ function dashboardCalc_(u, p) {
       return { id: pr.id, code: pr.code, name: pr.name, customer_name: (custs[pr.customer_id] || {}).name || '', value: c.value, cost_goods: c.cost_goods, cost_hato: c.cost_hato, profit: c.profit, margin: c.margin, ratio: c.ratio, revenue: c.revenue, cogs: c.cogs, profit_real: c.profit_real, margin_real: c.margin_real };
     }).filter(function (x) { return x.value || x.cost_hato; }).sort(function (a, b) { return b.profit - a.profit; });
   }
+  dashTrend_(u, p, projects, out);     // bản 50: so kỳ trước + 12 tháng + ngày giao kế tiếp (chỉ thêm trường, số cũ giữ nguyên)
   return out;
+}
+/* Bản 50 — Dòng tiền của dự án theo ngày, cộng lại đúng bằng số của calcProject_:
+   doanh thu / giá vốn ghi nhận theo NGÀY GIAO (phiếu "Đã giao"; giao dư so với SL văn bản thì phần dư không tính — giao trước tính trước),
+   chi phí Ha To trả theo ngày chi phí, giá trị ký theo ngày ký (có PO thì chỉ tính PO, như Dashboard cũ). */
+function projectFlow_(pid) {
+  var c = calcProject_(pid), idx = index_(), ev = [], byLine = {};
+  c.lines.forEach(function (l) { if (l.in_basis) byLine[l.doc_id + '|' + l.id] = l; });
+  var dels = (idx.delByProject[pid] || []).filter(function (d) { return d.status === 'DA_GIAO'; })
+    .sort(function (a, b) { return String(a.date).localeCompare(String(b.date)) || String(a.created_at).localeCompare(String(b.created_at)); });
+  var used = {};
+  dels.forEach(function (d) {
+    (idx.delItems[d.id] || []).forEach(function (it) {
+      var k = it.doc_id + '|' + it.doc_item_id, l = byLine[k]; if (!l || !it.doc_item_id) return;
+      var q0 = Math.min(l.delivered, l.qty), left = q0 - (used[k] || 0), q = Math.max(0, Math.min(num_(it.qty), left));
+      if (!(q > 0)) return;
+      used[k] = (used[k] || 0) + q;
+      ev.push({ d: String(d.date).slice(0, 10), rev: q * l.price, cogs: q0 > 0 ? l.cogs_a * q / q0 : 0 });
+    });
+  });
+  (idx.costsByProject[pid] || []).forEach(function (x) { if (x.payer !== 'KHACH') ev.push({ d: String(x.date || x.created_at || '').slice(0, 10), cost: num_(x.amount) }); });
+  Object.keys(c.docs).forEach(function (id) { var e = c.docs[id], d = e.doc; if (c.basis === 'PO' && d.type !== 'PO') return; ev.push({ d: String(d.sign_date || d.created_at || '').slice(0, 10), signed: e.value }); });
+  return ev;
+}
+function monthEnd_(ym) { return addDays_(addMonths_(ym + '-01', 1), -1); }      // ngày cuối tháng thật (30/09, 28/02…)
+function prevRange_(from, to) {
+  if (!from || !to) return null;
+  var f = String(from).slice(0, 10), t = String(to).slice(0, 10);
+  if (/-01$/.test(f) && Number(t.slice(8, 10)) >= 28) {      // trọn tháng / quý / năm → lùi đúng số tháng
+    var n = (Number(t.slice(0, 4)) * 12 + Number(t.slice(5, 7))) - (Number(f.slice(0, 4)) * 12 + Number(f.slice(5, 7))) + 1;
+    return { from: addMonths_(f, -n), to: monthEnd_(addMonths_(f, -1).slice(0, 7)) };
+  }
+  var days = Math.round((new Date(t + 'T00:00:00Z') - new Date(f + 'T00:00:00Z')) / 864e5) + 1;
+  return { from: addDays_(f, -days), to: addDays_(f, -1) };
+}
+function dashTrend_(u, p, projects, out) {
+  var cost = canCost_(u), td = today_(), ev = [], idx = index_();
+  var byP = {};
+  projects.forEach(function (pr) { var fl = projectFlow_(pr.id); byP[pr.id] = fl; fl.forEach(function (e) { ev.push(e); }); });
+  function sum(from, to, list) {
+    var o = { signed: 0, revenue: 0 }; if (cost) { o.cogs = 0; o.cost = 0; }
+    (list || ev).forEach(function (e) {
+      if (!e.d || (from && e.d < from) || (to && e.d > to)) return;
+      if (e.signed) o.signed += e.signed; if (e.rev) o.revenue += e.rev;
+      if (cost) { if (e.cogs) o.cogs += e.cogs; if (e.cost) o.cost += e.cost; }
+    });
+    if (cost) { o.cogs = Math.round(o.cogs); o.profit = o.revenue - o.cogs - o.cost; }
+    return o;
+  }
+  var from = p.from || '', to = p.to || '', pr = prevRange_(from, to);
+  out.period = { from: from, to: to, cur: sum(from, to), prev: pr ? sum(pr.from, pr.to) : null, prev_from: pr ? pr.from : '', prev_to: pr ? pr.to : '' };
+  if (pr) {      // báo giá kỳ trước: đếm như Dashboard cũ (bản mới nhất theo mã, tỷ lệ chốt = chốt / đã gửi)
+    var pids = {}; projects.forEach(function (x) { pids[x.id] = 1; });
+    var byCode = {}; readTable_('QUOTES').forEach(function (q) { var d = String(q.date).slice(0, 10); if (pids[q.project_id] && d >= pr.from && d <= pr.to) (byCode[q.code] = byCode[q.code] || []).push(q); });
+    var qi = groupBy_(readTable_('QUOTE_ITEMS'), 'quote_id'), qt = 0, sN = 0, wN = 0;
+    Object.keys(byCode).forEach(function (k) {
+      var vs = byCode[k], last = vs.reduce(function (a, b) { return b.version > a.version ? b : a; });
+      qt += quoteTotals_(last, qi[last.id] || []).sub;
+      var won = vs.some(function (q) { return q.converted_to; }), sent = won || vs.some(function (q) { return q.status === 'Đã gửi' || q.status === 'Không chốt'; });
+      if (sent) sN++; if (won) wN++;
+    });
+    Object.assign(out.period.prev, { quote_count: Object.keys(byCode).length, quote_total: qt, quote_sent: sN, quote_won: wN, close_rate: sN > 0 ? wN / sN : 0 });
+  }
+  var last = (to || td).slice(0, 7), months = [];
+  for (var i = 11; i >= 0; i--) {
+    var m = addMonths_(last + '-01', -i).slice(0, 7), ly = addMonths_(m + '-01', -12).slice(0, 7);
+    var a = sum(m + '-01', monthEnd_(m)), b = sum(ly + '-01', monthEnd_(ly));
+    var o = { m: m, signed: a.signed, revenue: a.revenue, ly_signed: b.signed, ly_revenue: b.revenue };
+    if (cost) { o.profit = a.profit; o.ly_profit = b.profit; }
+    months.push(o);
+  }
+  out.byMonth = months;
+  if (cost) {      // lãi từng dự án PHÁT SINH TRONG KỲ (doanh thu giao trong kỳ − giá vốn phần đó − chi phí trong kỳ); "Tất cả" = lũy kế
+    out.pnlPeriod = projects.map(function (x) { var o = sum(from, to, byP[x.id]); return { id: x.id, code: x.code, name: x.name, revenue: o.revenue, cogs: o.cogs, cost_hato: o.cost, profit_real: o.profit, margin_real: o.revenue ? o.profit / o.revenue : 0 }; })
+      .filter(function (x) { return x.revenue || x.cogs || x.cost_hato; });
+  }
+  var nextD = {};      // phiếu giao chưa giao (Nháp) từ hôm nay trở đi → ngày giao kế tiếp
+  (out.deliveryProgress || []).forEach(function (x) {
+    (idx.delByProject[x.id] || []).forEach(function (d) { var dd = String(d.date || '').slice(0, 10); if (d.status === 'NHAP' && dd >= td && (!nextD[x.id] || dd < nextD[x.id])) nextD[x.id] = dd; });
+    x.next_date = nextD[x.id] || '';
+  });
 }
 
 

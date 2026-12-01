@@ -124,9 +124,15 @@ function isRetail(pid) { var p = by(S.projects, 'id')[pid]; return !!(p && p.kin
 });
 
 /* ---- Báo giá: danh sách & trình soạn ---- */
-PAGES.quotes = function () {
+/* Bản 50: mở từ Dashboard → lọc theo kỳ (?from=&to=), có nút bỏ lọc */
+function periodFilter(rows, q, getDate, base) {
+  if (!q || !q.from || !q.to) return { rows: rows, note: null };
+  var out = rows.filter(function (r) { var d = String(getDate(r) || '').slice(0, 10); return d >= q.from && d <= q.to; });
+  return { rows: out, note: h('div', { class: 'card pfnote' }, h('span', null, 'Đang lọc theo kỳ ' + D(q.from) + ' – ' + D(q.to) + ' (mở từ Dashboard): ' + out.length + ' dòng. '), h('a', { href: '#/' + base }, 'Bỏ lọc kỳ')) };
+}
+PAGES.quotes = function (p, q) {
   setTitle('Báo giá', [S.perms.quotes.create ? h('button', { class: 'pri', onclick: function () { pickProject(function (pid) { go('quote/new?project=' + pid); }); } }, '+ Báo giá') : null,]);
-  return call('list', { table: 'quotes' }).then(function (rows) { var v = $('#view'); v.innerHTML = ''; v.appendChild(quotesTable(rows, true)); });
+  return call('list', { table: 'quotes' }).then(function (rows) { var v = $('#view'), pf = periodFilter(rows, q, function (r) { return r.date; }, 'quotes'); v.innerHTML = ''; if (pf.note) v.appendChild(pf.note); v.appendChild(quotesTable(pf.rows, true)); });
 };
 function syncDocModal(qt, docs) {        // Cập nhật PO / HĐ / PL đã chuyển theo báo giá vừa lưu
   var TL = { HD: 'Hợp đồng', PO: 'PO', PLHD: 'Phụ lục HĐ' }, md;
@@ -324,14 +330,14 @@ function costBalanceModal(qt, opts) {
 }
 
 /* ---- Hợp đồng / PO / Phụ lục HĐ ---- */
-PAGES.docs = function () {
+PAGES.docs = function (p, q) {
   setTitle('Hợp đồng / PO / Phụ lục HĐ', [S.perms.docs.create ? h('button', { class: 'pri', onclick: function () {
     pickProject(function (pid) {
       var tp = sel([['HD', 'Hợp đồng'], ['PO', 'PO'], ['PLHD', 'Phụ lục HĐ']], 'PO');
       modal({ title: 'Loại văn bản', body: h('div', { class: 'fg' }, h('label', null, 'Loại', tp)), buttons: [{ label: 'Tiếp tục', cls: 'pri', fn: function (c) { c(); go('doc/new?project=' + pid + '&type=' + tp.value); } }], closeLabel: 'Hủy' });
     });
   } }, '+ Văn bản') : null]);
-  return call('list', { table: 'docs' }).then(function (rows) { var v = $('#view'); v.innerHTML = ''; v.appendChild(docsTable(rows, true)); });
+  return call('list', { table: 'docs' }).then(function (rows) { var v = $('#view'), pf = periodFilter(rows, q, function (r) { return r.sign_date || r.created_at; }, 'docs'); v.innerHTML = ''; if (pf.note) v.appendChild(pf.note); v.appendChild(docsTable(pf.rows, true)); });
 };
 PAGES.doc = function (p, q) {
   var id = p[1], isNew = id === 'new', v = $('#view');
