@@ -214,7 +214,8 @@ PAGES.import = function (p, q) {
     /* --- gắn dự án (dòng HĐ/PO) --- */
     var acard = h('div', { class: 'card' });
     function drawAllocs() {
-      acard.innerHTML = ''; acard.appendChild(h('h3', null, 'Gắn cho dự án (giá vốn vào HĐ / PO)'));
+      acard.innerHTML = ''; acard.appendChild(h('div', { class: 'bar2' }, h('h3', { style: 'margin:0' }, 'Gắn cho dự án (giá vốn vào HĐ / PO)'), h('span', { class: 'sp' }),
+        saved && canEdit && decl.status === 'THONG_QUAN' ? h('button', { type: 'button', id: 'btnTkAuto', title: 'Dòng có mã hàng và chỉ 1 dòng HĐ / PO đang chờ cùng mã → gắn luôn; nhiều dòng chờ → anh chọn', onclick: function () { tkAutoAlloc(decl); } }, 'Gắn theo mã') : null));
       var byId = {}; items.forEach(function (it) { byId[it.id] = it; });
       if (!allocs.length) { acard.appendChild(h('div', { class: 'mut' }, 'Chưa gắn dòng nào. Bấm "Gắn dự án" ở từng dòng hàng, hoặc mở HĐ / PO và bấm "Gắn tờ khai". Sau khi lưu, giá vốn tự điền vào cột Giá mua của dòng HĐ / PO đã gắn (dòng đã chốt giá tay thì giữ nguyên, có nút áp giá).')); return; }
       acard.appendChild(h('div', { class: 'tw' }, h('table', { class: 't' }, h('thead', null, h('tr', null, ['Dòng TK', 'Dự án', 'Văn bản', 'Hàng trong văn bản', 'SL gắn', 'Giá vốn/đvt', 'Thành tiền', ''].map(function (x, i) { return h('th', { class: i >= 4 && i <= 6 ? 'r' : '' }, x); }))),

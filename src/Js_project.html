@@ -36,7 +36,7 @@ PAGES.projects = function (p, q) {
 };
 
 /* ---- Trang chi tiết dự án ---- */
-var PTABS = [['overview', 'Tổng quan'], ['docs', 'Văn bản'], ['quotes', 'Báo giá'], ['purchases', 'Mua hàng'], ['deliveries', 'Giao hàng'], ['costs', 'Chi phí'], ['profit', 'Lãi'], ['advances', 'Tạm ứng'], ['payments', 'Thanh toán'], ['warranties', 'Bảo hành'], ['certs', 'Xuất xưởng'], ['tasks', 'Công việc'], ['files', 'Tệp đính kèm']];
+var PTABS = [['overview', 'Tổng quan'], ['timeline', 'Dòng thời gian'], ['docs', 'Văn bản'], ['quotes', 'Báo giá'], ['purchases', 'Mua hàng'], ['deliveries', 'Giao hàng'], ['costs', 'Chi phí'], ['profit', 'Lãi'], ['advances', 'Tạm ứng'], ['payments', 'Thanh toán'], ['warranties', 'Bảo hành'], ['certs', 'Xuất xưởng'], ['tasks', 'Công việc'], ['files', 'Tệp đính kèm']];
 PAGES.project = function (p) {
   var id = p[1], tab = p[2] || 'overview';
   return call('projectBundle', { id: id }).then(function (b) {
@@ -62,13 +62,24 @@ PAGES.project = function (p) {
         return h('div', { style: 'flex:1;min-width:110px;padding:6px 10px;border-radius:6px;background:' + bg + ';color:' + fg }, h('div', { style: 'font-weight:600;font-size:13px' }, (i + 1) + '. ' + x[0] + (done ? ' ✓' : '')), h('div', { style: 'font-size:12px' }, x[2]));
       })));
     }
-    v.appendChild(h('div', { class: 'tabs' }, PTABS.filter(function (t) { return t[0] === 'overview' || (S.perms[t[0]] && S.perms[t[0]].view) || t[0] === 'files' || (t[0] === 'tasks' && S.perms.dashboard && S.perms.dashboard.view) || (t[0] === 'profit' && S.perms.canCost); }).map(function (t) { return h('a', { class: tab === t[0] ? 'on' : '', href: '#/project/' + id + '/' + t[0] }, t[1]); })));
+    v.appendChild(h('div', { class: 'tabs' }, PTABS.filter(function (t) { return t[0] === 'overview' || t[0] === 'timeline' || (S.perms[t[0]] && S.perms[t[0]].view) || t[0] === 'files' || (t[0] === 'tasks' && S.perms.dashboard && S.perms.dashboard.view) || (t[0] === 'profit' && S.perms.canCost); }).map(function (t) { return h('a', { class: tab === t[0] ? 'on' : '', href: '#/project/' + id + '/' + t[0] }, t[1]); })));
     var host = h('div'); v.appendChild(host);
     var T = TABS[tab] || TABS.overview;
     return T(host, b);
   });
 };
 var TABS = {};
+/* Bản 55: dòng thời gian dự án — chỉ đọc, mới nhất trước */
+var TL_KIND = { quote: ['Báo giá', 'b-info'], doc: ['Ký HĐ / PO', 'b-ok'], buy: ['Đặt mua', 'b-info'], recv: ['Hàng về', 'b-ok'], customs: ['Thông quan', 'b-info'], delivery: ['Giao hàng', 'b-warn'], pay: ['Tiền', 'b-ok'], log: ['Nhật ký', ''] };
+TABS.timeline = function (host, b) {
+  return call('projectTimeline', { id: b.project.id }).then(function (ev) {
+    host.appendChild(h('div', { class: 'card', id: 'tlCard' }, h('h3', null, 'Dòng thời gian'), h('div', { class: 'mut', style: 'font-size:12px;margin-bottom:6px' }, 'Gộp ngày báo giá, ký HĐ / PO, đặt mua, hàng về, thông quan, giao hàng, tiền và nhật ký quan trọng (xóa, đổi dự án, gắn tờ khai…). Chỉ xem; bấm dòng để mở chứng từ.'),
+      table({ rows: ev.map(function (e, i) { return Object.assign({ id: 'tl' + i }, e); }), search: function (r) { return r.title + ' ' + (r.by || ''); }, onRow: function (r) { if (r.link) go(r.link); }, empty: 'Dự án chưa có mốc nào.', pageSize: 100, xls: 'DongThoiGian_' + fileSafe(b.project.code),
+        filters: [{ label: 'Mọi loại', chips: false, opts: Object.keys(TL_KIND).map(function (k) { return [k, TL_KIND[k][0]]; }), get: function (r) { return r.kind; } }],
+        cols: [{ k: 'date', label: 'Ngày', fmt: function (r) { return D(r.date); } }, { k: 'kind', label: 'Loại', fmt: function (r) { var x = TL_KIND[r.kind] || ['', '']; return h('span', { class: 'badge ' + x[1] }, x[0]); } },
+          { k: 'title', label: 'Nội dung' }, { k: 'amount', label: 'Số tiền', cls: 'r', fmt: function (r) { return r.amount == null ? '' : M(r.amount); } }, { k: 'by', label: 'Người làm', fmt: function (r) { return h('span', { class: 'mut' }, String(r.by || '').split('@')[0]); } }] })));
+  });
+};
 TABS.tasks = function (host, b) {
   host.appendChild(taskPanel({ project_id: b.project.id }));
   var hb = h('div', { class: 'card' }, h('h3', null, 'Lịch sử công việc'));

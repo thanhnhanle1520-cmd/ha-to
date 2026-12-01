@@ -217,6 +217,8 @@ PAGES.purchase = function (p, q) {
     }
     var acts = [h('button', { onclick: function () { go('purchases'); } }, 'Danh sách')];
     if (canEdit) acts.push(h('button', { class: 'pri', onclick: save }, 'Lưu'));
+    if (lines.length || !isNew) acts.push(h('button', { id: 'btnPuMsg', title: 'Tin gửi nhà cung cấp để dán Zalo / email (chỉ sao chép, không tự gửi)', onclick: function () { var sp = sups.filter(function (s) { return s.id === f.inputs.supplier_id.value; })[0]; msgModal('Tin gửi nhà cung cấp', purchaseMsgText(Object.assign({ code: pu.code }, f.get()), sp ? sp.name : '', lines)); } }, 'Tin gửi NCC'));
+    if (!isNew && S.perms.purchases.create) acts.push(h('button', { id: 'btnPuCopy', title: 'Tạo đơn mua mới (Nháp) chép NCC, dòng hàng, giá mua từ ' + pu.code, onclick: function () { confirmBox('Tạo đơn mua mới (Nháp) chép từ ' + pu.code + '? Không chép đợt hàng về, ngày dự kiến về.', function () { safe(call('copyPurchase', { id: pu.id })).then(function (r) { if (r) { MEMO = {}; toast('Đã tạo ' + r.code + ' (Nháp)'); go('purchase/' + r.id); } }); }, 'Nhân bản'); } }, 'Nhân bản'));
     if (!isNew && S.perms.purchases.edit) acts.push(h('button', { class: 'dng', onclick: function () { confirmBox('Xóa đơn mua ' + pu.code + '?', function () { safe(call('purchaseRemove', { id: pu.id })).then(function (x) { if (x) { toast('Đã xóa'); go('purchases'); } }); }, 'Xóa ' + pu.code); } }, 'Xóa'));
     setTitle(isNew ? 'Tạo đơn mua' : 'Đơn mua ' + pu.code + (pu.supplier_name ? ' · ' + pu.supplier_name : ''), acts);
   });
