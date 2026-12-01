@@ -334,6 +334,65 @@ function uploadFiles(fl, where, st) {          // where: { project_id, doc_id | 
     }).catch(function () { });
   }, Promise.resolve()).then(function () { window.__hatoUpProgress = null; if (st) st.textContent = ''; return okN; });
 }
+/* ---- Bản 56: chụp ảnh chứng từ (điện thoại mở camera sau; máy tính chọn ảnh) → nén ~300 KB → tải lên đúng nơi gắn ---- */
+var PHOTO_MAX = 300 * 1024, PHOTO_SIDE = 1600;
+function photoName(kind, code, d, n) {      // BBGH_GH2612-001_20261201_0905_1.jpg
+  var p2 = function (x) { return ('0' + x).slice(-2); };
+  return [kind || 'ANH', String(code || '').replace(/[^A-Za-z0-9-]+/g, '') || 'moi', '' + d.getFullYear() + p2(d.getMonth() + 1) + p2(d.getDate()), p2(d.getHours()) + p2(d.getMinutes()), n].join('_') + '.jpg';
+}
+function imgDecode(f) {
+  var bad = function () { return new Error('Không đọc được ảnh ' + f.name + ' (máy không mở được định dạng này). Hãy chụp lại hoặc chọn ảnh JPG / PNG.'); };
+  if (window.createImageBitmap) return createImageBitmap(f).catch(function () { throw bad(); });
+  return new Promise(function (res, rej) { var u = URL.createObjectURL(f), im = new Image(); im.onload = function () { URL.revokeObjectURL(u); res(im); }; im.onerror = function () { URL.revokeObjectURL(u); rej(bad()); }; im.src = u; });
+}
+function imgShrink(f) {     // ảnh lớn → JPEG cạnh dài ≤ 1600px, ≤ 300 KB; ảnh đã nhỏ / tệp không phải ảnh → giữ nguyên
+  if (!/^image\//.test(f.type || '') && !/\.(jpe?g|png|webp|heic|heif)$/i.test(f.name)) return Promise.resolve(f);
+  return imgDecode(f).then(function (im) {
+    var W = im.width, H = im.height, big = Math.max(W, H);
+    if (f.size <= PHOTO_MAX && big <= PHOTO_SIDE && /jpe?g|png/.test(f.type)) return f;
+    var scale = Math.min(1, PHOTO_SIDE / big), qs = [0.82, 0.72, 0.62, 0.52, 0.42];
+    function enc(sc, qi) {
+      var cv = document.createElement('canvas'); cv.width = Math.round(W * sc); cv.height = Math.round(H * sc);
+      var cx = cv.getContext('2d'); cx.fillStyle = '#fff'; cx.fillRect(0, 0, cv.width, cv.height); cx.drawImage(im, 0, 0, cv.width, cv.height);
+      return new Promise(function (res) { cv.toBlob(res, 'image/jpeg', qs[qi]); }).then(function (b) {
+        if (!b) throw new Error('Không nén được ảnh ' + f.name + '.');
+        if (b.size <= PHOTO_MAX) return b;
+        if (qi < qs.length - 1) return enc(sc, qi + 1);
+        if (sc > 0.3) return enc(sc * 0.75, 2);          // vẫn lớn: thu nhỏ thêm
+        return b;
+      });
+    }
+    return enc(scale, 0).then(function (b) { return new File([b], f.name.replace(/\.[^.]+$/, '') + '.jpg', { type: 'image/jpeg' }); });
+  });
+}
+/* o: { id, label, kind, code: fn|chuỗi, where: fn → {project_id, doc_id | ref_type+ref_id, kind}, onFiles: fn(files) (văn bản chưa lưu), after: fn(n) } */
+function photoBtn(o) {
+  var inp = h('input', { type: 'file', class: 'photo-in', accept: 'image/*', capture: 'environment', multiple: true, style: 'display:none', 'aria-label': o.label || 'Chụp ảnh chứng từ' });
+  var st = h('span', { class: 'mut photo-st', 'aria-live': 'polite' });
+  var bt = h('button', { type: 'button', class: 'btnPhoto', id: o.id || null, title: 'Điện thoại: mở camera chụp chứng từ. Máy tính: chọn ảnh. Ảnh tự nén khoảng 300 KB.', onclick: function () { inp.click(); } }, '📷 ' + (o.label || 'Chụp ảnh'));
+  inp.onchange = function () {
+    var fl = [].slice.call(inp.files || []); inp.value = ''; if (!fl.length) return;
+    var now = new Date(), code = typeof o.code === 'function' ? o.code() : o.code, kind = typeof o.kind === 'function' ? o.kind() : o.kind, out = [];
+    st.textContent = 'Đang nén ' + fl.length + ' ảnh…'; bt.disabled = true;
+    fl.reduce(function (p, f, i) {
+      return p.then(function () { return imgShrink(f); }).then(function (g) {
+        var ext = (g.name.match(/\.[A-Za-z0-9]+$/) || ['.jpg'])[0].toLowerCase(), nm = photoName(kind, code, now, i + 1).replace(/\.jpg$/, ext === '.jpeg' ? '.jpg' : ext);
+        out.push(new File([g], nm, { type: g.type || 'image/jpeg' }));
+      }, function (e) { toast(e.message || String(e), true); });
+    }, Promise.resolve()).then(function () {
+      if (!out.length) { st.textContent = ''; bt.disabled = false; return; }
+      if (o.onFiles) { o.onFiles(out); st.textContent = ''; bt.disabled = false; return; }
+      var w = o.where(); if (!w) { st.textContent = ''; bt.disabled = false; return; }
+      var kb = Math.round(out.reduce(function (s, x) { return s + x.size; }, 0) / 1024);
+      return uploadFiles(out, w, st).then(function (n) {
+        bt.disabled = false;
+        toast(n === out.length ? 'Đã tải ' + n + ' ảnh (' + kb + ' KB)' : 'Chỉ tải được ' + n + '/' + out.length + ' ảnh — thử lại ảnh còn thiếu', n !== out.length);
+        if (o.after) o.after(n);
+      });
+    });
+  };
+  return h('span', { class: 'photo' }, bt, inp, st);
+}
 function filesTable(rows, showDoc, reload) {
   var refLb = { quote: 'Báo giá', delivery: 'Giao hàng', warranty: 'Bảo hành' }, refHref = { quote: 'quote/', delivery: 'delivery/' };
   function where(r) { if (r.doc_code) return [TYPE_LB[r.doc_type] || 'Văn bản', r.doc_code, 'doc/' + r.doc_id]; if (r.ref_code) return [refLb[r.ref_type] || '', r.ref_code, refHref[r.ref_type] ? refHref[r.ref_type] + r.ref_id : '']; return null; }
@@ -358,18 +417,19 @@ TABS.files = function (host, b) {
     a[1].forEach(function (q) { opts.push(['quote:' + q.id, 'Báo giá ' + q.code + ' v' + q.version]); });
     a[2].forEach(function (d) { opts.push(['delivery:' + d.id, 'Giao hàng ' + d.code + ' · ' + D(d.date)]); });
     a[3].forEach(function (w) { opts.push(['warranty:' + w.id, 'Bảo hành ' + w.code]); });
-    var asel = sel(opts, '');
+    var asel = sel(opts, '', null, null, 'Gắn vào');
+    var recOf = {}; (b.docs || []).forEach(function (d) { recOf['doc:' + d.id] = [d.type, d.code]; }); a[1].forEach(function (q) { recOf['quote:' + q.id] = ['BG', q.code]; }); a[2].forEach(function (d) { recOf['delivery:' + d.id] = ['BBGH', d.code]; }); a[3].forEach(function (w) { recOf['warranty:' + w.id] = ['BH', w.code]; });
+    var whereOf = function () { var v = asel.value.split(':'), w = { project_id: pj.id, kind: ksel.value }; if (v[0] === 'doc') w.doc_id = v[1]; else if (v[0]) { w.ref_type = v[0]; w.ref_id = v[1]; } return w; };
     if (S.perms.files.create) host.appendChild(h('div', { class: 'bar2' }, inp, h('label', null, 'Gắn vào ', asel), h('label', null, 'Loại ', ksel), h('button', { class: 'pri', onclick: function () {
       var fl = Array.prototype.slice.call(inp.files); if (!fl.length) return toast('Chọn file trước', true);
-      var v = asel.value.split(':'), w = { project_id: pj.id, kind: ksel.value };
-      if (v[0] === 'doc') w.doc_id = v[1]; else if (v[0]) { w.ref_type = v[0]; w.ref_id = v[1]; }
-      uploadFiles(fl, w, st).then(function (n) { if (n) toast('Đã tải ' + n + '/' + fl.length + ' tệp'); route(); });
-    } }, 'Tải lên'), st, h('span', { class: 'mut' }, 'Tối đa 50MB/tệp')));
+      uploadFiles(fl, whereOf(), st).then(function (n) { if (n) toast('Đã tải ' + n + '/' + fl.length + ' tệp'); route(); });
+    } }, 'Tải lên'), st, h('span', { class: 'mut' }, 'Tối đa 50MB/tệp'),
+      photoBtn({ label: 'Chụp ảnh', kind: function () { return ksel.value || (recOf[asel.value] || ['DA'])[0]; }, code: function () { return (recOf[asel.value] || [0, pj.code])[1]; }, where: whereOf, after: function () { route(); } })));
     host.appendChild(filesTable(a[0], true));
   });
 };
 /* Tệp đính kèm của báo giá / phiếu giao hàng / phiếu bảo hành */
-function refFilesCard(pid, refType, refId, kind) {
+function refFilesCard(pid, refType, refId, kind, code) {
   var card = h('div', { class: 'card' }, h('h3', null, '📎 Tệp đính kèm')), list = h('div'), st = h('span', { class: 'mut' });
   if (!refId) { card.appendChild(h('div', { class: 'mut' }, 'Lưu trước, sau đó đính kèm tệp tại đây.')); return card; }
   var inp = h('input', { type: 'file', multiple: true });
@@ -377,8 +437,9 @@ function refFilesCard(pid, refType, refId, kind) {
   if (S.perms.files.create) card.appendChild(h('div', { class: 'bar2' }, inp, h('button', { class: 'pri', type: 'button', onclick: function () {
     var fl = Array.prototype.slice.call(inp.files); if (!fl.length) return toast('Chọn tệp trước', true);
     uploadFiles(fl, { project_id: pid, ref_type: refType, ref_id: refId, kind: kind }, st).then(function (n) { if (n) toast('Đã đính kèm ' + n + '/' + fl.length + ' tệp'); inp.value = ''; load(); });
-  } }, 'Tải lên'), st, h('span', { class: 'mut' }, 'PDF, ảnh, bản vẽ… tối đa 50MB/tệp')));
-  card.appendChild(list); load();
+  } }, 'Tải lên'), st, h('span', { class: 'mut' }, 'PDF, ảnh, bản vẽ… tối đa 50MB/tệp'),
+    photoBtn({ label: 'Chụp ảnh', kind: kind, code: code || '', where: function () { return { project_id: pid, ref_type: refType, ref_id: refId, kind: kind }; }, after: load })));
+  card._load = load; card.appendChild(list); load();
   return card;
 }
 

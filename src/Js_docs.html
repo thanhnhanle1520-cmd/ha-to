@@ -83,7 +83,7 @@ function entityModal(key, projectId, rec, done) {
     }
     if (isEdit && ent.exp) btns.push({ label: 'Xuất PDF', fn: function () { saveThenExport('pdf'); } }, { label: 'Xuất Word', fn: function () { saveThenExport('doc'); } });
     var body = f.el;
-    if (key === 'warranties' && S.perms.files.view) body = h('div', null, f.el, refFilesCard(projectId, 'warranty', isEdit ? rec.id : '', 'BH'));
+    if (key === 'warranties' && S.perms.files.view) body = h('div', null, f.el, refFilesCard(projectId, 'warranty', isEdit ? rec.id : '', 'BH', rec.code));
     modal({ title: ent.title + (isEdit && rec.code ? ' ' + rec.code : ''), body: body, buttons: btns, wide: key === 'warranties' || key === 'certs', draft: (isEdit ? S.perms[key].edit : S.perms[key].create) ? { id: 'entity/' + key + '/' + (projectId || '') + '/' + (isEdit ? rec.id : 'new'), label: ent.title + ' ' + (isEdit ? (rec.code || '') : 'mới'), hash: location.hash || '#/', re: isEdit ? null : { t: 'entity', key: key, pid: projectId }, get: f.get, set: f.setDraft || function (d) { formSet(f, d); } } : null });
   }
   safe(call('list', { table: 'docs', project_id: projectId })).then(function (docs) {
@@ -232,7 +232,7 @@ PAGES.quote = function (p, q) {
     if (qt.converted_to) v.appendChild(h('div', { class: 'card' }, h('span', { class: 'badge b-ok' }, 'Đã chốt'), ' Đã chuyển thành: ', h('b', null, qt.converted_to)));
     v.appendChild(h('div', { class: 'card' }, pf.el));
     v.appendChild(h('div', { class: 'card' }, h('h3', null, 'Dòng hàng'), le));
-    if (S.perms.files.view) v.appendChild(refFilesCard(qt.project_id, 'quote', isNew ? '' : qt.id, 'BG'));
+    if (S.perms.files.view) v.appendChild(refFilesCard(qt.project_id, 'quote', isNew ? '' : qt.id, 'BG', qt.code));
     if (!canEdit) v.querySelectorAll('input,select,textarea,button.pri').forEach(function (e) { if (!e.closest('.pick')) e.disabled = true; });
     else S.draftCtl = draftWatch({ id: 'quote/' + (isNew ? 'new:' + (q.project || '') : id), label: 'Báo giá ' + (isNew ? 'mới' : qt.code + ' v' + qt.version), hash: location.hash, root: v,
       get: function () { return { f: pf.get(), lines: lines.map(function (x) { return Object.assign({}, x); }) }; },
@@ -644,6 +644,7 @@ PAGES.delivery = function (p, q) {
     if (!isNew) acts.push(h('span', { class: 'acts' }, [['tbgh', 'TBGH', 'Thông báo giao hàng'], ['bbgh', 'BBGH', 'Biên bản giao hàng'], ['bbct', 'BBCT', 'Biên bản giao nhận chứng từ']].map(function (x) {
       return menuBtn(x[1], [{ label: 'Word', fn: function () { doExport(x[0], dv.id, 'doc'); } }, { label: 'PDF', fn: function () { doExport(x[0], dv.id, 'pdf'); } }], { id: 'btn' + x[1], title: x[2] + ': xuất Word hoặc PDF' });
     })));
+    if (!isNew && S.perms.files.create) acts.push(photoBtn({ id: 'btnPhotoTop', label: 'Chụp BBGH', kind: 'BBGH', code: dv.code, where: function () { return { project_id: dv.project_id, ref_type: 'delivery', ref_id: dv.id, kind: 'BBGH' }; }, after: function () { if (filesBox && filesBox._load) filesBox._load(); } }));
     acts.push(h('button', { id: 'btnDlMsg', title: 'Tin báo lịch giao hàng để dán Zalo / email (chỉ sao chép, không tự gửi)', onclick: function () { if (!lines.some(function (l) { return l.name; })) return toast('Phiếu giao chưa có dòng hàng', true); msgModal('Tin báo lịch giao hàng', deliveryMsgText(Object.assign({}, dv, f.get()), lines)); } }, 'Tin Zalo'));
     if (canEdit) acts.push(h('button', { class: 'pri', onclick: function () { save(false); } }, 'Lưu'));
     if (!isNew && S.perms.deliveries.edit) acts.push(h('button', { class: 'dng', onclick: function () { confirmBox('Xóa phiếu giao hàng ' + (dv.code || '') + '?', function () { safe(call('remove', { table: 'deliveries', id: dv.id })).then(function (r) { if (r) backToList('deliveries'); }); }, 'Xóa phiếu giao hàng'); } }, 'Xóa'));
@@ -651,7 +652,7 @@ PAGES.delivery = function (p, q) {
     v.appendChild(h('div', { class: 'card' }, f.el));
     var pick = h('div', { class: 'card' }, h('h3', null, 'Chọn hàng giao theo văn bản (hiện khối lượng còn lại)'), h('div', { class: 'mut' }, 'Đang tải…'));
     v.appendChild(pick);
-    var filesBox = S.perms.files.view ? refFilesCard(dv.project_id, 'delivery', isNew ? '' : dv.id, 'BBGH') : null;
+    var filesBox = S.perms.files.view ? refFilesCard(dv.project_id, 'delivery', isNew ? '' : dv.id, 'BBGH', dv.code) : null;
     v.appendChild(h('div', { class: 'card' }, h('h3', null, 'Hàng trong phiếu giao'), le, h('div', { class: 'mut', style: 'margin-top:6px' }, 'Hàng ngoài văn bản: tìm trong bảng giá ở ô phía trên hoặc thêm dòng trống (sẽ không trừ vào khối lượng văn bản).')));
     v.appendChild(h('div', { class: 'card', id: 'attCard' }, h('h3', null, 'Chứng từ kèm theo (biên bản giao nhận chứng từ của phiếu này)'),
       h('div', { class: 'mut', style: 'margin-bottom:6px' }, 'Để trống thì in theo danh sách khai báo trong HĐ / PO. Mỗi đợt giao có thể bàn giao chứng từ khác nhau.'), ate,
@@ -681,6 +682,7 @@ PAGES.delivery = function (p, q) {
         if (!lines.length) toast('Văn bản này đã giao hết hàng.', true);
       }
       lines.forEach(function (l) { if (!l.doc_code && l.doc_id && docsMap[l.doc_id]) l.doc_code = docsMap[l.doc_id]; }); le.redraw();
+      if (!q.doc && S.draftCtl && S.draftCtl.rebase) S.draftCtl.rebase();
     });
     if (!canEdit) v.querySelectorAll('input,select,textarea').forEach(function (e) { e.disabled = true; });
     else S.draftCtl = draftWatch({ id: 'delivery/' + (isNew ? 'new:' + (q.project || '') : id), label: 'Giao hàng ' + (isNew ? 'mới' : dv.code), hash: location.hash, root: v,
@@ -710,7 +712,7 @@ function docFilesCard(doc, isNew, pending) {
   if (isNew) {
     var draw0 = function () { list.innerHTML = ''; pending.forEach(function (f0, i) { list.appendChild(h('div', { class: 'bar2' }, '📄 ' + f0.name + ' · ' + fileSize(f0.size), h('button', { class: 'dng', onclick: function () { pending.splice(i, 1); draw0(); } }, '✕'))); }); if (!pending.length) list.appendChild(h('div', { class: 'mut' }, 'Chọn tệp ngay bây giờ; tệp được tải lên Drive sau khi bấm Lưu.')); };
     inp.onchange = function () { Array.prototype.slice.call(inp.files).forEach(function (f0) { if (f0.size > FILE_MAX) toast(f0.name + ': quá 50MB', true); else pending.push(f0); }); inp.value = ''; draw0(); };
-    if (S.perms.files.create) card.appendChild(h('div', { class: 'bar2' }, inp));
+    if (S.perms.files.create) card.appendChild(h('div', { class: 'bar2' }, inp, photoBtn({ label: 'Chụp ảnh', kind: doc.type, code: 'moi', onFiles: function (fs) { fs.forEach(function (f0) { pending.push(f0); }); draw0(); } })));
     card.appendChild(list); draw0(); return card;
   }
   function load() {
@@ -723,7 +725,8 @@ function docFilesCard(doc, isNew, pending) {
   if (S.perms.files.create) card.appendChild(h('div', { class: 'bar2' }, inp, h('button', { class: 'pri', onclick: function () {
     var fl = Array.prototype.slice.call(inp.files); if (!fl.length) return toast('Chọn tệp trước', true);
     uploadFiles(fl, { project_id: doc.project_id, doc_id: doc.id }, st).then(function (n) { if (n) toast('Đã đính kèm ' + n + '/' + fl.length + ' tệp'); inp.value = ''; load(); });
-  } }, 'Tải lên'), st, h('span', { class: 'mut' }, 'PDF, ảnh, Word, Excel… tối đa 50MB/tệp')));
+  } }, 'Tải lên'), st, h('span', { class: 'mut' }, 'PDF, ảnh, Word, Excel… tối đa 50MB/tệp'),
+    photoBtn({ label: 'Chụp ảnh', kind: doc.type, code: doc.code, where: function () { return { project_id: doc.project_id, doc_id: doc.id }; }, after: load })));
   card.appendChild(list); load();
   return card;
 }

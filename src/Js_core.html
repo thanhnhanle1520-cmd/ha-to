@@ -349,6 +349,7 @@ function draftWatch(o) {
     DR.put(o.id, { id: o.id, label: o.label, hash: o.hash, re: o.re || null, ts: Date.now(), data: JSON.parse(cur) });
     draftStatus('📝 Nháp đã lưu lúc ' + fmtTs(Date.now()).slice(0, 5));
   };
+  ctl.rebase = function () { if (ctl.dirty || ctl.dead) return; try { base = JSON.stringify(o.get()); } catch (e) { } };     // bản 56: dữ liệu tải sau (vd mã văn bản của dòng giao) không tính là sửa
   var mark = function () { if (ctl.dead) return; ctl.dirty = true; clearTimeout(ctl.t); ctl.t = setTimeout(ctl.flush, 700); };
   ['input', 'change', 'click'].forEach(function (ev) { o.root.addEventListener(ev, mark); });
   ctl.unreg = function () { var i = ACTIVE_DRAFTS.indexOf(ctl); if (i >= 0) ACTIVE_DRAFTS.splice(i, 1); };
