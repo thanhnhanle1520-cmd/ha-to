@@ -29,9 +29,9 @@ PAGES.projects = function (p, q) {
       { k: 'profit_real', label: 'Lợi nhuận gộp', cls: 'r', fmt: function (r) { return h('span', { title: 'Lãi dự kiến theo giá trị ký: ' + M(r.profit) + ' (' + P(r.margin) + ')' }, red(r.profit_real), r.revenue ? h('small', { class: 'mut' }, ' ' + P(r.margin_real)) : null); }, val: function (r) { return r.profit_real; } });
     cols.push({ k: 'receivable', label: 'Còn phải thu', cls: 'r', fmt: function (r) { return r.receivable ? red(r.receivable) : h('span', { class: 'mut' }, '—'); }, val: function (r) { return r.receivable; } });
     v.appendChild(table({ rows: rows, cols: cols, search: function (r) { return [r.code, r.name, r.customer_name].join(' '); }, onRow: function (r) { go('project/' + r.id); },
-      tools: [sel([['DA', 'Dự án'], ['LE', 'Theo khách hàng (không có dự án)'], ['ALL', 'Tất cả']], kind, function (e) { go('projects?kind=' + e.target.value + (q.customer ? '&customer=' + q.customer : '') + (q.arch ? '&arch=1' : '')); }),
+      tools: [sel([['DA', 'Dự án'], ['LE', 'Theo khách hàng (không có dự án)'], ['ALL', 'Tất cả']], kind, function (e) { go('projects?kind=' + e.target.value + (q.customer ? '&customer=' + q.customer : '') + (q.arch ? '&arch=1' : '')); }, null, 'Loại hồ sơ'),
         h('label', { style: 'display:inline-flex;align-items:center;gap:4px;white-space:nowrap;font-size:13px', title: 'Dự án đã bấm "Lưu trữ" được ẩn khỏi danh sách và ô chọn' }, h('input', { type: 'checkbox', checked: !!q.arch, onchange: function (e) { go('projects?kind=' + kind + (q.customer ? '&customer=' + q.customer : '') + (e.target.checked ? '&arch=1' : '')); } }), ' Hiện cả dự án lưu trữ')],
-      filters: [{ label: 'Mọi trạng thái', opts: ['Đang chào giá', 'Đang thực hiện', 'Hoàn thành', 'Hủy'].map(function (x) { return [x, x]; }), get: function (r) { return r.status; } }, { label: 'Mọi khách hàng', opts: opt(S.customers), get: function (r) { return r.customer_id; } }] }));
+      filters: [{ label: 'Mọi trạng thái', opts: ['Đang chào giá', 'Đang thực hiện', 'Hoàn thành', 'Hủy'].map(function (x) { return [x, x]; }), get: function (r) { return r.status; } }, { label: 'Mọi khách hàng', chips: false, opts: opt(S.customers), get: function (r) { return r.customer_id; } }] }));
   });
 };
 
@@ -270,7 +270,7 @@ function qStateBadge(r) {
 /* Bộ lọc khách hàng: chỉ liệt kê khách có trong danh sách đang xem */
 function custFilter(rows) {
   var m = {}; rows.forEach(function (r) { if (r.customer_id) m[r.customer_id] = r.customer_name || custName(r.customer_id); });
-  return { label: 'Mọi khách hàng', opts: Object.keys(m).map(function (k) { return [k, m[k]]; }).sort(function (a, b) { return String(a[1]).localeCompare(String(b[1]), 'vi'); }), get: function (r) { return r.customer_id || ''; } };
+  return { label: 'Mọi khách hàng', chips: false, opts: Object.keys(m).map(function (k) { return [k, m[k]]; }).sort(function (a, b) { return String(a[1]).localeCompare(String(b[1]), 'vi'); }), get: function (r) { return r.customer_id || ''; } };
 }
 TABS.deliveries = function (host, b) {
   host.appendChild(h('div', { class: 'bar2' }, S.perms.deliveries.create ? h('button', { class: 'pri', onclick: function () { go('delivery/new?project=' + b.project.id); } }, '+ Phiếu giao hàng') : null));

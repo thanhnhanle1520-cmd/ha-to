@@ -288,10 +288,10 @@ function tableXlsx(name, cols, rows) {
 }
 function setTitle(t, acts) { $('#title').textContent = t; var a = $('#acts'); a.innerHTML = ''; (acts || []).forEach(function (x) { if (x) a.appendChild(x); }); document.title = t + ' - HA TO'; }
 function opt(list, labelFn, valFn) { return list.map(function (x) { return [valFn ? valFn(x) : x.id, labelFn ? labelFn(x) : x.name]; }); }
-function sel(options, value, onchange, blank) {
+function sel(options, value, onchange, blank, name) {   // name: tên cho trình đọc màn hình khi không có dòng trống (bản 53)
   var s = h('select', { onchange: onchange });
   if (blank != null) s.appendChild(h('option', { value: '' }, blank));
-  if (blank) s.setAttribute('aria-label', String(blank).replace(/^[\s—–-]+|[\s—–-]+$/g, ''));   // bản 46: ô chọn có tên cho trình đọc màn hình
+  if (name || blank) s.setAttribute('aria-label', name || String(blank).replace(/^[\s—–-]+|[\s—–-]+$/g, ''));   // bản 46: ô chọn có tên cho trình đọc màn hình
   options.forEach(function (o) { s.appendChild(h('option', { value: o[0] }, o[1])); });
   s.value = value == null ? '' : value; return s;
 }
@@ -527,15 +527,40 @@ function form(fields, vals) {
 /* Trạng thái tìm kiếm / bộ lọc / trang / sắp xếp của từng bảng, theo địa chỉ trang: sau khi thêm, sửa, xóa,
    trang vẽ lại nhưng vẫn giữ đúng chỗ đang xem. TSEQ đánh số các bảng trong một trang, đặt lại mỗi lần route(). */
 var TSTATE = {}, TSEQ = 0;
+/* Bản 53: nhớ bộ lọc từng trang. Khóa theo đường dẫn, mã riêng (dự án, khách…) thay bằng ":id" để mọi dự án dùng chung một phần nhớ.
+   Chỉ nhớ bộ lọc + sắp xếp, không nhớ chữ tìm. Trình duyệt chặn bộ nhớ / dữ liệu hỏng: bỏ qua phần nhớ, ghi nhật ký console. */
+function tblPath() { return location.hash.split('?')[0].split('/').map(function (x) { return /^[A-Z]{1,3}[0-9a-f]{8,}$/.test(x) ? ':id' : x; }).join('/'); }
+function tblMemGet(k) {
+  var s; try { s = localStorage.getItem(k); } catch (e) { console.warn('[HATO] không đọc được bộ lọc đã nhớ', e); return null; }
+  if (!s) return null;
+  try { return JSON.parse(s); } catch (e) { console.warn('[HATO] bộ lọc đã nhớ bị hỏng, bỏ qua', k); return null; }
+}
+function tblMemSet(k, st) {
+  var f = {}, n = 0; Object.keys(st.f).forEach(function (i) { if (st.f[i]) { f[i] = st.f[i]; n++; } });
+  try { if (!n && !st.sort) localStorage.removeItem(k); else localStorage.setItem(k, JSON.stringify({ f: f, sort: st.sort, dir: st.dir })); }
+  catch (e) { console.warn('[HATO] không nhớ được bộ lọc', e); }
+}
+function tblRestore(st, m, o) {   // chỉ nhận giá trị còn có trong danh sách lựa chọn / cột còn tồn tại
+  if (!m || typeof m !== 'object') return;
+  (o.filters || []).forEach(function (f, i) { var v = m.f && m.f[i]; if (v != null && f.opts.some(function (x) { return String(x[0]) === String(v); })) st.f[i] = String(v); });
+  if (m.sort && o.cols.some(function (c) { return c.k === m.sort && c.sort !== false; })) { st.sort = m.sort; st.dir = m.dir === -1 ? -1 : 1; }
+}
+function tblFName(f) { var n = f.name || String(f.label || '').replace(/^(Mọi|Tất cả)\s+/i, ''); return n.charAt(0).toUpperCase() + n.slice(1); }
+function tblXlsName() { var t = ($('#title') && $('#title').textContent) || 'Danh sach'; return t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').replace(/[^A-Za-z0-9]+/g, '_').replace(/^_+|_+$/g, '') || 'Danh_sach'; }
 function table(o) {
   /* o: cols[{k,label,fmt(row)->node|string,cls,sort}], rows, search(row)->string, filters[{label,opts,get}], onRow, pageSize, foot(rows)->tr */
   /* bản 30: o.select = { actions:[{label, fn(rows)}] } → cột ô chọn đầu bảng + thanh "Đã chọn N"; o.xls = tên file → nút Excel xuất bảng
      (đang chọn dòng thì xuất các dòng đã chọn, không thì xuất mọi dòng đang lọc) */
-  var skey = location.hash + '|' + (TSEQ++), st = TSTATE[skey] || (TSTATE[skey] = { q: '', page: 1, sort: null, dir: 1, f: {} }), root = h('div'), body = h('tbody'), pager = h('div', { class: 'pager' }), foot = h('tfoot');
-  var useSel = !!(o.select || o.xls), selBar = h('div', { class: 'selbar' }), allCb = null;
+  /* bản 53: o.xls mặc định = tên trang (bảng có ô tìm; o.xls:false để tắt); bộ lọc + sắp xếp nhớ theo trang (localStorage, o.remember:false để tắt);
+     bộ lọc ≤ 5 lựa chọn hiện thành hàng nút có số đếm (f.chips:false giữ ô chọn); dòng "Đang lọc: …" + Bỏ lọc */
+  var tidx = TSEQ++, skey = location.hash + '|' + tidx, fresh = !TSTATE[skey], st = TSTATE[skey] || (TSTATE[skey] = { q: '', page: 1, sort: null, dir: 1, f: {} }), root = h('div'), body = h('tbody'), pager = h('div', { class: 'pager' }), foot = h('tfoot');
+  var memKey = o.remember === false ? '' : 'hatoTbl:' + (o.key || tblPath() + '#' + tidx), autoXls = !o.xls && o.xls !== false && !!o.search;
+  if (fresh && memKey) tblRestore(st, tblMemGet(memKey), o);
+  function remember() { if (memKey) tblMemSet(memKey, st); }
+  var useSel = !!(o.select || o.xls), selBar = h('div', { class: 'selbar', style: 'display:none' }), allCb = null;
   if (useSel && !st.sel) st.sel = {};
   if (useSel) { var live = {}; o.rows.forEach(function (r) { live[r.id] = 1; }); Object.keys(st.sel).forEach(function (k) { if (!live[k]) delete st.sel[k]; }); }
-  function picked() { return o.rows.filter(function (r) { return st.sel[r.id]; }); }
+  function picked() { return useSel ? o.rows.filter(function (r) { return st.sel[r.id]; }) : []; }
   function drawSel() {
     if (!useSel) return;
     var n = picked(), fr = filtered();
@@ -546,10 +571,11 @@ function table(o) {
       h('button', { type: 'button', class: 'lnk', onclick: function () { st.sel = {}; draw(); } }, 'Bỏ chọn')));
   }
   var ps = o.pageSize || 50;
-  function filtered() {
+  function filtered(skip) {   // skip: chỉ số bộ lọc bỏ qua (để đếm số dòng cho từng nút lọc nhanh)
     var rows = o.rows.slice(), toks = strip(st.q).split(/\s+/).filter(Boolean);
     if (toks.length && o.search) rows = rows.filter(function (r) { var s = strip(o.search(r)); return toks.every(function (t) { return s.indexOf(t) >= 0; }); });
-    (o.filters || []).forEach(function (f, i) { var v = st.f[i]; if (v) rows = rows.filter(function (r) { return String(f.get(r)) === v; }); });
+    (o.filters || []).forEach(function (f, i) { var v = st.f[i]; if (v && i !== skip) rows = rows.filter(function (r) { return String(f.get(r)) === v; }); });
+    if (skip != null) return rows;
     if (st.sort) {
       var c = o.cols.filter(function (x) { return x.k === st.sort; })[0], key = c && (c.val || function (r) { return r[c.k]; });
       if (key) rows.sort(function (a, b) { var x = key(a), y = key(b); return (typeof x === 'number' && typeof y === 'number' ? x - y : String(x == null ? '' : x).localeCompare(String(y == null ? '' : y), 'vi')) * st.dir; });
@@ -579,19 +605,42 @@ function table(o) {
     pager.innerHTML = '';
     pager.appendChild(h('span', null, rows.length + ' dòng'));
     if (pages > 1) pager.append(h('button', { disabled: st.page <= 1, onclick: function () { st.page--; draw(); } }, '‹'), h('span', null, st.page + '/' + pages), h('button', { disabled: st.page >= pages, onclick: function () { st.page++; draw(); } }, '›'));
-    drawSel();
+    drawSel(); drawChips(); drawNote();
   }
-  var bar = h('div', { class: 'bar2' });
-  if (o.search) bar.appendChild(h('input', { type: 'search', placeholder: 'Tìm kiếm…', value: st.q, oninput: debounce(function (e) { st.q = e.target.value; st.page = 1; draw(); }, 150) }));
-  (o.filters || []).forEach(function (f, i) { bar.appendChild(sel(f.opts, st.f[i] || '', function (e) { st.f[i] = e.target.value; st.page = 1; draw(); }, f.label)); });
+  var bar = h('div', { class: 'bar2' }), qInp = null, fEls = [], note = h('div', { class: 'tfnote', role: 'status' });
+  if (o.search) bar.appendChild(qInp = h('input', { type: 'search', placeholder: 'Tìm kiếm…', 'aria-label': 'Tìm trong danh sách', value: st.q, oninput: debounce(function (e) { st.q = e.target.value; st.page = 1; draw(); }, 150) }));
+  function setF(i, v) { if (v) st.f[i] = v; else delete st.f[i]; st.page = 1; remember(); draw(); }
+  (o.filters || []).forEach(function (f, i) {
+    if (f.chips !== false && f.opts.length <= 5) { var g = h('span', { class: 'fchips', role: 'group', 'aria-label': tblFName(f) }); g._f = f; g._i = i; fEls.push(g); bar.appendChild(g); }
+    else { var se = sel(f.opts, st.f[i] || '', function (e) { setF(i, e.target.value); }, f.label); se._i = i; fEls.push(se); bar.appendChild(se); }
+  });
+  function drawChips() {
+    fEls.forEach(function (g) {
+      if (g.tagName === 'SELECT') { g.value = st.f[g._i] || ''; return; }
+      var base = filtered(g._i), cnt = {}, f = g._f, cur = st.f[g._i] || '';
+      base.forEach(function (r) { var k = String(f.get(r)); cnt[k] = (cnt[k] || 0) + 1; });
+      g.innerHTML = '';
+      [['', 'Tất cả', base.length]].concat(f.opts.map(function (x) { return [String(x[0]), x[1], cnt[String(x[0])] || 0]; })).forEach(function (x) {
+        g.appendChild(h('button', { type: 'button', class: 'fchip' + (x[0] === cur ? ' on' : ''), 'aria-pressed': x[0] === cur ? 'true' : 'false', onclick: function () { setF(g._i, x[0]); } }, x[1], ' ', h('span', { class: 'fn' }, String(x[2]))));
+      });
+    });
+  }
+  function clearAll() { st.q = ''; st.f = {}; st.page = 1; if (qInp) qInp.value = ''; remember(); draw(); }
+  function drawNote() {
+    var parts = [];
+    if (st.q.trim()) parts.push('Tìm "' + st.q.trim() + '"');
+    (o.filters || []).forEach(function (f, i) { var v = st.f[i]; if (!v) return; var op = f.opts.filter(function (x) { return String(x[0]) === v; })[0]; parts.push(tblFName(f) + ': ' + (op ? op[1] : v)); });
+    note.innerHTML = ''; note.style.display = parts.length ? '' : 'none';
+    if (parts.length) note.append(h('span', null, 'Đang lọc: ' + parts.join(' · ')), h('button', { type: 'button', class: 'lnk', onclick: clearAll }, 'Bỏ lọc'));
+  }
   var tools = (o.tools || []).slice();
-  if (o.xls) tools.push(h('button', { type: 'button', title: 'Xuất Excel danh sách (đang chọn dòng thì chỉ xuất các dòng đã chọn)', onclick: function () { var n = picked(); tableXlsx(o.xls + '_' + today(), o.xlsCols || o.cols, n.length ? n : filtered()); } }, 'Excel'));
+  if (o.xls || autoXls) tools.push(h('button', { type: 'button', title: 'Xuất Excel danh sách đang lọc' + (useSel ? ' (đang chọn dòng thì chỉ xuất các dòng đã chọn)' : ''), onclick: function () { var n = picked(); tableXlsx((o.xls || tblXlsName()) + '_' + today(), o.xlsCols || o.cols, n.length ? n : filtered()); } }, 'Excel'));
   if (tools.length) bar.appendChild(h('span', { class: 'sp' }));      // nút thao tác dồn sang phải
   tools.forEach(function (t) { bar.appendChild(t); });
   var head = h('tr', null, useSel ? h('th', { class: 'ck' }, allCb = h('input', { type: 'checkbox', title: 'Chọn tất cả các dòng đang lọc', 'aria-label': 'Chọn tất cả', onchange: function (e) { filtered().forEach(function (r) { if (e.target.checked) st.sel[r.id] = 1; else delete st.sel[r.id]; }); draw(); } })) : null, o.cols.map(function (c) {
-    return h('th', { class: (c.cls || '') + (c.sort === false ? '' : ' s'), onclick: c.sort === false ? null : function () { if (st.sort === c.k) st.dir = -st.dir; else { st.sort = c.k; st.dir = 1; } draw(); } }, c.label);
+    return h('th', { class: (c.cls || '') + (c.sort === false ? '' : ' s'), onclick: c.sort === false ? null : function () { if (st.sort === c.k) st.dir = -st.dir; else { st.sort = c.k; st.dir = 1; } remember(); draw(); } }, c.label);
   }));
-  root.append(bar, selBar, h('div', { class: 'tw' }, h('table', { class: 't' }, h('thead', null, head), body, foot)), pager);
+  root.append(bar, note, selBar, h('div', { class: 'tw' }, h('table', { class: 't' }, h('thead', null, head), body, foot)), pager);
   draw();
   root.redraw = draw;
   return root;
