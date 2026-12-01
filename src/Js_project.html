@@ -36,7 +36,7 @@ PAGES.projects = function (p, q) {
 };
 
 /* ---- Trang chi tiết dự án ---- */
-var PTABS = [['overview', 'Tổng quan'], ['docs', 'Văn bản'], ['quotes', 'Báo giá'], ['purchases', 'Mua hàng'], ['deliveries', 'Giao hàng'], ['costs', 'Chi phí'], ['advances', 'Tạm ứng'], ['payments', 'Thanh toán'], ['warranties', 'Bảo hành'], ['certs', 'Xuất xưởng'], ['tasks', 'Công việc'], ['files', 'Tệp đính kèm']];
+var PTABS = [['overview', 'Tổng quan'], ['docs', 'Văn bản'], ['quotes', 'Báo giá'], ['purchases', 'Mua hàng'], ['deliveries', 'Giao hàng'], ['costs', 'Chi phí'], ['profit', 'Lãi'], ['advances', 'Tạm ứng'], ['payments', 'Thanh toán'], ['warranties', 'Bảo hành'], ['certs', 'Xuất xưởng'], ['tasks', 'Công việc'], ['files', 'Tệp đính kèm']];
 PAGES.project = function (p) {
   var id = p[1], tab = p[2] || 'overview';
   return call('projectBundle', { id: id }).then(function (b) {
@@ -62,7 +62,7 @@ PAGES.project = function (p) {
         return h('div', { style: 'flex:1;min-width:110px;padding:6px 10px;border-radius:6px;background:' + bg + ';color:' + fg }, h('div', { style: 'font-weight:600;font-size:13px' }, (i + 1) + '. ' + x[0] + (done ? ' ✓' : '')), h('div', { style: 'font-size:12px' }, x[2]));
       })));
     }
-    v.appendChild(h('div', { class: 'tabs' }, PTABS.filter(function (t) { return t[0] === 'overview' || (S.perms[t[0]] && S.perms[t[0]].view) || t[0] === 'files' || (t[0] === 'tasks' && S.perms.dashboard && S.perms.dashboard.view); }).map(function (t) { return h('a', { class: tab === t[0] ? 'on' : '', href: '#/project/' + id + '/' + t[0] }, t[1]); })));
+    v.appendChild(h('div', { class: 'tabs' }, PTABS.filter(function (t) { return t[0] === 'overview' || (S.perms[t[0]] && S.perms[t[0]].view) || t[0] === 'files' || (t[0] === 'tasks' && S.perms.dashboard && S.perms.dashboard.view) || (t[0] === 'profit' && S.perms.canCost); }).map(function (t) { return h('a', { class: tab === t[0] ? 'on' : '', href: '#/project/' + id + '/' + t[0] }, t[1]); })));
     var host = h('div'); v.appendChild(host);
     var T = TABS[tab] || TABS.overview;
     return T(host, b);
@@ -150,6 +150,45 @@ TABS.overview = function (host, b) {
     cols: [{ k: 'doc_code', label: 'Văn bản' }, { k: 'name', label: 'Tên hàng' }, { k: 'model', label: 'Model' }, { k: 'unit', label: 'ĐVT' }, { k: 'qty', label: 'Số lượng', cls: 'r', fmt: function (r) { return N(r.qty); } }, { k: 'ordered', label: 'Đã đặt', cls: 'r', fmt: function (r) { return r.ordered ? N(r.ordered) : ''; } }, { k: 'received', label: 'Đã về', cls: 'r', fmt: function (r) { return r.received ? h('span', { class: r.received + 1e-9 >= r.qty ? 'pos' : '' }, N(r.received)) : ''; } }, { k: 'delivered', label: 'Đã giao', cls: 'r', fmt: function (r) { return N(r.delivered); } },
       { k: 'remaining', label: 'Còn lại', cls: 'r', fmt: function (r) { return h('b', { class: r.remaining < 0 ? 'neg' : '' }, N(r.remaining)); } }, { k: 'price', label: 'Đơn giá', cls: 'r', fmt: function (r) { return M(r.price); } }]
   })));
+};
+/* Bản 49: tab Lãi — lãi từng văn bản và từng dòng hàng (số liệu tính ở Code.gs profitByDoc_) */
+var PSRC_LB = { list: 'Bảng giá', buy: 'Đơn mua', tk: 'Tờ khai', buy_tk: 'Đơn mua + tờ khai', manual: 'Nhập tay', costline: 'Dòng chi phí', none: 'Chưa có giá vốn' };
+var PSRC_CLS = { list: 'b-mut', buy: 'b-info', tk: 'b-info', buy_tk: 'b-info', manual: 'b-mut', costline: 'b-mut', none: 'b-warn' };
+function profitMoney(x) { return h('span', { class: x < 0 ? 'neg' : '' }, M(x)); }
+function profitLines(D) {
+  var hd = ['Tên hàng', 'ĐVT', 'SL', 'Đã giao', 'Giá bán', 'Giá vốn/đvt', 'Thuế NK/đvt', 'Nguồn giá vốn', 'Doanh thu', 'Giá vốn', 'Lãi đã giao'];
+  return h('div', { class: 'tw' }, h('table', { class: 't plines' }, h('thead', null, h('tr', null, hd.map(function (x, i) { return h('th', { class: i > 1 && i !== 7 ? 'r' : '' }, x); }))),
+    h('tbody', null, D.lines.map(function (l) {
+      return h('tr', { class: l.missing ? 'q-warn' : '', 'data-src': l.src }, h('td', null, l.name, l.code ? h('small', { class: 'mut' }, ' · ' + l.code) : null), h('td', null, l.unit), h('td', { class: 'r' }, N(l.qty)), h('td', { class: 'r' }, N(l.delivered)),
+        h('td', { class: 'r' }, M(l.price)), h('td', { class: 'r' }, l.missing ? '—' : M(l.cost)), h('td', { class: 'r' }, l.nk_unit ? M(l.nk_unit) : ''),
+        h('td', null, h('span', { class: 'badge ' + (PSRC_CLS[l.src] || ''), title: l.refs && l.refs.length ? l.refs.join(', ') : '' }, PSRC_LB[l.src] || l.src)),
+        h('td', { class: 'r' }, M(l.revenue)), h('td', { class: 'r' }, M(l.cogs)), h('td', { class: 'r' }, profitMoney(l.profit_real)));
+    }))));
+}
+TABS.profit = function (host, b) {
+  return call('projectProfit', { id: b.project.id }).then(function (r) {
+    var t = r.total, card = h('div', { class: 'card profitbox' });
+    card.appendChild(h('h3', null, 'Lãi theo từng văn bản'));
+    if (r.missing) card.appendChild(h('div', { class: 'pwarn', role: 'status' }, '⚠ ' + r.missing + ' dòng chưa có giá vốn, lãi đang cao hơn thực tế. Bấm vào văn bản để xem dòng nào, rồi nhập giá vốn ở văn bản hoặc tạo đơn mua.'));
+    if (!r.docs.length) { card.appendChild(h('div', { class: 'mut' }, 'Chưa có văn bản nào. Chuyển báo giá thành HĐ/PO để tính lãi.')); host.appendChild(card); return; }
+    var hd = ['Văn bản', 'Doanh thu ghi nhận', 'Giá vốn', 'Trong đó thuế NK', 'Chi phí phát sinh', 'Lợi nhuận gộp', 'Biên', 'Lãi dự kiến (theo giá trị ký)'];
+    var body = h('tbody');
+    r.docs.forEach(function (D) {
+      var off = !D.in_basis, det = h('tr', { class: 'pdet', hidden: true }, h('td', { colspan: hd.length }, profitLines(D)));
+      var tag = off ? h('span', { class: 'badge b-mut', style: 'margin-left:6px' }, 'Không tính (đã có PO)') : D.n_missing ? h('span', { class: 'badge b-warn', style: 'margin-left:6px' }, D.n_missing + ' dòng thiếu giá vốn') : null;
+      var btn = h('button', { class: 'mini pbtn', 'aria-expanded': 'false', title: 'Xem lãi từng dòng hàng', onclick: function (e) { e.stopPropagation(); var on = det.hidden; det.hidden = !on; btn.setAttribute('aria-expanded', on ? 'true' : 'false'); btn.textContent = on ? '▾' : '▸'; } }, '▸');
+      body.append(h('tr', { class: 'pdoc' + (off ? ' qold-row' : ''), 'data-id': D.id, onclick: function () { btn.click(); } },
+        h('td', null, btn, ' ', h('a', { href: '#/doc/' + D.id, onclick: function (e) { e.stopPropagation(); } }, D.code), D.doc_no ? h('small', { class: 'mut' }, ' · ' + D.doc_no) : null, tag),
+        h('td', { class: 'r' }, M(D.revenue)), h('td', { class: 'r' }, M(D.cogs)), h('td', { class: 'r' }, D.nk ? M(D.nk) : ''), h('td', { class: 'r' }, D.cost_hato ? M(D.cost_hato) : ''),
+        h('td', { class: 'r' }, h('b', null, profitMoney(D.profit_real))), h('td', { class: 'r' }, D.revenue ? P(D.margin_real) : ''), h('td', { class: 'r mut' }, profitMoney(D.profit))), det);
+    });
+    if (r.common.cost_hato) body.append(h('tr', { class: 'pcommon' }, h('td', null, 'Chi phí chung dự án (không gắn văn bản)'), h('td'), h('td'), h('td'), h('td', { class: 'r' }, M(r.common.cost_hato)), h('td', { class: 'r' }, profitMoney(-r.common.cost_hato)), h('td'), h('td', { class: 'r mut' }, profitMoney(-r.common.cost_hato))));
+    var nk = r.docs.reduce(function (s, D) { return s + (D.in_basis ? D.nk : 0); }, 0);
+    card.appendChild(h('div', { class: 'tw' }, h('table', { class: 't ptab' }, h('thead', null, h('tr', null, hd.map(function (x, i) { return h('th', { class: i ? 'r' : '' }, x); }))), body,
+      h('tfoot', null, h('tr', null, h('td', null, 'Tổng dự án'), h('td', { class: 'r' }, M(t.revenue)), h('td', { class: 'r' }, M(t.cogs)), h('td', { class: 'r' }, nk ? M(nk) : ''), h('td', { class: 'r' }, M(t.cost_hato)), h('td', { class: 'r' }, h('b', null, profitMoney(t.profit_real))), h('td', { class: 'r' }, t.revenue ? P(t.margin_real) : ''), h('td', { class: 'r' }, profitMoney(t.profit)))))));
+    card.appendChild(h('div', { class: 'mut', style: 'font-size:12px;margin-top:6px' }, 'Lợi nhuận gộp = doanh thu hàng đã giao − giá vốn hàng đã giao − chi phí Ha To trả. Chi phí khách trả không tính' + (r.common.cost_customer ? ' (' + M(r.common.cost_customer) + ')' : '') + '. Giá vốn hàng nhập khẩu đã gồm thuế NK.'));
+    host.appendChild(card);
+  });
 };
 TABS.docs = function (host, b) {
   var pj = b.project, retail = pj.kind === 'LE', hasHD = b.docs.some(function (d) { return d.type === 'HD'; });

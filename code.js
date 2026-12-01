@@ -3,7 +3,7 @@
  * Dữ liệu: Google Sheet (script gắn trực tiếp vào file). Giao diện: Index.html
  * Chạy hàm setup() một lần để tạo các sheet, rồi Deploy > Web app.
  */
-const APP_VERSION = '1.41.0';
+const APP_VERSION = '1.42.0';
 const TZ = 'Asia/Ho_Chi_Minh';
 const PRICE_SHEETS = ['DuLieu_Chung', 'Trang tính1']; // sheet bảng giá (cập nhật trực tiếp trên trang tính)
 const CACHE_TTL = 600;      // giây (10 phút); keepWarm làm mới mỗi 5 phút nên cache luôn nóng
@@ -736,6 +736,56 @@ function calcProject_(pid) {
   res.ratio = res.cost_goods > 0 ? res.value / res.cost_goods : 0;
   RT[key] = res; return res;
 }
+/* Bản 49: lãi theo từng văn bản (HĐ / PO / Phụ lục) và từng dòng — chỉ CHIA LẠI kết quả calcProject_, không tính công thức mới.
+   Dòng: doanh thu ghi nhận = l.rev, giá vốn = l.cogs_a (đúng như tổng dự án). Văn bản: cộng các dòng thuộc nó + chi phí phát sinh gắn văn bản.
+   Chi phí không gắn văn bản (hoặc gắn văn bản đã xóa) → "chung dự án". Làm tròn giá vốn văn bản theo kiểu dồn lệch để tổng = res.cogs. */
+function profitByDoc_(pid) {
+  var c = calcProject_(pid), idx = index_(), raw = {}, buy = purBuyByLine_(), decls = mapBy_(readTable_('IMPORT_DECLS'), 'id');
+  (idx.docsByProject[pid] || []).forEach(function (d) { (idx.itemsByDoc[d.id] || []).forEach(function (it) { raw[it.id] = it; }); });
+  var docs = {}, order = [];
+  Object.keys(c.docs).forEach(function (id) {
+    var e = c.docs[id], d = e.doc;
+    docs[id] = { id: id, code: d.code, type: d.type, doc_no: d.doc_no || '', sign_date: String(d.sign_date || '').slice(0, 10), in_basis: false, value: 0, cost_goods: 0, revenue: 0, cogs_raw: 0, cogs: 0, nk: 0, cost_hato: 0, n_missing: 0, lines: [] };
+    order.push(id);
+  });
+  c.lines.forEach(function (l) {
+    var D = docs[l.doc_id]; if (!D) return;
+    var it = raw[l.id] || {}, b = buy[l.id], q = l.in_basis ? Math.min(l.delivered || 0, l.qty) : 0, src, nkU = 0, baseU = 0;
+    if (b && b.pids && b.pids.length) {
+      var nTk = b.pids.filter(function (x) { return decls[x]; }).length;
+      src = nTk === b.pids.length ? 'tk' : nTk ? 'buy_tk' : 'buy';
+      if (b.tk) { var tq = 0, tt = 0, tb = 0; b.tk.forEach(function (t) { tq += t.qty; tt += t.qty * t.tax; tb += t.qty * t.base; }); if (tq > 0) { nkU = round_(tt / tq); baseU = round_(tb / tq); } }
+    } else if (isCostLine_(l)) src = 'costline';
+    else if (!(l.cost > 0)) src = 'none';
+    else if (num_(it.cost) > 0 && !it.cost_src && num_(it.cost) !== num_(it.cost_list)) src = 'manual';
+    else src = 'list';
+    var missing = src === 'none', tkQ = b && b.tk ? b.tk.reduce(function (s, t) { return s + t.qty; }, 0) : 0;
+    var o = { id: l.id, line_no: l.line_no, code: l.code || '', name: l.name, unit: l.unit || '', in_basis: !!l.in_basis, qty: l.qty, delivered: l.delivered || 0, price: l.price, cost: l.cost, cost_list: num_(it.cost_list),
+      src: src, missing: missing, nk_unit: nkU, base_unit: baseU, refs: b ? b.refs : [],
+      revenue: l.in_basis ? l.rev || 0 : 0, cogs: l.in_basis ? l.cogs_a || 0 : 0, nk: l.in_basis ? Math.min(q, tkQ) * nkU : 0 };
+    o.profit_real = o.revenue - o.cogs; o.profit = l.in_basis ? l.qty * (l.price - l.cost) : 0;
+    D.lines.push(o);
+    if (l.in_basis) { D.in_basis = true; D.value += l.qty * l.price; D.cost_goods += l.qty * l.cost; D.revenue += o.revenue; D.cogs_raw += o.cogs; D.nk += o.nk; if (missing) D.n_missing++; }
+  });
+  var common = { cost_hato: 0, cost_customer: 0 };
+  (idx.costsByProject[pid] || []).forEach(function (x) {
+    var D = x.doc_id && docs[x.doc_id] && docs[x.doc_id].in_basis ? docs[x.doc_id] : null, a = num_(x.amount);
+    if (x.payer === 'KHACH') { common.cost_customer += a; return; }
+    if (D) D.cost_hato += a; else common.cost_hato += a;
+  });
+  // làm tròn giá vốn văn bản: dồn lệch vào văn bản cuối để tổng = c.cogs
+  var acc = 0, live = order.filter(function (id) { return docs[id].in_basis; });
+  live.forEach(function (id, i) { var D = docs[id]; D.cogs = i === live.length - 1 ? c.cogs - acc : Math.round(D.cogs_raw); acc += D.cogs; });
+  var out = order.map(function (id) {
+    var D = docs[id]; delete D.cogs_raw; D.nk = Math.round(D.nk);
+    D.profit_real = D.revenue - D.cogs - D.cost_hato; D.margin_real = D.revenue > 0 ? D.profit_real / D.revenue : 0;
+    D.profit = D.value - D.cost_goods - D.cost_hato; D.margin = D.value > 0 ? D.profit / D.value : 0;
+    D.lines.sort(function (a, b) { return a.line_no - b.line_no; });
+    return D;
+  });
+  return { basis: c.basis, docs: out, common: common, missing: out.reduce(function (s, D) { return s + D.n_missing; }, 0),
+    total: { value: c.value, revenue: c.revenue, cogs: c.cogs, cost_hato: c.cost_hato, profit: c.profit, profit_real: c.profit_real, margin_real: c.margin_real } };
+}
 // Số lượng đã giao (chỉ phiếu "Đã giao"), bỏ qua phiếu excludeId
 function deliveredMap_(pid, excludeId) {
   var idx = index_(), m = {};
@@ -1251,6 +1301,11 @@ ACTIONS.projectArchive = function (u, p) {     // Lưu trữ / bỏ lưu trữ d
     audit_(u, on ? 'Lưu trữ' : 'Bỏ lưu trữ', 'PROJECTS', pr.id, pr.id, pr.code + ' ' + pr.name);
     return { archived: on ? 1 : 0 };
   });
+};
+ACTIONS.projectProfit = function (u, p) {      // bản 49: tab Lãi trong dự án — chỉ người xem được chi phí / lãi
+  need_(u, 'costs', 'view');
+  if (!readTable_('PROJECTS').some(function (x) { return x.id === p.id; })) throw new Error('Không tìm thấy dự án.');
+  return profitByDoc_(p.id);
 };
 ACTIONS.projectBundle = function (u, p) {
   need_(u, 'projects', 'view');
