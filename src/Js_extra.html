@@ -103,7 +103,7 @@ function quoteQuickSend(rec, lines) {
   box.append(inp, dd); bar.insertBefore(box, document.getElementById('acts'));
   // Bản 46: trên điện thoại ô tìm thu thành nút 🔍 (CSS ẩn #gsw khi màn hẹp), bấm mới mở ô tìm
   var sb = h('button', { id: 'gsBtn', type: 'button', title: 'Tìm nhanh', 'aria-label': 'Tìm nhanh', 'aria-expanded': 'false', onclick: function () { var on = !bar.classList.contains('srch'); bar.classList.toggle('srch', on); sb.setAttribute('aria-expanded', on ? 'true' : 'false'); if (on) inp.focus(); } }, '🔍');
-  bar.insertBefore(sb, box); inp.setAttribute('aria-label', 'Tìm nhanh khách hàng, dự án, báo giá');
+  bar.insertBefore(sb, box); inp.setAttribute('aria-label', 'Tìm nhanh khách hàng, dự án, báo giá, mã hàng, tờ khai, đơn mua, nhà cung cấp');
   var t = null, seq = 0;
   function hide() { dd.style.display = 'none'; }
   function nav(kind, x) {
@@ -112,25 +112,64 @@ function quoteQuickSend(rec, lines) {
     else if (kind === 'projects') go('project/' + x.id);
     else if (kind === 'quotes') go('quote/' + x.id);
     else if (kind === 'docs') go('doc/' + x.id);
+    else if (kind === 'items') { PL_ST = { q: x.id, brand: '', group: '', page: 1 }; if (location.hash === '#/pricelist') route(); else go('pricelist'); }
+    else if (kind === 'imports') go('import/' + x.id);
+    else if (kind === 'purchases') go('purchase/' + x.id);
+    else if (kind === 'suppliers') go('suppliers?id=' + x.id);
     else go('delivery/' + x.id);
   }
   function draw(r) {
-    dd.innerHTML = ''; var n = 0, T = { customers: 'Khách hàng', projects: 'Dự án', quotes: 'Báo giá', docs: 'Hợp đồng / PO', deliveries: 'Giao hàng' };
+    dd.innerHTML = ''; var n = 0, T = { customers: 'Khách hàng', projects: 'Dự án', quotes: 'Báo giá', docs: 'Hợp đồng / PO', deliveries: 'Giao hàng', items: 'Mã hàng (Bảng giá)', imports: 'Tờ khai nhập khẩu', purchases: 'Đơn mua', suppliers: 'Nhà cung cấp' };
+    (r.errors || []).forEach(function (m) { dd.appendChild(h('div', { class: 'gserr', role: 'alert' }, 'Không tìm được trong ' + m)); });
     Object.keys(T).forEach(function (k) {
       var a = r[k] || []; if (!a.length) return; n += a.length;
       dd.appendChild(h('div', { class: 'mut', style: 'padding:4px 8px;font-size:11px;text-transform:uppercase' }, T[k]));
       a.forEach(function (x) { dd.appendChild(h('div', { class: 'it', style: 'padding:5px 8px;cursor:pointer', onmousedown: function (e) { e.preventDefault(); nav(k, x); } }, h('div', null, x.label), x.sub ? h('div', { class: 'mut', style: 'font-size:12px' }, x.sub) : null)); });
     });
-    if (!n) dd.appendChild(h('div', { class: 'mut', style: 'padding:8px' }, 'Không có kết quả'));
+    if (!n && !(r.errors || []).length) dd.appendChild(h('div', { class: 'mut', style: 'padding:8px' }, 'Không có kết quả'));
     dd.style.display = 'block';
   }
   inp.addEventListener('input', function () {
     clearTimeout(t); var q = inp.value.trim(); if (q.length < 2) { hide(); return; }
-    t = setTimeout(function () { var my = ++seq; raw('search', { q: q }, true).then(function (r) { if (my === seq) draw(r); }).catch(function () { }); }, 250);
+    t = setTimeout(function () { var my = ++seq; raw('search', { q: q }, true).then(function (r) { if (my === seq) draw(r); }).catch(function (e) { console.warn('[HATO] tìm nhanh', e); if (my === seq) draw({ errors: ['tìm nhanh: ' + ((e && e.message) || e)] }); }); }, 250);
   });
   inp.addEventListener('blur', function () { setTimeout(function () { hide(); if (!inp.value.trim()) { bar.classList.remove('srch'); sb.setAttribute('aria-expanded', 'false'); } }, 150); });
   document.addEventListener('keydown', function (e) { if ((e.ctrlKey || e.metaKey) && (e.key === 'k' || e.key === 'K')) { e.preventDefault(); inp.focus(); inp.select(); } else if (e.key === 'Escape' && document.activeElement === inp) { inp.blur(); } });
 })();
+
+/* ---- Phím tắt (bản 52) ----
+   Ctrl+S: Lưu (hộp thoại đang mở: nút chính của hộp thoại) · Ctrl+Enter: nút chính của hộp thoại (Lưu / Tiếp tục), không có hộp thoại thì Lưu
+   N: tạo mới ở trang danh sách (nút "+ …") · /: ô Tìm nhanh · ?: bảng phím tắt. Phím một chữ không chạy khi đang gõ trong ô nhập.
+   Không bấm nút của hộp xác nhận (confirmBox: xóa, ghi đè…) bằng phím tắt — phải bấm chuột hoặc Tab tới nút. */
+var SHORTCUTS = [['Ctrl + S', 'Lưu trang / hộp thoại đang mở'], ['Ctrl + Enter', 'Bấm nút chính của hộp thoại (Lưu, Tiếp tục…)'], ['Ctrl + K  hoặc  /', 'Tìm nhanh: khách, dự án, báo giá, HĐ / PO, mã hàng, tờ khai, đơn mua, nhà cung cấp'], ['N', 'Tạo mới ở trang danh sách (nút "+ …")'], ['Esc', 'Đóng hộp thoại'], ['?', 'Xem bảng phím tắt này']];
+function topModal() { var a = document.querySelectorAll('#modals .ov'); return a.length ? a[a.length - 1] : null; }
+function keyTarget(kind) {   // nút sẽ bấm: 'save' | 'ok' | 'new'; null = không có
+  var ov = topModal(), ok = function (b) { return b && !b.disabled && b.offsetParent !== null; };
+  if (ov) { if (ov.getAttribute('data-nokey')) return null; var mb = ov.querySelector('.mf button.pri'); return kind !== 'new' && ok(mb) ? mb : null; }
+  var bs = [].slice.call(document.querySelectorAll('#acts button.pri')).filter(ok);
+  if (kind === 'new') return bs.filter(function (b) { return /^\s*\+/.test(b.textContent); })[0] || null;
+  return bs.filter(function (b) { return /^\s*Lưu\b/.test(b.textContent); })[0] || null;
+}
+function pressKey(b) { var a = document.activeElement; if (a && a !== document.body && a.blur) a.blur(); setTimeout(function () { b.click(); }, 0); }   // rời ô trước để ô số / ngày định dạng xong
+function shortcutHelp() {
+  if (document.getElementById('kbHelp')) return;
+  modal({ title: 'Phím tắt', body: h('table', { id: 'kbHelp', class: 'kbtab' }, h('tbody', null, SHORTCUTS.map(function (x) { return h('tr', null, h('th', { scope: 'row' }, x[0].split(/\s+(\+|hoặc)\s+/).map(function (k) { return k === '+' || k === 'hoặc' ? ' ' + k + ' ' : h('kbd', null, k); })), h('td', null, x[1])); }))), closeLabel: 'Đóng' });
+}
+document.addEventListener('keydown', function (e) {
+  if (e.defaultPrevented || e.isComposing) return;
+  var k = e.key, mod = e.ctrlKey || e.metaKey, el = e.target, typing = el && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName));
+  if (mod && !e.altKey && (k === 's' || k === 'S')) {
+    e.preventDefault();   // không mở hộp "Lưu trang" của trình duyệt
+    var b = keyTarget('save');
+    if (b) pressKey(b); else if (!topModal() || !topModal().getAttribute('data-nokey')) toast(topModal() ? 'Hộp thoại này không có nút lưu' : 'Trang này không có nút Lưu');
+    return;
+  }
+  if (mod && k === 'Enter') { var t = keyTarget('ok') || keyTarget('save'); if (t) { e.preventDefault(); pressKey(t); } return; }
+  if (mod || e.altKey || typing) return;
+  if (k === '/') { var gs = document.getElementById('gs'), bar = document.getElementById('bar'); if (!gs) return; e.preventDefault(); if (gs.offsetParent === null && bar) { bar.classList.add('srch'); var sb = document.getElementById('gsBtn'); if (sb) sb.setAttribute('aria-expanded', 'true'); } gs.focus(); gs.select(); return; }
+  if (k === '?') { e.preventDefault(); shortcutHelp(); return; }
+  if ((k === 'n' || k === 'N') && !topModal()) { var nb = keyTarget('new'); if (nb) { e.preventDefault(); nb.click(); } }
+});
 
 /* ---- Gói đối chiếu (PO + giao hàng từng ngày) ---- */
 function reconModal(projectId) {

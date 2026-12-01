@@ -3,7 +3,7 @@
  * Dữ liệu: Google Sheet (script gắn trực tiếp vào file). Giao diện: Index.html
  * Chạy hàm setup() một lần để tạo các sheet, rồi Deploy > Web app.
  */
-const APP_VERSION = '1.44.0';
+const APP_VERSION = '1.45.0';
 const TZ = 'Asia/Ho_Chi_Minh';
 const PRICE_SHEETS = ['DuLieu_Chung', 'Trang tính1']; // sheet bảng giá (cập nhật trực tiếp trên trang tính)
 const CACHE_TTL = 600;      // giây (10 phút); keepWarm làm mới mỗi 5 phút nên cache luôn nóng
@@ -42,7 +42,7 @@ const TABLES = {
   USERS: ['email', 'name', 'role', 'active', 'phone'],
   CUSTOMERS: ['id', 'code', 'name', 'tax_code', 'address', 'contact', 'phone', 'email', 'status', 'created_at', 'updated_at', 'short_name', 'rep_name', 'rep_title', 'bank_account', 'terms_pref', 'rfq_maps'],
   PROJECTS: ['id', 'code', 'name', 'customer_id', 'owner_email', 'start_date', 'end_date', 'status', 'rep_name', 'rep_phone', 'receiver', 'note', 'created_by', 'created_at', 'updated_at', 'kind', 'archived'],
-  QUOTES: ['id', 'code', 'project_id', 'version', 'date', 'vat_pct', 'note', 'converted_to', 'created_by', 'created_at', 'updated_at', 'valid_days', 'valid_text', 'contact_name', 'contact_phone', 'contact_email', 'warranty_text', 'deliver_place', 'deliver_time', 'pay_method', 'coef', 'status', 'rfq_id', 'customer_id', 'disc_mode', 'disc_value'],
+  QUOTES: ['id', 'code', 'project_id', 'version', 'date', 'vat_pct', 'note', 'converted_to', 'created_by', 'created_at', 'updated_at', 'valid_days', 'valid_text', 'contact_name', 'contact_phone', 'contact_email', 'warranty_text', 'deliver_place', 'deliver_time', 'pay_method', 'coef', 'status', 'rfq_id', 'customer_id', 'disc_mode', 'disc_value', 'site'],
   QUOTE_ITEMS: ['id', 'quote_id', 'line_no', 'code', 'name', 'model', 'brand', 'origin', 'unit', 'qty', 'price', 'cost', 'disc_pct', 'note', 'spec', 'coef', 'updated_at', 'src_rows', 'vat_line'],
   DOCS: ['id', 'code', 'type', 'project_id', 'parent_id', 'doc_no', 'sign_date', 'delivery_date', 'pay_method', 'currency', 'vat_pct', 'terms', 'warranty_months', 'late_penalty', 'pay_docs', 'attached', 'source_quote_id', 'note', 'created_by', 'created_at', 'updated_at', 'ext', 'status', 'snap', 'customer_id'],
   DOC_ITEMS: ['id', 'doc_id', 'line_no', 'ref_item_id', 'code', 'name', 'model', 'brand', 'origin', 'unit', 'qty', 'price_offer', 'price', 'cost', 'source', 'note', 'cost_list', 'spec', 'updated_at', 'vat_line', 'cost_src'],
@@ -623,6 +623,8 @@ function custOfRef_(r) {      // phiếu bảo hành / xuất xưởng: khách t
   return d ? custOfDoc_(d) : '';
 }
 function pjCust_(pid) { var pr = readTable_('PROJECTS').filter(function (x) { return x.id === pid; })[0]; return pr ? pr.customer_id : ''; }
+// Công trình in trên báo giá (bản 52): ô Công trình đã ghi; trống → tên dự án; báo giá theo khách để trống
+function quoteSite_(q, pr) { return String((q && q.site) || '').trim() || (pr && pr.kind !== 'LE' ? pr.name || '' : ''); }
 function custOfQuote_(q) { return (q && q.customer_id) || pjCust_(q && q.project_id); }
 function custOfDoc_(d) { return (d && d.customer_id) || pjCust_(d && d.project_id); }
 function siblingsHD_(pid) { return (index_().docsByProject[pid] || []).some(function (d) { return d.type === 'HD'; }); }
@@ -872,12 +874,19 @@ ACTIONS.ensureRetail = function (u, p) {
   need_(u, 'projects', 'create');
   return withLock_(function () {
     RT = { user: RT.user, ss: RT.ss };
-    var ex2 = readTable_('PROJECTS').filter(function (x) { return x.customer_id === cust.id && x.kind === 'LE'; })[0];      // kiểm tra lại trong khóa, tránh tạo trùng
-    if (ex2) return { id: ex2.id, code: ex2.code, name: ex2.name };
-    var r = saveProject_(u, { rec: { name: 'Theo khách – ' + cust.name, customer_id: cust.id, status: 'Đang thực hiện', kind: 'LE' } });
-    return { id: r.id, code: r.code, name: r.name };
+    return retailOf_(u, cust.id);
   });
 };
+// Hồ sơ theo khách của 1 khách (tạo nếu chưa có). Gọi trong withLock_ (kiểm tra lại trong khóa, tránh tạo trùng)
+function retailOf_(u, custId) {
+  var cust = readTable_('CUSTOMERS').filter(function (x) { return x.id === custId; })[0];
+  if (!cust) throw new Error('Không tìm thấy khách hàng.');
+  var ex = readTable_('PROJECTS').filter(function (x) { return x.customer_id === cust.id && x.kind === 'LE'; })[0];
+  if (ex) return { id: ex.id, code: ex.code, name: ex.name };
+  need_(u, 'projects', 'create');
+  var r = saveProject_(u, { rec: { name: 'Theo khách – ' + cust.name, customer_id: cust.id, status: 'Đang thực hiện', kind: 'LE' } });
+  return { id: r.id, code: r.code, name: r.name };
+}
 
 ACTIONS.version = function (u) {
   var names = Object.keys(TABLES).map(function (n) { return 'V:' + n; });
@@ -1192,7 +1201,7 @@ ACTIONS.get = function (u, p) {
     var versions = readTable_('QUOTES').filter(function (x) { return x.code === q.code; }).map(function (x) { return { id: x.id, version: x.version, converted_to: x.converted_to || '' }; }).sort(function (a, b) { return a.version - b.version; });
     var vIds = {}; versions.forEach(function (x) { vIds[x.id] = 1; });
     var linked = (index_().docsByProject[q.project_id] || []).filter(function (d) { return vIds[d.source_quote_id]; }).map(function (d) { return { id: d.id, code: d.code, type: d.type, doc_no: d.doc_no || '', block: docLockReason_(d) }; });
-    return { quote: q, items: items, totals: quoteTotals_(q, items), versions: versions, linked_docs: linked };
+    return { quote: q, items: items, totals: quoteTotals_(q, items), versions: versions, linked_docs: linked, lock_project: !!quoteLock_(q.code) };
   }
   if (t === 'docs') {
     need_(u, 'docs', 'view');
@@ -1413,10 +1422,20 @@ function saveProject_(u, p) {
   return out;
 }
 function saveQuote_(u, p) {
-  var r = p.rec, items = p.items || [];
-  if (!r.project_id) throw new Error('Báo giá phải thuộc một dự án.');
+  var r = Object.assign({}, p.rec), items = p.items || [];
   var rec = readTable_('QUOTES').filter(function (c) { return c.id === r.id; })[0], isNew = !rec;
+  // bản 52: chọn "theo khách" → hồ sơ theo khách của khách nhận báo giá; hồ sơ theo khách mà đổi khách → sang hồ sơ của khách mới
+  if (r.retail) { if (!r.customer_id) throw new Error('Báo giá theo khách: chưa chọn khách hàng nhận báo giá.'); r.project_id = retailOf_(u, r.customer_id).id; }
+  delete r.retail;
+  if (!r.project_id) throw new Error('Báo giá phải thuộc một dự án.');
+  var pjNew = readTable_('PROJECTS').filter(function (x) { return x.id === r.project_id; })[0];
+  if (!pjNew) throw new Error('Không tìm thấy dự án của báo giá.');
+  if (pjNew.kind === 'LE' && r.customer_id && r.customer_id !== pjNew.customer_id) r.project_id = retailOf_(u, r.customer_id).id;
+  var moveTo = rec && r.project_id !== rec.project_id ? r.project_id : '';
+  if (moveTo) { var lk = quoteLock_(rec.code); if (lk) throw new Error('Báo giá ' + rec.code + ' ' + lk + ' — không đổi dự án / khách được. Hãy tạo báo giá mới (Copy báo giá).'); }
   var out = keepSystemCols_(Object.assign({}, rec || {}, r), rec, ['id', 'code', 'version', 'project_id', 'created_by', 'created_at', 'converted_to']);
+  out.project_id = isNew ? r.project_id : (moveTo || rec.project_id);
+  out.site = r.site == null ? (rec ? String(rec.site || '') : '') : String(r.site).trim();
   out.vat_pct = r.vat_pct == null ? (rec ? rec.vat_pct : 10) : num_(r.vat_pct);
   out.valid_text = r.valid_text == null ? (rec && rec.valid_text != null ? rec.valid_text : '30 ngày kể từ ngày báo giá') : String(r.valid_text);
   out.valid_days = r.valid_days == null || r.valid_days === '' ? (rec && rec.valid_days ? num_(rec.valid_days) : 30) : num_(r.valid_days);
@@ -1428,7 +1447,7 @@ function saveQuote_(u, p) {
   out.status = ['Nháp', 'Đã gửi', 'Không chốt'].indexOf(r.status) >= 0 ? r.status : (rec && rec.status ? rec.status : 'Nháp');
   out.customer_id = String(r.customer_id == null ? (rec ? rec.customer_id || '' : '') : r.customer_id);
   if (out.customer_id && !readTable_('CUSTOMERS').some(function (x) { return x.id === out.customer_id; })) throw new Error('Không tìm thấy khách hàng của báo giá.');
-  if (out.customer_id === pjCust_(r.project_id)) out.customer_id = '';      // khách chính của dự án: để trống
+  if (out.customer_id === pjCust_(out.project_id)) out.customer_id = '';      // khách chính của dự án: để trống
   out.date = today0_(out.date); out.updated_at = now_();
   if (isNew) { out.id = newId_('Q'); out.code = nextCode_('BG', true); out.version = 1; out.created_by = u.email; out.created_at = now_(); out.converted_to = ''; }
   var recs = items.map(function (it, i) {
@@ -1440,6 +1459,7 @@ function saveQuote_(u, p) {
   upsert_('QUOTES', out);
   replaceChildren_('QUOTE_ITEMS', 'quote_id', out.id, recs);
   audit_(u, isNew ? 'Tạo' : 'Sửa', 'QUOTES', out.id, out.project_id, out.code + ' v' + out.version);
+  if (moveTo) quoteMove_(u, out, rec.project_id);
   try {   // nhớ điều kiện riêng của khách (tự cập nhật, vẫn chỉnh được khi lập báo giá mới)
     var pj = readTable_('PROJECTS').filter(function (x) { return x.id === out.project_id; })[0];
     var cu = pj ? readTable_('CUSTOMERS').filter(function (x) { return x.id === (out.customer_id || pj.customer_id); })[0] : null;
@@ -1640,6 +1660,34 @@ function saveSimple_(u, key, p) {
   return out;
 }
 
+/* Bản 52: báo giá đã chuyển HĐ / PO (bất kỳ phiên bản nào cùng mã) thì khóa đổi dự án / khách. Trả lý do, '' = đổi được */
+function quoteLock_(code) {
+  var vs = readTable_('QUOTES').filter(function (x) { return x.code === code; }), ids = {};
+  vs.forEach(function (x) { ids[x.id] = 1; });
+  var conv = vs.filter(function (x) { return x.converted_to; })[0];
+  if (conv) return 'đã chuyển thành ' + conv.converted_to;
+  var d = readTable_('DOCS').filter(function (x) { return ids[x.source_quote_id]; })[0];
+  return d ? 'đã chuyển thành ' + (d.code || d.doc_no) : '';
+}
+// Đổi dự án cho mọi phiên bản cùng mã (cùng khách), yêu cầu báo giá và tệp đính kèm báo giá đi theo
+function quoteMove_(u, q, fromPid) {
+  var sib = readTable_('QUOTES').filter(function (x) { return x.code === q.code && x.id !== q.id; }), ids = {};
+  ids[q.id] = 1;
+  sib.forEach(function (x) { ids[x.id] = 1; upsert_('QUOTES', Object.assign({}, x, { project_id: q.project_id, customer_id: q.customer_id, updated_at: now_() })); });
+  readTable_('RFQS').filter(function (x) { return ids[x.quote_id] && x.project_id !== q.project_id; }).forEach(function (x) { upsert_('RFQS', Object.assign({}, x, { project_id: q.project_id, updated_at: now_() })); });
+  readTable_('FILES').filter(function (x) { return x.ref_type === 'quote' && ids[x.ref_id] && x.project_id !== q.project_id; }).forEach(function (x) { upsert_('FILES', Object.assign({}, x, { project_id: q.project_id, updated_at: now_() })); });
+  var pjs = mapBy_(readTable_('PROJECTS'), 'id');
+  audit_(u, 'Đổi dự án', 'QUOTES', q.id, q.project_id, q.code + ': ' + ((pjs[fromPid] || {}).name || fromPid) + ' → ' + ((pjs[q.project_id] || {}).name || q.project_id) + ' (' + (sib.length + 1) + ' phiên bản)');
+}
+// Gợi ý ô Công trình: tên đã ghi trên báo giá của khách (mới nhất trước) + tên dự án của khách
+ACTIONS.quoteSites = function (u, p) {
+  need_(u, 'quotes', 'view');
+  var cid = String(p.customer_id || ''), seen = {}, out = [];
+  var add = function (s) { s = String(s || '').trim(); if (s && !seen[s.toLowerCase()]) { seen[s.toLowerCase()] = 1; out.push(s); } };
+  readTable_('QUOTES').filter(function (q) { return q.site && custOfQuote_(q) === cid; }).sort(function (a, b) { return String(b.updated_at || '').localeCompare(String(a.updated_at || '')); }).forEach(function (q) { add(q.site); });
+  readTable_('PROJECTS').filter(function (x) { return x.customer_id === cid && x.kind !== 'LE' && x.status !== 'Hủy'; }).forEach(function (x) { add(x.name); });
+  return out;
+};
 ACTIONS.save = function (u, p) {
   var key = p.table;
   var isNew = !(p.rec && p.rec.id);
@@ -2012,7 +2060,7 @@ function dashTrend_(u, p, projects, out) {
 function addDays_(s, n) { var d = new Date(String(s).slice(0, 10) + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); }
 function addMonths_(s, n) { var d = new Date(String(s).slice(0, 10) + 'T00:00:00Z'); d.setUTCMonth(d.getUTCMonth() + n); return d.toISOString().slice(0, 10); }
 ACTIONS.search = function (u, p) {
-  var toks = strip_(p.q || '').split(/\s+/).filter(Boolean), out = { customers: [], projects: [], quotes: [], docs: [], deliveries: [] };
+  var toks = strip_(p.q || '').split(/\s+/).filter(Boolean), out = { customers: [], projects: [], quotes: [], docs: [], deliveries: [], items: [], imports: [], purchases: [], suppliers: [], errors: [] };
   if (!toks.length) return out;
   function hit(txt) { var t = strip_(txt); for (var i = 0; i < toks.length; i++) if (t.indexOf(toks[i]) < 0) return false; return true; }
   var custs = mapBy_(readTable_('CUSTOMERS'), 'id'), projs = mapBy_(readTable_('PROJECTS'), 'id');
@@ -2024,9 +2072,18 @@ ACTIONS.search = function (u, p) {
     var cn = (pjC[x.id] || []).map(function (k) { return (custs[k] || {}).name || ''; }).filter(Boolean);
     if (out.projects.length < 6 && hit([x.code, x.name].concat(cn).join(' '))) out.projects.push({ id: x.id, label: x.code + ' · ' + x.name, sub: cn.length > 1 ? cn.length + ' khách: ' + cn.join(', ') : cn[0] || '' });
   });
-  if (can_(u, 'quotes', 'view')) readTable_('QUOTES').forEach(function (q) { if (out.quotes.length < 6 && hit([q.code, pj(q.project_id)].join(' '))) out.quotes.push({ id: q.id, project_id: q.project_id, label: q.code + ' v' + q.version, sub: pj(q.project_id) }); });
+  if (can_(u, 'quotes', 'view')) readTable_('QUOTES').forEach(function (q) { if (out.quotes.length < 6 && hit([q.code, pj(q.project_id), q.site].join(' '))) out.quotes.push({ id: q.id, project_id: q.project_id, label: q.code + ' v' + q.version, sub: pj(q.project_id) + (q.site ? ' · ' + q.site : '') }); });
   if (can_(u, 'docs', 'view')) readTable_('DOCS').forEach(function (d) { if (out.docs.length < 6 && hit([d.code, d.doc_no, pj(d.project_id)].join(' '))) out.docs.push({ id: d.id, project_id: d.project_id, type: d.type, label: d.code + (d.doc_no ? ' · ' + d.doc_no : ''), sub: pj(d.project_id) }); });
   if (can_(u, 'deliveries', 'view')) readTable_('DELIVERIES').forEach(function (d) { if (out.deliveries.length < 6 && hit([d.code, pj(d.project_id)].join(' '))) out.deliveries.push({ id: d.id, project_id: d.project_id, label: d.code, sub: pj(d.project_id) }); });
+  // bản 52: tìm thêm mã hàng (Bảng giá), tờ khai, đơn mua, nhà cung cấp
+  var sups = mapBy_(readTable_('SUPPLIERS'), 'id');
+  if (can_(u, 'pricelist', 'view')) {
+    try { catalogFilter_(p.q, '', '').slice(0, 6).forEach(function (r) { out.items.push({ id: r.code, label: r.code + ' · ' + r.name, sub: [r.brand, r.model, r.unit].filter(Boolean).join(' · ') }); }); }
+    catch (e) { var em = 'Bảng giá: ' + String((e && e.message) || e); logError_('search', em); out.errors.push(em); }   // Bảng giá lỗi vẫn trả kết quả khác, báo rõ trong danh sách
+  }
+  if (can_(u, 'imports', 'view')) readTable_('IMPORT_DECLS').forEach(function (d) { if (out.imports.length < 6 && hit([d.decl_no, d.code, d.exporter_name, d.invoice_no, d.bill_no].join(' '))) out.imports.push({ id: d.id, label: 'TK ' + (d.decl_no || d.code), sub: [d.exporter_name, d.reg_date ? viDate_(d.reg_date) : ''].filter(Boolean).join(' · ') }); });
+  if (can_(u, 'purchases', 'view')) readTable_('PURCHASES').forEach(function (x) { if (out.purchases.length < 6 && hit([x.code, (sups[x.supplier_id] || {}).name, x.note].join(' '))) out.purchases.push({ id: x.id, label: x.code, sub: [(sups[x.supplier_id] || {}).name, x.order_date ? viDate_(x.order_date) : ''].filter(Boolean).join(' · ') }); });
+  if (can_(u, 'suppliers', 'view')) readTable_('SUPPLIERS').forEach(function (x) { if (out.suppliers.length < 6 && hit([x.name, x.code, x.tax_code].join(' '))) out.suppliers.push({ id: x.id, label: x.name, sub: x.code + (x.tax_code ? ' · MST ' + x.tax_code : '') }); });
   return out;
 };
 // Giá đã báo / ký gần nhất cho cùng khách (theo mã hàng hoặc tên)
@@ -2055,7 +2112,7 @@ ACTIONS.copyQuote = function (u, p) {
     var cid = p.customer_id != null ? String(p.customer_id) : (pid === q.project_id ? q.customer_id || '' : '');
     if (cid && !readTable_('CUSTOMERS').some(function (x) { return x.id === cid; })) throw new Error('Không tìm thấy khách hàng.');
     if (cid === pjCust_(pid)) cid = '';
-    var nq = Object.assign({}, q, { id: newId_('Q'), code: nextCode_('BG', true), project_id: pid, customer_id: cid, version: 1, date: today_(), converted_to: '', status: 'Nháp', created_by: u.email, created_at: now_(), updated_at: now_() });
+    var nq = Object.assign({}, q, { id: newId_('Q'), code: nextCode_('BG', true), project_id: pid, customer_id: cid, site: pid === q.project_id ? q.site || '' : '', version: 1, date: today_(), converted_to: '', status: 'Nháp', created_by: u.email, created_at: now_(), updated_at: now_() });
     var items = readTable_('QUOTE_ITEMS').filter(function (x) { return x.quote_id === q.id; }).sort(byLine_).map(function (x) { return Object.assign({}, x, { id: newId_('QI'), quote_id: nq.id }); });
     upsert_('QUOTES', nq); appendMany_('QUOTE_ITEMS', items);
     audit_(u, 'Copy', 'QUOTES', nq.id, pid, nq.code + ' ← ' + q.code + ' v' + q.version);
@@ -3646,7 +3703,7 @@ function buildExport_(u, p) {
     var cName = q.contact_name || pc.pr.rep_name || pc.cu.contact || '', cPhone = q.contact_phone || pc.pr.rep_phone || pc.cu.phone || '', cMail = q.contact_email || pc.cu.email || '';
     var term = function (k, v) { return '<tr><td width="30%">' + k + '</td><td>' + (v ? esc_(v) : '&nbsp;') + '</td></tr>'; };
     // thông tin 2 cột: trái = khách hàng, công trình; phải = số báo giá, ngày, người gửi
-    var L = [['Khách hàng:', pc.cu.name || ''], ['Người nhận:', cName], ['Điện thoại:', cPhone], ['Email:', cMail], ['Công trình:', pc.pr.name || '']].filter(function (x, i) { return i < 2 || i === 4 || x[1]; });
+    var L = [['Khách hàng:', pc.cu.name || ''], ['Người nhận:', cName], ['Điện thoại:', cPhone], ['Email:', cMail], ['Công trình:', quoteSite_(q, pc.pr)]].filter(function (x, i) { return i < 2 || x[1]; });
     var R = [['Số báo giá:', qno], ['Ngày:', viDate_(q.date)], ['Người gửi:', sName], ['Điện thoại:', sPhone]].filter(function (x, i) { return i < 3 || x[1]; });
     var inf = '';
     for (var ri = 0; ri < Math.max(L.length, R.length); ri++) {

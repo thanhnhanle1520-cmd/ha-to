@@ -98,7 +98,7 @@ function perfNote(a, tot, ms, ms0) {
 var busyN = 0;
 function busy(d) { busyN += d; var l = $('#loading'); l.style.transform = busyN > 0 ? 'scaleX(.7)' : 'scaleX(1)'; if (busyN <= 0) { busyN = 0; setTimeout(function () { l.style.transform = 'scaleX(0)'; }, 250); } /* bản 47: chạy bằng transform, không đổi width */ }
 /* ---- Gọi máy chủ + bộ nhớ đệm phía trình duyệt (mở trang tức thì, tự cập nhật ngầm) ---- */
-var MEMO = {}, READS = { catalogUsage: 1, catalogDupes: 1, stockImportCheck: 1, stockList: 1, stockCard: 1, stockReport: 1, stockNocode: 1, stockVoucherList: 1, stockVoucherGet: 1, stockAt: 1, stockCloses: 1, stockForDoc: 1, dataRows: 1, deletePreview: 1, dupCodes: 1, deliveryBasis: 1, list: 1, get: 1, projectBundle: 1, projectProfit: 1, deliveryStats: 1, deliverable: 1, dashboard: 1, catalogList: 1, catalogSearch: 1, coefGet: 1, hdDefaults: 1, getConfig: 1, history: 1, todayList: 1, taskList: 1, taskHistory: 1, reconcile: 1, catalogHistory: 1, lastPrices: 1, customerBundle: 1, supplierList: 1, purchaseList: 1, purchaseGet: 1, buyableLines: 1, importList: 1, importGet: 1, importPrepare: 1, importLinesFor: 1, importReport: 1, invoiceNames: 1 };
+var MEMO = {}, READS = { quoteSites: 1, catalogUsage: 1, catalogDupes: 1, stockImportCheck: 1, stockList: 1, stockCard: 1, stockReport: 1, stockNocode: 1, stockVoucherList: 1, stockVoucherGet: 1, stockAt: 1, stockCloses: 1, stockForDoc: 1, dataRows: 1, deletePreview: 1, dupCodes: 1, deliveryBasis: 1, list: 1, get: 1, projectBundle: 1, projectProfit: 1, deliveryStats: 1, deliverable: 1, dashboard: 1, catalogList: 1, catalogSearch: 1, coefGet: 1, hdDefaults: 1, getConfig: 1, history: 1, todayList: 1, taskList: 1, taskHistory: 1, reconcile: 1, catalogHistory: 1, lastPrices: 1, customerBundle: 1, supplierList: 1, purchaseList: 1, purchaseGet: 1, buyableLines: 1, importList: 1, importGet: 1, importPrepare: 1, importLinesFor: 1, importReport: 1, invoiceNames: 1 };
 var WRITES = { costBalanceQuote: 1, importSetCodes: 1, purchaseSetCodes: 1, stockNocodeSet: 1, catalogRemove: 1, catalogMerge: 1, catalogAddMany: 1, stockVoucherSave: 1, stockVoucherRemove: 1, stockPickSet: 1, stockLock: 1, deleteRecords: 1, renumberCode: 1, syncDocFromQuote: 1, projectArchive: 1, saveImage: 1, ensureRetail: 1, save: 1, remove: 1, reviseQuote: 1, convertQuote: 1, saveConfig: 1, saveUser: 1, uploadFile: 1, catalogSave: 1, catalogImport: 1, coefSave: 1, copyQuote: 1, copyProject: 1, taskSave: 1, taskDone: 1, taskRemove: 1, setFileKind: 1, supplierSave: 1, supplierRemove: 1, purchaseSave: 1, purchaseRemove: 1, receiptSave: 1, receiptRemove: 1, importSave: 1, importRemove: 1, importAllocSet: 1, endBidding: 1, resetData: 1 };
 var MEMO_TTL = 300000, REVAL_AFTER = 15000;
 function raw(action, payload, quiet) {
@@ -384,6 +384,7 @@ function draftOpen(d) {
 var MODAL_SEQ = 0;
 function modal(o) {
   var opener = document.activeElement, ov = h('div', { class: 'ov' }), ctl = null, tid = 'mdT' + (++MODAL_SEQ);
+  if (o.noKey) ov.setAttribute('data-nokey', '1');   // bản 52: phím tắt Ctrl+S / Ctrl+Enter không bấm nút của hộp này (hộp xác nhận)
   var back = function () { if (opener && opener !== document.body && opener.isConnected && typeof opener.focus === 'function') opener.focus(); };
   var close = function () { if (ctl) ctl.end(); ov.remove(); if (o.onclose) o.onclose(); back(); };
   var closeSaved = function () { if (ctl) ctl.clear(); ov.remove(); if (o.onclose) o.onclose(); back(); };
@@ -403,13 +404,13 @@ function modal(o) {
 function fileVi(inp) {
   if (inp._vi || inp.style.display === 'none' || !inp.parentNode) return; inp._vi = true;
   var st = h('span', { class: 'fst' }, 'Chưa chọn tệp'), bt = h('button', { type: 'button', onclick: function () { inp.click(); } }, inp.multiple ? 'Chọn tệp…' : 'Chọn tệp');
-  var wrap = h('span', { class: 'fpick' }); inp.parentNode.insertBefore(wrap, inp); wrap.append(bt, st, inp); inp.classList.add('fi-hid'); inp.tabIndex = -1;
+  var wrap = h('span', { class: 'fpick' }); inp.parentNode.insertBefore(wrap, inp); wrap.append(bt, st, inp); inp.classList.add('fi-hid'); inp.tabIndex = -1; if (!inp.getAttribute('aria-label')) inp.setAttribute('aria-label', 'Chọn tệp');   // bản 52: ô tệp ẩn vẫn có nhãn (trợ năng)
   var show = function () { var f = [].slice.call(inp.files || []); st.textContent = !f.length ? 'Chưa chọn tệp' : f.length === 1 ? f[0].name : f.length + ' tệp: ' + f.map(function (x) { return x.name; }).join(', '); };
   inp.addEventListener('change', show); inp.addEventListener('input', show);
 }
 new MutationObserver(function () { document.querySelectorAll('input[type=file]:not(.fi-hid)').forEach(fileVi); }).observe(document.documentElement, { childList: true, subtree: true });
 /* okLabel: nút ghi rõ việc sẽ làm, vd "Xóa đơn mua DM2611-003" (bản 45) */
-function confirmBox(msg, ok, okLabel) { modal({ title: 'Xác nhận', body: h('div', null, msg), buttons: [{ label: okLabel || 'Đồng ý', cls: 'pri', fn: function (c) { c(); ok(); } }], closeLabel: 'Hủy' }); }
+function confirmBox(msg, ok, okLabel) { modal({ title: 'Xác nhận', body: h('div', null, msg), buttons: [{ label: okLabel || 'Đồng ý', cls: 'pri', fn: function (c) { c(); ok(); } }], closeLabel: 'Hủy', noKey: true }); }
 document.addEventListener('keydown', function (e) {        // Esc: đóng hộp thoại trên cùng (menu thả xuống / lịch đang mở thì để chúng tự đóng trước)
   if (e.key !== 'Escape' || e.defaultPrevented) return;
   if (document.querySelector('.pop') || document.querySelector('.flatpickr-calendar.open')) return;

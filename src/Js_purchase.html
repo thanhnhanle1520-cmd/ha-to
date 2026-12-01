@@ -6,7 +6,7 @@ var PUR_CLS = { NHAP: '', DA_DAT: 'b-info', VE_MOT_PHAN: 'b-warn', DA_VE: 'b-ok'
 function purBadge(st) { return h('span', { class: 'badge ' + (PUR_CLS[st] || '') }, PUR_ST[st] || st || ''); }
 
 /* ---- Nhà cung cấp ---- */
-PAGES.suppliers = function () {
+PAGES.suppliers = function (p, q) {
   setTitle('Nhà cung cấp', [S.perms.suppliers.create ? h('button', { class: 'pri', onclick: function () { supplierModal({}, route); } }, '+ Nhà cung cấp') : null]);
   return call('supplierList', {}).then(function (rows) {
     var v = $('#view'); v.innerHTML = '';
@@ -15,6 +15,8 @@ PAGES.suppliers = function () {
         { k: 'contact', label: 'Người liên hệ', fmt: function (r) { return r.contact || '—'; } }, { k: 'phone', label: 'Điện thoại', fmt: function (r) { return r.phone ? h('a', { href: 'tel:' + r.phone, onclick: function (e) { e.stopPropagation(); } }, r.phone) : '—'; } },
         { k: 'n_purchases', label: 'Số đơn mua', cls: 'r' }],
       onRow: function (r) { supplierModal(r, route); } }));
+    var pick = q && q.id && rows.filter(function (r) { return r.id === q.id; })[0];   // bản 52: mở từ Tìm nhanh
+    if (pick) supplierModal(pick, function () { go('suppliers'); });
   });
 };
 function supplierModal(rec, after) {
