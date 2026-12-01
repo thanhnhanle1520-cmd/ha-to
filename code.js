@@ -3,7 +3,7 @@
  * Dữ liệu: Google Sheet (script gắn trực tiếp vào file). Giao diện: Index.html
  * Chạy hàm setup() một lần để tạo các sheet, rồi Deploy > Web app.
  */
-const APP_VERSION = '1.40.0';
+const APP_VERSION = '1.41.0';
 const TZ = 'Asia/Ho_Chi_Minh';
 const PRICE_SHEETS = ['DuLieu_Chung', 'Trang tính1']; // sheet bảng giá (cập nhật trực tiếp trên trang tính)
 const CACHE_TTL = 600;      // giây (10 phút); keepWarm làm mới mỗi 5 phút nên cache luôn nóng
@@ -1087,8 +1087,8 @@ ACTIONS.list = function (u, p) {
     rows = rows.map(function (r) { return Object.assign({}, r, { project_count: cnt[r.id] || 0 }); });
   } else if (key === 'quotes') {
     var qi = groupBy_(readTable_('QUOTE_ITEMS'), 'quote_id'), nRef = fileCountByRef_();
-    var latest = {}; rows.forEach(function (q) { if (!latest[q.code] || q.version > latest[q.code]) latest[q.code] = q.version; });
-    rows = rows.map(function (q) { var o = Object.assign({}, q); pj(o); var t = quoteTotals_(q, qi[q.id] || []); o.sub = t.sub; o.vat = t.vat; o.total = t.total; o.is_latest = q.version === latest[q.code]; o.line_count = (qi[q.id] || []).length; o.n_files = nRef[q.id] || 0; return o; });
+    var latest = {}, tdq = today_(); rows.forEach(function (q) { if (!latest[q.code] || q.version > latest[q.code]) latest[q.code] = q.version; });
+    rows = rows.map(function (q) { var o = Object.assign({}, q); pj(o); var t = quoteTotals_(q, qi[q.id] || []); o.sub = t.sub; o.vat = t.vat; o.total = t.total; o.is_latest = q.version === latest[q.code]; o.line_count = (qi[q.id] || []).length; o.n_files = nRef[q.id] || 0; o.qstate = quoteState_(q, o.is_latest, tdq); return o; });
   } else if (key === 'docs') {
     var advSum = {}, advTerm = {}, paySum = {}, nFiles = {};
     readTable_('FILES').forEach(function (x) { if (x.doc_id) nFiles[x.doc_id] = (nFiles[x.doc_id] || 0) + 1; });
@@ -1946,6 +1946,28 @@ ACTIONS.copyProject = function (u, p) {
     return out;
   });
 };
+// ---- Bản 48: ngưỡng "Cần xử lý hôm nay" và tình trạng báo giá (tô màu danh sách, không nhắc việc)
+var TODAY_SIGN_DAYS_ = 60, TODAY_TK_DAYS_ = 30, TODAY_SHIP_DAYS_ = 3, QSTATE_STALE_ = 7, QSTATE_SOON_ = 3;
+function dayGap_(a, b) { return Math.round((new Date(String(a).slice(0, 10) + 'T00:00:00Z') - new Date(String(b).slice(0, 10) + 'T00:00:00Z')) / 86400000); }
+function fmtQty_(n) { n = Math.round(num_(n) * 1000) / 1000; var p = String(n).split('.'); return p[0].replace(/\B(?=(\d{3})+(?!\d))/g, '.') + (p[1] ? ',' + p[1] : ''); }
+/* Tình trạng 1 báo giá: s = old | won | lost | draft | sent | stale | soon | expired; watch = cần theo dõi (vàng / đỏ).
+   Chưa có cột "ngày gửi" → tính số ngày đã gửi từ ngày báo giá. Hết hạn = ngày báo giá + valid_days (mặc định 30). */
+function quoteState_(q, isLatest, td) {
+  td = td || today_();
+  if (!isLatest) return { s: 'old', label: 'Đã thay thế' };
+  if (q.converted_to) return { s: 'won', label: 'Đã chốt' };
+  if (q.status === 'Không chốt') return { s: 'lost', label: 'Không chốt' };
+  if (q.status !== 'Đã gửi') return { s: 'draft', label: q.status || 'Nháp' };
+  var d0 = String(q.date || '').slice(0, 10);
+  if (!d0) return { s: 'sent', label: 'Đã gửi' };
+  var left = dayGap_(addDays_(d0, num_(q.valid_days) || 30), td), age = dayGap_(td, d0), o = { left: left, age: age };
+  if (left < 0) { o.s = 'expired'; o.label = 'Hết hạn ' + (-left) + ' ngày'; }
+  else if (left <= QSTATE_SOON_) { o.s = 'soon'; o.label = left === 0 ? 'Hết hạn hôm nay' : 'Còn ' + left + ' ngày'; }
+  else if (age > QSTATE_STALE_) { o.s = 'stale'; o.label = 'Gửi ' + age + ' ngày'; }
+  else { o.s = 'sent'; o.label = 'Đã gửi'; }
+  o.watch = o.s !== 'sent';
+  return o;
+}
 // ---- Cần xử lý hôm nay: tự động + việc thêm tay
 ACTIONS.todayList = function (u, p) {
   need_(u, 'dashboard', 'view');
@@ -1954,12 +1976,7 @@ ACTIONS.todayList = function (u, p) {
   var projs = mapBy_(readTable_('PROJECTS'), 'id');
   function pn(id) { var x = projs[id]; return x ? x.code + ' ' + x.name : ''; }
   function add(o) { if (!dismissed[o.ref]) items.push(o); }
-  var latest = {}; readTable_('QUOTES').forEach(function (q) { if (!latest[q.code] || q.version > latest[q.code].version) latest[q.code] = q; });
-  Object.keys(latest).forEach(function (k) {
-    var q = latest[k]; if (q.converted_to || q.status === 'Không chốt' || q.status === 'Nháp') return;
-    var exp = addDays_(q.date, num_(q.valid_days) || 30), left = Math.round((new Date(exp + 'T00:00:00Z') - new Date(td + 'T00:00:00Z')) / 86400000);
-    if (left <= 3 && left >= -14) add({ ref: 'Q:' + q.id + ':' + exp, kind: 'quote', start_date: q.date, title: 'Báo giá ' + q.code + (left < 0 ? ' đã hết hạn ' + (-left) + ' ngày' : left === 0 ? ' hết hạn hôm nay' : ' hết hạn sau ' + left + ' ngày'), end_date: exp, project_id: q.project_id, project: pn(q.project_id), link: ['quote', q.id], late: left < 0 });
-  });
+  // Bản 48: báo giá KHÔNG còn nhắc ở đây (anh Nhân 01/12/2026) — chỉ tô màu trong danh sách báo giá (quoteState_)
   readTable_('DELIVERIES').forEach(function (d) {
     if (d.status === 'DA_GIAO' || d.status === 'HUY' || !d.date || String(d.date).slice(0, 10) >= td) return;
     add({ ref: 'D:' + d.id + ':' + String(d.date).slice(0, 10), kind: 'delivery', start_date: String(d.date).slice(0, 10), title: 'Giao hàng trễ: ' + d.code, end_date: String(d.date).slice(0, 10), project_id: d.project_id, project: pn(d.project_id), link: ['delivery', d.id], late: true });
@@ -1970,6 +1987,53 @@ ACTIONS.todayList = function (u, p) {
     var end = addMonths_(w.start_date, num_(w.months));
     if (end >= td && end <= lim) add({ ref: 'W:' + w.id + ':' + end, kind: 'warranty', start_date: String(w.start_date).slice(0, 10), title: 'Bảo hành ' + w.code + ' hết hạn', end_date: end, project_id: w.project_id, project: pn(w.project_id), link: ['project', w.project_id] });
   });
+  // Bản 48: HĐ / PO ký trong TODAY_SIGN_DAYS_ ngày còn dòng hàng chưa đặt mua (dự án đang thực hiện)
+  if (can_(u, 'purchases', 'view')) {
+    var signFrom = addDays_(td, -TODAY_SIGN_DAYS_), docsAll = index_().docById, TL = { HD: 'HĐ', PO: 'PO', PLHD: 'Phụ lục HĐ' };
+    readTable_('PROJECTS').forEach(function (pr) {
+      if (pr.archived === '1' || pr.status !== 'Đang thực hiện') return;
+      var byDoc = {};
+      (calcProject_(pr.id).basis_lines || []).forEach(function (l) {
+        if (!(l.qty > 0) || isCostLine_(l) || (l.ordered || 0) >= l.qty) return;
+        (byDoc[l.doc_id] = byDoc[l.doc_id] || []).push(l);
+      });
+      Object.keys(byDoc).forEach(function (did) {
+        var d = docsAll[did] || {}, sd = String(d.sign_date || '').slice(0, 10), n = byDoc[did].length;
+        if (!sd || sd < signFrom) return;
+        add({ ref: 'B:' + did + ':' + n, kind: 'buy', start_date: sd, end_date: sd, title: (TL[d.type] || d.type) + ' ' + d.code + ': ' + n + ' dòng chưa đặt mua', project_id: pr.id, project: pn(pr.id), link: ['doc', did] });
+      });
+    });
+  }
+  // Bản 48: tờ khai đã thông quan (đăng ký trong TODAY_TK_DAYS_ ngày) còn dòng chưa gắn HĐ / PO
+  if (can_(u, 'imports', 'view')) {
+    var tkFrom = addDays_(td, -TODAY_TK_DAYS_), got = {};
+    readTable_('IMPORT_ALLOCS').forEach(function (a) { got[a.decl_item_id] = (got[a.decl_item_id] || 0) + num_(a.qty); });
+    var tkItems = groupBy_(readTable_('IMPORT_DECL_ITEMS'), 'decl_id');
+    readTable_('IMPORT_DECLS').forEach(function (d) {
+      var rd = String(d.reg_date || '').slice(0, 10);
+      if (d.status !== 'THONG_QUAN' || !rd || rd < tkFrom) return;
+      var n = (tkItems[d.id] || []).filter(function (it) { return num_(it.qty) - (got[it.id] || 0) > 1e-9; }).length;
+      if (n) add({ ref: 'K:' + d.id + ':' + n, kind: 'import', start_date: rd, end_date: rd, title: 'Tờ khai ' + (d.decl_no || d.code) + ': ' + n + ' dòng chưa gắn HĐ / PO', project_id: '', project: '', link: ['import', d.id] });
+    });
+  }
+  // Bản 48: đợt giao trong TODAY_SHIP_DAYS_ ngày tới mà tồn kho thực chưa đủ (cộng dồn các đợt theo ngày)
+  if (can_(u, 'deliveries', 'view')) {
+    var shipTo = addDays_(td, TODAY_SHIP_DAYS_), soon = readTable_('DELIVERIES').filter(function (d) {
+      var dd = String(d.date || '').slice(0, 10); return d.status !== 'DA_GIAO' && d.status !== 'HUY' && dd >= td && dd <= shipTo;
+    }).sort(function (a, b) { return String(a.date).localeCompare(String(b.date)) || String(a.code).localeCompare(String(b.code)); });
+    if (soon.length) {
+      var L = stockLedger_(), used = {}, dItems = groupBy_(readTable_('DELIVERY_ITEMS'), 'delivery_id');
+      soon.forEach(function (d) {
+        var dd = String(d.date).slice(0, 10), need = {}, miss = [];
+        (dItems[d.id] || []).forEach(function (x) { var c = String(x.code || '').trim().toUpperCase(); if (c && num_(x.qty) > 0) need[c] = (need[c] || 0) + num_(x.qty); });
+        Object.keys(need).sort().forEach(function (c) {
+          var have = ((L.items[c] || {}).qty || 0) - (used[c] || 0); used[c] = (used[c] || 0) + need[c];
+          if (need[c] - Math.max(0, have) > 1e-9) miss.push(c + ' thiếu ' + fmtQty_(need[c] - Math.max(0, have)));
+        });
+        if (miss.length) add({ ref: 'S:' + d.id + ':' + dd + ':' + miss.length, kind: 'short', start_date: dd, end_date: dd, title: 'Giao ' + d.code + ' ngày ' + dd.split('-').reverse().join('/') + ': kho chưa đủ ' + miss.length + ' mã (' + miss.slice(0, 3).join(', ') + (miss.length > 3 ? '…' : '') + ')', project_id: d.project_id, project: pn(d.project_id), link: ['delivery', d.id] });
+      });
+    }
+  }
   items.sort(function (a, b) { return String(a.end_date || '9999').localeCompare(String(b.end_date || '9999')); });
   return { today: td, items: items };
 };

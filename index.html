@@ -48,7 +48,7 @@ textarea{width:100%;min-height:60px;resize:vertical}
 table.t{border-collapse:collapse;width:100%;min-width:600px}
 table.t th{position:sticky;top:0;background:var(--soft);text-align:left;padding:6px 8px;border-bottom:1px solid var(--line);font-size:12px;white-space:nowrap;cursor:default}
 table.t th.s{cursor:pointer}table.t td{padding:5px 8px;border-bottom:1px solid var(--line);vertical-align:top}@media(hover:hover) and (pointer:fine){table.t tr.rw:hover td{background:var(--brand-bg);cursor:pointer}}
-table.t tr.qold-row td{color:var(--mut);background:var(--soft)}table.t tr.qold-row .badge{opacity:.85}
+table.t tr.qold-row td{color:var(--mut);background:var(--soft)}table.t tr.q-warn td{background:var(--warn-bg)}table.t tr.q-bad td{background:var(--bad-bg)}table.t tr.q-warn .badge,table.t tr.q-bad .badge{background:#fff}.b-mut{background:var(--soft);color:var(--mut)}button.mini.on{background:var(--navy);border-color:var(--navy);color:#fff}table.t tr.qold-row .badge{opacity:.85}
 td.r,th.r{text-align:right;white-space:nowrap}td.c,th.c{text-align:center}
 tfoot td{font-weight:700;background:var(--soft)}
 .pager{display:flex;gap:8px;align-items:center;justify-content:flex-end;padding:8px 2px;color:var(--mut)}
@@ -249,6 +249,8 @@ button.pri{background:var(--brand);background:color-mix(in srgb,var(--brand) 88%
 #nav{transition:box-shadow .15s ease}
 #nav.hover:not(.open){margin-right:-158px}
 @media(max-width:760px){#nav.open,#nav.hover:not(.open){margin-right:-146px}}
+/* bản 48: Cần xử lý hôm nay — điện thoại xếp mỗi việc thành 1 khối, nút Tạo việc / Bỏ qua thấy ngay (không cuộn ngang) */
+@media(max-width:760px){.todaybox .tw{overflow:visible;border:0}.todaybox table.t{min-width:0}.todaybox thead{display:none}.todaybox table,.todaybox tbody,.todaybox tr,.todaybox td{display:block;width:auto}.todaybox tr.today-it{padding:8px 0;border-bottom:1px solid var(--line)}.todaybox td{border:0!important;padding:2px 0!important;min-width:0!important;white-space:normal!important}.todaybox td:last-child{text-align:left!important;margin-top:6px}}
 </style>
 
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr@4.6.13/dist/flatpickr.min.css">
@@ -1222,6 +1224,7 @@ function pnlView(rows) {
 /* ---- Công việc hằng ngày (bản 39): trang riêng, rộng hết màn hình ---- */
 PAGES.tasks = function () {
   var view = $('#view'); view.innerHTML = '';
+  if (S.perms.dashboard.view) view.appendChild(todayCard());     // bản 48: việc tự sinh từ chứng từ, trên bảng việc tay
   view.appendChild(taskPanel({ full: true }));
   setTitle('Công việc hằng ngày');
 };
@@ -1721,11 +1724,11 @@ function quotesTable(rows, showProject, showCust) {
   /* bản 40: gộp theo mã — mỗi mã 1 dòng (bản mới nhất), ▸ xổ các bản cũ (chữ xám, thụt lề); ô "Hiện tất cả các bản" */
   var byCode = {}; rows.forEach(function (r) { (byCode[r.code] = byCode[r.code] || []).push(r); });
   Object.keys(byCode).forEach(function (k) { byCode[k].sort(function (a, b) { return b.version - a.version; }); byCode[k].forEach(function (r, i) { r._old = i > 0; r._n = byCode[k].length - 1; }); });
-  var open = {}, all = false, vis = [], tbl = null;
+  var open = {}, all = false, watch = false, vis = [], tbl = null;
   try { all = localStorage.getItem('qAllVer') === '1'; } catch (e) { }
   function fill() {
     vis.length = 0;
-    rows.forEach(function (r) { if (r._old) return; vis.push(r); if (all || open[r.code]) byCode[r.code].slice(1).forEach(function (x) { vis.push(x); }); });
+    rows.forEach(function (r) { if (r._old) return; if (watch && !qWatch(r)) return; vis.push(r); if (all || open[r.code]) byCode[r.code].slice(1).forEach(function (x) { vis.push(x); }); });
   }
   fill();
   var verCell = function (r) { return /^[A-Z]+\d{4}-\d+$/.test(r.code) ? (r.version > 1 ? 'R' + (r.version - 1) : 'Gốc') : 'v' + r.version; };
@@ -1740,13 +1743,26 @@ function quotesTable(rows, showProject, showCust) {
   if (showProject) cols.push({ k: 'project_name', label: 'Dự án', fmt: pjCell }, { k: 'customer_name', label: 'Khách hàng' });
   else if (showCust) cols.push({ k: 'customer_name', label: 'Khách hàng', max: 30 });
   cols.push({ k: 'date', label: 'Ngày', fmt: function (r) { return D(r.date); } }, { k: 'line_count', label: 'Số dòng', cls: 'r' }, { k: 'total', label: 'Tổng (có VAT)', cls: 'r', fmt: function (r) { return M(r.total); } },
-    { k: 'status', label: 'Trạng thái', fmt: function (r) { return r.converted_to ? h('span', { class: 'badge b-ok' }, 'Đã chốt') : r._old ? h('span', { class: 'badge', style: 'color:var(--mut);background:var(--soft)' }, 'Đã thay thế') : h('span', { class: 'badge ' + (r.status === 'Đã gửi' ? 'b-info' : r.status === 'Không chốt' ? 'b-bad' : '') }, r.status || 'Nháp'); } }, { k: 'converted_to', label: 'Đã chuyển thành', fmt: function (r) { return r.converted_to ? h('span', { class: 'badge b-ok' }, r.converted_to) : ''; } });
+    { k: 'status', label: 'Trạng thái', fmt: function (r) { return r.converted_to ? h('span', { class: 'badge b-ok' }, 'Đã chốt') : r._old ? h('span', { class: 'badge', style: 'color:var(--mut);background:var(--soft)' }, 'Đã thay thế') : qStateBadge(r); } }, { k: 'converted_to', label: 'Đã chuyển thành', fmt: function (r) { return r.converted_to ? h('span', { class: 'badge b-ok' }, r.converted_to) : ''; } });
   cols.push(clipCol());
   tbl = table({ rows: vis, cols: cols, search: function (r) { return [r.code, r.project_name, r.customer_name].join(' '); }, onRow: function (r) { go('quote/' + r.id); },
-    rowCls: function (r) { return r._old ? 'qold-row' : ''; },
+    rowCls: function (r) { return r._old ? 'qold-row' : qRowCls(r); },
     select: bulkActs('quote', 'BaoGia'), xls: 'Danh_sach_bao_gia', filters: showProject ? [custFilter(rows)] : null });
   var cb = h('input', { type: 'checkbox', id: 'qAllVer', checked: all, onchange: function () { all = cb.checked; try { localStorage.setItem('qAllVer', all ? '1' : '0'); } catch (e) { } fill(); tbl.redraw(); } });
-  return h('div', null, h('label', { style: 'display:inline-flex;gap:6px;align-items:center;margin:0 0 6px;font-size:13px;color:var(--mut);cursor:pointer' }, cb, 'Hiện tất cả các bản (cả bản cũ)'), tbl);
+  // Bản 48: nút "Cần theo dõi" — chỉ hiện báo giá tô vàng / đỏ (gửi lâu, sắp hết hạn, hết hạn)
+  var nW = rows.filter(function (r) { return !r._old && qWatch(r); }).length;
+  var wb = h('button', { type: 'button', id: 'qWatch', class: 'mini', 'aria-pressed': 'false', title: 'Chỉ hiện báo giá đã gửi lâu, sắp hết hạn hoặc đã hết hạn mà chưa chốt',
+    onclick: function () { watch = !watch; wb.setAttribute('aria-pressed', watch ? 'true' : 'false'); wb.classList.toggle('on', watch); fill(); tbl.redraw(); } }, 'Cần theo dõi (' + nW + ')');
+  return h('div', null, h('div', { style: 'display:flex;gap:14px;align-items:center;flex-wrap:wrap;margin:0 0 6px' }, nW ? wb : null, h('label', { style: 'display:inline-flex;gap:6px;align-items:center;font-size:13px;color:var(--mut);cursor:pointer' }, cb, 'Hiện tất cả các bản (cả bản cũ)')), tbl);
+}
+/* Bản 48: tô màu báo giá theo tình trạng do máy chủ tính (quoteState_ trong Code.gs) — giao diện chỉ hiện */
+var QST_CLS = { won: 'b-ok', stale: 'b-warn', soon: 'b-warn', expired: 'b-bad', sent: 'b-info', lost: 'b-mut', old: 'b-mut' };
+function qState(r) { return r.qstate || { s: r.converted_to ? 'won' : r._old ? 'old' : r.status === 'Đã gửi' ? 'sent' : r.status === 'Không chốt' ? 'lost' : 'draft', label: r.converted_to ? 'Đã chốt' : r._old ? 'Đã thay thế' : r.status || 'Nháp' }; }
+function qWatch(r) { var s = qState(r).s; return s === 'stale' || s === 'soon' || s === 'expired'; }
+function qRowCls(r) { var s = qState(r).s; return s === 'expired' ? 'q-bad' : s === 'stale' || s === 'soon' ? 'q-warn' : ''; }
+function qStateBadge(r) {
+  var st = r._old ? { s: 'old', label: 'Đã thay thế' } : qState(r);
+  return h('span', { class: 'badge ' + (QST_CLS[st.s] || ''), title: st.s === 'stale' || st.s === 'soon' || st.s === 'expired' ? 'Đã gửi ngày ' + D(r.date) + ', hạn báo giá ' + (r.valid_days || 30) + ' ngày' : null }, st.label);
 }
 /* Bộ lọc khách hàng: chỉ liệt kê khách có trong danh sách đang xem */
 function custFilter(rows) {
@@ -4372,6 +4388,34 @@ function taskPanel(o) {
     if (!pid && st.f !== 'done' && st.f !== 'all' && dn.length) box.appendChild(h('details', { style: 'margin-top:8px' }, h('summary', { class: 'mut', style: 'cursor:pointer' }, 'Đã hoàn thành (' + dn.length + ')'), table(dn.sort(sortT).slice(0, 30))));
   }
   reload(); return box;
+}
+/* ---- Bản 48: "Cần xử lý hôm nay" — việc máy tự tìm từ chứng từ (giao trễ, chưa đặt mua, tờ khai chưa gắn, giao sắp tới thiếu hàng, bảo hành).
+   Máy chủ (ACTIONS.todayList) quyết định mục nào hiện; ở đây chỉ vẽ. "Bỏ qua" = ghi dòng DISMISS (có sẵn), "Tạo việc" = mở form việc tay điền sẵn. */
+var TODAY_KIND = { delivery: ['b-bad', 'Giao trễ', 'Giao hàng'], short: ['b-warn', 'Thiếu hàng', 'Giao hàng'], buy: ['b-info', 'Chưa đặt mua', 'Mua hàng'], 'import': ['b-info', 'Tờ khai', 'Mua hàng'], warranty: ['b-mut', 'Bảo hành', 'Khác'] };
+function todayCard() {
+  var box = h('section', { class: 'card todaybox', 'aria-labelledby': 'todayH' });
+  function load() { return raw('todayList', {}, true).then(draw, function (e) { box.innerHTML = ''; box.append(h('h3', { id: 'todayH' }, 'Cần xử lý hôm nay'), h('p', { class: 'neg', role: 'alert' }, 'Không tải được danh sách: ' + (e && e.message || e))); }); }
+  function draw(r) {
+    var items = (r && r.items) || [], td = (r && r.today) || today(); box.innerHTML = '';
+    box.appendChild(h('h3', { id: 'todayH', style: 'margin:0 0 6px' }, 'Cần xử lý hôm nay', items.length ? h('span', { class: 'mut', style: 'font-weight:400;font-size:13px;margin-left:6px' }, items.length + ' việc') : null));
+    if (!items.length) { box.appendChild(h('p', { class: 'mut', style: 'margin:0' }, 'Không có việc nào phát sinh từ chứng từ.')); return; }
+    box.appendChild(h('div', { class: 'tw' }, h('table', { class: 't' }, h('thead', null, h('tr', null, ['Loại', 'Việc', 'Dự án', 'Ngày', 'Thao tác'].map(function (x) { return h('th', null, x); }))),
+      h('tbody', null, items.map(function (x) {
+        var k = TODAY_KIND[x.kind] || ['', x.kind, 'Khác'], dd = x.end_date ? dayDiff(x.end_date, td) : null;
+        var when = dd == null ? '' : dd < 0 ? 'Trễ ' + (-dd) + ' ngày' : dd === 0 ? 'Hôm nay' : x.kind === 'warranty' || x.kind === 'short' ? 'Còn ' + dd + ' ngày' : D(x.end_date);
+        if ((x.kind === 'buy' || x.kind === 'import') && dd != null && dd <= 0) when = D(x.end_date) + (dd < 0 ? ' (' + (-dd) + ' ngày trước)' : '');
+        return h('tr', { class: 'today-it', 'data-kind': x.kind },
+          h('td', null, h('span', { class: 'badge ' + k[0] }, k[1])),
+          h('td', { style: 'min-width:240px' }, x.link ? h('a', { href: '#/' + x.link.join('/') }, x.title) : x.title),
+          h('td', { class: 'mut' }, x.project || ''),
+          h('td', { style: 'white-space:nowrap' }, when),
+          h('td', { style: 'white-space:nowrap;text-align:right' },
+            h('button', { type: 'button', title: 'Chuyển thành việc trong bảng Công việc để theo dõi', onclick: function () { taskModal({ title: x.title, type: k[2], project_id: x.project_id || '', end_date: today() }, '', function () { route(); }); } }, 'Tạo việc'), ' ',
+            h('button', { type: 'button', title: 'Ẩn mục này. Hiện lại khi chứng từ thay đổi.', 'aria-label': 'Bỏ qua: ' + x.title, onclick: function (ev) { var b = ev.currentTarget; b.disabled = true; safe(call('taskDone', { ref: x.ref })).then(function (ok) { if (ok) { toast('Đã bỏ qua'); load(); } else b.disabled = false; }); } }, 'Bỏ qua')));
+      })))));
+  }
+  box.appendChild(h('h3', { id: 'todayH', style: 'margin:0' }, 'Cần xử lý hôm nay')); box.appendChild(h('p', { class: 'mut', style: 'margin:4px 0 0' }, 'Đang tải…'));
+  load(); return box;
 }
 /* ---- Nhắc việc: thanh nhắc đầu trang + số đỏ ở menu + thông báo trình duyệt (khi đang mở app) ---- */
 var REM = { tasks: [], td: '', hide: false };
