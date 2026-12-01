@@ -98,8 +98,8 @@ function perfNote(a, tot, ms, ms0) {
 var busyN = 0;
 function busy(d) { busyN += d; var l = $('#loading'); l.style.transform = busyN > 0 ? 'scaleX(.7)' : 'scaleX(1)'; if (busyN <= 0) { busyN = 0; setTimeout(function () { l.style.transform = 'scaleX(0)'; }, 250); } /* bản 47: chạy bằng transform, không đổi width */ }
 /* ---- Gọi máy chủ + bộ nhớ đệm phía trình duyệt (mở trang tức thì, tự cập nhật ngầm) ---- */
-var MEMO = {}, READS = { quoteSites: 1, catalogUsage: 1, catalogDupes: 1, stockImportCheck: 1, stockList: 1, stockCard: 1, stockReport: 1, stockNocode: 1, stockVoucherList: 1, stockVoucherGet: 1, stockAt: 1, stockCloses: 1, stockForDoc: 1, dataRows: 1, deletePreview: 1, dupCodes: 1, deliveryBasis: 1, list: 1, get: 1, projectBundle: 1, projectProfit: 1, deliveryStats: 1, deliverable: 1, dashboard: 1, catalogList: 1, catalogSearch: 1, coefGet: 1, hdDefaults: 1, getConfig: 1, history: 1, todayList: 1, taskList: 1, taskHistory: 1, reconcile: 1, catalogHistory: 1, lastPrices: 1, customerBundle: 1, supplierList: 1, purchaseList: 1, purchaseGet: 1, buyableLines: 1, importList: 1, importGet: 1, importPrepare: 1, importLinesFor: 1, importReport: 1, invoiceNames: 1 };
-var WRITES = { costBalanceQuote: 1, importSetCodes: 1, purchaseSetCodes: 1, stockNocodeSet: 1, catalogRemove: 1, catalogMerge: 1, catalogAddMany: 1, stockVoucherSave: 1, stockVoucherRemove: 1, stockPickSet: 1, stockLock: 1, deleteRecords: 1, renumberCode: 1, syncDocFromQuote: 1, projectArchive: 1, saveImage: 1, ensureRetail: 1, save: 1, remove: 1, reviseQuote: 1, convertQuote: 1, saveConfig: 1, saveUser: 1, uploadFile: 1, catalogSave: 1, catalogImport: 1, coefSave: 1, copyQuote: 1, copyProject: 1, taskSave: 1, taskDone: 1, taskRemove: 1, setFileKind: 1, supplierSave: 1, supplierRemove: 1, purchaseSave: 1, purchaseRemove: 1, receiptSave: 1, receiptRemove: 1, importSave: 1, importRemove: 1, importAllocSet: 1, endBidding: 1, resetData: 1 };
+var MEMO = {}, READS = { quoteMatchLines: 1, quoteSites: 1, catalogUsage: 1, catalogDupes: 1, stockImportCheck: 1, stockList: 1, stockCard: 1, stockReport: 1, stockNocode: 1, stockVoucherList: 1, stockVoucherGet: 1, stockAt: 1, stockCloses: 1, stockForDoc: 1, dataRows: 1, deletePreview: 1, dupCodes: 1, deliveryBasis: 1, list: 1, get: 1, projectBundle: 1, projectProfit: 1, deliveryStats: 1, deliverable: 1, dashboard: 1, catalogList: 1, catalogSearch: 1, coefGet: 1, hdDefaults: 1, getConfig: 1, history: 1, todayList: 1, taskList: 1, taskHistory: 1, reconcile: 1, catalogHistory: 1, lastPrices: 1, customerBundle: 1, supplierList: 1, purchaseList: 1, purchaseGet: 1, buyableLines: 1, importList: 1, importGet: 1, importPrepare: 1, importLinesFor: 1, importReport: 1, invoiceNames: 1 };
+var WRITES = { quoteAliasSave: 1, costBalanceQuote: 1, importSetCodes: 1, purchaseSetCodes: 1, stockNocodeSet: 1, catalogRemove: 1, catalogMerge: 1, catalogAddMany: 1, stockVoucherSave: 1, stockVoucherRemove: 1, stockPickSet: 1, stockLock: 1, deleteRecords: 1, renumberCode: 1, syncDocFromQuote: 1, projectArchive: 1, saveImage: 1, ensureRetail: 1, save: 1, remove: 1, reviseQuote: 1, convertQuote: 1, saveConfig: 1, saveUser: 1, uploadFile: 1, catalogSave: 1, catalogImport: 1, coefSave: 1, copyQuote: 1, copyProject: 1, taskSave: 1, taskDone: 1, taskRemove: 1, setFileKind: 1, supplierSave: 1, supplierRemove: 1, purchaseSave: 1, purchaseRemove: 1, receiptSave: 1, receiptRemove: 1, importSave: 1, importRemove: 1, importAllocSet: 1, endBidding: 1, resetData: 1 };
 var MEMO_TTL = 300000, REVAL_AFTER = 15000;
 function raw(action, payload, quiet) {
   return new Promise(function (res, rej) {
@@ -770,6 +770,7 @@ function lineEditor(o) {
             onblur: money ? function (e) { e.target.value = moneyShow(l[k]); } : null,
             oninput: function (e) { l[k] = money ? moneyNum(e.target.value) : type === 'n' ? (e.target.value === '' ? '' : num(e.target.value)) : e.target.value; if (k === 'cost' && mode === 'doc') l.cost_src = ''; if (type === 'n') { drawFoot(); var a = tr.querySelector('[data-amt]'); if (a) a.textContent = M(amt(l)); } if (o.onChange) o.onChange(); }, onchange: function () { if (mode === 'quote' && (k === 'cost' || k === 'coef' || k === 'price')) { recalc(l, k); draw(); if (o.onChange) o.onChange(); } else if (k === 'cost' && mode === 'doc') draw(); } });
           td.appendChild(inp);
+          if (k === 'qty') inp.addEventListener('keydown', function (e) { if (e.key === 'Enter' && !e.ctrlKey && !e.metaKey) { e.preventDefault(); q.focus(); } });   // bản 54: Enter ở ô SL → về ô tìm hàng để thêm dòng kế
           if (k === 'cost' && mode === 'doc' && o.buy && l.id && o.buy[l.id]) { var bq = o.buy[l.id], same = num(l.cost) === bq.price, tkx = (bq.tk || []).map(function (t) { return 'TK ' + t.decl_no + ' dòng ' + t.line_no + ': ' + M(t.base) + ' + thuế NK ' + M(t.tax) + ' = ' + M(t.cost); }).join('\n'); td.appendChild(h('div', { class: 'buyref', title: 'Giá mua theo ' + (tkx ? 'tờ khai / đơn mua: ' + bq.refs + '\n' + tkx : 'đơn mua: ' + bq.refs), style: 'font-size:11px;line-height:1.2;padding:2px 4px;white-space:normal;color:' + (same ? 'var(--ok)' : 'var(--warn)') }, (same ? '✓ ' : '≠ ') + ((bq.tk || []).length ? 'tờ khai: ' : 'đơn mua: ') + M(bq.price))); }
         }
         if (k === 'amount') { td.firstChild.setAttribute('data-amt', '1'); }
@@ -783,8 +784,10 @@ function lineEditor(o) {
   }
   function add(l) {
     var base = { id: '', code: '', name: '', spec: '', coef: '', model: '', brand: '', origin: '', unit: '', qty: 1, price: 0, cost: 0, disc_pct: 0, note: '', source: 'EXTRA', vat_line: mode === 'delivery' ? '' : docVat() };
-    lines.push(Object.assign(base, l)); draw(); if (o.onChange) o.onChange();
+    lines.push(Object.assign(base, l)); if (hold) return; draw(); if (o.onChange) o.onChange();
   }
+  var hold = false;   // bản 54: thêm nhiều dòng một lần chỉ vẽ lại bảng 1 lần
+  function batch(fn) { hold = true; try { fn(); } finally { hold = false; draw(); if (o.onChange) o.onChange(); } }
   /* ô tìm hàng trong bảng giá */
   var dd = h('div', { class: 'dd', style: 'display:none' }), q = h('input', { type: 'search', placeholder: 'Gõ để tìm hàng (tên, model, hãng, size)…', style: 'width:100%' });
   var fGroup = h('select', { title: 'Lọc theo nhóm hàng' }, h('option', { value: '' }, 'Mọi nhóm')), fBrand = h('select', { title: 'Lọc theo hãng' }, h('option', { value: '' }, 'Mọi hãng'));
@@ -792,13 +795,23 @@ function lineEditor(o) {
   var RK = 'hato_recent_items';
   function recent() { try { return JSON.parse(localStorage.getItem(RK) || '[]'); } catch (e) { return []; } }
   function remember(r) { try { var a = recent().filter(function (x) { return x.code !== r.code || x.name !== r.name; }); a.unshift(r); localStorage.setItem(RK, JSON.stringify(a.slice(0, 8))); } catch (e) { } }
+  // thêm 1 dòng từ hàng trong Bảng giá (giá theo hệ số riêng của báo giá nếu có) — dùng cho ô tìm, điền nhanh và màn nhập hàng (bản 54)
+  function addCat(r, extra) {
+    if (!hold) remember(r);
+    var qc = o.getCoef ? num(o.getCoef()) : 0, pr = qc > 0 && num(r.cost) > 0 ? rp(r.cost, qc) : r.price, cf = qc > 0 ? qc : (r.coef || '');
+    add(Object.assign({ code: r.code, name: r.name, spec: r.spec || '', coef: cf, model: r.model, brand: r.brand, origin: r.origin, unit: r.unit, price: pr, cost: mode === 'doc' ? '' : r.cost, cost_list: r.cost, price_offer: pr, source: mode === 'doc' ? 'EXTRA' : 'QUOTE' }, extra || {}));
+  }
+  var pendQty = '';   // SL gõ kèm ("MFZ4 20") khi còn phải chọn trong danh sách
+  function pickIt(r, viaKey) {
+    var qv = pendQty; pendQty = '';
+    addCat(r, qv !== '' ? { qty: qv } : null);
+    dd.style.display = 'none'; q.value = '';
+    if (viaKey && qv === '') { var qi = body.querySelector('tr:last-child input[aria-label^="' + qtyLabel + '"]'); if (qi) { qi.focus(); qi.select(); return; } }
+    if (viaKey) q.focus();
+  }
   function pickRow(r) {
-    return h('div', { onclick: function () {
-      remember(r);
-      var qc = o.getCoef ? num(o.getCoef()) : 0, pr = qc > 0 && num(r.cost) > 0 ? rp(r.cost, qc) : r.price, cf = qc > 0 ? qc : (r.coef || '');
-      add({ code: r.code, name: r.name, spec: r.spec || '', coef: cf, model: r.model, brand: r.brand, origin: r.origin, unit: r.unit, price: pr, cost: mode === 'doc' ? '' : r.cost, cost_list: r.cost, price_offer: pr, source: mode === 'doc' ? 'EXTRA' : 'QUOTE' });
-      dd.style.display = 'none'; q.value = '';
-    } }, h('b', null, r.name), h('br'), h('small', null, [r.brand, r.model, r.size, 'ĐVT: ' + r.unit, 'Bán ' + M(r.price) + (r.price ? '' : ' (chưa có giá)') + ' · Mua ' + M(r.cost)].filter(Boolean).join(' · ')));
+    var el = h('div', { class: 'pk', onclick: function () { pickIt(r, false); } }, h('b', null, r.name), h('br'), h('small', null, [r.brand, r.model, r.size, 'ĐVT: ' + r.unit, 'Bán ' + M(r.price) + (r.price ? '' : ' (chưa có giá)') + ' · Mua ' + M(r.cost)].filter(Boolean).join(' · ')));
+    el._r = r; return el;
   }
   function showRecent() {
     var rc = recent(); dd.innerHTML = '';
@@ -818,13 +831,40 @@ function lineEditor(o) {
     });
   }, 300);
   q.addEventListener('focus', function () { if (!q.value.trim() && !fGroup.value && !fBrand.value) showRecent(); });
+  /* Điền tay nhanh (bản 54): ↑/↓ chọn trong danh sách, Enter thêm hàng đang chọn (mặc định hàng đầu) rồi nhảy sang ô SL;
+     gõ "model SL" (vd "MFZ4 20") + Enter: đúng 1 hàng khớp model/mã thì thêm luôn với SL đó, nhiều hàng thì hiện danh sách để chọn. */
+  var qtyLabel = ((cols.filter(function (c) { return c[0] === 'qty'; })[0] || [])[1] || 'SL') + ' dòng';
+  function opts() { return [].slice.call(dd.querySelectorAll('.pk')); }
+  function hiMove(d) { var a = opts(); if (!a.length) return; var i = a.findIndex(function (x) { return x.classList.contains('on'); }); a.forEach(function (x) { x.classList.remove('on'); }); i = i < 0 ? (d > 0 ? 0 : a.length - 1) : (i + d + a.length) % a.length; a[i].classList.add('on'); a[i].scrollIntoView({ block: 'nearest' }); }
+  q.addEventListener('keydown', function (e) {
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { if (dd.style.display !== 'none') { e.preventDefault(); hiMove(e.key === 'ArrowDown' ? 1 : -1); } return; }
+    if (e.key !== 'Enter' || e.ctrlKey || e.metaKey) return;
+    e.preventDefault();
+    var v = q.value.trim(), m = /^(.*\S)\s+(\d[\d.,]*)$/.exec(v), a = opts();
+    var on = dd.style.display !== 'none' ? a.filter(function (x) { return x.classList.contains('on'); })[0] : null;   // đã chọn bằng ↑/↓ → thêm hàng đó
+    if (on || (!m && dd.style.display !== 'none' && a.length)) { pickIt((on || a[0])._r, true); return; }
+    if (!m) return;
+    var qv = numVN(m[2]); if (qv === '' || isNaN(qv)) return;
+    var key = m[1].toUpperCase().replace(/[^A-Z0-9]/g, '');
+    safe(call('catalogSearch', { q: m[1], group: fGroup.value, brand: fBrand.value, limit: 20 })).then(function (rows) {
+      if (!rows) return;
+      var ex = rows.filter(function (r) { return String(r.code).toUpperCase() === key || String(r.model || '').toUpperCase().replace(/[^A-Z0-9]/g, '') === key; }), live = ex.filter(function (r) { return r.status !== 'Ngừng'; });
+      var one = live.length === 1 ? live[0] : !ex.length && rows.length === 1 ? rows[0] : null;
+      pendQty = qv;
+      if (one) { pickIt(one, true); return; }
+      dd.innerHTML = '';
+      if (!rows.length) { dd.appendChild(h('div', { class: 'mut' }, 'Không tìm thấy "' + m[1] + '". Thử gõ từ khóa khác.')); pendQty = ''; }
+      else { dd.appendChild(h('div', { class: 'mut' }, (ex.length > 1 ? ex.length + ' hàng cùng model' : 'Chọn hàng') + ' — thêm với SL ' + N(qv))); (ex.length > 1 ? ex : rows).forEach(function (r) { dd.appendChild(pickRow(r)); }); hiMove(1); }
+      dd.style.display = 'block';
+    });
+  });
   fGroup.addEventListener('change', search); fBrand.addEventListener('change', search);
-  q.addEventListener('input', search);
+  q.addEventListener('input', function () { pendQty = ''; search(); });
   document.addEventListener('click', function (e) { if (!root.contains(e.target)) dd.style.display = 'none'; });
   var thead = h('thead', null, h('tr', null, h('th', null, '#'), cols.map(function (c) { return h('th', { class: (c[2] === 'n' || (c[2] === 'ro' && c[0] !== 'doc_code') ? 'r' : '') + (mode === 'quote' && (c[0] === 'cost' || c[0] === 'coef') ? ' hide-sm' : '') }, c[1]); }), h('th', null, h('span', { class: 'vh' }, 'Xóa dòng'))));
   root.append(h('div', { class: 'tw' }, h('table', { class: 'le' }, thead, body, foot)),
-    h('div', { class: 'bar2', style: 'margin-top:8px' }, fGroup, fBrand, h('div', { class: 'pick', style: 'flex:1;min-width:260px' }, q, dd), h('button', { onclick: function () { add({ source: 'EXTRA', price: 0 }); } }, '+ Dòng trống'), mode === 'delivery' ? null : h('button', { onclick: function () { importLines(root, mode); } }, 'Nhập file')));
-  root.add = add; root.lines = function () { return lines; }; root.redraw = draw; root.total = total;
+    h('div', { class: 'bar2', style: 'margin-top:8px' }, fGroup, fBrand, h('div', { class: 'pick', style: 'flex:1;min-width:260px' }, q, dd), h('button', { onclick: function () { add({ source: 'EXTRA', price: 0 }); } }, '+ Dòng trống'), mode === 'delivery' ? null : mode === 'quote' ? h('button', { id: 'btnQImp', title: 'Nhập nhiều dòng hàng: dán vùng ô từ Excel hoặc chọn file mẫu HA TO, tự khớp mã Bảng giá', onclick: function () { quoteImport(root, o.getCustomer ? o.getCustomer() : ''); } }, 'Nhập hàng (Excel / dán)') : h('button', { onclick: function () { importLines(root, mode); } }, 'Nhập file')));
+  root.add = add; root.addCat = addCat; root.batch = batch; root.lines = function () { return lines; }; root.redraw = draw; root.total = total;
   root.setAllVat = function (v) { lines.forEach(function (l) { l.vat_line = num(v); }); draw(); if (o.onChange) o.onChange(); };
   root.vatRates = function () { var m = {}; lines.forEach(function (l) { m[N(l.vat_line === '' || l.vat_line == null ? docVat() : num(l.vat_line))] = 1; }); return Object.keys(m); };
   root.applyCoef = function (c) { c = num(c); if (!(c > 0)) return 0; var n = 0; lines.forEach(function (l) { if (num(l.cost) > 0) { l.coef = c; l.price = rp(l.cost, c); n++; } }); draw(); if (o.onChange) o.onChange(); return n; };

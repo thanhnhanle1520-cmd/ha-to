@@ -3,7 +3,7 @@
  * Dữ liệu: Google Sheet (script gắn trực tiếp vào file). Giao diện: Index.html
  * Chạy hàm setup() một lần để tạo các sheet, rồi Deploy > Web app.
  */
-const APP_VERSION = '1.46.0';
+const APP_VERSION = '1.47.0';
 const TZ = 'Asia/Ho_Chi_Minh';
 const PRICE_SHEETS = ['DuLieu_Chung', 'Trang tính1']; // sheet bảng giá (cập nhật trực tiếp trên trang tính)
 const CACHE_TTL = 600;      // giây (10 phút); keepWarm làm mới mỗi 5 phút nên cache luôn nóng
@@ -2745,6 +2745,72 @@ function impAllocs_() {
 function impAllocQty_() { var m = {}; readTable_('IMPORT_ALLOCS').forEach(function (a) { m[a.decl_item_id] = (m[a.decl_item_id] || 0) + num_(a.qty); }); return m; }
 function aliasKeyD_(desc) { return 'D:' + strip_(desc).replace(/[^a-z0-9]+/g, ' ').trim().slice(0, 300); }
 function aliasKeyM_(model, brand) { var m = String(model || '').toUpperCase().replace(/[^A-Z0-9]/g, ''); return m ? 'M:' + m + '|' + strip_(brand).replace(/[^a-z0-9]/g, '') : ''; }
+/* ===== Bản 54: khớp dòng hàng nhập vào báo giá (file mẫu / dán vùng ô) với Bảng giá =====
+   Thứ tự, dừng ở bước đầu có kết quả: 1) ô Mã là mã HA TO → đúng mã đó; 2) đã nhớ lựa chọn (ITEM_ALIAS theo tên / model+hãng);
+   3) model trùng đúng 1 mã đang bán → khớp; 2 mã trở lên → "Cần chọn" (không tự chọn); 4) không có model: tên trùng hẳn;
+   5) không khớp → "Chưa có mã" kèm vài gợi ý theo tên. Mã khách đã mua / được báo giá gần nhất đứng đầu danh sách chọn. */
+var MATCH_MAX_ROWS = 1000;
+function quoteMatchLines_(rows, cid) {
+  if (rows.length > MATCH_MAX_ROWS) throw new Error('Tối đa ' + MATCH_MAX_ROWS + ' dòng mỗi lần nhập (đang có ' + rows.length + ' dòng).');
+  var cat = catalog_(), byCode = {}, byModel = {}, byName = {};
+  var mk = function (m) { return String(m || '').toUpperCase().replace(/[^A-Z0-9]/g, ''); }, nk = function (n) { return strip_(n).replace(/[^a-z0-9]+/g, ' ').trim(); };
+  cat.forEach(function (c) { byCode[String(c.code).toUpperCase()] = c; var k = mk(c.model); if (k) (byModel[k] = byModel[k] || []).push(c); var n = nk(c.name); if (n) (byName[n] = byName[n] || []).push(c); });
+  var al = {}; readTable_('ITEM_ALIAS').forEach(function (a) { al[a.akey] = a.item_code; });
+  // lần cuối ký bán / báo giá cho khách này, theo mã
+  var sold = {}, quoted = {};
+  if (cid) {
+    var dIds = {}; readTable_('DOCS').forEach(function (d) { if (custOfDoc_(d) === cid && d.status !== 'HUY') dIds[d.id] = d.sign_date || ''; });
+    readTable_('DOC_ITEMS').forEach(function (it) { var dt = dIds[it.doc_id]; if (dt != null && it.code && String(dt) > String(sold[it.code] || '')) sold[it.code] = dt; });
+    var qIds = {}; readTable_('QUOTES').forEach(function (q) { if (custOfQuote_(q) === cid) qIds[q.id] = q.date || ''; });
+    readTable_('QUOTE_ITEMS').forEach(function (it) { var dt = qIds[it.quote_id]; if (dt != null && it.code && String(dt) > String(quoted[it.code] || '')) quoted[it.code] = dt; });
+  }
+  var card = function (c) { return { code: c.code, name: c.name, model: c.model, brand: c.brand, size: c.size, origin: c.origin, unit: c.unit, spec: c.qc || c.spec || '', cost: c.cost, price: c.sale, coef: c.coef, status: c.status, last_sold: sold[c.code] || '', last_quoted: quoted[c.code] || '' }; };
+  var rank = function (cs) { return cs.slice().sort(function (a, b) { return String(sold[b.code] || '').localeCompare(String(sold[a.code] || '')) || String(quoted[b.code] || '').localeCompare(String(quoted[a.code] || '')) || (a.status === 'Ngừng') - (b.status === 'Ngừng') || String(a.code).localeCompare(String(b.code)); }); };
+  return rows.map(function (r) {
+    var code = String(r.code || '').trim().toUpperCase(), model = String(r.model || '').trim(), name = String(r.name || '').trim(), brand = String(r.brand || '').trim();
+    if (code && byCode[code]) return { status: 'ok', by: 'ma', item: card(byCode[code]) };
+    if (code && !model) model = code;            // ô "Mã / Model" không phải mã HA TO → coi là model
+    var kd = name ? aliasKeyD_(name) : '', km = aliasKeyM_(model, brand), km0 = aliasKeyM_(model, '');
+    var mem = (kd && al[kd]) || (km && al[km]) || (km0 && al[km0]);
+    if (mem && byCode[String(mem).toUpperCase()]) return { status: 'ok', by: 'nho', item: card(byCode[String(mem).toUpperCase()]) };
+    var cs = [];
+    if (model) {
+      cs = byModel[mk(model)] || [];
+      if (!cs.length && model.indexOf('/') >= 0) model.split('/').forEach(function (x) { cs = cs.concat(byModel[mk(x)] || []); });
+      var b = strip_(brand); if (b && cs.length > 1) { var same = cs.filter(function (c) { return strip_(c.brand) === b; }); if (same.length) cs = same; }
+    }
+    if (!cs.length && name) cs = byName[nk(name)] || [];
+    var live = cs.filter(function (c) { return c.status !== 'Ngừng'; });
+    if (live.length === 1) return { status: 'ok', by: model ? 'model' : 'ten', item: card(live[0]) };
+    if (cs.length) return { status: 'pick', by: model ? 'model' : 'ten', cands: rank(cs).map(card), note: live.length ? '' : 'Mã khớp đã ngừng bán' };
+    var sug = name ? catalogFilter_(name.split(/\s+/).slice(0, 4).join(' '), '', '').slice(0, 5) : [];
+    return { status: 'none', cands: rank(sug).map(card) };
+  });
+}
+ACTIONS.quoteMatchLines = function (u, p) {
+  need_(u, 'quotes', 'view');
+  return quoteMatchLines_((p.rows || []).map(function (r) { return { code: r.code, model: r.model, name: r.name, brand: r.brand }; }), String(p.customer_id || ''));
+};
+// Nhớ lựa chọn mã cho tên / model+hãng (dùng chung ITEM_ALIAS với tờ khai). Chạy lại nhiều lần vẫn một dòng mỗi khóa.
+ACTIONS.quoteAliasSave = function (u, p) {
+  need_(u, 'quotes', 'create');
+  return withLock_(function () {
+    RT = { user: RT.user, ss: RT.ss };
+    var cat = mapBy_(catalog_(), 'code'), byKey = {}, n = 0;
+    readTable_('ITEM_ALIAS').forEach(function (a) { byKey[a.akey] = a; });
+    (p.pairs || []).forEach(function (x) {
+      if (!cat[x.code]) throw new Error('Mã ' + x.code + ' không có trong Bảng giá.');
+      var model = String(x.model || '').trim() || (String(x.code_in || '').trim().toUpperCase() !== String(x.code).toUpperCase() ? String(x.code_in || '').trim() : '');
+      [x.name ? aliasKeyD_(x.name) : '', aliasKeyM_(model, x.brand)].forEach(function (k) {
+        if (!k || k === 'D:') return; var e = byKey[k]; if (e && e.item_code === x.code) return;
+        var nr = { id: e ? e.id : newId_('AL'), akey: k, item_code: x.code, description: e ? e.description : String(x.name || '').slice(0, 300), updated_at: now_() };
+        upsert_('ITEM_ALIAS', nr); byKey[k] = nr; n++;
+      });
+    });
+    if (n) audit_(u, 'Nhớ mã hàng', 'ITEM_ALIAS', '', '', n + ' lựa chọn từ báo giá');
+    return { saved: n };
+  });
+};
 /* gợi ý mã hàng cho dòng tờ khai: bộ nhớ ghép mã (mô tả → model+hiệu) → bảng giá theo model (ưu tiên cùng hiệu) */
 function impSuggest_(items) {
   var al = {}; readTable_('ITEM_ALIAS').forEach(function (a) { al[a.akey] = a.item_code; });
