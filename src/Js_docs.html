@@ -211,7 +211,9 @@ PAGES.quote = function (p, q) {
       canConv && { label: 'Chuyển thành HĐ / PO / Phụ lục HĐ', id: 'miConvert', fn: function () { convertModal(qt); } },
       canSync && { label: syncLabel, id: 'miSync', title: 'Đưa dòng hàng, giá, VAT của báo giá này sang văn bản đã chuyển', fn: doSync }].filter(Boolean);
     while (mNew.length && mNew[0].sep) mNew.shift();
-    var mMore = [{ label: 'Kiểm tra', id: 'miCheck', title: 'Soát điểm bất thường: thiếu giá, bán dưới giá mua, thiếu thông tin…', fn: doCheck },
+    var mMore = [S.perms.canCost && { label: 'Phân tích nội bộ (lãi, giảm giá)', id: 'miPtbg', title: 'Giá mua, giá bán, lãi từng dòng; tính thử giảm giá — nội bộ, không gửi khách', fn: function () { ptbgModal(Object.assign({}, cur(), { id: isNew ? '' : qt.id, code: qt.code, version: qt.version }), lines, { dirty: !!(S.draftCtl && S.draftCtl.dirty) }); } },
+      S.perms.canCost && { sep: true },
+      { label: 'Kiểm tra', id: 'miCheck', title: 'Soát điểm bất thường: thiếu giá, bán dưới giá mua, thiếu thông tin…', fn: doCheck },
       canNew && { label: 'Cân chi phí', id: 'btnCostBal', title: 'Chia chi phí vận chuyển, chi phí ngoài vào đơn giá các dòng hàng (tạo bản sửa mới)', fn: function () { costBalanceModal(qt); } },
       !isNew && { sep: true },
       !isNew && { label: 'Xuất Excel', id: 'miXls', fn: function () { doExport('quote', qt.id, 'xls'); } },
@@ -219,7 +221,7 @@ PAGES.quote = function (p, q) {
       !isNew && S.perms.quotes.edit && { sep: true },
       !isNew && S.perms.quotes.edit && { label: 'Xóa báo giá', id: 'miDelete', cls: 'dng', fn: function () { quoteDelete(qt, d.versions || []); } }].filter(Boolean);
     if (mNew.length) acts.push(menuBtn('Tạo từ báo giá', mNew, { id: 'btnQNew', title: 'Phiên bản mới, copy, báo giá cho khách khác, chuyển thành HĐ / PO' }));
-    acts.push(menuBtn('⋯ Thêm', mMore, { id: 'btnQMore', title: 'Kiểm tra, cân chi phí, xuất Excel / Word, xóa', 'aria-label': 'Thêm thao tác' }, true));
+    acts.push(menuBtn('⋯ Thêm', mMore, { id: 'btnQMore', title: 'Phân tích nội bộ, kiểm tra, cân chi phí, xuất Excel / Word, xóa', 'aria-label': 'Thêm thao tác' }, true));
     if (convOut || canSync) acts.push(h('span', { class: 'qsep', 'aria-hidden': 'true' }));
     if (convOut) acts.push(h('button', { id: 'btnConvert', title: 'Báo giá đã gửi khách: chuyển thành HĐ / PO / Phụ lục HĐ', onclick: function () { convertModal(qt); } }, 'Chuyển thành HĐ / PO'));
     if (canSync) acts.push(h('button', { id: 'btnSyncDoc', title: 'Đưa dòng hàng, giá, VAT của báo giá này sang văn bản đã chuyển', onclick: doSync }, syncLabel));

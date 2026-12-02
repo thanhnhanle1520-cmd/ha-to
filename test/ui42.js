@@ -35,7 +35,7 @@ const SHOT = process.env.SHOT_DIR || '/tmp';
   T('Esc đóng menu', !(await E(`!!document.querySelector('.pop')`)) && await E(`document.querySelector('#btnQNew').getAttribute('aria-expanded')`) === 'false');
   await E(`document.querySelector('#btnQMore').click()`); await sleep(300);
   m = await pop();
-  T('menu "⋯ Thêm": Kiểm tra · Cân chi phí · Xuất Excel · Xuất Word · Xóa báo giá (cuối)', JSON.stringify(m) === JSON.stringify(['Kiểm tra', 'Cân chi phí', 'Xuất Excel', 'Xuất Word', 'Xóa báo giá']), m);
+  T('menu "⋯ Thêm": Phân tích nội bộ (bản 58) · Kiểm tra · Cân chi phí · Xuất Excel · Xuất Word · Xóa báo giá (cuối)', JSON.stringify(m) === JSON.stringify(['Phân tích nội bộ (lãi, giảm giá)', 'Kiểm tra', 'Cân chi phí', 'Xuất Excel', 'Xuất Word', 'Xóa báo giá']), m);
   T('"Xóa báo giá" chữ đỏ (màu --bad, bản 47)', await E(`getComputedStyle(document.querySelector('#miDelete')).color`) === 'rgb(185, 28, 28)', await E(`getComputedStyle(document.querySelector('#miDelete')).color`));
   await pg.shot(SHOT + '/s42_2_menu_them.png');
   await E(`document.body.click()`); await sleep(200);
@@ -81,7 +81,7 @@ const SHOT = process.env.SHOT_DIR || '/tmp';
   o = await outside();
   T('báo giá mới: chỉ Thêm · Gửi báo giá · Lưu (chưa có Tạo / In)', JSON.stringify(o) === JSON.stringify(['Thêm thao tác', 'Gửi báo giá', 'Lưu']), o);
   await E(`document.querySelector('#btnQMore').click()`); await sleep(200);
-  T('menu Thêm của báo giá mới chỉ có Kiểm tra', JSON.stringify(await pop()) === '["Kiểm tra"]', await pop());
+  T('menu Thêm của báo giá mới chỉ có Phân tích nội bộ + Kiểm tra', JSON.stringify(await pop()) === '["Phân tích nội bộ (lãi, giảm giá)","Kiểm tra"]', await pop());
   await E(`document.body.click()`);
 
   console.log(`\n${ok} đạt, ${bad} lỗi`); if (pg.logs.length) console.log('Lỗi console:', pg.logs);

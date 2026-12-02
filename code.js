@@ -3,7 +3,7 @@
  * Dữ liệu: Google Sheet (script gắn trực tiếp vào file). Giao diện: Index.html
  * Chạy hàm setup() một lần để tạo các sheet, rồi Deploy > Web app.
  */
-const APP_VERSION = '1.50.0';
+const APP_VERSION = '1.51.0';
 const TZ = 'Asia/Ho_Chi_Minh';
 const PRICE_SHEETS = ['DuLieu_Chung', 'Trang tính1']; // sheet bảng giá (cập nhật trực tiếp trên trang tính)
 const CACHE_TTL = 600;      // giây (10 phút); keepWarm làm mới mỗi 5 phút nên cache luôn nóng
@@ -578,7 +578,7 @@ function discForTotal_(groups, want) {
 /* Đơn giá sau chiết khấu dòng (CK% của báo giá cũ), làm tròn đồng */
 function netPrice_(price, disc) { return round_(num_(price) * (1 - num_(disc) / 100)); }
 /* Hệ số → đơn giá bán: giá mua × hệ số, làm tròn tới trăm đồng. Đơn giá → hệ số: 2 số lẻ. */
-function coefPrice_(cost, coef) { return Math.round(num_(cost) * num_(coef) / 100) * 100; }
+function coefPrice_(cost, coef) { return round100_(num_(cost) * num_(coef)); }
 function coefOf_(price, cost) { return num_(cost) > 0 ? Math.round(num_(price) / num_(cost) * 100) / 100 : 0; }
 /* Tiền theo % (đợt thanh toán, tạm ứng) và ngược lại: % theo tiền, 2 số lẻ */
 function pctAmt_(total, pct) { return round_(num_(total) * num_(pct) / 100); }
@@ -2269,6 +2269,172 @@ ACTIONS.projectTimeline = function (u, p) {
   readTable_('AUDIT').filter(function (a) { return a.project_id === pr.id && TL_AUDIT_.indexOf(a.action) >= 0; }).forEach(function (a) { add(a.ts, 'log', a.action + ': ' + (a.summary || ''), null, '', a.user); });
   return ev.sort(function (a, b) { return b.date.localeCompare(a.date); }).slice(0, 500);
 };
+// ===== Bản 58: Phân tích báo giá – NỘI BỘ (cân đối giảm giá) =====
+/* Giá bán = đơn giá sau CK dòng, trước VAT. Lãi % = lãi / giá bán. Dòng chưa có giá mua: tính giá mua 0 và đếm riêng (nocost).
+   Giảm giá: mọi đơn giá × cùng một tỷ lệ (chia theo tỷ lệ thành tiền), làm tròn 100đ. Báo giá đang có giảm giá tổng → tính từ giá thực đang chào
+   (giảm tổng chia vào đơn giá), phiên bản áp giảm giá không còn giảm tổng riêng. */
+var PTBG_MIN_ = 10, PTBG_TRY_ = [3, 5, 10];
+function round100_(v) { return Math.round(num_(v) / 100) * 100; }
+function qaRow_(l, price, amount) {
+  var cost = num_(l.cost), camt = round_(num_(l.qty) * cost), pf = amount - camt, pc = pctOf_(pf, amount);
+  return { name: String(l.name || ''), model: String(l.model || ''), unit: String(l.unit || ''), qty: num_(l.qty), cost: cost, price: price, amount: amount, cost_amt: camt, coef: coefOf_(price, cost), profit: pf, pct: pc, flag: !(cost > 0) ? 'nocost' : pf < 0 ? 'loss' : pc < PTBG_MIN_ ? 'low' : '' };
+}
+function qaSum_(rows, D, vatPct, src) {
+  var t = { gross: 0, disc: D || 0, cost: 0, nocost: 0, low: 0, loss: 0 };
+  rows.forEach(function (r) { t.gross += r.amount; t.cost += r.cost_amt; if (r.flag) t[r.flag]++; });
+  t.sell = t.gross - t.disc; t.profit = t.sell - t.cost; t.pct = pctOf_(t.profit, t.sell); t.coef = coefOf_(t.sell, t.cost);
+  if (src) t.total_vat = linesTotals_(src, vatPct, null).total;
+  return t;
+}
+function quoteAnalysis_(q, lines, cut) {
+  q = q || {};
+  var ls = (lines || []).filter(function (l) { return String(l.name || '').trim(); });
+  var rows = ls.map(function (l) { return qaRow_(l, netPrice_(l.price, l.disc_pct), lineAmt_(l.qty, l.price, l.disc_pct)); });
+  var g0 = 0; rows.forEach(function (r) { g0 += r.amount; });
+  var now = qaSum_(rows, discAmt_(q, g0), q.vat_pct, null);
+  now.total_vat = linesTotals_(ls, q.vat_pct, q).total;
+  function at(sub) {      // tổng bán mong muốn (trước VAT) → đơn giá mới từng dòng
+    var f = g0 > 0 ? sub / g0 : 1, src = [];
+    var rs = ls.map(function (l) { var p = round100_(netPrice_(l.price, l.disc_pct) * f); src.push({ qty: l.qty, price: p, disc_pct: 0, vat_line: l.vat_line }); return qaRow_(l, p, lineAmt_(l.qty, p, 0)); });
+    var t = qaSum_(rs, 0, q.vat_pct, src); t.cut = now.sell - t.sell; t.cut_pct = pctOf_(t.cut, now.sell);
+    return { rows: rs, total: t };
+  }
+  var tries = PTBG_TRY_.map(function (k) { return { pct: k, total: at(now.sell * (1 - k / 100)).total }; });
+  // mức giảm tối đa còn lãi ≥ PTBG_MIN_%: bán ≥ giá mua / (1 − 10%) → thử lùi 0,1% cho tới khi đơn giá tròn trăm vẫn giữ ngưỡng
+  var max = null;
+  if (now.sell > 0 && now.cost > 0 && now.pct >= PTBG_MIN_) {
+    var mp = Math.floor((1 - now.cost / (1 - PTBG_MIN_ / 100) / now.sell) * 1000) / 10, mt = null;
+    for (var i = 0; i < 50 && mp > 0; i++) { mt = at(now.sell * (1 - mp / 100)).total; if (mt.pct >= PTBG_MIN_) break; mp = Math.round((mp - 0.1) * 10) / 10; }
+    if (mp > 0 && mt && mt.pct >= PTBG_MIN_) max = { pct: mp, total: mt };
+  }
+  var res = { rows: rows, now: now, tries: tries, max: max, min_pct: PTBG_MIN_, cut: null };
+  if (cut && cut.value !== '' && cut.value != null) {
+    var v = num_(cut.value), sub = cut.mode === 'amt' ? now.sell - v : now.sell * (1 - v / 100);
+    if (!(v >= 0) || (cut.mode !== 'amt' && v >= 100)) throw new Error('Mức giảm không hợp lệ: ' + cut.value + (cut.mode === 'amt' ? 'đ' : '%') + '.');
+    if (!(sub > 0)) throw new Error('Số tiền giảm ' + money_(v) + 'đ lớn hơn tổng giá bán ' + money_(now.sell) + 'đ.');
+    var a = at(sub); res.cut = { mode: cut.mode === 'amt' ? 'amt' : 'pct', value: v, rows: a.rows, total: a.total };
+  }
+  return res;
+}
+function ptbgQuote_(u, id) {
+  need_(u, 'quotes', 'view');
+  if (!canCost_(u)) throw new Error('Phân tích báo giá có giá mua nội bộ — tài khoản này không được xem giá mua.');
+  var q = readTable_('QUOTES').filter(function (x) { return x.id === id; })[0]; if (!q) throw new Error('Không tìm thấy báo giá.');
+  return { q: q, items: quoteLines_(q.id) };
+}
+ACTIONS.quoteAnalysis = function (u, p) { var x = ptbgQuote_(u, p.id); return quoteAnalysis_(x.q, x.items, p.mode ? { mode: p.mode, value: p.value } : null); };
+/* "Áp vào báo giá": tạo phiên bản mới (Nháp) với đơn giá đã giảm, CK dòng = 0, bỏ giảm giá tổng; bản cũ giữ nguyên */
+ACTIONS.quoteApplyDisc = function (u, p) {
+  need_(u, 'quotes', 'create');
+  if (p.value === '' || p.value == null) throw new Error('Chưa nhập mức giảm (% hoặc số tiền).');
+  var x = ptbgQuote_(u, p.id), a = quoteAnalysis_(x.q, x.items, { mode: p.mode, value: p.value });
+  var r = ACTIONS.reviseQuote(u, { id: x.q.id });
+  return withLock_(function () {
+    RT = { user: RT.user, ss: RT.ss };
+    var nq = readTable_('QUOTES').filter(function (y) { return y.id === r.id; })[0];
+    upsert_('QUOTES', Object.assign({}, nq, { disc_mode: '', disc_value: '', updated_at: now_() }));
+    var its = quoteLines_(nq.id).filter(function (l) { return String(l.name || '').trim(); }), i = 0;
+    var out = quoteLines_(nq.id).map(function (l) {
+      if (!String(l.name || '').trim()) return l;
+      var row = a.cut.rows[i++];
+      return Object.assign({}, l, { price: row.price, disc_pct: 0, coef: num_(l.cost) > 0 ? row.coef : l.coef, updated_at: now_() });
+    });
+    if (i !== its.length) throw new Error('Số dòng báo giá thay đổi trong lúc áp — chưa áp, mở lại và thử lần nữa.');
+    replaceChildren_('QUOTE_ITEMS', 'quote_id', nq.id, out);
+    audit_(u, 'Áp giảm giá', 'QUOTES', nq.id, nq.project_id, nq.code + ' v' + nq.version + ': giảm ' + (a.cut.mode === 'amt' ? money_(a.cut.value) + 'đ' : a.cut.value + '%') + ' từ v' + x.q.version + ' (lãi còn ' + a.cut.total.pct + '%)');
+    return { id: nq.id, version: nq.version, total: a.cut.total };
+  });
+};
+function ptbgText_(q, a) {      // tin chép Zalo / email (nội bộ)
+  var n = a.now, M = function (v) { return money_(v); }, L = ['PHÂN TÍCH BÁO GIÁ – NỘI BỘ ' + quoteNo_(q)];
+  var pc = projectCtx_(q.project_id, custOfQuote_(q)); if (pc.cu.name) L.push('Khách: ' + pc.cu.name + (quoteSite_(q, pc.pr) ? ' · ' + quoteSite_(q, pc.pr) : ''));
+  L.push('Giá bán (chưa VAT): ' + M(n.sell) + ' · Giá mua: ' + M(n.cost), 'Lãi gộp: ' + M(n.profit) + ' (' + qty_(n.pct) + '%) · Hệ số TB ' + qty_(n.coef));
+  if (n.nocost) L.push('Lưu ý: ' + n.nocost + ' dòng chưa có giá mua');
+  L.push('Tính thử: ' + a.tries.map(function (t) { return 'giảm ' + t.pct + '% → lãi ' + qty_(t.total.pct) + '%'; }).join(' · '));
+  L.push(a.max ? 'Giảm tối đa còn lãi ' + a.min_pct + '%: ' + qty_(a.max.pct) + '% (≈ ' + M(a.max.total.cut) + 'đ)' : 'Không còn dư địa giảm mà vẫn lãi ' + a.min_pct + '%');
+  if (a.cut) L.push('Đề xuất giảm ' + (a.cut.mode === 'amt' ? M(a.cut.value) + 'đ' : qty_(a.cut.value) + '%') + ': giá bán mới ' + M(a.cut.total.sell) + ' · lãi ' + M(a.cut.total.profit) + ' (' + qty_(a.cut.total.pct) + '%)');
+  return L.join('\n');
+}
+function ptbgTable_(rows, cap) {
+  var F = { low: ' style="background:#fff4d6"', loss: ' style="background:#fde2e2"', nocost: ' style="color:#666"' };
+  return '<p><b>' + esc_(cap) + '</b></p><table><tr><th class="c">STT</th><th>Tên hàng</th><th class="c">ĐVT</th><th class="c">SL</th><th class="c">Giá mua</th><th class="c">Đơn giá bán</th><th class="c">Hệ số</th><th class="c">Thành tiền bán</th><th class="c">Lãi</th><th class="c">Lãi %</th></tr>' +
+    rows.map(function (r, i) { return '<tr' + (F[r.flag] || '') + '><td class="c">' + (i + 1) + '</td><td>' + esc_(r.name) + (r.model ? ' – ' + esc_(r.model) : '') + (r.flag === 'nocost' ? ' <i>(chưa có giá mua)</i>' : '') + '</td><td class="c">' + esc_(r.unit) + '</td><td class="r">' + qty_(r.qty) + '</td><td class="r">' + money_(r.cost) + '</td><td class="r">' + money_(r.price) + '</td><td class="r">' + qty_(r.coef) + '</td><td class="r">' + money_(r.amount) + '</td><td class="r">' + money_(r.profit) + '</td><td class="r">' + qty_(r.pct) + '%</td></tr>'; }).join('') + '</table>';
+}
+function ptbgSumTable_(t) {
+  return '<table style="width:60%"><tr><td>Tổng giá bán (chưa VAT)' + (t.disc ? ', đã trừ giảm giá tổng ' + money_(t.disc) : '') + '</td><td class="r"><b>' + money_(t.sell) + '</b></td></tr><tr><td>Tổng giá mua</td><td class="r">' + money_(t.cost) + '</td></tr><tr><td>Lãi gộp</td><td class="r"><b>' + money_(t.profit) + ' (' + qty_(t.pct) + '%)</b></td></tr><tr><td>Hệ số trung bình (bán / mua)</td><td class="r">' + qty_(t.coef) + '</td></tr>' + (t.total_vat ? '<tr><td>Tổng thanh toán có VAT</td><td class="r">' + money_(t.total_vat) + '</td></tr>' : '') + '</table>';
+}
+function ptbgBody_(q, a) {
+  var pc = projectCtx_(q.project_id, custOfQuote_(q)), n = a.now;
+  var head = letterhead_() + '<h1>PHÂN TÍCH BÁO GIÁ – NỘI BỘ</h1><p style="text-align:center"><i>Tài liệu nội bộ, không gửi khách hàng</i></p>' +
+    '<p><b>Báo giá:</b> ' + esc_(quoteNo_(q)) + ' · ngày ' + esc_(viDate_(q.date)) + '<br><b>Khách hàng:</b> ' + esc_(pc.cu.name || '') + (quoteSite_(q, pc.pr) ? '<br><b>Công trình:</b> ' + esc_(quoteSite_(q, pc.pr)) : '') + '</p>';
+  var tries = '<p><b>Tính thử giảm giá</b></p><table><tr><th>Mức giảm</th><th class="c">Số tiền giảm</th><th class="c">Giá bán mới</th><th class="c">Lãi gộp</th><th class="c">Lãi %</th></tr>' +
+    a.tries.concat(a.max ? [{ pct: a.max.pct, total: a.max.total, max: 1 }] : []).map(function (t) { return '<tr><td>' + (t.max ? '<b>Tối đa còn lãi ' + a.min_pct + '%: ' + qty_(t.pct) + '%</b>' : 'Giảm ' + t.pct + '%') + '</td><td class="r">' + money_(t.total.cut) + '</td><td class="r">' + money_(t.total.sell) + '</td><td class="r">' + money_(t.total.profit) + '</td><td class="r">' + qty_(t.total.pct) + '%</td></tr>'; }).join('') + '</table>' +
+    (a.max ? '' : '<p><i>Không còn dư địa giảm mà vẫn giữ lãi ' + a.min_pct + '%.</i></p>');
+  var warn = n.nocost ? '<p><i>Lưu ý: ' + n.nocost + ' dòng chưa có giá mua (tính giá mua = 0, lãi thực tế sẽ thấp hơn).</i></p>' : '';
+  var cut = a.cut ? '<h2>Phương án giảm ' + (a.cut.mode === 'amt' ? money_(a.cut.value) + 'đ' : qty_(a.cut.value) + '%') + '</h2>' + ptbgTable_(a.cut.rows, 'Đơn giá mới từng hạng mục (chia theo tỷ lệ, làm tròn 100đ)') + ptbgSumTable_(a.cut.total) : '';
+  return head + ptbgTable_(a.rows, 'Hiện tại') + ptbgSumTable_(n) + warn + tries + cut +
+    '<p class="small"><i>Dòng nền vàng: lãi dưới ' + a.min_pct + '%. Dòng nền đỏ: bán dưới giá mua.</i></p>';
+}
+
+// ===== Bản 58: Báo cáo dự án gửi sếp (tiến độ, doanh số, lãi) =====
+function projectReport_(u, pid) {
+  var pr = readTable_('PROJECTS').filter(function (x) { return x.id === pid; })[0]; if (!pr) throw new Error('Không tìm thấy dự án ' + pid + '.');
+  var c = calcProject_(pid), td = today_(), cu = projectCtx_(pid).cu;
+  var paid = 0; readTable_('PAYMENTS').forEach(function (x) { if (x.project_id === pid && x.kind !== 'PHAI_TRA') paid += num_(x.amount); });
+  var vv = 0; (c.basis_lines || []).forEach(function (l) { vv += lineGross_(l.qty, l.price, l.vat); });
+  var dIds = {}; readTable_('IMPORT_ALLOCS').forEach(function (a) { if (a.project_id === pid) dIds[a.decl_id] = 1; });
+  var decls = readTable_('IMPORT_DECLS').filter(function (x) { return dIds[x.id] && x.status !== 'HUY'; });
+  var dls = readTable_('DELIVERIES').filter(function (x) { return x.project_id === pid && x.status !== 'HUY'; });
+  var next = dls.filter(function (x) { return x.status !== 'DA_GIAO' && String(x.date || '').slice(0, 10) >= td; }).sort(function (a, b) { return String(a.date).localeCompare(String(b.date)); })[0];
+  var late = dls.filter(function (x) { return x.status !== 'DA_GIAO' && x.date && String(x.date).slice(0, 10) < td; });
+  var stuck = late.map(function (x) { return 'Giao hàng trễ: ' + x.code + ' (hẹn ' + viDate_(x.date) + ')'; });
+  var noBuy = (c.basis_lines || []).filter(function (l) { return l.qty > 0 && !isCostLine_(l) && (l.ordered || 0) < l.qty; }).length;
+  if (noBuy && pr.status === 'Đang thực hiện') stuck.push(noBuy + ' dòng hàng chưa đặt mua đủ');
+  decls.filter(function (x) { return x.status !== 'THONG_QUAN'; }).forEach(function (x) { stuck.push('Tờ khai ' + x.decl_no + ' chưa thông quan'); });
+  var o = {
+    id: pr.id, code: pr.code, name: pr.name, status: pr.status, customer: cu.name || '', date: td,
+    progress: { ordered_pct: pctOf_(c.buy.ordered_pct, 1), received_pct: pctOf_(c.buy.received_pct, 1), delivered_pct: pctOf_(c.delivered_pct, 1), customs: { n: decls.length, ok: decls.filter(function (x) { return x.status === 'THONG_QUAN'; }).length }, next: next ? { code: next.code, date: String(next.date).slice(0, 10), place: next.place || '' } : null, stuck: stuck.slice(0, 6) },
+    sales: { value: round_(c.value), value_vat: round_(vv), delivered_vat: round_(c.revenue_vat), paid: round_(paid), receivable: round_(c.revenue_vat - paid), left_vat: round_(vv - paid) }
+  };
+  if (canCost_(u)) o.profit = { value: round_(c.value), cost_goods: round_(c.cost_goods), cost_hato: round_(c.cost_hato), profit: round_(c.profit), pct: pctOf_(c.profit, c.value), profit_real: round_(c.profit_real), pct_real: pctOf_(c.profit_real, c.revenue) };
+  return o;
+}
+function projectReportIds_(p) { var ids = Array.isArray(p.ids) ? p.ids : String(p.ids || '').split(','); ids = ids.map(function (x) { return String(x).trim(); }).filter(Boolean); if (!ids.length) throw new Error('Chưa chọn dự án nào để báo cáo.'); if (ids.length > 50) throw new Error('Mỗi báo cáo tối đa 50 dự án (đang chọn ' + ids.length + ').'); return ids; }
+ACTIONS.projectReport = function (u, p) { need_(u, 'projects', 'view'); return projectReportIds_(p).map(function (id) { return projectReport_(u, id); }); };
+function projectReportText_(rs, hide) {
+  var M = money_, L = [];
+  if (rs.length > 1) L.push('BÁO CÁO ' + rs.length + ' DỰ ÁN – ngày ' + viDate_(rs[0].date), '');
+  rs.forEach(function (r, i) {
+    var g = r.progress, s = r.sales;
+    if (rs.length > 1 && i) L.push('');
+    L.push((rs.length > 1 ? (i + 1) + '. ' : 'BÁO CÁO DỰ ÁN – ') + r.code + ' ' + r.name + (rs.length > 1 ? '' : ' (' + viDate_(r.date) + ')'));
+    L.push('Khách: ' + r.customer + ' · ' + r.status);
+    L.push('Giá trị ký: ' + M(s.value_vat) + 'đ (có VAT) · Đã thu: ' + M(s.paid) + 'đ · Còn phải thu (hàng đã giao): ' + M(s.receivable) + 'đ');
+    L.push('Đặt mua ' + qty_(g.ordered_pct) + '% · Hàng về ' + qty_(g.received_pct) + '% · Thông quan ' + g.customs.ok + '/' + g.customs.n + ' TK · Đã giao ' + qty_(g.delivered_pct) + '%');
+    L.push(g.next ? 'Đợt giao tới: ' + g.next.code + ' ngày ' + viDate_(g.next.date) + (g.next.place ? ' · ' + g.next.place : '') : 'Chưa có lịch giao tiếp theo');
+    if (!hide && r.profit) L.push('Lãi dự kiến: ' + M(r.profit.profit) + 'đ (' + qty_(r.profit.pct) + '%) · Giá vốn ' + M(r.profit.cost_goods) + ' · Chi phí ' + M(r.profit.cost_hato));
+    if (g.stuck.length) L.push('Đang vướng: ' + g.stuck.slice(0, 3).join('; '));
+  });
+  return L.join('\n');
+}
+function projectReportBody_(rs, hide) {
+  var td = function (k, v, b) { return '<tr><td width="45%">' + k + '</td><td class="r">' + (b ? '<b>' + v + '</b>' : v) + '</td></tr>'; }, M = money_;
+  var out = letterhead_() + '<h1>BÁO CÁO DỰ ÁN</h1><p style="text-align:center">Ngày ' + esc_(viDate_(rs[0].date)) + (rs.length > 1 ? ' · ' + rs.length + ' dự án' : '') + '</p>';
+  if (rs.length > 1) {
+    out += '<table><tr><th class="c">STT</th><th>Dự án</th><th class="c">Giá trị ký (VAT)</th><th class="c">Đã giao</th><th class="c">Đã thu</th><th class="c">Còn phải thu</th>' + (hide ? '' : '<th class="c">Lãi gộp dự kiến</th>') + '</tr>' +
+      rs.map(function (r, i) { return '<tr><td class="c">' + (i + 1) + '</td><td>' + esc_(r.code + ' ' + r.name) + '</td><td class="r">' + M(r.sales.value_vat) + '</td><td class="r">' + qty_(r.progress.delivered_pct) + '%</td><td class="r">' + M(r.sales.paid) + '</td><td class="r">' + M(r.sales.receivable) + '</td>' + (hide ? '' : '<td class="r">' + (r.profit ? M(r.profit.profit) + ' (' + qty_(r.profit.pct) + '%)' : '') + '</td>') + '</tr>'; }).join('') + '</table>';
+  }
+  rs.forEach(function (r) {
+    var g = r.progress, s = r.sales;
+    out += '<h2>' + esc_(r.code + ' · ' + r.name) + '</h2><p>Khách hàng: <b>' + esc_(r.customer) + '</b> · Trạng thái: ' + esc_(r.status) + '</p>' +
+      '<p><b>Tiến độ</b></p><table>' + td('Đặt mua', qty_(g.ordered_pct) + '%') + td('Hàng về', qty_(g.received_pct) + '%') + td('Thông quan', g.customs.n ? g.customs.ok + '/' + g.customs.n + ' tờ khai' : 'Không có tờ khai') + td('Đã giao (theo giá trị)', qty_(g.delivered_pct) + '%', 1) +
+      td('Đợt giao tiếp theo', g.next ? esc_(g.next.code + ' · ' + viDate_(g.next.date) + (g.next.place ? ' · ' + g.next.place : '')) : 'Chưa có lịch') + td('Việc đang vướng', g.stuck.length ? esc_(g.stuck.join('; ')) : 'Không') + '</table>' +
+      '<p><b>Doanh số</b></p><table>' + td('Giá trị ký (chưa VAT)', M(s.value)) + td('Giá trị ký (có VAT)', M(s.value_vat), 1) + td('Đã giao (có VAT)', M(s.delivered_vat)) + td('Đã thu', M(s.paid)) + td('Còn phải thu (hàng đã giao)', M(s.receivable), 1) + td('Còn lại theo giá trị ký', M(s.left_vat)) + '</table>' +
+      (!hide && r.profit ? '<p><b>Lãi</b></p><table>' + td('Giá vốn (giá mua)', M(r.profit.cost_goods)) + td('Chi phí phát sinh', M(r.profit.cost_hato)) + td('Lãi gộp dự kiến (theo giá trị ký)', M(r.profit.profit) + ' (' + qty_(r.profit.pct) + '%)', 1) + td('Lãi thực tế phần đã giao', M(r.profit.profit_real) + ' (' + qty_(r.profit.pct_real) + '%)') + '</table>' : '');
+  });
+  return out;
+}
+
 // ---- Bản 48: ngưỡng "Cần xử lý hôm nay" và tình trạng báo giá (tô màu danh sách, không nhắc việc)
 var TODAY_SIGN_DAYS_ = 60, TODAY_TK_DAYS_ = 30, TODAY_SHIP_DAYS_ = 3, QSTATE_STALE_ = 7, QSTATE_SOON_ = 3;
 function dayGap_(a, b) { return Math.round((new Date(String(a).slice(0, 10) + 'T00:00:00Z') - new Date(String(b).slice(0, 10) + 'T00:00:00Z')) / 86400000); }
@@ -4007,6 +4173,14 @@ function buildExport_(u, p) {
       '<p style="text-indent:60px;text-align:justify;font-size:14px"><b>' + esc_(String(cfx.company_name).toUpperCase()) + '</b> chứng nhận chất lượng lô hàng dưới đây hoàn toàn đúng với kích thước trong bản vẽ thiết kế, đáp ứng điều kiện đưa vào lắp đặt và sử dụng.</p>' +
       '<p style="text-align:center">Khách hàng: <b>' + esc_(String(pcc.cu.name || '').toUpperCase()) + '</b><br><b>Số: ' + esc_(so) + '</b></p>' + tb +
       '<div style="text-align:right;margin-top:16px;margin-right:40px">Xác nhận của <b>' + esc_(cfx.company_name.replace(/^CÔNG TY TNHH KỸ THUẬT VÀ THƯƠNG MẠI /i, 'Công Ty ').replace(/^CÔNG TY /i, 'Công ty ')) + '</b><br>HCM, ' + esc_(viDateLong_(ct.issue_date).replace(/^ngày/, 'Ngày')) + '</div>';
+  } else if (kind === 'ptbg') {        // bản 58: phân tích báo giá – NỘI BỘ (không bao giờ in vào mẫu gửi khách)
+    var px = ptbgQuote_(u, id), pa = quoteAnalysis_(px.q, px.items, p.mode ? { mode: p.mode, value: p.value } : null);
+    title = 'Phân tích báo giá ' + quoteNo_(px.q) + ' – nội bộ'; fname = 'PTBG_' + quoteNo_(px.q).replace(/[^A-Za-z0-9.-]/g, '_'); body = ptbgBody_(px.q, pa); landscape = true; plain = true;
+    opt = { footer: 'PTBG ' + quoteNo_(px.q) + ' – NỘI BỘ' };
+  } else if (kind === 'bcda') {        // bản 58: báo cáo dự án gửi sếp (1 hoặc nhiều dự án)
+    need_(u, 'projects', 'view');
+    var rsx = projectReportIds_(p).map(function (x) { return projectReport_(u, x); });
+    title = 'Báo cáo dự án ' + (rsx.length > 1 ? rsx.length + ' dự án' : rsx[0].code); fname = 'BaoCao_DuAn_' + (rsx.length > 1 ? rsx.length + 'DA_' : String(rsx[0].code).replace(/[^A-Za-z0-9-]/g, '') + '_') + today_(); body = projectReportBody_(rsx, !!p.hide); plain = true;
   } else throw new Error('Mẫu chứng từ không hợp lệ.');
   return { title: title, fname: fname, body: body, landscape: landscape, plain: plain, opt: opt };
 }
