@@ -1120,7 +1120,7 @@ function lineEditor(o) {
   // thêm 1 dòng từ hàng trong Bảng giá (giá theo hệ số riêng của báo giá nếu có) — dùng cho ô tìm, điền nhanh và màn nhập hàng (bản 54)
   function addCat(r, extra) {
     if (!hold) remember(r);
-    var qc = o.getCoef ? num(o.getCoef()) : 0, pr = qc > 0 && num(r.cost) > 0 ? rp(r.cost, qc) : r.price, cf = qc > 0 ? qc : (r.coef || '');
+    var qc = o.getCoef ? num(o.getCoef()) : 0, pr = qc > 0 && num(r.cost) > 0 ? coefPrice_(num(r.cost), qc) : r.price, cf = qc > 0 ? qc : (r.coef || '');
     add(Object.assign({ code: r.code, name: r.name, spec: r.spec || '', coef: cf, model: r.model, brand: r.brand, origin: r.origin, unit: r.unit, price: pr, cost: mode === 'doc' ? '' : r.cost, cost_list: r.cost, price_offer: pr, source: mode === 'doc' ? 'EXTRA' : 'QUOTE' }, extra || {}));
   }
   var pendQty = '';   // SL gõ kèm ("MFZ4 20") khi còn phải chọn trong danh sách
@@ -1189,7 +1189,7 @@ function lineEditor(o) {
   root.add = add; root.addCat = addCat; root.batch = batch; root.lines = function () { return lines; }; root.redraw = draw; root.total = total;
   root.setAllVat = function (v) { lines.forEach(function (l) { l.vat_line = num(v); }); draw(); if (o.onChange) o.onChange(); };
   root.vatRates = function () { var m = {}; lines.forEach(function (l) { m[N(l.vat_line === '' || l.vat_line == null ? docVat() : num(l.vat_line))] = 1; }); return Object.keys(m); };
-  root.applyCoef = function (c) { c = num(c); if (!(c > 0)) return 0; var n = 0; lines.forEach(function (l) { if (num(l.cost) > 0) { l.coef = c; l.price = rp(l.cost, c); n++; } }); draw(); if (o.onChange) o.onChange(); return n; };
+  root.applyCoef = function (c) { c = num(c); if (!(c > 0)) return 0; var n = 0; lines.forEach(function (l) { if (num(l.cost) > 0) { l.coef = c; l.price = coefPrice_(num(l.cost), c); n++;      /* bản 57: hàm cũ đã bỏ từ bản 44 → dùng công thức chung coefPrice_ */ } }); draw(); if (o.onChange) o.onChange(); return n; };
   draw();
   return root;
 }
