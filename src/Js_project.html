@@ -288,11 +288,76 @@ function custFilter(rows) {
 TABS.deliveries = function (host, b) {
   host.appendChild(h('div', { class: 'bar2' }, S.perms.deliveries.create ? h('button', { class: 'pri', onclick: function () { go('delivery/new?project=' + b.project.id); } }, '+ Phiếu giao hàng') : null));
   return Promise.all([call('list', { table: 'deliveries', project_id: b.project.id }), call('deliveryStats', { project_id: b.project.id })]).then(function (a) {
-    host.appendChild(deliveryStatsCard(a[1])); host.appendChild(deliveriesTable(a[0]));
+    host.appendChild(deliveryStatsCard(a[1], b)); host.appendChild(deliveriesTable(a[0]));
   });
 };
-function deliveryStatsCard(st) {
+function deliveryStatsCard(st, b) {
   var box = h('div', { class: 'card' }, h('h3', null, 'Thống kê khối lượng giao hàng'));
+  var byHd = (st.by_hd || []);
+  if (!byHd.length) { deliveryDocTables(st, box); return box; }
+  byHd.forEach(function (g) { box.appendChild(hdItemTable(g, st, b)); });     // bản 63: 1 HĐ nhiều PO → bảng gộp theo hạng mục HĐ
+  var det = h('details', { class: 'olddocs', style: 'margin-top:12px' }, h('summary', null, 'Chi tiết từng HĐ / Phụ lục / PO'));
+  deliveryDocTables(st, det); box.appendChild(det);
+  return box;
+}
+/* ---- Bản 63: bảng theo hạng mục HĐ — SL HĐ, từng PO, chưa ra PO, từng đợt giao, đã giao, còn lại so với PO / HĐ ---- */
+function hdItemCols(g, st) {
+  var dels = st.deliveries.filter(function (x) { return g.rows.some(function (r) { return r.per[x.id]; }); });
+  return { dels: dels, pos: g.pos };
+}
+function hdItemTable(g, st, b) {
+  var C = hdItemCols(g, st), wrap = h('div', { class: 'hdit' });
+  var poLb = function (p) { return (p.doc_no || p.code); }, dLb = function (x) { return D(x.date) + (x.status === 'DA_GIAO' ? '' : ' (nháp)'); };
+  // cột tổng hợp đứng trước (luôn thấy), chi tiết từng PO và từng đợt giao ở sau
+  var top = h('tr', null, h('th', { colspan: 8, class: 'grp0' }, ''), C.pos.length ? h('th', { colspan: C.pos.length, class: 'grp c' }, 'Theo PO') : null, C.dels.length ? h('th', { colspan: C.dels.length, class: 'grp c' }, 'Theo đợt giao') : null);
+  var head = h('tr', null, h('th', null, 'Hạng mục HĐ'), h('th', { class: 'c' }, 'ĐVT'), h('th', { class: 'r' }, 'SL HĐ'), h('th', { class: 'r' }, 'Đã ra PO'), h('th', { class: 'r' }, 'Chưa ra PO'), h('th', { class: 'r' }, 'Đã giao'), h('th', { class: 'r' }, 'Còn lại so với PO'), h('th', { class: 'r' }, 'Còn lại so với HĐ'));
+  C.pos.forEach(function (p, i) { head.appendChild(h('th', { class: 'r po' + (i ? '' : ' g1'), title: p.code + (p.sign_date ? ' · ngày ' + D(p.sign_date) : '') }, poLb(p), h('small', null, D(p.sign_date)))); });
+  C.dels.forEach(function (x, i) { head.appendChild(h('th', { class: 'r gh' + (i ? '' : ' g1'), title: x.code + (x.status === 'DA_GIAO' ? ' · đã giao' : ' · chưa xác nhận giao') }, 'Giao', h('small', null, dLb(x)))); });
+  var remTd = function (v, none) { return v == null ? h('td', { class: 'r mut' }, none || '') : h('td', { class: 'r ' + (v > 0 ? 'rem' : '') }, v < 0 ? N(v) + ' (dư)' : v > 0 ? N(v) : 'Đủ'); };
+  var tb = h('tbody');
+  g.rows.forEach(function (r) {
+    var tr = h('tr', null, h('td', null, r.name + (r.model ? ' · ' + r.model : ''), r.auto ? h('span', { class: 'autolink', title: r.auto + ' dòng PO tự khớp theo mã / model / tên (PO cũ chưa nối)' }, ' tự khớp') : null), h('td', { class: 'c' }, r.unit), h('td', { class: 'r' }, N(r.qty)),
+      h('td', { class: 'r' }, r.po_total ? N(r.po_total) : ''), h('td', { class: 'r ' + (r.no_po < 0 ? 'neg' : '') }, r.no_po < 0 ? N(r.no_po) + ' (vượt)' : r.no_po > 0 ? N(r.no_po) : '0'),
+      h('td', { class: 'r' }, N(r.delivered)), remTd(r.rem_po, 'chưa có PO'), remTd(r.rem_hd));
+    C.pos.forEach(function (p, i) { tr.appendChild(h('td', { class: 'r' + (i ? '' : ' g1') }, r.po[p.id] ? N(r.po[p.id]) : '')); });
+    C.dels.forEach(function (x, i) { tr.appendChild(h('td', { class: 'r' + (i ? '' : ' g1') }, r.per[x.id] ? N(r.per[x.id]) : '')); });
+    tb.appendChild(tr);
+  });
+  var btns = h('span', { class: 'hdit-acts' });
+  btns.appendChild(h('button', { type: 'button', class: 'btnHdXls', onclick: function () { hdItemXls(g, st, C); } }, 'Xuất Excel'));
+  if (S.perms.docs.create) btns.appendChild(h('button', { type: 'button', class: 'btnPoNew', title: 'PO mới lấy hạng mục từ ' + g.code + ', số lượng điền sẵn phần chưa ra PO', onclick: function () { go(poNewUrl(b.project.id, g.id)); } }, '+ PO từ HĐ này'));
+  wrap.appendChild(h('div', { class: 'hdit-hd' }, h('b', null, g.code + (g.doc_no ? ' · ' + g.doc_no : '')), h('span', { class: 'mut' }, ' — ' + g.pos.length + ' PO · đã giao ' + N(Math.round(g.pct * 1000) / 10) + '% theo giá trị HĐ'), btns));
+  wrap.appendChild(h('div', { class: 'tw' }, h('table', { class: 't hdit-t' }, h('thead', null, top, head), tb)));
+  if (g.loose.length) wrap.appendChild(poLooseBox(g));
+  if (g.none.length) wrap.appendChild(h('div', { class: 'mut', style: 'font-size:12px;margin-top:4px' }, 'Dòng PO không thuộc hạng mục HĐ: ' + g.none.map(function (x) { return x.name + ' (' + (x.po_no || x.po_code) + ', SL ' + N(x.qty) + ')'; }).join('; ')));
+  return wrap;
+}
+function poNewUrl(pid, hdId) { return 'doc/new?project=' + pid + '&type=PO&parent=' + hdId; }
+/* dòng PO cũ chưa tự khớp được (không có mã / trùng nhiều hạng mục): chọn tay, lưu vào dòng PO */
+function poLooseBox(g) {
+  var box = h('div', { class: 'loose' }, h('div', { class: 'loose-h' }, h('b', null, g.loose.length + ' dòng PO chưa nối được với hạng mục HĐ'), h('span', { class: 'mut' }, ' — chưa tính vào bảng trên. Chọn hạng mục rồi bấm Nối.')));
+  var rows = g.loose.map(function (x) {
+    var opts = (x.cands.length ? x.cands : g.targets).map(function (t) { return [t.id, t.label]; });
+    if (x.cands.length && x.cands.length < g.targets.length) opts = opts.concat(g.targets.filter(function (t) { return !x.cands.some(function (c) { return c.id === t.id; }); }).map(function (t) { return [t.id, t.label]; }));
+    opts.push(['-', 'Không thuộc hạng mục HĐ']);
+    var s = sel(opts, '', null, '— chọn hạng mục HĐ —', 'Hạng mục HĐ cho ' + x.name);
+    box.appendChild(h('div', { class: 'loose-r' }, h('span', null, (x.po_no || x.po_code) + ': ', h('b', null, x.name + (x.model ? ' · ' + x.model : '')), ' · SL ' + N(x.qty) + ' ' + (x.unit || '')), s));
+    return { x: x, s: s };
+  });
+  if (S.perms.docs.edit) box.appendChild(h('div', { class: 'bar2', style: 'margin-top:6px' }, h('button', { class: 'pri', type: 'button', id: 'btnPoLink', onclick: function () {
+    var links = rows.filter(function (r) { return r.s.value; }).map(function (r) { return { id: r.x.id, to: r.s.value }; });
+    if (!links.length) return toast('Chưa chọn hạng mục cho dòng nào', true);
+    safe(call('poLinkSet', { links: links })).then(function (r) { if (!r) return; toast('Đã nối ' + r.n + ' dòng PO'); MEMO = {}; route(); });
+  } }, 'Nối')));
+  return box;
+}
+function hdItemXls(g, st, C) {
+  var head = ['Hạng mục HĐ', 'Model', 'ĐVT', 'SL HĐ', 'Đã ra PO', 'Chưa ra PO', 'Đã giao', 'Còn lại so với PO', 'Còn lại so với HĐ'].concat(C.pos.map(function (p) { return (p.doc_no || p.code) + ' (' + D(p.sign_date) + ')'; }), C.dels.map(function (x) { return 'Giao ' + D(x.date) + (x.status === 'DA_GIAO' ? '' : ' (nháp)'); }));
+  var rows = g.rows.map(function (r) { return [r.name, r.model, r.unit, r.qty, r.po_total, r.no_po, r.delivered, r.rem_po == null ? '' : r.rem_po, r.rem_hd].concat(C.pos.map(function (p) { return r.po[p.id] || ''; }), C.dels.map(function (x) { return r.per[x.id] || ''; })); });
+  var title = ['THỐNG KÊ GIAO HÀNG THEO HẠNG MỤC ' + g.code + (g.doc_no ? ' · ' + g.doc_no : '')];
+  XlsxWrite.download('Giao_hang_' + g.code + '_' + today() + '.xlsx', [{ name: 'Theo hang muc HD', rows: [title, head].concat(rows), widths: head.map(function (x, i) { return i === 0 ? 40 : i === 1 ? 16 : 12; }), boldRows: [0, 1] }]);
+}
+function deliveryDocTables(st, box) {     // bảng cũ: mỗi HĐ / Phụ lục / PO 1 bảng
   if (!st.docs.length || !st.deliveries.length) { box.appendChild(h('p', { class: 'mut' }, st.docs.length ? 'Chưa có đợt giao hàng. Bấm “+ Phiếu giao hàng” để tạo đợt đầu tiên.' : 'Chưa có HĐ / PO / Phụ lục HĐ để thống kê.')); return box; }
   st.docs.forEach(function (d) {
     var head = h('tr', null, h('th', null, 'Hàng hóa'), h('th', { class: 'c' }, 'ĐVT'), h('th', { class: 'r' }, 'SL theo ' + d.type));
@@ -308,7 +373,6 @@ function deliveryStatsCard(st) {
     box.appendChild(h('div', { class: 'mut', style: 'margin:10px 0 4px' }, h('b', null, d.code + (d.doc_no ? ' · ' + d.doc_no : '')), ' — đã giao ' + Math.round(d.pct * 1000) / 10 + '% theo giá trị'));
     box.appendChild(h('div', { class: 'tw' }, h('table', null, h('thead', null, head), tb)));
   });
-  return box;
 }
 function deliveriesTable(rows, showProject) {
   var cols = [{ k: 'code', label: 'Mã' }, { k: 'date', label: 'Ngày giao', fmt: function (r) { return D(r.date); } }, { k: 'status', label: 'Trạng thái', fmt: function (r) { return badge(r.status); } }];
