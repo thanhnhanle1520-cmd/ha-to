@@ -245,11 +245,11 @@ function importLines(le, mode) {
       { k: 'unit', label: 'ĐVT', alias: ['Đơn vị', 'Đơn vị tính', 'Unit', 'UOM'] }, { k: 'qty', label: 'SL', alias: ['Số lượng', 'Khối lượng', 'Qty', 'Quantity'], type: 'n' }, { k: 'price', label: 'Đơn giá', alias: ['Giá', 'Giá bán', 'Unit price', 'Price'], type: 'n' },
       { k: 'disc_pct', label: 'CK %', alias: ['Chiết khấu', 'CK'], type: 'n' }, { k: 'note', label: 'Ghi chú' }],
     onImport: function (objs) {
-      objs.forEach(function (x) {
+      le.batch(function () { objs.forEach(function (x) {      // bản 66: cả file = 1 bước hoàn tác
         var l = { source: 'EXTRA', name: x.name, model: x.model, brand: x.brand, unit: x.unit, qty: x.qty || 1, price: x.price, note: x.note };
         if (mode === 'quote') l.disc_pct = x.disc_pct; else l.price_offer = x.price;
         le.add(l);
-      });
+      }); }, 'Đã nhập ' + objs.length + ' dòng từ file');
       return Promise.resolve({ ok: objs.length, fail: [] });
     }
   });

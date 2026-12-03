@@ -181,7 +181,7 @@ PAGES.quote = function (p, q) {
     }
     var le = lineEditor({ mode: 'quote', lines: lines, disc: qt, readOnly: !canEdit, getCustomer: function () { return pf.inputs.customer_id.value; }, getVat: function () { return pf.inputs.vat_pct.value; }, getCoef: function () { return pf.inputs.coef ? pf.inputs.coef.value : 0; } });
     vatSync(pf.inputs.vat_pct, le);
-    if (S.perms.canPrice && pf.inputs.coef) pf.inputs.coef.parentNode.appendChild(h('button', { type: 'button', style: 'margin-top:4px', onclick: function () { var n = le.applyCoef(pf.inputs.coef.value); toast(n ? 'Đã áp hệ số cho ' + n + ' dòng' : 'Nhập hệ số > 0 và có giá mua', !n); } }, 'Áp cho tất cả dòng'));
+    if (S.perms.canPrice && pf.inputs.coef) pf.inputs.coef.parentNode.appendChild(h('button', { type: 'button', style: 'margin-top:4px', onclick: function () { var n = le.applyCoef(pf.inputs.coef.value); if (!n) toast('Nhập hệ số > 0 và có giá mua', true);      /* bản 66: áp được thì thông báo kèm nút Hoàn tác (lineEditor) */ } }, 'Áp cho tất cả dòng'));
     if (isNew && qt.project_id) applyTermsPref(qt.project_id);
     function cur() {   // giá trị form → bản ghi gửi máy chủ ("Theo khách" → retail, máy chủ chọn hồ sơ theo khách của khách)
       var r = Object.assign({}, qt, pf.get());
@@ -191,7 +191,7 @@ PAGES.quote = function (p, q) {
     window.__quoteCheck = function () { return quoteCheck(cur(), lines, 'xuất'); };
     function save(after) {
       var rec = cur();
-      return safe(call('save', { table: 'quotes', rec: rec, items: lines })).then(function (r) { if (r) { if (S.draftCtl) S.draftCtl.clear(); var wn = quoteIssues(r.quote, lines).length; reloadLookups(); toast('Đã lưu báo giá ' + r.quote.code + (wn ? ' — còn ' + wn + ' điểm cần xem lại (bấm Kiểm tra)' : '')); after ? after(r.quote) : backToList('quotes'); } });
+      return safe(call('save', { table: 'quotes', rec: rec, items: lines })).then(function (r) { if (r) { if (S.draftCtl) S.draftCtl.clear(); le.clearUndo(); var wn = quoteIssues(r.quote, lines).length; reloadLookups(); toast('Đã lưu báo giá ' + r.quote.code + (wn ? ' — còn ' + wn + ' điểm cần xem lại (bấm Kiểm tra)' : '')); after ? after(r.quote) : backToList('quotes'); } });
     }
     var title = isNew ? 'Báo giá mới' : qNo(qt);
     /* Thanh nút gọn (bản 42): luôn hiện Lưu · In / PDF · Gửi báo giá; việc tạo mới gom vào "Tạo từ báo giá ▾", việc ít dùng vào "⋯ Thêm".
@@ -262,7 +262,7 @@ function vatSync(inp, le) {
   inp.addEventListener('input', function () { le.redraw(); });
   inp.addEventListener('change', function () {
     var v = num(inp.value), diff = le.lines().filter(function (l) { return l.vat_line !== '' && l.vat_line != null && num(l.vat_line) !== v; }).length;
-    if (diff) confirmBox('Áp dụng VAT ' + N(v) + '% cho tất cả dòng hàng? (' + diff + ' dòng đang có mức VAT khác)', function () { le.setAllVat(v); toast('Đã đặt VAT ' + N(v) + '% cho tất cả dòng'); }, 'Áp VAT ' + N(v) + '% cho tất cả dòng');
+    if (diff) confirmBox('Áp dụng VAT ' + N(v) + '% cho tất cả dòng hàng? (' + diff + ' dòng đang có mức VAT khác)', function () { le.setAllVat(v); }, 'Áp VAT ' + N(v) + '% cho tất cả dòng');
   });
 }
 var QUOTE_LE = '__LE';   // giá trị "Theo khách" trong ô Dự án của báo giá (chỉ ở giao diện, không lưu)
@@ -406,7 +406,7 @@ PAGES.doc = function (p, q) {
     if (canEdit) acts.push(h('button', { class: 'pri', onclick: function () {
       var rec = Object.assign({}, doc, f.get(), { terms: terms, attached: attached }); if (hdc) rec.ext = hdc.get();
       safe(call('save', { table: 'docs', rec: rec, items: lines })).then(function (r) {
-        if (!r) return; if (S.draftCtl) S.draftCtl.clear(); toast('Đã lưu ' + r.doc.code);
+        if (!r) return; if (S.draftCtl) S.draftCtl.clear(); le.clearUndo(); toast('Đã lưu ' + r.doc.code);
         if (!pendingFiles.length) return backToList('docs');
         uploadFiles(pendingFiles.slice(), { project_id: r.doc.project_id, doc_id: r.doc.id }, null).then(function (n) { toast('Đã đính kèm ' + n + '/' + pendingFiles.length + ' tệp vào ' + r.doc.code, n < pendingFiles.length); go('doc/' + r.doc.id); });
       });
@@ -586,16 +586,15 @@ function poPicker(doc, le, f) {
       var all = h('input', { type: 'checkbox', checked: true, onchange: function () { rows.forEach(function (r) { r.ck.checked = all.checked; }); } });
       body.appendChild(h('div', { class: 'tw' }, h('table', { class: 't' }, h('thead', null, h('tr', null, h('th', { class: 'c' }, all), ['Hàng hóa', 'ĐVT'].map(function (x, i) { return h('th', { class: i ? 'c' : '' }, x); }), ['SL theo HĐ', 'Đã ở PO khác', 'Đã trong PO này', 'Còn lại', 'Đưa vào PO', 'Đơn giá HĐ'].map(function (x) { return h('th', { class: 'r' }, x); }))), tb)));
       body.appendChild(h('div', { class: 'bar2', style: 'margin-top:6px' }, h('button', { class: 'pri', type: 'button', onclick: function () {
-        var n = 0;
-        rows.forEach(function (r) {
+        var n = 0, add = function () { n = 0; rows.forEach(function (r) {
           var qv = num(r.qi.value); if (!r.ck.checked || qv <= 0) return;
           var ex = le.lines().filter(function (x) { return x.ref_item_id === r.l.id; })[0];
           if (ex) ex.qty = num(ex.qty) + qv;
           else le.lines().push({ vat_line: r.l.vat != null ? r.l.vat : '', id: '', ref_item_id: r.l.id, code: r.l.code || '', name: r.l.name, spec: r.l.spec || '', model: r.l.model || '', brand: r.l.brand || '', origin: r.l.origin || '', unit: r.l.unit || '', qty: qv, price: r.l.price, price_offer: r.l.price, cost: r.l.cost_set != null ? (r.l.cost_set > 0 ? r.l.cost_set : '') : r.l.cost, cost_list: r.l.cost_list != null && r.l.cost_list !== '' ? r.l.cost_list : r.l.cost, disc_pct: 0, note: '', source: r.l.source || 'QUOTE' });
           n++;
-        });
-        if (!n) return toast('Chưa chọn dòng nào', true);
-        le.redraw(); toast('Đã đưa ' + n + ' dòng vào PO'); reload();
+        }); };
+        if (!rows.some(function (r) { return r.ck.checked && num(r.qi.value) > 0; })) return toast('Chưa chọn dòng nào', true);
+        le.step(function () { return 'Đã đưa ' + n + ' dòng vào PO'; }, add); reload();
       } }, 'Đưa dòng đã chọn vào PO'), h('span', { class: 'mut' }, 'Đơn giá, giá mua theo HĐ hiện hành (đã tính Phụ lục HĐ); sửa được trong bảng dưới.')));
     });
   }
@@ -643,7 +642,7 @@ PAGES.delivery = function (p, q) {
       return safe(call('save', { table: 'deliveries', rec: rec, items: lines, force: !!force })).then(function (r) {
         if (!r) return;
         if (r.needConfirm) return modal({ title: 'Cảnh báo khi giao hàng', body: h('div', null, h('p', null, 'Một số dòng vượt khối lượng còn lại hoặc vượt hàng đã về:'), h('ul', null, r.warnings.map(function (w) { return h('li', null, w); })), h('p', null, 'Vẫn lưu phiếu?')), buttons: [{ label: 'Vẫn lưu', cls: 'pri', fn: function (c) { c(); save(true); } }], closeLabel: 'Quay lại sửa' });
-        if (S.draftCtl) S.draftCtl.clear(); toast('Đã lưu ' + r.delivery.code); backToList('deliveries');
+        if (S.draftCtl) S.draftCtl.clear(); le.clearUndo(); toast('Đã lưu ' + r.delivery.code); backToList('deliveries');
       });
     }
     var acts = [];
@@ -677,9 +676,9 @@ PAGES.delivery = function (p, q) {
           h('tbody', null, rs.map(function (r) {
             var inp = h('input', { type: 'number', step: 'any', value: Math.max(0, r.remaining), style: 'width:90px' });
             return h('tr', null, h('td', null, r.name), h('td', null, r.model), h('td', null, r.unit), h('td', { class: 'r' }, N(r.qty)), h('td', { class: 'r' }, N(r.delivered)), h('td', { class: 'r' }, h('b', { class: r.remaining <= 0 ? 'neg' : '' }, N(r.remaining))), h('td', { class: 'r' }, inp),
-              h('td', null, h('button', { onclick: function () { var qv = num(inp.value); if (qv <= 0) return; var ex = lines.filter(function (l) { return l.doc_item_id === r.doc_item_id; })[0]; if (ex) ex.qty = num(ex.qty) + qv; else lines.push({ id: '', doc_id: r.doc_id, doc_item_id: r.doc_item_id, doc_code: r.doc_code, code: r.code, name: r.name, model: r.model, unit: r.unit, qty: qv, note: '' }); le.redraw(); } }, 'Thêm')));
+              h('td', null, h('button', { onclick: function () { var qv = num(inp.value); if (qv <= 0) return; var ex = lines.filter(function (l) { return l.doc_item_id === r.doc_item_id; })[0]; le.step('Đã thêm “' + r.name + '” vào phiếu', function () { if (ex) ex.qty = num(ex.qty) + qv; else lines.push({ id: '', doc_id: r.doc_id, doc_item_id: r.doc_item_id, doc_code: r.doc_code, code: r.code, name: r.name, model: r.model, unit: r.unit, qty: qv, note: '' }); }); } }, 'Thêm')));
           })))));
-        host.appendChild(h('div', { class: 'bar2', style: 'margin-top:6px' }, h('button', { onclick: function () { rs.forEach(function (r) { if (r.remaining > 0 && !lines.some(function (l) { return l.doc_item_id === r.doc_item_id; })) lines.push({ id: '', doc_id: r.doc_id, doc_item_id: r.doc_item_id, doc_code: r.doc_code, code: r.code, name: r.name, model: r.model, unit: r.unit, qty: r.remaining, note: '' }); }); le.redraw(); } }, 'Thêm tất cả hàng còn lại')));
+        host.appendChild(h('div', { class: 'bar2', style: 'margin-top:6px' }, h('button', { onclick: function () { var n0 = lines.length; le.step(function () { return 'Đã thêm ' + (lines.length - n0) + ' dòng hàng còn lại'; }, function () { rs.forEach(function (r) { if (r.remaining > 0 && !lines.some(function (l) { return l.doc_item_id === r.doc_item_id; })) lines.push({ id: '', doc_id: r.doc_id, doc_item_id: r.doc_item_id, doc_code: r.doc_code, code: r.code, name: r.name, model: r.model, unit: r.unit, qty: r.remaining, note: '' }); }); }); } }, 'Thêm tất cả hàng còn lại')));
       }
       pick.append(h('div', { class: 'bar2' }, s), host);
       if (!rows.length) pick.appendChild(h('div', { class: 'mut' }, 'Dự án chưa có HĐ / PO / Phụ lục HĐ. Chuyển báo giá thành văn bản trước, hoặc nhập hàng ngoài văn bản bên dưới.'));
@@ -705,7 +704,7 @@ function buyFillBar(buy, lines, le, canEdit) {
   var diff = function () { return lines.filter(function (l) { var b = buy[l.id]; return b && num(l.cost) !== b.price; }); };
   var info = h('span', { class: 'mut', id: 'buyInfo' }), btn = h('button', { id: 'btnBuyFill', onclick: function () {
     var ds = diff(); if (!ds.length) return toast('Giá chốt đã khớp giá đơn mua.');
-    confirmBox('Áp giá từ đơn mua cho ' + ds.length + ' dòng đang có giá chốt khác? (Bấm Lưu để ghi)', function () { ds.forEach(function (l) { l.cost = buy[l.id].price; l.cost_src = buy[l.id].pids; }); le.redraw(); upd(); }, 'Áp giá cho ' + ds.length + ' dòng');
+    confirmBox('Áp giá từ đơn mua cho ' + ds.length + ' dòng đang có giá chốt khác? (Bấm Lưu để ghi)', function () { le.step('Đã áp giá đơn mua cho ' + ds.length + ' dòng', function () { ds.forEach(function (l) { l.cost = buy[l.id].price; l.cost_src = buy[l.id].pids; }); }); upd(); }, 'Áp giá cho ' + ds.length + ' dòng');
   } }, 'Lấy giá từ đơn mua');
   function upd() { var k = diff().length; info.textContent = n + ' dòng đã có đơn mua / tờ khai' + (k ? ' · ' + k + ' dòng giá chốt khác giá đơn mua / tờ khai' : ' · giá chốt khớp đơn mua / tờ khai'); btn.style.display = k && canEdit ? '' : 'none'; }
   upd();
