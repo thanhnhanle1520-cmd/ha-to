@@ -3,7 +3,7 @@
  * Dữ liệu: Google Sheet (script gắn trực tiếp vào file). Giao diện: Index.html
  * Chạy hàm setup() một lần để tạo các sheet, rồi Deploy > Web app.
  */
-const APP_VERSION = '1.57.0';
+const APP_VERSION = '1.58.0';
 const TZ = 'Asia/Ho_Chi_Minh';
 const PRICE_SHEETS = ['DuLieu_Chung', 'Trang tính1']; // sheet bảng giá (cập nhật trực tiếp trên trang tính)
 const CACHE_TTL = 600;      // giây (10 phút); keepWarm làm mới mỗi 5 phút nên cache luôn nóng
@@ -726,7 +726,7 @@ function calcProject_(pid) {
     var w = l.cost > 0 ? l.cost : (l.price > 0 ? l.price : 1);
     bn += l.qty * w; bo += Math.min(l.ordered, l.qty) * w; br += Math.min(l.received, l.qty) * w;
   });
-  res.buy = { ordered_pct: bn > 0 ? bo / bn : 0, received_pct: bn > 0 ? br / bn : 0, any: Object.keys(pmL).length > 0 && res.lines.some(function (l) { return l.ordered > 0; }) };
+  res.buy = { ordered_pct: bn > 0 ? bo / bn : 0, received_pct: bn > 0 ? br / bn : 0, any: res.lines.some(function (l) { return l.ordered > 0; }) };     // bản 65: bỏ Object.keys(pmL) (dựng mảng mọi dòng đơn mua của cả công ty cho từng dự án → chậm theo bình phương); ordered > 0 thì pmL chắc chắn có dòng nên kết quả y như cũ
   res.revenue = dv; res.cogs = Math.round(dcA); res.cogs_plan = dc; res.price_diff = Math.round(dcA - dc); res.revenue_vat = dvv; res.value_vat = sv;
   (idx.costsByProject[pid] || []).forEach(function (c) {
     if (c.payer === 'KHACH') res.cost_customer += num_(c.amount); else res.cost_hato += num_(c.amount);

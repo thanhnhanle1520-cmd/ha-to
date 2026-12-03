@@ -1,5 +1,5 @@
 const fs=require('fs'),vm=require('vm');
-const src=fs.readFileSync('/home/claude/ha_to_app/store.js','utf8');
+const src=fs.readFileSync(require('path').join(__dirname,'..','store.js'),'utf8') /* bản 65: đường dẫn theo thư mục repo, không cố định máy cũ */;
 const a=src.indexOf('  function rowSig'), b=src.indexOf('  function saveBase');
 const ctx={LOGT:{AUDIT:1,ERRLOG:1}}; vm.createContext(ctx); vm.runInContext(src.slice(a,b)+';this.mergeRows=mergeRows',ctx);
 let ok=0,bad=0; const T=(n,c,x)=>{c?(ok++,console.log('  ✓',n)):(bad++,console.log('  ✗ FAIL:',n,JSON.stringify(x)))};

@@ -11,6 +11,12 @@ let ok = 0, bad = 0; const T = (n, c, x) => { if (c) { ok++; console.log('  ✓'
   await A('saveQuote', { rec: { project_id: pj.id, date: '2026-11-01' }, items: [line('Bình ABC', 10, 300000)] }).catch(() => { });
   const hd = (await A('save', { table: 'docs', rec: { type: 'HD', project_id: pj.id, doc_no: 'HĐ-01', sign_date: '2026-11-05', terms: [{ name: 'Đợt 1', pct: 100, days: 30 }] }, items: [line('Bình ABC 8kg', 10, 300000)] })).data.doc;
   await A('save', { table: 'payments', rec: { project_id: pj.id, doc_id: hd.id, date: '2026-11-10', amount: 1000000, kind: 'PHAI_THU', note: 'Tạm ứng đợt 1' } });
+  // bản 65: không có /tmp/old.xlsx (dữ liệu thật) thì tự tạo dữ liệu tối thiểu cho các ý cần: 1 khách thiếu MST / điện thoại, vài dòng Bảng giá
+  if (!fs.existsSync('/tmp/old.xlsx')) {
+    await A('save', { table: 'customers', rec: { name: 'Cửa hàng PCCC Bình An (khách lẻ)' } });
+    await E(`(()=>{const ss=ss_();if(ss.getSheetByName('DuLieu_Chung'))return;const sh=ss.insertSheet('DuLieu_Chung');const v=[['STT','Thương hiệu','Nhóm hàng','Tên tiếng Việt','Model','ĐVT','Giá vốn','Giá bán tham chiếu','Trạng thái'],
+      [1,'Tomoken','Bình','Bình chữa cháy bột ABC 4kg','MFZL4','Bình',250000,360000,'Đang bán'],[2,'Hochiki','Báo cháy','Đầu báo khói quang','SLR-24','Cái',400000,650000,'Đang bán'],[3,'Ha To','Tủ','Tủ chữa cháy trong nhà','T-01','Cái',1000000,1500000,'Đang bán']];sh.getRange(1,1,v.length,v[0].length).setValues(v);})()`);
+  }
   await E(`reloadLookups()`);
   console.log('— Khách hàng: danh sách');
   await E(`MEMO={};location.hash='#/customers'`); await sleep(1500);
@@ -36,9 +42,11 @@ let ok = 0, bad = 0; const T = (n, c, x) => { if (c) { ok++; console.log('  ✓'
   T('bỏ dòng hướng dẫn khỏi khu lọc', !/Giá bán = Giá mua × Hệ số \(riêng/.test(await E(`document.querySelector('#view .bar2').textContent`)));
   const rows = await E(`document.querySelectorAll('#view tbody tr').length`);
   if (rows) {
-    const h1 = await E(`Math.max(...[...document.querySelectorAll('#view tbody tr')].slice(0,20).map(tr=>tr.getBoundingClientRect().height))`);
-    T('mỗi dòng 1 hàng chữ (≤ 40px)', h1 <= 40, h1);
-    T('giá căn phải', await E(`getComputedStyle(document.querySelector('#view tbody tr td:nth-child(8)')).textAlign`) === 'right');
+    // bản 65: đo số hàng chữ thật trong từng ô (từ bản 33 mỗi dòng có nút ✕ cao 33px nên không so chiều cao dòng với 40px nữa)
+    const lines = await E(`Math.max(...[...document.querySelectorAll('#view tbody tr')].slice(0,20).flatMap(tr=>[...tr.children].filter(td=>!td.querySelector('input,button,select')).map(td=>{const tops=new Set(),w=document.createTreeWalker(td,NodeFilter.SHOW_TEXT);let n;while((n=w.nextNode())){if(!n.textContent.trim())continue;const r=document.createRange();r.selectNodeContents(n);[...r.getClientRects()].filter(x=>x.width>0).forEach(x=>tops.add(Math.round(x.top)))}return tops.size})))`);
+    T('mỗi dòng 1 hàng chữ (không ô nào xuống dòng)', lines <= 1, lines);
+    // bản 65: lấy cột theo tiêu đề "Giá mua" (từ bản 33 có thêm cột chọn ở đầu nên không dùng số thứ tự cột cố định)
+    T('giá căn phải', await E(`(()=>{const i=[...document.querySelectorAll('#view thead th')].findIndex(t=>t.textContent==='Giá mua');return getComputedStyle(document.querySelector('#view tbody tr').children[i]).textAlign})()`) === 'right');
   }
   console.log('Lỗi console:', JSON.stringify(pg.logs)); console.log(ok + ' đạt, ' + bad + ' lỗi'); c.proc.kill(); process.exit(0);
 })().catch(e => { console.log('CRASH', e.message); process.exit(1); });

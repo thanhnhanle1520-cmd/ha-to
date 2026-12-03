@@ -5,7 +5,7 @@
 set -u
 cd "$(dirname "$0")/.."
 python3 build.py || exit 1
-pkill -f "http.server 8765" 2>/dev/null; (cd dist && python3 -m http.server 8765 >/dev/null 2>&1 &) ; sleep 1
+pkill -f "http.server 8765" 2>/dev/null; (python3 -m http.server 8765 --directory "$PWD/dist" >/dev/null 2>&1 &) ; sleep 1
 FAIL=0; SUM=""
 run() {
   local t=$1; pkill -f "remote-debugging-port=9333" 2>/dev/null
