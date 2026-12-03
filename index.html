@@ -310,6 +310,8 @@ tr.pt-low td{background:var(--warn-bg)}tr.pt-loss td{background:var(--bad-bg)}tr
 .ptk{display:flex;flex-wrap:wrap;gap:8px 18px;padding:8px 10px;background:var(--soft);border:1px solid var(--line);border-radius:8px}.ptk .i{display:flex;flex-direction:column;min-width:120px}.ptk .i span{font-size:12px;color:var(--mut)}.ptk b.wrn{color:var(--warn)}
 .wrn{color:var(--warn)}.ptin{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;margin:4px 0 8px}.ptin label{display:inline-flex;align-items:center;gap:6px}.ptnote{margin:0 0 8px}
 button.sm{padding:3px 8px;font-size:12px;min-height:0}
+/* Bản 60: khung nổi khi sửa ô chữ trong bảng dòng hàng */
+textarea.growbox{position:fixed;z-index:60;resize:none;overflow:hidden;min-height:34px;box-sizing:border-box;padding:6px 8px;font:inherit;line-height:1.35;white-space:pre-wrap;word-break:break-word;background:#fff;color:var(--text);border:2px solid var(--blue);border-radius:6px;box-shadow:0 6px 20px rgba(15,27,61,.18)}
 </style>
 
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr@4.6.13/dist/flatpickr.min.css">
@@ -1053,6 +1055,53 @@ function moneyNum(v) { var n = numVN(v); return n === '' ? '' : isNaN(n) ? 0 : n
 /* MONEY_UI_END */
 /* ================= Bộ sửa dòng hàng ================= */
 /* mode: quote | doc | delivery */
+/* ===== Bản 60: ô chữ trong bảng dòng hàng (Tên hàng, Quy cách, Model…) =====
+   Bấm vào ô → mở khung rộng nổi ngay trên ô, xuống dòng hiện đủ chữ; bấm ra / Tab / Enter / Esc → thu lại. Ô gốc vẫn là <input> (dữ liệu, test, nháp không đổi):
+   khung nổi gõ tới đâu ghi vào ô gốc tới đó (sự kiện input như gõ thẳng). Một dòng chữ: Enter không xuống dòng, dán nhiều dòng thì nối bằng dấu cách. */
+var GROW_COLS = { name: 1, spec: 1, model: 1, brand: 1, origin: 1, note: 1 }, GROW_MIN = 340, GROW_MAX = 560;
+function growClose() { var g = document.getElementById('growBox'); if (g) g._close(); }
+function growCell(inp) {
+  inp._grow = 1;
+  inp.addEventListener('focus', function () {
+    if (inp._skipGrow) { inp._skipGrow = 0; return; }      // vừa đóng khung bằng Enter / Esc: đứng lại ở ô, không mở lại
+    if (inp.disabled || inp.readOnly || (window.matchMedia && matchMedia('(pointer: coarse)').matches && innerWidth < 500)) return;
+    growClose();
+    var r = inp.getBoundingClientRect(), w = Math.min(GROW_MAX, Math.max(GROW_MIN, r.width)), left = Math.max(8, Math.min(r.left, innerWidth - w - 8));
+    var ta = h('textarea', { id: 'growBox', class: 'growbox', rows: 1, 'aria-label': inp.getAttribute('aria-label') || '', spellcheck: 'false', style: 'left:' + left + 'px;top:' + r.top + 'px;width:' + w + 'px' });
+    ta.value = inp.value; document.body.appendChild(ta);
+    var fit = function () { ta.style.height = 'auto'; ta.style.height = Math.min(ta.scrollHeight + 2, innerHeight - r.top - 8) + 'px'; };
+    var closed = false;
+    ta._close = function () { if (closed) return; closed = true; window.removeEventListener('scroll', onScroll, true); ta.remove(); inp.dispatchEvent(new Event('change', { bubbles: true })); };
+    var onScroll = function (e) {      // cuộn trang / bảng: khung đi theo ô; ô ra khỏi màn hình thì đóng
+      if (e.target === ta) return; var q = inp.getBoundingClientRect();
+      if (!inp.isConnected || q.bottom < 0 || q.top > innerHeight) return ta._close();
+      ta.style.top = q.top + 'px'; ta.style.left = Math.max(8, Math.min(q.left, innerWidth - ta.offsetWidth - 8)) + 'px';
+    };
+    ta.addEventListener('input', function () { var v = ta.value.replace(/[\r\n]+/g, ' '); if (v !== ta.value) ta.value = v; inp.value = v; inp.dispatchEvent(new Event('input', { bubbles: true })); fit(); });
+    ta.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter' && !e.ctrlKey && !e.metaKey) { e.preventDefault(); ta._close(); inp._skipGrow = 1; inp.focus({ preventScroll: true }); return; }
+      if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); ta._close(); inp._skipGrow = 1; inp.focus({ preventScroll: true }); return; }
+      if (e.key === 'Tab') { e.preventDefault(); ta._close(); leTab(inp, e.shiftKey); }
+    });
+    ta.addEventListener('blur', function () { setTimeout(function () { if (!closed && document.activeElement !== ta) ta._close(); }, 0); });
+    window.addEventListener('scroll', onScroll, true);
+    fit(); var pos = inp.selectionStart != null ? inp.selectionStart : ta.value.length;
+    ta.focus({ preventScroll: true }); try { ta.setSelectionRange(pos, pos); } catch (e) { }
+  });
+}
+/* Bản 60: Tab trong bảng dòng hàng → sang ô nhập kế tiếp (bỏ qua nút ↺, ✕, liên kết, ô khóa); hết dòng xuống ô đầu dòng sau; Shift+Tab lùi lại */
+function leFields(tb) { return [].slice.call(tb.querySelectorAll('tbody input, tbody select, tbody textarea')).filter(function (x) { return !x.disabled && !x.readOnly && x.type !== 'checkbox' && x.type !== 'hidden' && x.offsetParent !== null; }); }
+function leTab(from, back) {
+  var tb = from.closest('table.le'); if (!tb) return false;
+  var fs = leFields(tb), i = fs.indexOf(from), nx = fs[i + (back ? -1 : 1)];
+  if (i < 0 || !nx) return false;
+  nx.focus(); if (nx.select && nx.tagName === 'INPUT' && !nx._grow) try { nx.select(); } catch (e) { }
+  return true;
+}
+document.addEventListener('keydown', function (e) {
+  if (e.key !== 'Tab' || e.ctrlKey || e.altKey || e.metaKey || !e.target.closest || !e.target.closest('table.le tbody')) return;
+  if (leTab(e.target, e.shiftKey)) e.preventDefault();
+});
 function lineEditor(o) {
   var lines = o.lines, mode = o.mode, canPrice = S.perms.canPrice, root = h('div'), body = h('tbody'), foot = h('tfoot');
   var cols = {
@@ -1122,6 +1171,7 @@ function lineEditor(o) {
             onblur: money ? function (e) { e.target.value = moneyShow(l[k]); } : null,
             oninput: function (e) { l[k] = money ? moneyNum(e.target.value) : type === 'n' ? (e.target.value === '' ? '' : num(e.target.value)) : e.target.value; if (k === 'cost' && mode === 'doc') l.cost_src = ''; if (type === 'n') { drawFoot(); var a = tr.querySelector('[data-amt]'); if (a) a.textContent = M(amt(l)); } if (o.onChange) o.onChange(); }, onchange: function () { if (mode === 'quote' && (k === 'cost' || k === 'coef' || k === 'price')) { recalc(l, k); draw(); if (o.onChange) o.onChange(); } else if (k === 'cost' && mode === 'doc') draw(); } });
           td.appendChild(inp);
+          if (type === 'text' && GROW_COLS[k]) growCell(inp);
           if (k === 'qty') inp.addEventListener('keydown', function (e) { if (e.key === 'Enter' && !e.ctrlKey && !e.metaKey) { e.preventDefault(); q.focus(); } });   // bản 54: Enter ở ô SL → về ô tìm hàng để thêm dòng kế
           if (k === 'cost' && mode === 'doc' && o.buy && l.id && o.buy[l.id]) { var bq = o.buy[l.id], same = num(l.cost) === bq.price, tkx = (bq.tk || []).map(function (t) { return 'TK ' + t.decl_no + ' dòng ' + t.line_no + ': ' + M(t.base) + ' + thuế NK ' + M(t.tax) + ' = ' + M(t.cost); }).join('\n'); td.appendChild(h('div', { class: 'buyref', title: 'Giá mua theo ' + (tkx ? 'tờ khai / đơn mua: ' + bq.refs + '\n' + tkx : 'đơn mua: ' + bq.refs), style: 'font-size:11px;line-height:1.2;padding:2px 4px;white-space:normal;color:' + (same ? 'var(--ok)' : 'var(--warn)') }, (same ? '✓ ' : '≠ ') + ((bq.tk || []).length ? 'tờ khai: ' : 'đơn mua: ') + M(bq.price))); }
         }
