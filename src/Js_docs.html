@@ -684,7 +684,7 @@ PAGES.delivery = function (p, q) {
         if (!lines.length) toast('Văn bản này đã giao hết hàng.', true);
       }
       lines.forEach(function (l) { if (!l.doc_code && l.doc_id && docsMap[l.doc_id]) l.doc_code = docsMap[l.doc_id]; }); le.redraw();
-      if (!q.doc && S.draftCtl && S.draftCtl.rebase) S.draftCtl.rebase();
+      if (S.draftCtl && S.draftCtl.rebase) S.draftCtl.rebase();     // bản 59: hàng điền sẵn (kể cả từ nút Tạo phiếu giao) không tính là sửa
     });
     if (!canEdit) v.querySelectorAll('input,select,textarea').forEach(function (e) { e.disabled = true; });
     else S.draftCtl = draftWatch({ id: 'delivery/' + (isNew ? 'new:' + (q.project || '') : id), label: 'Giao hàng ' + (isNew ? 'mới' : dv.code), hash: location.hash, root: v,

@@ -53,7 +53,7 @@ let ok = 0, bad = 0; const T = (n, c, x) => { if (c) { ok++; console.log('  ✓'
   T('hai hộp chồng nhau: Esc chỉ đóng hộp trên cùng', (await E(`document.querySelectorAll('#modals .ov').length`)) === 1);
   await key('Escape'); await sleep(200);
   T('Esc lần nữa đóng hộp còn lại', (await E(`document.querySelectorAll('#modals .ov').length`)) === 0);
-  const t1 = (await A('taskSave', { rec: { title: 'Gửi hồ sơ thầu PCCC', end_date: '2026-12-01', type: 'Giao hàng' } })).data;
+  const t1 = (await A('taskSave', { rec: { title: 'Gửi hồ sơ thầu PCCC', end_date: '2099-12-01', type: 'Giao hàng' } })).data;
   await go('#/tasks'); await E(`[...document.querySelectorAll('button')].find(b=>/Xóa/.test(b.textContent)&&b.closest('tr')).click()`); await sleep(300);
   const tb = await E(`[...document.querySelectorAll('#modals .mf button')].map(b=>b.textContent)`);
   T('xóa công việc: nút "Xóa công việc"', tb.includes('Xóa công việc'), tb);

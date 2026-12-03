@@ -11,13 +11,13 @@ let ok = 0, bad = 0; const T = (n, c, x) => { if (c) { ok++; console.log('  ✓'
   const titles = async () => (await A('taskList', {})).data.tasks.map(t => t.title);
   const idle = async () => { for (let i = 0; i < 40; i++) { await sleep(250); if (await E(`HatoStore.state.phase!=='syncing'&&Object.keys(HatoStore.meta().dirty).length===0`)) return; } };
 
-  await A('taskSave', { rec: { title: 'Việc cũ', end_date: '2026-12-01' } }); await E(`HatoStore.syncNow()`); await idle();
+  await A('taskSave', { rec: { title: 'Việc cũ', end_date: '2099-12-01' } }); await E(`HatoStore.syncNow()`); await idle();
 
   console.log('— 1. Thêm việc trong lúc đang tải bảng Công việc từ Drive');
   await remote('TASKS.json', `p.rows.push(['TB1','TASK','','Việc máy B'])`);
   await slow('read', 1000);
   await E(`(HatoStore.syncNow(),1)`); await sleep(300);
-  await UI('taskSave', { rec: { title: 'Việc MỚI thêm', end_date: '2026-12-02' } });
+  await UI('taskSave', { rec: { title: 'Việc MỚI thêm', end_date: '2099-12-02' } });
   T('ngay sau khi thêm: thấy việc mới', (await titles()).includes('Việc MỚI thêm'));
   await sleep(1500); await fast(); await idle(); await sleep(500); await idle();
   let n = await titles();
@@ -28,10 +28,10 @@ let ok = 0, bad = 0; const T = (n, c, x) => { if (c) { ok++; console.log('  ✓'
   T('nhật ký ghi lại lần gộp', await E(`HatoStore.meta().log.some(x=>/trong lúc đang tải/.test(x.m))`));
 
   console.log('— 2. Thêm việc trong lúc đang gửi lên Drive');
-  await A('taskSave', { rec: { title: 'Việc A1', end_date: '2026-12-03' } });
+  await A('taskSave', { rec: { title: 'Việc A1', end_date: '2099-12-03' } });
   await slow('version', 800);
   await E(`(HatoStore.syncNow(),1)`); await sleep(200);
-  await UI('taskSave', { rec: { title: 'Việc A2 (lúc đang gửi)', end_date: '2026-12-03' } });
+  await UI('taskSave', { rec: { title: 'Việc A2 (lúc đang gửi)', end_date: '2099-12-03' } });
   await sleep(1200); await fast(); await idle(); await sleep(500); await idle();
   // máy B lại sửa → máy này nhận về, việc A2 vẫn phải còn
   await remote('TASKS.json', `p.rows.push(['TB2','TASK','','Việc máy B lần 2'])`);

@@ -76,7 +76,7 @@ const SHOT = process.env.SHOT_DIR || '/tmp', PART1 = process.env.PART1 === '1';
   T('ô ngày báo giá: bấm Hôm nay → ngày hôm nay', await E(`(()=>{const i=[...document.querySelectorAll('#view input')].find(x=>x._flatpickr);i._flatpickr.setDate('2020-01-01',true);i._flatpickr.calendarContainer.querySelector('.fp-today button').click();return i.value===today()})()`));
 
   console.log('— 6. Tab dự án, chữ to 200%');
-  await E(`location.hash='#/project/${pj.id}'`); await sleep(2000);
+  await E(`S.draftCtl&&S.draftCtl.clear();location.hash='#/project/${pj.id}'`); await sleep(2000);
   T('tab đang chọn: chữ đỏ đậm (đủ tương phản)', await E(`getComputedStyle(document.querySelector('.tabs a.on')).color`) === 'rgb(196, 21, 27)');
   await E(`location.hash='#/quote/new?project=${pj.id}'`); await sleep(2000);
   await E(`document.documentElement.style.fontSize='200%';document.body.style.zoom='2';1`); await sleep(400);

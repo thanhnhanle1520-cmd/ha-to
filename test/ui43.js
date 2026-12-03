@@ -9,12 +9,12 @@ let ok = 0, bad = 0; const T = (n, c, x) => { if (c) { ok++; console.log('  ✓'
   const idle = async () => { for (let i = 0; i < 60; i++) { if (await E(`HatoStore.state.phase!=='syncing'`)) return; await sleep(200); } };
   const sync = async () => { await E(`HatoStore.syncNow()`); await sleep(300); await idle(); };
   const onDrive = t => E(`(async()=>{const D=window.__hatoDrive;const l=await D.list();const f=l.filter(x=>x.name==='TASKS.json')[0];if(!f)return false;const p=await D.read(f.id);return JSON.stringify(p.rows).indexOf(${JSON.stringify(t)})>=0})()`);
-  await A('taskSave', { rec: { title: 'Việc trước khi mất mạng', end_date: '2026-12-01', type: 'Giao hàng' } }); await sync();
+  await A('taskSave', { rec: { title: 'Việc trước khi mất mạng', end_date: '2099-12-01', type: 'Giao hàng' } }); await sync();
   T('bình thường: việc đã lên Drive', await onDrive('Việc trước khi mất mạng'));
 
   console.log('— 1. Drive không trả lời');
   await E(`(()=>{const D=window.__hatoDrive;window.__list0=D.list;window.__n=0;D.list=function(){window.__n++;return window.__hatoDriveCall(function(u,o){window.__k=(window.__k||0)+1;return new Promise(function(_,rej){o.signal.addEventListener('abort',function(){rej(new Error('aborted'))})})},'list',{},{timeout:400,wait:[50]})};return 1})()`);
-  await A('taskSave', { rec: { title: 'Việc thêm lúc Drive treo', end_date: '2026-12-02', type: 'Giao hàng' } });
+  await A('taskSave', { rec: { title: 'Việc thêm lúc Drive treo', end_date: '2099-12-02', type: 'Giao hàng' } });
   const t0 = Date.now(); await E(`HatoStore.syncNow()`); await sleep(300); await idle();
   const st = await E(`({phase:HatoStore.state.phase,err:HatoStore.state.err,msg:HatoStore.state.msg})`);
   T('lượt đồng bộ kết thúc, không treo', st.phase === 'idle' && Date.now() - t0 < 10000, st);
@@ -37,7 +37,7 @@ let ok = 0, bad = 0; const T = (n, c, x) => { if (c) { ok++; console.log('  ✓'
 
   console.log('— 3. Drive lỗi 503 hai lần rồi được');
   await E(`(()=>{const D=window.__hatoDrive;let k=0;D.list=function(){return window.__hatoDriveCall(function(){k++;return Promise.resolve(k<3?{ok:false,status:503,text:()=>Promise.resolve('{"error":{"code":503}}')}:{ok:true,status:200})},'list',{},{wait:[30]}).then(function(){return window.__list0.call(D)})};return 1})()`);
-  await A('taskSave', { rec: { title: 'Việc lúc Drive 503', end_date: '2026-12-03', type: 'Giao hàng' } }); await sync();
+  await A('taskSave', { rec: { title: 'Việc lúc Drive 503', end_date: '2099-12-03', type: 'Giao hàng' } }); await sync();
   T('tự thử lại, không báo lỗi', !(await E(`HatoStore.state.err`)) && await onDrive('Việc lúc Drive 503'), await E(`HatoStore.state.msg`));
   await E(`(()=>{window.__hatoDrive.list=window.__list0;return 1})()`);
 

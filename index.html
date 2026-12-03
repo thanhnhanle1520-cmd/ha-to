@@ -635,9 +635,12 @@ function reloadLookups() {
 }
 
 /* ================= Bản nháp (lưu tạm trên trình duyệt) ================= */
+/* Bản 59: nháp chỉ để phòng máy treo / tắt nhầm — mở lại trang luôn hiện bản ĐÃ LƯU; nháp chỉ nhắc "Mở bản nháp / Bỏ", giữ 7 ngày.
+   Tự đắp nháp chỉ khi: vẽ lại chính trang đang sửa (S.keepDraft) hoặc mở từ danh sách "Bản nháp". */
+var DRAFT_DAYS = 7;
 var DR = {
   key: function () { return 'hatoDraft:' + ((S.user && S.user.email) || ''); },
-  all: function () { try { var a = JSON.parse(localStorage.getItem(DR.key()) || '{}'), lim = Date.now() - 30 * 864e5; Object.keys(a).forEach(function (k) { if (!a[k] || a[k].ts < lim) delete a[k]; }); return a; } catch (e) { return {}; } },
+  all: function () { try { var a = JSON.parse(localStorage.getItem(DR.key()) || '{}'), lim = Date.now() - DRAFT_DAYS * 864e5; Object.keys(a).forEach(function (k) { if (!a[k] || a[k].ts < lim) delete a[k]; }); return a; } catch (e) { return {}; } },
   save: function (a) { try { localStorage.setItem(DR.key(), JSON.stringify(a)); } catch (e) { } },
   put: function (id, rec) { var a = DR.all(); a[id] = rec; DR.save(a); DR.badge(); },
   del: function (id) { var a = DR.all(); if (a[id]) { delete a[id]; DR.save(a); } DR.badge(); },
@@ -660,14 +663,20 @@ function formSet(f, d) {
 function draftWatch(o) {
   var ctl = { dirty: false, dead: false, t: null }, base = '';
   try { base = JSON.stringify(o.get()); } catch (e) { }
-  var st = DR.all()[o.id];
-  if (st) {
-    try {
-      o.set(st.data); ctl.dirty = true;
-      var bn = h('div', { class: 'card', style: 'background:var(--warn-bg);border:1px solid var(--warn-line);color:var(--warn)' }, h('b', null, '📝 Bản nháp chưa lưu'), ' (lưu lúc ' + fmtTs(st.ts) + '). Bấm Lưu để chính thức lưu. ',
-        h('button', { onclick: function () { ctl.clear(); draftStatus(''); toast('Đã bỏ bản nháp'); if (o.discard) o.discard(); else route(); } }, 'Bỏ nháp'));
-      o.root.insertBefore(bn, o.root.firstChild);
-    } catch (e) { }
+  var st = DR.all()[o.id], keep = S.keepDraft === o.id; if (keep) S.keepDraft = null;
+  ctl.id = o.id;
+  var apply = function () {
+    o.set(st.data); ctl.dirty = true;
+    var bn = h('div', { class: 'card', id: 'draftOn', style: 'background:var(--warn-bg);border:1px solid var(--warn-line);color:var(--warn)' }, h('b', null, '📝 Đang mở bản nháp chưa lưu'), ' (lúc ' + fmtTs(st.ts) + '). Bấm Lưu để chính thức lưu. ',
+      h('button', { onclick: function () { ctl.clear(); draftStatus(''); toast('Đã bỏ bản nháp, về bản đã lưu'); if (o.discard) o.discard(); else route(); } }, 'Bỏ nháp'));
+    o.root.insertBefore(bn, o.root.firstChild);
+  };
+  if (st && keep) { try { apply(); } catch (e) { } }
+  else if (st) {      // có nháp cũ: KHÔNG tự đắp — hiện bản đã lưu, chỉ nhắc
+    var nb = h('div', { class: 'card', id: 'draftHint', style: 'background:var(--soft);border:1px dashed var(--warn-line)' }, h('span', null, '📝 Có bản nháp chưa lưu lúc ' + fmtTs(st.ts) + '. Đang hiện bản đã lưu. '),
+      h('button', { id: 'btnDraftOpen', onclick: function () { nb.remove(); try { apply(); } catch (e) { toast('Không mở được bản nháp: ' + e.message, true); } } }, 'Mở bản nháp'), ' ',
+      h('button', { id: 'btnDraftDrop', onclick: function () { DR.del(o.id); nb.remove(); toast('Đã bỏ bản nháp'); } }, 'Bỏ'));
+    o.root.insertBefore(nb, o.root.firstChild);
   }
   ctl.flush = function () {
     clearTimeout(ctl.t); if (ctl.dead || !ctl.dirty) return;
@@ -676,6 +685,7 @@ function draftWatch(o) {
     DR.put(o.id, { id: o.id, label: o.label, hash: o.hash, re: o.re || null, ts: Date.now(), data: JSON.parse(cur) });
     draftStatus('📝 Nháp đã lưu lúc ' + fmtTs(Date.now()).slice(0, 5));
   };
+  ctl.changed = function () { if (ctl.dead || !ctl.dirty) return false; try { return JSON.stringify(o.get()) !== base; } catch (e) { return false; } };
   ctl.rebase = function () { if (ctl.dirty || ctl.dead) return; try { base = JSON.stringify(o.get()); } catch (e) { } };     // bản 56: dữ liệu tải sau (vd mã văn bản của dòng giao) không tính là sửa
   var mark = function () { if (ctl.dead) return; ctl.dirty = true; clearTimeout(ctl.t); ctl.t = setTimeout(ctl.flush, 700); };
   ['input', 'change', 'click'].forEach(function (ev) { o.root.addEventListener(ev, mark); });
@@ -685,7 +695,21 @@ function draftWatch(o) {
   ACTIVE_DRAFTS.push(ctl);
   return ctl;
 }
-window.addEventListener('beforeunload', function () { ACTIVE_DRAFTS.slice().forEach(function (c) { c.flush(); }); });
+window.addEventListener('beforeunload', function (e) {      // đóng tab / tải lại: giữ nháp phòng sự cố; còn thay đổi chưa lưu thì trình duyệt hỏi lại (bản 59)
+  var ch = false; ACTIVE_DRAFTS.slice().forEach(function (c) { if (c.changed && c.changed()) ch = true; c.flush(); });
+  if (ch && !window.__redirecting) { e.preventDefault(); e.returnValue = ''; }
+});
+/* Bản 59: rời trang đang sửa mà chưa Lưu → hỏi Lưu / Bỏ thay đổi / Ở lại. Bỏ thay đổi = xóa nháp, lần sau mở lại là bản đã lưu. */
+function leaveGuard(target) {
+  var ctl = S.draftCtl; if (!ctl || !ctl.changed || !ctl.changed() || S.leaving) return false;
+  history.replaceState(null, '', S.lastHash);         // giữ nguyên trang đang sửa (replaceState không gọi lại route)
+  if (document.querySelector('#leaveBox')) return true;
+  var saveBtn = [].slice.call(document.querySelectorAll('#bar button.pri')).filter(function (b) { return /Lưu$/.test(b.textContent.trim()); })[0];
+  var m = modal({ title: 'Thay đổi chưa lưu', noKey: true, body: h('div', { id: 'leaveBox' }, h('p', null, 'Trang này có thay đổi chưa bấm Lưu.'), h('p', { class: 'mut' }, 'Bỏ thay đổi: lần sau mở lại sẽ là bản đã lưu.')), closeLabel: 'Ở lại',
+    buttons: [saveBtn ? { label: 'Lưu', cls: 'pri', fn: function (close) { close(); saveBtn.click(); } } : null,
+      { label: 'Bỏ thay đổi', cls: 'dng', fn: function (close) { close(); ctl.clear(); S.draftCtl = null; draftStatus(''); S.leaving = true; location.hash = target; S.leaving = false; } }].filter(Boolean) });
+  return m;
+}
 function draftsModal() {
   var a = DR.all(), ks = Object.keys(a).sort(function (x, y) { return a[y].ts - a[x].ts; }), body = h('div'), m;
   if (!ks.length) body.appendChild(h('div', { class: 'mut' }, 'Không có bản nháp.'));
@@ -697,8 +721,8 @@ function draftsModal() {
   m = modal({ title: 'Bản nháp chưa lưu', body: body, dismiss: true });
 }
 function draftOpen(d) {
-  var re = d.re;
-  if (location.hash !== d.hash) location.hash = d.hash;
+  var re = d.re; S.keepDraft = d.id;
+  if (location.hash !== d.hash) location.hash = d.hash; else if (!re) route();
   if (!re) return;
   setTimeout(function () {
     if (re.t === 'customer') customerModal(null, route);
@@ -1357,11 +1381,12 @@ function backToList(def) { var h0 = S.lastList && S.lastList.length > 2 ? S.last
 function go(path) { location.hash = '#/' + path; }
 function route() {
   if (!S.user) return;
+  if (location.hash !== S.lastHash && leaveGuard(location.hash)) return;     // bản 59
   var r = parseHash(), p = r.path, page = p[0] || (S.perms.dashboard.view ? 'tasks' : 'projects');
   var k = page === 'quote' ? 'quotes' : page === 'customer' ? 'customers' : page === 'project' ? 'projects' : page === 'doc' ? 'docs' : page === 'delivery' ? 'deliveries' : page === 'purchase' || page === 'suppliers' ? 'purchases' : page === 'import' ? 'imports' : page === 'stockv' ? 'stock' : page;
   document.querySelectorAll('#nav a').forEach(function (a) { a.classList.toggle('on', a.getAttribute('data-k') === k); });
   if (!/^(quote|doc|delivery)$/.test(page)) S.lastList = location.hash;
-  if (S.draftCtl) { S.draftCtl.end(); S.draftCtl = null; draftStatus(''); }
+  if (S.draftCtl) { if (location.hash === S.lastHash && S.draftCtl.changed && S.draftCtl.changed()) S.keepDraft = S.draftCtl.id; S.draftCtl.end(); S.draftCtl = null; draftStatus(''); }
   window.__quoteCheck = null;
   // Ghi nhận vị trí cuộn TRƯỚC khi thay khung (bản 23): vẽ lại cùng trang (đồng bộ xong) giữ đúng chỗ đang xem, không giật về đầu trang
   var same = location.hash === S.lastHash, keepY = same ? Math.max($('#main').scrollTop || 0, window.scrollY || 0) : 0, keepH = same ? $('#view').offsetHeight : 0;
@@ -3112,7 +3137,7 @@ PAGES.delivery = function (p, q) {
         if (!lines.length) toast('Văn bản này đã giao hết hàng.', true);
       }
       lines.forEach(function (l) { if (!l.doc_code && l.doc_id && docsMap[l.doc_id]) l.doc_code = docsMap[l.doc_id]; }); le.redraw();
-      if (!q.doc && S.draftCtl && S.draftCtl.rebase) S.draftCtl.rebase();
+      if (S.draftCtl && S.draftCtl.rebase) S.draftCtl.rebase();     // bản 59: hàng điền sẵn (kể cả từ nút Tạo phiếu giao) không tính là sửa
     });
     if (!canEdit) v.querySelectorAll('input,select,textarea').forEach(function (e) { e.disabled = true; });
     else S.draftCtl = draftWatch({ id: 'delivery/' + (isNew ? 'new:' + (q.project || '') : id), label: 'Giao hàng ' + (isNew ? 'mới' : dv.code), hash: location.hash, root: v,

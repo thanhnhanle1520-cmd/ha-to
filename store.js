@@ -124,9 +124,8 @@
       }
       if (token.v && token.exp - 60000 > Date.now()) return res();
       if (!interactive) return rej(new Error('Cần đăng nhập Google.'));
-      var rs = Math.random().toString(36).slice(2) + Date.now().toString(36), hint = localStorage.getItem('hato_email') || '';
-      sessionStorage.setItem('hato_state', rs); window.__redirecting = true;
-      location.href = 'https://accounts.google.com/o/oauth2/v2/auth?' + ['client_id=' + encodeURIComponent(CLIENT_ID), 'redirect_uri=' + encodeURIComponent(location.origin + location.pathname), 'response_type=token', 'scope=' + encodeURIComponent(SCOPE), 'include_granted_scopes=true', 'state=' + rs, hint ? 'login_hint=' + encodeURIComponent(hint) : 'prompt=select_account'].join('&');
+      if (gsiReady() && (meta.email || localStorage.getItem('hato_email'))) return silentToken().then(res, function () { redirectLogin(); });     // bản 59: đã từng đăng nhập → xin vé mới bằng cửa sổ Google tự đóng, không tải lại trang
+      redirectLogin();
     }).then(function () {
       return timedFetch(fetch.bind(window), 'https://www.googleapis.com/oauth2/v3/userinfo', { headers: { Authorization: 'Bearer ' + token.v } }, { read: function (r) { return r.json(); } }).then(function (u) {
         if (!u.email) throw new Error('Không lấy được email Google.');
@@ -134,6 +133,42 @@
       });
     });
   }
+  function redirectLogin() {
+      var rs = Math.random().toString(36).slice(2) + Date.now().toString(36), hint = localStorage.getItem('hato_email') || '';
+      sessionStorage.setItem('hato_state', rs); window.__redirecting = true;
+      location.href = 'https://accounts.google.com/o/oauth2/v2/auth?' + ['client_id=' + encodeURIComponent(CLIENT_ID), 'redirect_uri=' + encodeURIComponent(location.origin + location.pathname), 'response_type=token', 'scope=' + encodeURIComponent(SCOPE), 'include_granted_scopes=true', 'state=' + rs, hint ? 'login_hint=' + encodeURIComponent(hint) : 'prompt=select_account'].join('&');
+  }
+  /* Bản 59: giữ đăng nhập. Vé Google (kiểu không có máy chủ) chỉ dùng được 1 giờ. Còn dưới 10 phút (hoặc đã hết) thì ở lần bấm chuột kế tiếp
+     xin vé mới bằng cửa sổ Google tự đóng (prompt rỗng: không hỏi gì nếu trình duyệt còn đăng nhập Google), không tải lại trang.
+     Phải gọi ngay trong lúc bấm (trình duyệt chặn cửa sổ mở sau) → thư viện GSI tải sẵn khi mở app. Thất bại: ghi nhật ký, 1 phút sau mới thử lại. */
+  var RENEW_BEFORE = 10 * 60000, RENEW_WAIT = 60000, renewing = null, renewFailAt = 0;
+  function gsiReady() { return !!(window.google && google.accounts && google.accounts.oauth2 && google.accounts.oauth2.initTokenClient); }
+  function tokenLeft() { return token.v ? token.exp - Date.now() : 0; }
+  function silentToken() {
+    if (renewing) return renewing;
+    if (!gsiReady()) return Promise.reject(new Error('Chưa tải được thư viện đăng nhập Google.'));
+    renewing = new Promise(function (res, rej) {
+      var hint = meta.email || localStorage.getItem('hato_email') || '';
+      var tc = google.accounts.oauth2.initTokenClient({ client_id: CLIENT_ID, scope: SCOPE, prompt: '', login_hint: hint, hint: hint,
+        callback: function (r) {
+          if (!r || !r.access_token) return rej(new Error('Google không cấp vé đăng nhập mới' + (r && r.error ? ' (' + r.error + ')' : '') + '.'));
+          token = { v: r.access_token, exp: Date.now() + (+r.expires_in || 3600) * 1000 };
+          try { localStorage.setItem('hato_token', JSON.stringify(token)); } catch (e) { }
+          res();
+        },
+        error_callback: function (e) { rej(new Error('Không mở được cửa sổ đăng nhập Google' + (e && e.type ? ' (' + e.type + ')' : '') + '.')); } });
+      tc.requestAccessToken({ prompt: '', login_hint: hint });
+    }).then(function () { renewing = null; renewFailAt = 0; logEv('auth', 'Đã gia hạn đăng nhập Google'); setState({ needLogin: false }); }, function (e) { renewing = null; renewFailAt = Date.now(); logEv('error', 'Gia hạn đăng nhập: ' + e.message); throw e; });
+    return renewing;
+  }
+  function renewOnGesture() {
+    if ((LOCAL && !window.__hatoAuthTest) || !isReady || renewing || Date.now() - renewFailAt < RENEW_WAIT) return;
+    if (!token.v) { try { var st = JSON.parse(localStorage.getItem('hato_token') || 'null'); if (st && st.v) token = st; } catch (e) { } }
+    if (!state.needLogin && tokenLeft() > RENEW_BEFORE) return;
+    silentToken().then(function () { syncNow(); }, function () { });
+  }
+  document.addEventListener('pointerdown', renewOnGesture, true);
+  document.addEventListener('keydown', renewOnGesture, true);
 
   var authErr = '';
   (function readAuthHash() {
@@ -609,6 +644,7 @@
       signIn(false).then(function () { return Drive.init(); }).then(function () { return Drive.backup('HA TO trước nâng cấp ' + from + ' sang ' + to + ' ' + stamp() + '.json', snap); }).catch(function () { });
     }
     isReady = true; hideGate(); readyResolve(); drawChip(); syncNow();
+    if (!LOCAL) loadGsi().catch(function (e) { logEv('error', e.message); });     // bản 59: tải sẵn để gia hạn đăng nhập ngay trong lần bấm
     PERF.ready = Math.round(performance.now() - T0);
   }
   function perfInfo() {               // dung lượng từng bảng + thời gian mở app / đồng bộ
@@ -700,7 +736,7 @@
       return signIn(false).then(function () { return Drive.download(driveId); }).then(function (ab) { IDB.set('file:' + key, { bin: ab }).catch(function () { }); return ab; });
     });
   }
-  window.HatoStore = { perf: perfInfo, putFile: putFile, getFile: getFile, useRemote: useRemote, useLocal: useLocal, queueBackup: queueBackup, backupNow: backupNow, listBackups: listBackups, restoreBackup: restoreBackup, signOut: signOut, syncNow: syncNow, meta: function () { return meta; }, state: state, env: env, ready: readyP, signIn: signIn, isLocal: LOCAL,
+  window.HatoStore = { auth: { left: tokenLeft, set: function (t) { token = t; }, renew: renewOnGesture, silent: silentToken, get: function () { return { token: token, renewing: !!renewing, failAt: renewFailAt }; } }, perf: perfInfo, putFile: putFile, getFile: getFile, useRemote: useRemote, useLocal: useLocal, queueBackup: queueBackup, backupNow: backupNow, listBackups: listBackups, restoreBackup: restoreBackup, signOut: signOut, syncNow: syncNow, meta: function () { return meta; }, state: state, env: env, ready: readyP, signIn: signIn, isLocal: LOCAL,
     importWorkbook: function (snap) { wb.load(snap); env.resetCache(); Object.keys(wb.sheets).forEach(function (n) { meta.dirty[n] = 1; }); meta.dirty._props = 1; return persistLocal(Object.keys(wb.sheets).concat(['_props'])).then(function () { return syncNow(); }); } };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
   if ('serviceWorker' in navigator && !LOCAL) {

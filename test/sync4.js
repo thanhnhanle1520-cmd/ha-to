@@ -11,14 +11,14 @@ let ok = 0, bad = 0; const T = (n, c, x) => { if (c) { ok++; console.log('  ✓'
   const sync = async () => { await E(`HatoStore.syncNow()`); await sleep(400); for (let i = 0; i < 30; i++) { if (await E(`HatoStore.state.phase!=='syncing'`)) break; await sleep(200); } };
   const logs = () => E(`HatoStore.meta().log.map(x=>x.m)`);
 
-  const t1 = (await A('taskSave', { rec: { title: 'Cánh tủ Lake side', end_date: '2026-12-01', type: 'Giao hàng' } })).data;
+  const t1 = (await A('taskSave', { rec: { title: 'Cánh tủ Lake side', end_date: '2099-12-01', type: 'Giao hàng' } })).data;
   await sync();
   T('ban đầu: 1 tệp TASKS.json', (await files('TASKS.json')).length === 1);
 
   console.log('— 1. Hai tệp TASKS.json trùng tên (hai cửa sổ cùng tạo)');
   // tệp thứ hai: việc PO.05, PO.06 + Cánh tủ đã sửa "Đang làm" (sửa sau)
   await E(`(async()=>{const D=window.__hatoDrive;const l=await D.list();const f=l.filter(x=>x.name==='TASKS.json')[0];const p=await D.read(f.id);const h=p.rows[0];const ix=k=>h.indexOf(k);
-    const row=(id,title)=>{const r=h.map(()=>'');r[0]=id;r[ix('kind')]='TASK';r[ix('title')]=title;r[ix('status')]='Đang làm';r[ix('start_date')]='2026-11-27';r[ix('end_date')]='2026-12-01';r[ix('updated_at')]='2099-01-01 00:00:00';return r};
+    const row=(id,title)=>{const r=h.map(()=>'');r[0]=id;r[ix('kind')]='TASK';r[ix('title')]=title;r[ix('status')]='Đang làm';r[ix('start_date')]='2026-11-27';r[ix('end_date')]='2099-12-01';r[ix('updated_at')]='2099-01-01 00:00:00';return r};
     const q={rows:[h].concat(p.rows.slice(1).map(r=>{r=r.slice();r[ix('status')]='Đang làm';r[ix('updated_at')]='2099-01-01 00:00:00';return r}),[row('TPO5','PO.05 Dự án B5-CT02'),row('TPO6','PO.06 Đợt 1 Dự án B5-CT06')])};
     await D.write('TASKS.json',q,'data/TASKS.json#2');return 1})()`);
   T('giả lập: Drive có 2 tệp TASKS.json', (await files('TASKS.json')).length === 2);
