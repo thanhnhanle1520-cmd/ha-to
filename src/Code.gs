@@ -3,7 +3,7 @@
  * Dữ liệu: Google Sheet (script gắn trực tiếp vào file). Giao diện: Index.html
  * Chạy hàm setup() một lần để tạo các sheet, rồi Deploy > Web app.
  */
-const APP_VERSION = '1.59.0';
+const APP_VERSION = '1.60.0';
 const TZ = 'Asia/Ho_Chi_Minh';
 const PRICE_SHEETS = ['DuLieu_Chung', 'Trang tính1']; // sheet bảng giá (cập nhật trực tiếp trên trang tính)
 const CACHE_TTL = 600;      // giây (10 phút); keepWarm làm mới mỗi 5 phút nên cache luôn nóng
@@ -4303,6 +4303,88 @@ function buildExport_(u, p) {
   } else throw new Error('Mẫu chứng từ không hợp lệ.');
   return { title: title, fname: fname, body: body, landscape: landscape, plain: plain, opt: opt };
 }
+/* ===== Bản 67: Excel thật (.xlsx) cho Báo giá · Phân tích báo giá · Báo cáo dự án =====
+   Trước: file .xls là trang HTML, số tiền là chữ "450.000" → Excel máy dấu thập phân chấm đọc thành 450, "1.350.000" thành chữ.
+   Nay: trả về bảng ô (số tiền / SL / % là SỐ, tính ở đây như bản PDF), trình duyệt ghi file .xlsx bằng XlsxWrite; Excel tự hiện dấu nghìn theo máy. */
+function xc_(v, z, s) { var o = { v: v }; if (z) o.z = z; if (s) o.s = s; return o; }
+function xpct_(n) { return Math.round(num_(n) * 1000) / 100000; }       // 27,5 (%) → 0,275 để Excel hiện 27,5%
+function xlsxQuote_(u, id) {
+  need_(u, 'quotes', 'view');
+  var q = readTable_('QUOTES').filter(function (x) { return x.id === id; })[0]; if (!q) throw new Error('Không tìm thấy báo giá.');
+  var items = readTable_('QUOTE_ITEMS').filter(function (x) { return x.quote_id === id; }).sort(byLine_), t = quoteTotals_(q, items), pc = projectCtx_(q.project_id, custOfQuote_(q)), qno = quoteNo_(q);
+  var sp = items.some(function (r) { return String(r.spec || '').trim(); }), mv = (t.groups || []).length > 1;
+  var head = ['STT', 'Tên hàng hóa'].concat(sp ? ['Quy cách'] : [], ['Model', 'Hãng / Xuất xứ', 'ĐVT', 'SL', 'Đơn giá'], mv ? ['VAT'] : [], ['Thành tiền', 'Ghi chú']);
+  var W = [6, 44].concat(sp ? [22] : [], [16, 18, 8, 9, 15], mv ? [7] : [], [17, 22]), nc = head.length, ai = head.indexOf('Thành tiền'), pi = head.indexOf('Đơn giá');
+  var sender = readTable_('USERS').filter(function (x) { return String(x.email).toLowerCase() === String(q.created_by || '').toLowerCase(); })[0] || {};
+  var rows = [[xc_(String(cfg_().company_name || '').toUpperCase(), '', 'b')], [xc_('BÁO GIÁ', '', 't')], []];
+  var info = [['Khách hàng:', pc.cu.name || '', 'Số báo giá:', qno], ['Công trình:', quoteSite_(q, pc.pr), 'Ngày:', viDate_(q.date)], ['Người nhận:', q.contact_name || pc.pr.rep_name || pc.cu.contact || '', 'Người gửi:', sender.name || q.created_by || '']];
+  info.forEach(function (x) { var r = []; r[1] = xc_(x[0] + ' ' + x[1], '', x[0] === 'Khách hàng:' ? 'b' : ''); r[pi] = x[2]; r[pi + 1] = xc_(x[3], '', x[2] === 'Số báo giá:' ? 'b' : ''); rows.push(r); });
+  rows.push([]); var hr = rows.length; rows.push(head);
+  items.forEach(function (i, k) {
+    var r = [k + 1, i.name || ''].concat(sp ? [i.spec || ''] : [], [i.model || '', [i.brand, i.origin].filter(Boolean).join(' / '), i.unit || '', xc_(num_(i.qty), 'q'), xc_(netPrice_(i.price, i.disc_pct), 'm')], mv ? [xc_(xpct_(lineVat_(i, q)), 'p')] : [], [xc_(lineAmt_(i.qty, i.price, i.disc_pct), 'm'), i.note || '']);
+    rows.push(r);
+  });
+  var tot = function (lb, v, b) { var r = []; r[pi] = xc_(lb, '', b ? 'b' : ''); r[ai] = xc_(round_(v), 'm', b ? 'b' : ''); rows.push(r); };
+  rows.push([]);
+  if (t.disc > 0) { tot('Cộng tiền hàng', t.gross); tot('Giảm giá' + (t.disc_pct ? ' (' + qty_(t.disc_pct) + '%)' : ''), -t.disc); tot('Cộng sau giảm giá', t.sub); } else tot('Cộng tiền hàng', t.sub);
+  (t.groups && t.groups.length ? t.groups : [{ rate: q.vat_pct, base: t.sub, vat: t.vat }]).forEach(function (g) { tot('Thuế GTGT ' + qty_(g.rate) + '%' + (mv ? ' (trên ' + money_(g.base) + ')' : ''), g.vat); });
+  tot('Tổng thanh toán', t.total, 1);
+  rows.push(['', xc_('Bằng chữ: ' + moneyWords_(t.total), '', 'n')], []);
+  var vt = q.valid_text != null && q.valid_text !== '' ? String(q.valid_text) : (num_(q.valid_days) || 30) + ' ngày kể từ ngày báo giá';
+  rows.push(['', xc_('Điều khoản và điều kiện', '', 'b')]);
+  [['Bảo hành', q.warranty_text], ['Địa điểm giao hàng', q.deliver_place], ['Thời gian giao hàng', q.deliver_time], ['Phương thức thanh toán', q.pay_method], ['Hiệu lực báo giá', vt]].forEach(function (x) { if (x[1]) rows.push(['', x[0] + ': ' + x[1]]); });
+  if (q.note) rows.push([], ['', xc_('Ghi chú', '', 'b')], ['', q.note]);
+  return { name: 'BaoGia_' + qno.replace(/[^A-Za-z0-9.-]/g, '_') + '.xlsx', sheets: [{ name: 'Bao gia', rows: rows, widths: W, freeze: hr + 1, boldRows: [hr], wrap: [1].concat(sp ? [2] : []), fit: 1, merges: ['A1:' + colLetter_(nc - 1) + '1', 'A2:' + colLetter_(nc - 1) + '2'] }] };
+}
+function colLetter_(i) { var s = ''; i++; while (i > 0) { var m = (i - 1) % 26; s = String.fromCharCode(65 + m) + s; i = Math.floor((i - 1) / 26); } return s; }
+function xlsxPtbg_(u, p) {
+  var px = ptbgQuote_(u, p.id), q = px.q, a = quoteAnalysis_(q, px.items, p.mode ? { mode: p.mode, value: p.value } : null), pc = projectCtx_(q.project_id, custOfQuote_(q));
+  var head = ['STT', 'Tên hàng', 'ĐVT', 'SL', 'Giá mua', 'Đơn giá bán', 'Hệ số', 'Thành tiền bán', 'Lãi', 'Lãi %'], rows = [[xc_('PHÂN TÍCH BÁO GIÁ – NỘI BỘ', '', 't')], [xc_('Tài liệu nội bộ, không gửi khách hàng', '', 'n')],
+    ['', xc_('Báo giá: ' + quoteNo_(q) + ' · ngày ' + viDate_(q.date), '', 'b')], ['', 'Khách hàng: ' + (pc.cu.name || '')]], bold = [];
+  if (quoteSite_(q, pc.pr)) rows.push(['', 'Công trình: ' + quoteSite_(q, pc.pr)]);
+  function table(cap, rs, t) {
+    rows.push([], [xc_(cap, '', 'b')]); bold.push(rows.length); rows.push(head);
+    rs.forEach(function (r, i) { rows.push([i + 1, (r.name || '') + (r.model ? ' – ' + r.model : '') + (r.flag === 'nocost' ? ' (chưa có giá mua)' : ''), r.unit || '', xc_(num_(r.qty), 'q'), xc_(round_(r.cost), 'm'), xc_(round_(r.price), 'm'), xc_(Math.round(num_(r.coef) * 1000) / 1000, 'q'), xc_(round_(r.amount), 'm'), xc_(round_(r.profit), 'm'), xc_(xpct_(r.pct), 'p')]); });
+    var s = function (lb, v, z, b) { rows.push(['', xc_(lb, '', b ? 'b' : ''), '', '', '', '', '', xc_(v, z, b ? 'b' : '')]); };
+    rows.push([]);
+    s('Tổng giá bán (chưa VAT)' + (t.disc ? ', đã trừ giảm giá tổng ' + money_(t.disc) : ''), round_(t.sell), 'm', 1); s('Tổng giá mua', round_(t.cost), 'm'); s('Lãi gộp', round_(t.profit), 'm', 1); s('Lãi %', xpct_(t.pct), 'p'); s('Hệ số trung bình (bán / mua)', Math.round(num_(t.coef) * 1000) / 1000, 'q');
+    if (t.total_vat) s('Tổng thanh toán có VAT', round_(t.total_vat), 'm');
+  }
+  table('Hiện tại', a.rows, a.now);
+  if (a.now.nocost) rows.push([xc_('Lưu ý: ' + a.now.nocost + ' dòng chưa có giá mua (tính giá mua = 0, lãi thực tế sẽ thấp hơn).', '', 'n')]);
+  rows.push([], [xc_('Tính thử giảm giá', '', 'b')]); bold.push(rows.length); rows.push(['Mức giảm', '', '', '', 'Số tiền giảm', 'Giá bán mới', '', 'Lãi gộp', 'Lãi %']);
+  a.tries.concat(a.max ? [{ pct: a.max.pct, total: a.max.total, max: 1 }] : []).forEach(function (t) { rows.push([xc_(t.max ? 'Tối đa còn lãi ' + a.min_pct + '%: ' + qty_(t.pct) + '%' : 'Giảm ' + t.pct + '%', '', t.max ? 'b' : ''), '', '', '', xc_(round_(t.total.cut), 'm'), xc_(round_(t.total.sell), 'm'), '', xc_(round_(t.total.profit), 'm'), xc_(xpct_(t.total.pct), 'p')]); });
+  if (!a.max) rows.push([xc_('Không còn dư địa giảm mà vẫn giữ lãi ' + a.min_pct + '%.', '', 'n')]);
+  if (a.cut) table('Phương án giảm ' + (a.cut.mode === 'amt' ? money_(a.cut.value) + 'đ' : qty_(a.cut.value) + '%') + ' – đơn giá mới từng hạng mục (chia theo tỷ lệ, làm tròn 100đ)', a.cut.rows, a.cut.total);
+  return { name: 'PTBG_' + quoteNo_(q).replace(/[^A-Za-z0-9.-]/g, '_') + '.xlsx', sheets: [{ name: 'Phan tich BG', rows: rows, widths: [6, 46, 8, 9, 14, 14, 9, 16, 15, 9], boldRows: bold, wrap: [1], landscape: true, fit: 1 }] };
+}
+function xlsxBcda_(u, p) {
+  need_(u, 'projects', 'view');
+  var rs = projectReportIds_(p).map(function (x) { return projectReport_(u, x); }), hide = !!p.hide, rows = [[xc_('BÁO CÁO DỰ ÁN', '', 't')], [xc_('Ngày ' + viDate_(rs[0].date) + (rs.length > 1 ? ' · ' + rs.length + ' dự án' : ''), '', 'n')]], bold = [];
+  if (rs.length > 1) {
+    rows.push([]); bold.push(rows.length);
+    rows.push(['STT', 'Dự án', 'Giá trị ký (VAT)', 'Đã giao', 'Đã thu', 'Còn phải thu'].concat(hide ? [] : ['Lãi gộp dự kiến', 'Lãi %']));
+    rs.forEach(function (r, i) { rows.push([i + 1, r.code + ' ' + r.name, xc_(r.sales.value_vat, 'm'), xc_(xpct_(r.progress.delivered_pct), 'p'), xc_(r.sales.paid, 'm'), xc_(r.sales.receivable, 'm')].concat(hide ? [] : r.profit ? [xc_(r.profit.profit, 'm'), xc_(xpct_(r.profit.pct), 'p')] : ['', ''])); });
+  }
+  var kv = function (k, v, z, b) { rows.push(['', k, xc_(v, z, b ? 'b' : '')]); };
+  rs.forEach(function (r) {
+    var g = r.progress, s = r.sales;
+    rows.push([], [xc_(r.code + ' · ' + r.name, '', 'b')], ['', 'Khách hàng: ' + r.customer + ' · Trạng thái: ' + r.status], ['', xc_('Tiến độ', '', 'b')]);
+    kv('Đặt mua', xpct_(g.ordered_pct), 'p'); kv('Hàng về', xpct_(g.received_pct), 'p'); kv('Thông quan', g.customs.n ? g.customs.ok + '/' + g.customs.n + ' tờ khai' : 'Không có tờ khai'); kv('Đã giao (theo giá trị)', xpct_(g.delivered_pct), 'p', 1);
+    kv('Đợt giao tiếp theo', g.next ? g.next.code + ' · ' + viDate_(g.next.date) + (g.next.place ? ' · ' + g.next.place : '') : 'Chưa có lịch'); kv('Việc đang vướng', g.stuck.length ? g.stuck.join('; ') : 'Không');
+    rows.push(['', xc_('Doanh số', '', 'b')]);
+    kv('Giá trị ký (chưa VAT)', s.value, 'm'); kv('Giá trị ký (có VAT)', s.value_vat, 'm', 1); kv('Đã giao (có VAT)', s.delivered_vat, 'm'); kv('Đã thu', s.paid, 'm'); kv('Còn phải thu (hàng đã giao)', s.receivable, 'm', 1); kv('Còn lại theo giá trị ký', s.left_vat, 'm');
+    if (!hide && r.profit) { rows.push(['', xc_('Lãi', '', 'b')]); kv('Giá vốn (giá mua)', r.profit.cost_goods, 'm'); kv('Chi phí phát sinh', r.profit.cost_hato, 'm'); kv('Lãi gộp dự kiến (theo giá trị ký)', r.profit.profit, 'm', 1); kv('Lãi gộp dự kiến %', xpct_(r.profit.pct), 'p'); kv('Lãi thực tế phần đã giao', r.profit.profit_real, 'm'); kv('Lãi thực tế %', xpct_(r.profit.pct_real), 'p'); }
+  });
+  var nm = 'BaoCao_DuAn_' + (rs.length > 1 ? rs.length + 'DA_' : String(rs[0].code).replace(/[^A-Za-z0-9-]/g, '') + '_') + today_() + '.xlsx';
+  return { name: nm, sheets: [{ name: 'Bao cao du an', rows: rows, widths: [6, 44, 18, 12, 16, 16, 16, 9], boldRows: bold, wrap: [1, 2], fit: 1 }] };
+}
+ACTIONS.exportXlsx = function (u, p) {
+  if (p.kind === 'quote') return xlsxQuote_(u, p.id);
+  if (p.kind === 'ptbg') return xlsxPtbg_(u, p);
+  if (p.kind === 'bcda') return xlsxBcda_(u, p);
+  throw new Error('Chứng từ này chưa có mẫu Excel.');
+};
 function exportFolder_() {   // nhớ ID thư mục "Xuất file" để khỏi dò lại Drive mỗi lần (tiết kiệm 1–2 giây)
   var c = CacheService.getScriptCache(), id = c.get('XF'), fo = null;
   if (id) { try { fo = DriveApp.getFolderById(id); fo.getName(); } catch (e) { fo = null; } }

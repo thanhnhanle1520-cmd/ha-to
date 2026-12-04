@@ -379,7 +379,7 @@ function invoiceListModal(doc, lines) {
       h('div', { class: 'tw' }, h('table', { class: 't' }, h('thead', null, h('tr', null, ['#', 'Tên hàng hóa, dịch vụ', 'ĐVT', 'Số lượng', 'Đơn giá', 'Thành tiền'].map(function (x, i) { return h('th', { class: i >= 3 ? 'r' : '' }, x); }))),
         h('tbody', null, rows.map(function (x, i) { return h('tr', null, h('td', { class: 'c mut' }, i + 1), h('td', null, x.name, x.tk ? h('span', { class: 'badge b-info', style: 'margin-left:4px;font-size:10px' }, 'TK') : null), h('td', null, x.unit), h('td', { class: 'r' }, N(x.qty)), h('td', { class: 'r' }, M(x.price)), h('td', { class: 'r' }, M(x.amt))); }))))),
       buttons: [{ label: 'Chép để dán', cls: 'pri', fn: function () { try { navigator.clipboard.writeText(tsv()).then(function () { toast('Đã chép ' + rows.length + ' dòng — dán vào phần mềm hóa đơn / Excel'); }); } catch (e) { toast('Trình duyệt không cho chép tự động', true); } } },
-        { label: 'Excel', fn: function () { XlsxWrite.download('DS_xuat_hoa_don_' + doc.code + '.xlsx', [{ name: 'Hoa don', rows: [['STT', 'Tên hàng hóa, dịch vụ', 'ĐVT', 'Số lượng', 'Đơn giá', 'Thành tiền']].concat(rows.map(function (x, i) { return [i + 1, x.name, x.unit, x.qty, x.price, x.amt]; })), widths: [6, 70, 8, 10, 14, 16], boldRows: [0] }]); } }] });
+        { label: 'Excel', fn: function () { XlsxWrite.download('DS_xuat_hoa_don_' + doc.code + '.xlsx', [{ name: 'Hoa don', rows: [['STT', 'Tên hàng hóa, dịch vụ', 'ĐVT', 'Số lượng', 'Đơn giá', 'Thành tiền']].concat(rows.map(function (x, i) { return [i + 1, x.name, x.unit, x.qty, x.price, x.amt]; })), widths: [6, 70, 8, 10, 14, 16], boldRows: [0], freeze: 1, colFmt: ['', '', '', 'q', 'm', 'm'] }]); } }] });
   });
 }
 

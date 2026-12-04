@@ -198,8 +198,11 @@ function exportDone(r) {          // báo kết quả xuất file: có liên k�
     h('p', { class: 'mut' }, 'Nếu máy không tự tải xuống, mở file bằng liên kết trên. File được lưu trong thư mục HATO ERP > Xuất file.'));
   modal({ title: 'Đã xuất file', body: body, dismiss: true });
 }
+/* Bản 67: Excel = file .xlsx thật (số tiền là số, Excel tự hiện dấu nghìn theo máy). Số liệu lấy từ Code.gs (exportXlsx), ở đây chỉ ghi file. */
+function xlsxExport(p) { return safe(call('exportXlsx', p)).then(function (r) { if (!r) return null; XlsxWrite.download(r.name, r.sheets); toast('Đã tạo file ' + r.name); return r; }); }
 function doExport(kind, id, format) {
   if (format === 'pdf') return previewExport(kind, id);     // PDF: xem trước ngay trên màn hình, rồi in hoặc tải
+  if (format === 'xls') return xlsxExport({ kind: kind, id: id });     // PDF: xem trước ngay trên màn hình, rồi in hoặc tải
   return safe(call('export', { kind: kind, id: id, format: format, drive: 1 }).then(function (r) { return window.DocxWrite ? DocxWrite.convert(r) : r; })).then(function (r) { if (r) { dl(r.name, r.mime, r.base64); exportDone(r); } });
 }
 function previewExport(kind, id) {
@@ -235,7 +238,9 @@ function bulkExport(kind, ids, fmt, base) {
   function step() {
     if (i >= ids.length) return Promise.resolve();
     var id = ids[i++]; st.textContent = 'Đang xuất ' + i + '/' + ids.length + '…';
-    return raw('export', { kind: kind, id: id, format: fmt === 'pdf' ? 'html' : fmt }, true).then(function (r) { return fmt === 'doc' && window.DocxWrite ? DocxWrite.convert(r) : r; }).then(function (r) { out.push(r); }, function (e) { errs.push((e && e.message) || String(e)); }).then(step);
+    var job = fmt === 'xls' ? raw('exportXlsx', { kind: kind, id: id }, true).then(function (x) { return XlsxWrite.build(x.sheets).arrayBuffer().then(function (ab) { return { name: x.name, bytes: new Uint8Array(ab) }; }); })      // bản 67: .xlsx thật
+      : raw('export', { kind: kind, id: id, format: fmt === 'pdf' ? 'html' : fmt }, true);
+    return job.then(function (r) { return fmt === 'doc' && window.DocxWrite ? DocxWrite.convert(r) : r; }).then(function (r) { out.push(r); }, function (e) { errs.push((e && e.message) || String(e)); }).then(step);
   }
   return step().then(function () {
     busy(-1); st.remove();
@@ -244,7 +249,7 @@ function bulkExport(kind, ids, fmt, base) {
     if (fmt === 'pdf') { printPreview('Xuất gộp ' + out.length + ' chứng từ', mergePrintHtml(out.map(function (r) { return r.html; }))); return out.length; }
     var used = {}, files = out.map(function (r) {
       var n = r.name, k = 1; while (used[n]) n = r.name.replace(/(\.[^.]+)$/, '_' + (++k) + '$1'); used[n] = 1;
-      return { name: n, data: b64bytes(r.base64) };
+      return { name: n, data: r.bytes || b64bytes(r.base64) };
     });
     saveBlob(base + '.zip', new Blob([XlsxWrite.zip(files)], { type: 'application/zip' }));
     toast('Đã gói ' + files.length + ' file vào ' + base + '.zip');
@@ -274,6 +279,13 @@ function mergePrintHtml(list) {
 }
 /* Xuất bảng đang xem ra Excel: đúng các cột đang thấy; tiền / số lượng giữ dạng số để tính tiếp được */
 function cellText(v) { return v == null ? '' : v.nodeType ? v.textContent : String(v); }
+/* Bản 67: ô số trong file Excel = đúng số đang hiện trên màn hình (tiền đã làm tròn), lưu dạng SỐ kèm định dạng: 1.234.567 → tiền, 2,5 → số lượng, 27,5% → tỷ lệ */
+var XLS_TEXT_COL = /(^|_)(code|no|phone|tax_code|account)$/;      // mã, số tờ khai, điện thoại… giữ dạng chữ (không thêm dấu nghìn)
+function xlsNum(tx) {
+  var m = /^([-−])?(\d{1,3}(?:\.\d{3})+|\d+)(,\d+)?(%)?$/.exec(String(tx).trim()); if (!m) return null;
+  var n = Number((m[1] ? '-' : '') + m[2].replace(/\./g, '') + (m[3] ? '.' + m[3].slice(1) : ''));
+  return m[4] ? { v: Math.round(n * 1e6) / 1e8, z: 'p' } : { v: n, z: m[3] ? 'q' : 'm' };
+}
 function tableXlsx(name, cols, rows) {
   var cs = cols.filter(function (c) { return c.label && c.xls !== false; });
   var head = cs.map(function (c) { return c.label === '📎' ? 'Số tệp' : c.label; });
@@ -281,12 +293,11 @@ function tableXlsx(name, cols, rows) {
     return cs.map(function (c) {
       if (c.xv) return c.xv(r);
       var raw0 = r[c.k], tx = c.fmt ? cellText(c.fmt(r)) : (raw0 == null ? '' : String(raw0));
-      if (typeof raw0 === 'number' && /^[\d.,\s%-]*$/.test(tx)) return raw0;
-      if (c.cls && /\br\b/.test(c.cls) && /^-?[\d.]+$/.test(tx.trim())) return Number(tx.replace(/\./g, ''));     // số kiểu 1.234.567
-      return tx.replace(/^📎/, '');
+      var nv = !XLS_TEXT_COL.test(c.k) && (typeof raw0 === 'number' || (c.cls && /\br\b/.test(c.cls))) ? xlsNum(tx) : null;
+      return nv || tx.replace(/^📎/, '');
     });
   });
-  XlsxWrite.download(name + '.xlsx', [{ name: 'Danh sach', rows: [head].concat(data), widths: cs.map(function (c) { return /name|title|project|customer|address/.test(c.k) ? 36 : 15; }), boldRows: [0] }]);
+  XlsxWrite.download(name + '.xlsx', [{ name: 'Danh sach', rows: [head].concat(data), widths: cs.map(function (c) { return /name|title|project|customer|address/.test(c.k) ? 36 : 15; }), boldRows: [0], freeze: 1 }]);
   toast('Đã xuất ' + rows.length + ' dòng ra Excel');
 }
 function setTitle(t, acts) { $('#title').textContent = t; var a = $('#acts'); a.innerHTML = ''; (acts || []).forEach(function (x) { if (x) a.appendChild(x); }); document.title = t + ' - HA TO'; }

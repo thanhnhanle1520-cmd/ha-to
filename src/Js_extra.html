@@ -198,8 +198,8 @@ function reconModal(projectId) {
     }
     function toXlsx() {
       var cs = shown(), rows = [cs.map(function (c) { return c.label + (c.sub ? ' (' + c.sub + ')' : ''); })];
-      d.rows.forEach(function (r, i) { rows.push(cs.map(function (c) { return c.g(r, i); })); });
-      XlsxWrite.download('Doi_chieu_' + d.project.code + '.xlsx', [{ name: 'Doi chieu', rows: rows, widths: cs.map(function (c) { return c.k === 'name' ? 42 : c.k === 'model' ? 20 : 14; }), boldRows: [0] }]);
+      d.rows.forEach(function (r, i) { rows.push(cs.map(function (c) { var v = c.g(r, i); return c.n && typeof v === 'number' ? { v: c.m ? Math.round(v) : v, z: c.m ? 'm' : 'q' } : v; })); });      // bản 67: tiền làm tròn như bản in, có dấu nghìn
+      XlsxWrite.download('Doi_chieu_' + d.project.code + '.xlsx', [{ name: 'Doi chieu', rows: rows, widths: cs.map(function (c) { return c.k === 'name' ? 42 : c.k === 'model' ? 20 : 14; }), boldRows: [0], freeze: 1 }]);
     }
     var fr = h('iframe', { style: 'width:100%;height:60vh;border:1px solid var(--line-in);background:#fff' });
     function draw() {
@@ -565,7 +565,7 @@ function mailDraft(subject, body) {        // mở email soạn sẵn (Outlook /
 }
 function exportWith(kind, id, format, extra) {     // xuất có tham số (mức giảm, ẩn lãi…): PDF = xem trước rồi In / Tải; Excel = tải file
   var p = Object.assign({ kind: kind, id: id }, extra || {});
-  if (format === 'xls') return safe(call('export', Object.assign({ format: 'xls', drive: 1 }, p))).then(function (r) { if (r) { dl(r.name, r.mime, r.base64); exportDone(r); } });
+  if (format === 'xls') return xlsxExport(p);      // bản 67: .xlsx thật thay cho trang HTML đổi đuôi .xls
   return safe(call('export', Object.assign({ format: 'html' }, p))).then(function (r) {
     if (!r) return;
     printPreview(r.title, r.html, [{ label: 'Tải PDF', fn: function () { safe(call('export', Object.assign({ format: 'pdf', drive: 1 }, p))).then(function (x) { if (x) { dl(x.name, x.mime, x.base64); exportDone(x); } }); } }]);

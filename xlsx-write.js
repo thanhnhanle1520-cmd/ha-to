@@ -31,25 +31,43 @@ var XlsxWrite = (function () {
     var rel = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
       sheets.map(function (s, i) { return '<Relationship Id="rId' + (i + 1) + '" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet' + (i + 1) + '.xml"/>'; }).join('') +
       '<Relationship Id="rId' + (sheets.length + 1) + '" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>';
-    var styles = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><fonts count="3"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font><font><i/><sz val="10"/><color rgb="FF6B7280"/><name val="Calibri"/></font></fonts><fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FFE5E7EB"/></patternFill></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="4"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1"/><xf numFmtId="0" fontId="2" fillId="0" borderId="0" xfId="0" applyFont="1"/><xf numFmtId="3" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/></cellXfs></styleSheet>';
-    fs.push({ name: '[Content_Types].xml', data: utf8(ct) }, { name: '_rels/.rels', data: utf8('<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>') },
-      { name: 'xl/workbook.xml', data: utf8(wb) }, { name: 'xl/_rels/workbook.xml.rels', data: utf8(rel) }, { name: 'xl/styles.xml', data: utf8(styles) });
-    sheets.forEach(function (s, i) {
-      var x = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">' +
+    /* Bản 67: kiểu ô theo nhu cầu — số tiền / số lượng / % lưu dạng SỐ kèm định dạng (Excel tự hiện dấu nghìn theo máy: 1.350.000 hoặc 1,350,000).
+       Ô = giá trị hoặc { v, z: 'm' tiền | 'q' số lượng | 'p' tỷ lệ (0,275 = 27,5%), s: 'h' tiêu đề cột | 'b' đậm | 't' tên bảng | 'n' ghi chú, w: 1 xuống dòng }.
+       Sheet: colFmt ['', 'm', 'q'…] cho cả cột; wrap [chỉ số cột]; freeze = số dòng đứng yên; merges ['A1:F1']. */
+    var FONT = { '': 0, h: 1, b: 1, n: 2, t: 3 }, XF = [], XK = {};
+    function fmtId(z, v) { if (z === 'm') return 3; if (z === 'q') return Number.isInteger(v) ? 3 : 164; if (z === 'p') return Number.isInteger(Math.round(v * 1e6) / 1e4) ? 9 : 165; return 0; }
+    function xf(s, n, w) { var k = s + '|' + n + '|' + (w ? 1 : 0); if (XK[k] == null) { XK[k] = XF.length; XF.push({ f: FONT[s] || 0, fill: s === 'h' ? 2 : 0, n: n, w: w }); } return XK[k]; }
+    xf('', 0, 0);       // kiểu 0 = mặc định
+    var sheetXml = sheets.map(function (s) {
+      var x = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">' + (s.fit ? '<sheetPr><pageSetUpPr fitToPage="1"/></sheetPr>' : '') +
+        (s.freeze ? '<sheetViews><sheetView workbookViewId="0"><pane ySplit="' + s.freeze + '" topLeftCell="A' + (s.freeze + 1) + '" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>' : '') +
         (s.widths ? '<cols>' + s.widths.map(function (w, k) { return '<col min="' + (k + 1) + '" max="' + (k + 1) + '" width="' + w + '" customWidth="1"/>'; }).join('') + '</cols>' : '') + '<sheetData>';
       (s.rows || []).forEach(function (row, r) {
         x += '<row r="' + (r + 1) + '">';
-        row.forEach(function (v, c) {
+        row.forEach(function (c0, c) {
+          var o = c0 !== null && typeof c0 === 'object' ? c0 : { v: c0 }, v = o.v;
           if (v === null || v === undefined || v === '') return;
-          var ref = colName(c) + (r + 1), st = (s.boldRows || []).indexOf(r) >= 0 ? 1 : ((s.noteRows || []).indexOf(r) >= 0 ? 2 : 0);
-          if (typeof v === 'number' && isFinite(v)) x += '<c r="' + ref + '"' + (st ? ' s="' + st + '"' : '') + '><v>' + v + '</v></c>';
-          else x += '<c r="' + ref + '" t="inlineStr"' + (st ? ' s="' + st + '"' : '') + '><is><t xml:space="preserve">' + esc(v) + '</t></is></c>';
+          var ref = colName(c) + (r + 1), rs = (s.boldRows || []).indexOf(r) >= 0 ? 'h' : (s.noteRows || []).indexOf(r) >= 0 ? 'n' : '';
+          var sty = o.s != null ? o.s : rs, wr = o.w || (s.wrap || []).indexOf(c) >= 0;
+          if (typeof v === 'number' && isFinite(v)) {
+            var z = o.z != null ? o.z : (s.colFmt || [])[c] || '', k = xf(sty, fmtId(z, v), 0);
+            x += '<c r="' + ref + '"' + (k ? ' s="' + k + '"' : '') + '><v>' + v + '</v></c>';
+          } else { var k2 = xf(sty, 0, wr); x += '<c r="' + ref + '" t="inlineStr"' + (k2 ? ' s="' + k2 + '"' : '') + '><is><t xml:space="preserve">' + esc(v) + '</t></is></c>'; }
         });
         x += '</row>';
       });
-      x += '</sheetData><pageMargins left="1.181" right="0.591" top="0.787" bottom="0.787" header="0.3" footer="0.3"/><pageSetup paperSize="9"' + (s.landscape ? ' orientation="landscape"' : '') + '/></worksheet>';      // A4, lề theo NĐ 30/2020
-      fs.push({ name: 'xl/worksheets/sheet' + (i + 1) + '.xml', data: utf8(x) });
+      x += '</sheetData>' + (s.merges && s.merges.length ? '<mergeCells count="' + s.merges.length + '">' + s.merges.map(function (m) { return '<mergeCell ref="' + m + '"/>'; }).join('') + '</mergeCells>' : '') +
+        '<pageMargins left="1.181" right="0.591" top="0.787" bottom="0.787" header="0.3" footer="0.3"/><pageSetup paperSize="9"' + (s.landscape ? ' orientation="landscape"' : '') + (s.fit ? ' fitToWidth="1" fitToHeight="0"' : '') + '/></worksheet>';      // fit: in vừa 1 trang ngang; lề A4 theo mẫu công văn: trái 3cm, phải 1,5cm, trên/dưới 2cm
+      return x;
     });
+    var styles = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">' +
+      '<numFmts count="2"><numFmt numFmtId="164" formatCode="#,##0.0##"/><numFmt numFmtId="165" formatCode="0.0%"/></numFmts>' +
+      '<fonts count="4"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font><font><i/><sz val="10"/><color rgb="FF6B7280"/><name val="Calibri"/></font><font><b/><sz val="14"/><name val="Calibri"/></font></fonts>' +
+      '<fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FFE5E7EB"/></patternFill></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>' +
+      '<cellXfs count="' + XF.length + '">' + XF.map(function (q) { return '<xf numFmtId="' + q.n + '" fontId="' + q.f + '" fillId="' + q.fill + '" borderId="0" xfId="0"' + (q.n ? ' applyNumberFormat="1"' : '') + (q.f ? ' applyFont="1"' : '') + (q.fill ? ' applyFill="1"' : '') + (q.w ? ' applyAlignment="1"><alignment wrapText="1" vertical="top"/></xf>' : '/>'); }).join('') + '</cellXfs></styleSheet>';
+    fs.push({ name: '[Content_Types].xml', data: utf8(ct) }, { name: '_rels/.rels', data: utf8('<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>') },
+      { name: 'xl/workbook.xml', data: utf8(wb) }, { name: 'xl/_rels/workbook.xml.rels', data: utf8(rel) }, { name: 'xl/styles.xml', data: utf8(styles) });
+    sheetXml.forEach(function (x, i) { fs.push({ name: 'xl/worksheets/sheet' + (i + 1) + '.xml', data: utf8(x) }); });
     return zip(fs);
   }
   function download(name, sheets) { var b = build(sheets), a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = name; document.body.appendChild(a); a.click(); setTimeout(function () { a.remove(); URL.revokeObjectURL(a.href); }, 800); }

@@ -112,7 +112,7 @@ function stkCardModal(code) {
     var xls = function () {
       var hd = ['Ngày', 'Chứng từ', 'Diễn giải', 'Dự án', 'Nhập', 'Xuất', 'Tồn'].concat(cost ? ['Đơn giá', 'Giá trị', 'Giá trị tồn', 'Lô xuất'] : []);
       XlsxWrite.download('The_kho_' + c.code + '_' + today() + '.xlsx', [{ name: 'The kho', rows: [['THẺ KHO ' + c.code + ' · ' + c.name + (c.unit ? ' (' + c.unit + ')' : '')], hd].concat(c.moves.map(function (m) { return [D(m.date), m.ref, stkMv(m.kind) + (m.note ? ' · ' + m.note : ''), m.project_code || '', m.dir > 0 ? m.qty : '', m.dir < 0 ? m.qty : '', m.bal].concat(cost ? [Math.round(m.cost), m.value, m.bal_value, (m.lots || []).map(function (l) { return l.ref + ': ' + l.qty; }).join('; ')] : []); })),
-        widths: [11, 30, 26, 14, 10, 10, 10, 14, 16, 16, 40], boldRows: [0, 1] }]);
+        widths: [11, 30, 26, 14, 10, 10, 10, 14, 16, 16, 40], boldRows: [0, 1], freeze: 2, colFmt: ['', '', '', '', 'q', 'q', 'q', 'm', 'm', 'm'] }]);
     };
     modal({ title: 'Thẻ kho ' + c.code + ' · ' + c.name, wide: true, dismiss: true, body: body, buttons: [{ label: 'Xuất Excel thẻ kho', fn: xls }] });
   });

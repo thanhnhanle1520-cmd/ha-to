@@ -66,7 +66,7 @@ const SHOT = process.env.SHOT_DIR || '/tmp';
   await E(`document.querySelector('.ov').remove()`);
   await E(`[...document.querySelectorAll('#view .bar2 button')].find(b=>b.textContent==='Excel').click()`); await sleep(300);
   d = await E(`__dl.pop()`);
-  T('Excel danh sách báo giá: 2 dòng đã chọn, cột Tổng là số', d && /^Danh_sach_bao_gia_/.test(d.n) && d.rows.length === 3 && typeof d.rows[1][d.rows[0].indexOf('Tổng (có VAT)')] === 'number', d);
+  T('Excel danh sách báo giá: 2 dòng đã chọn, cột Tổng là số', d && /^Danh_sach_bao_gia_/.test(d.n) && d.rows.length === 3 && (x => typeof x === 'number' || (x && typeof x.v === 'number' && x.z === 'm'))(d.rows[1][d.rows[0].indexOf('Tổng (có VAT)')]), d);      // bản 67: ô số kèm định dạng {v, z}
 
   console.log('— HĐ / PO: chỉ HĐ có mẫu xuất');
   await E(`MEMO={};location.hash='#/docs'`); await sleep(1500);
