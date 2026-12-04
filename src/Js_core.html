@@ -527,7 +527,7 @@ function form(fields, vals) {
     var lb = labels[f.k] = h('label', { class: (f.full ? 'full' : '') + (f.short ? ' short' : '') }, h('span', { class: 'fl' + (f.req ? ' req' : '') }, f.label), box);
     if (f.group && !f.more) root.appendChild(h('div', { class: 'fgrp full' }, f.group));      // bản 51: tiêu đề nhóm trường
     if (f.more) {
-      if (!moreGrid) { moreGrid = h('div', { class: 'fg' }); moreBox = h('details', { class: 'full fmore' }, h('summary', null, 'Thông tin thêm'), moreGrid); }
+      if (!moreGrid) { moreGrid = h('div', { class: 'fg' }); moreBox = h('details', { class: 'full fmore' }, h('summary', null, 'Thông tin thêm'), moreGrid); moreBox._lb = typeof f.more === 'string' ? f.more : 'Thông tin thêm'; }      // bản 68: more = chuỗi → tên mục
       moreGrid.appendChild(lb); nMore++;
       if (v != null && v !== '' && !f.disabled) moreBox.setAttribute('data-filled', (+moreBox.getAttribute('data-filled') || 0) + 1);
     } else root.appendChild(lb);
@@ -537,7 +537,7 @@ function form(fields, vals) {
   });
   if (moreBox) {
     var fl = +moreBox.getAttribute('data-filled') || 0;
-    moreBox.querySelector('summary').textContent = 'Thông tin thêm (' + nMore + ' mục' + (fl ? ', đã điền ' + fl : '') + ')';
+    moreBox.querySelector('summary').textContent = moreBox._lb + ' (' + nMore + ' mục' + (fl ? ', đã điền ' + fl : '') + ')';
     root.appendChild(moreBox);
   }
   function check() {

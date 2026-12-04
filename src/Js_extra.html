@@ -667,7 +667,7 @@ function deliveryMsgText(rec, lines) {
   var pj = by(S.projects, 'id')[rec.project_id] || {}, cu = custName(pj.customer_id), L = ['THÔNG BÁO LỊCH GIAO HÀNG' + (rec.code ? ' ' + rec.code : '')];
   if (cu) L.push('Kính gửi: ' + cu);
   if (pj.name && pj.kind !== 'LE') L.push('Công trình: ' + pj.name);
-  L.push('', 'Thời gian giao: ' + (rec.date ? D(rec.date) : '……'));
+  L.push('', 'Thời gian giao dự kiến: ' + dlEta_(rec));      // bản 68: ghi tay ở phiếu giao, không lấy ngày giao
   if (rec.place) L.push('Địa điểm: ' + rec.place);
   if (rec.receiver) L.push('Người nhận: ' + rec.receiver);
   if (rec.deliverer) L.push('Người giao: ' + rec.deliverer);
@@ -682,7 +682,7 @@ function purchaseMsgText(rec, supName, lines) {
   L.push('Ngày đặt: ' + D(rec.order_date) + (rec.eta ? ' · Cần hàng: ' + D(rec.eta) : ''), '');
   lines.forEach(function (l, i) {
     L.push((i + 1) + '. ' + l.name + (l.model ? ' – ' + l.model : '') + (l.brand ? ' – ' + l.brand : ''));
-    L.push('    ' + N(num(l.qty)) + ' ' + (l.unit || '') + (num(l.price) > 0 ? ' × ' + M(num(l.price)) + ' = ' + M(lineAmount(l, true)) : ''));
+    L.push('    ' + N(num(l.qty)) + ' ' + (l.unit || '') + (num(l.price) > 0 ? ' × ' + M(num(l.price)) + ' = ' + M(lineAmount(l, true)) : '') + (tt.groups.length > 1 ? ' (VAT ' + N(lineVat_(l, rec)) + '%)' : ''));      // bản 68: nhiều mức VAT thì ghi VAT từng dòng
   });
   if (tt.gross > 0) L.push('', 'Cộng tiền hàng: ' + M(tt.gross), tt.groups.map(function (g) { return 'VAT ' + N(g.rate) + '%: ' + M(g.vat); }).join('\n'), 'TỔNG CỘNG: ' + M(tt.total) + ' đ');
   if (rec.note) L.push('', 'Ghi chú: ' + rec.note);

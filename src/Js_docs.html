@@ -609,6 +609,8 @@ PAGES.deliveries = function () {
   setTitle('Giao hàng', [S.perms.deliveries.create ? h('button', { class: 'pri', onclick: function () { pickProject(function (pid) { go('delivery/new?project=' + pid); }); } }, '+ Phiếu giao hàng') : null]);
   return call('list', { table: 'deliveries' }).then(function (rows) { var v = $('#view'); v.innerHTML = ''; v.appendChild(deliveriesTable(rows, true)); });
 };
+/* bản 68: gợi ý ô "Thời gian giao dự kiến" (gõ tay tự do) */
+var ETA_HINTS = ['Trong ngày giao hàng', '1–2 ngày kể từ ngày giao hàng (chuyển phát nhanh)', '2–3 ngày kể từ ngày giao hàng (chuyển phát nhanh)', '3–5 ngày làm việc kể từ ngày gửi hàng', 'Sáng ngày giao hàng', 'Chiều ngày giao hàng'];
 PAGES.delivery = function (p, q) {
   var id = p[1], isNew = id === 'new', v = $('#view');
   var load = isNew ? Promise.resolve({ delivery: { project_id: q.project || '', date: today(), status: 'NHAP', copies: S.cfg.bb_copies || 2, copies_a: S.cfg.bb_copies_a || 1, copies_b: S.cfg.bb_copies_b || 1 }, items: [] }) : call('get', { table: 'deliveries', id: id });
@@ -621,15 +623,22 @@ PAGES.delivery = function (p, q) {
   return load.then(function (d) {
     var dv = d.delivery, lines = d.items.map(function (x) { return Object.assign({}, x); }), canEdit = isNew ? S.perms.deliveries.create : S.perms.deliveries.edit;
     var codes = {}; v.innerHTML = '';
+    /* bản 68: thời gian giao dự kiến ghi tay; ngày trên TBGH / biên bản để trống được; thông tin in biên bản gom vào 1 mục đóng sẵn */
+    var MB = 'Thông tin in biên bản';
     var f = form([{ k: 'project_id', label: 'Dự án', req: true, type: 'select', opts: projOpts(dv.project_id), blank: '— chọn —', disabled: true }, { k: 'date', label: 'Ngày giao', type: 'date' }, { k: 'status', label: 'Trạng thái', type: 'select', opts: [['NHAP', 'Nháp'], ['DA_GIAO', 'Đã giao'], ['HUY', 'Hủy']] },
+      { k: 'eta_text', label: 'Thời gian giao dự kiến', list: ETA_HINTS, ph: 'Trống = in chỗ chấm để ghi tay' }, { k: 'print_date', label: 'Ngày trên TBGH / biên bản', type: 'select', opts: [['', 'Theo ngày giao'], ['TRONG', 'Để trống (ghi tay)']] },
       { k: 'deliverer', label: 'Người giao' }, { k: 'place', label: 'Địa điểm giao' }, { k: 'receiver', label: 'Người nhận' },
-      { k: 'basis_type', label: 'Căn cứ theo', type: 'select', opts: [['PO', 'PO'], ['HD', 'HĐ'], ['PLHD', 'PLHD'], ['HD_PLHD', 'HĐ + PLHD']], blank: '— tự động theo văn bản —' }, { k: 'basis_no', label: 'Số PO / HĐ / PLHD (gõ tay, in trên biên bản)' },
-      { k: 'copies', label: 'Biên bản lập thành', type: 'number', unit: 'bản', min: 0 }, { k: 'copies_a', label: 'Bên A giữ (bản)', type: 'number' }, { k: 'copies_b', label: 'Bên B giữ (bản)', type: 'number' }, { k: 'note', label: 'Ghi chú', type: 'textarea', full: true }], dv);
+      { k: 'basis_type', label: 'Căn cứ theo', type: 'select', opts: [['PO', 'PO'], ['HD', 'HĐ'], ['PLHD', 'PLHD'], ['HD_PLHD', 'HĐ + PLHD']], blank: '— tự động theo văn bản —', more: MB }, { k: 'basis_no', label: 'Số PO / HĐ / PLHD (gõ tay, in trên biên bản)', more: MB },
+      { k: 'copies', label: 'Biên bản lập thành', type: 'number', unit: 'bản', min: 0, more: MB }, { k: 'copies_a', label: 'Bên A giữ (bản)', type: 'number', more: MB }, { k: 'copies_b', label: 'Bên B giữ (bản)', type: 'number', more: MB }, { k: 'note', label: 'Ghi chú', type: 'textarea', full: true }], dv);
+    var etaFromDate = h('button', { type: 'button', class: 'mini', id: 'btnEtaDate', title: 'Điền "Ngày dd/mm/yyyy" theo ô Ngày giao', onclick: function () { var dd = f.inputs.date.value; if (!dd) return toast('Chưa có ngày giao', true); f.inputs.eta_text.value = 'Ngày ' + D(dd); f.inputs.eta_text.dispatchEvent(new Event('input')); } }, 'Lấy ngày giao');
+    f.inputs.eta_text.closest('label').appendChild(etaFromDate);
+    f.inputs.eta_text.title = 'In trên Thông báo giao hàng và tin Zalo. Để trống thì in chỗ chấm để ghi tay.';
     var BLB = { PO: 'PO', HD: 'HĐ', PLHD: 'PLHD', HD_PLHD: 'HĐ + PLHD' }, bHint = h('div', { class: 'mut', id: 'basisHint', style: 'margin-top:4px' }), autoB = d.basis_auto || null;
     function drawBasis() {
       var t = f.inputs.basis_type.value || (autoB && autoB.type), no = f.inputs.basis_no.value.trim() || (autoB && autoB.no);
       f.inputs.basis_no.placeholder = autoB && autoB.no ? autoB.no : 'Số của khách, VD: 4500123456';
       bHint.textContent = 'In trên biên bản: "Căn cứ theo ' + (BLB[t] || 'Đơn đặt hàng / HĐ') + ' số: ' + (no || '……') + '"' + (!no ? ' — chưa có số, hãy gõ số PO / HĐ của khách.' : '');
+      if (!no && autoB && lines.some(function (l) { return l.name; })) { var dt = f.inputs.basis_no.closest('details'); if (dt) dt.open = true; }      // bản 68: thiếu số căn cứ thì mở sẵn mục in biên bản
     }
     function refreshBasis() { safe(call('deliveryBasis', { items: lines.map(function (l) { return { doc_id: l.doc_id || '' }; }) })).then(function (r) { if (r) { autoB = r.basis_auto; docAtt = r.doc_attached || []; drawBasis(); } }); }
     f.inputs.basis_type.addEventListener('change', drawBasis); f.inputs.basis_no.addEventListener('input', drawBasis);
@@ -646,10 +655,15 @@ PAGES.delivery = function (p, q) {
       });
     }
     var acts = [];
-    // bản 30: 6 nút gom thành 3 nút có menu Word / PDF
-    if (!isNew) acts.push(h('span', { class: 'acts' }, [['tbgh', 'TBGH', 'Thông báo giao hàng'], ['bbgh', 'BBGH', 'Biên bản giao hàng'], ['bbct', 'BBCT', 'Biên bản giao nhận chứng từ']].map(function (x) {
-      return menuBtn(x[1], [{ label: 'Word', fn: function () { doExport(x[0], dv.id, 'doc'); } }, { label: 'PDF', fn: function () { doExport(x[0], dv.id, 'pdf'); } }], { id: 'btn' + x[1], title: x[2] + ': xuất Word hoặc PDF' });
-    })));
+    // bản 68: 3 nút TBGH / BBGH / BBCT gom vào 1 nút "In / Xuất", mỗi chứng từ có Word và PDF
+    if (!isNew) acts.push(menuBtn('In / Xuất', function () {
+      var out = [];
+      [['tbgh', 'TBGH', 'Thông báo giao hàng'], ['bbgh', 'BBGH', 'Biên bản giao hàng'], ['bbct', 'BBCT', 'Biên bản giao nhận chứng từ']].forEach(function (x, i) {
+        if (i) out.push({ sep: true });
+        out.push({ head: x[2] + ' (' + x[1] + ')' }, { label: 'Word', id: 'mi' + x[1] + 'doc', fn: function () { doExport(x[0], dv.id, 'doc'); } }, { label: 'PDF', id: 'mi' + x[1] + 'pdf', fn: function () { doExport(x[0], dv.id, 'pdf'); } });
+      });
+      return out;
+    }, { id: 'btnDlPrint', title: 'In thông báo giao hàng, biên bản giao hàng, biên bản chứng từ: Word hoặc PDF' }));
     if (!isNew && S.perms.files.create) acts.push(photoBtn({ id: 'btnPhotoTop', label: 'Chụp BBGH', kind: 'BBGH', code: dv.code, where: function () { return { project_id: dv.project_id, ref_type: 'delivery', ref_id: dv.id, kind: 'BBGH' }; }, after: function () { if (filesBox && filesBox._load) filesBox._load(); } }));
     acts.push(h('button', { id: 'btnDlMsg', title: 'Tin báo lịch giao hàng để dán Zalo / email (chỉ sao chép, không tự gửi)', onclick: function () { if (!lines.some(function (l) { return l.name; })) return toast('Phiếu giao chưa có dòng hàng', true); msgModal('Tin báo lịch giao hàng', deliveryMsgText(Object.assign({}, dv, f.get()), lines)); } }, 'Tin Zalo'));
     if (canEdit) acts.push(h('button', { class: 'pri', onclick: function () { save(false); } }, 'Lưu'));

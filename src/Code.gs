@@ -3,7 +3,7 @@
  * Dữ liệu: Google Sheet (script gắn trực tiếp vào file). Giao diện: Index.html
  * Chạy hàm setup() một lần để tạo các sheet, rồi Deploy > Web app.
  */
-const APP_VERSION = '1.60.0';
+const APP_VERSION = '1.61.0';
 const TZ = 'Asia/Ho_Chi_Minh';
 const PRICE_SHEETS = ['DuLieu_Chung', 'Trang tính1']; // sheet bảng giá (cập nhật trực tiếp trên trang tính)
 const CACHE_TTL = 600;      // giây (10 phút); keepWarm làm mới mỗi 5 phút nên cache luôn nóng
@@ -46,7 +46,7 @@ const TABLES = {
   QUOTE_ITEMS: ['id', 'quote_id', 'line_no', 'code', 'name', 'model', 'brand', 'origin', 'unit', 'qty', 'price', 'cost', 'disc_pct', 'note', 'spec', 'coef', 'updated_at', 'src_rows', 'vat_line'],
   DOCS: ['id', 'code', 'type', 'project_id', 'parent_id', 'doc_no', 'sign_date', 'delivery_date', 'pay_method', 'currency', 'vat_pct', 'terms', 'warranty_months', 'late_penalty', 'pay_docs', 'attached', 'source_quote_id', 'note', 'created_by', 'created_at', 'updated_at', 'ext', 'status', 'snap', 'customer_id'],
   DOC_ITEMS: ['id', 'doc_id', 'line_no', 'ref_item_id', 'code', 'name', 'model', 'brand', 'origin', 'unit', 'qty', 'price_offer', 'price', 'cost', 'source', 'note', 'cost_list', 'spec', 'updated_at', 'vat_line', 'cost_src'],
-  DELIVERIES: ['id', 'code', 'project_id', 'date', 'status', 'deliverer', 'place', 'receiver', 'note', 'created_by', 'created_at', 'updated_at', 'copies', 'copies_a', 'copies_b', 'basis_type', 'basis_no', 'attached'],
+  DELIVERIES: ['id', 'code', 'project_id', 'date', 'status', 'deliverer', 'place', 'receiver', 'note', 'created_by', 'created_at', 'updated_at', 'copies', 'copies_a', 'copies_b', 'basis_type', 'basis_no', 'attached', 'eta_text', 'print_date'],
   DELIVERY_ITEMS: ['id', 'delivery_id', 'line_no', 'doc_id', 'doc_item_id', 'code', 'name', 'model', 'unit', 'qty', 'note', 'updated_at'],
   COSTS: ['id', 'project_id', 'doc_id', 'date', 'type', 'amount', 'payer', 'note', 'file_url', 'created_by', 'created_at', 'delivery_id', 'updated_at'],
   ADVANCES: ['id', 'code', 'project_id', 'doc_id', 'term_index', 'vat', 'pct', 'amount', 'date', 'note', 'created_by', 'created_at', 'updated_at'],
@@ -1709,6 +1709,8 @@ function saveDelivery_(u, p) {
   ['copies', 'copies_a', 'copies_b'].forEach(function (k) { var v = r[k] == null ? (rec ? rec[k] : '') : r[k]; out[k] = v === '' || v == null ? '' : Math.max(0, Math.round(num_(v))); });
   if (!BASIS_LB_[out.basis_type]) out.basis_type = '';
   out.basis_no = String(out.basis_no || '').trim();
+  out.eta_text = String(out.eta_text == null ? '' : out.eta_text).trim().slice(0, 200);   // bản 68: thời gian giao dự kiến, ghi tay (trống = in chỗ chấm)
+  if (PRINT_DATE_[out.print_date] == null) out.print_date = '';                            // bản 68: '' = in theo ngày giao, 'TRONG' = để trống ngày trên TBGH / biên bản
   out.attached = attNorm_(out.attached);
   out.date = today0_(out.date); out.updated_at = now_();
   if (isNew) { out.id = newId_('G'); out.created_by = u.email; out.created_at = now_(); }
@@ -3984,6 +3986,10 @@ function esc_(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').repl
 function money_(n) { var s = String(round_(n)), neg = s[0] === '-'; if (neg) s = s.slice(1); s = s.replace(/\B(?=(\d{3})+(?!\d))/g, '.'); return (neg ? '-' : '') + s; }
 function qty_(n) { var v = Math.round(num_(n) * 1000) / 1000; return String(v).replace('.', ','); }
 function viDate_(s) { s = String(s || '').slice(0, 10); if (!s) return '…/…/……'; var a = s.split('-'); return a[2] + '/' + a[1] + '/' + a[0]; }
+/* bản 68: ngày in trên TBGH / BBGH / BBCT — 'TRONG' thì để chỗ trống ghi tay (gửi hồ sơ trước ngày giao) */
+var PRINT_DATE_ = { '': 'Theo ngày giao', TRONG: 'Để trống (ghi tay)' }, BLANK_DATE_ = 'ngày …… tháng …… năm ……', BLANK_ETA_ = '……………………………';
+function dlDateLong_(dl) { return dl && dl.print_date === 'TRONG' ? BLANK_DATE_ : viDateLong_(dl && dl.date); }
+function dlEta_(dl) { return String((dl && dl.eta_text) || '').trim() || BLANK_ETA_; }
 function viDateLong_(s) { s = String(s || today_()).slice(0, 10); var a = s.split('-'); return 'ngày ' + a[2] + ' tháng ' + a[1] + ' năm ' + a[0]; }
 function moneyWords_(n) {
   n = Math.round(num_(n));
@@ -4042,7 +4048,7 @@ function bbHead_(title, dl, basis, pcx, cfg, place) {
   var rep = dl.receiver || pr.receiver || pr.rep_name || cu.contact || '', repPhone = pr.rep_phone || cu.phone || '';
   return nationalHead_() + '<h1>' + title + '</h1><p style="text-align:center;margin:2px 0 8px">Số: ' + esc_(dl.code) + '</p>' +
     '<p style="margin:2px 0">' + esc_(basis) + '</p><p style="margin:2px 0 8px">Dự án: <b>' + esc_(pr.name || '') + '</b></p>' +
-    '<p>Hôm nay, ' + esc_(viDateLong_(dl.date)) + ', chúng tôi gồm:</p>' +
+    '<p>Hôm nay, ' + esc_(dlDateLong_(dl)) + ', chúng tôi gồm:</p>' +
     '<p><b>BÊN GIAO (Bên A):</b> ' + esc_(cfg.company_name) + '<br>Địa chỉ: ' + esc_(cfg.address || '') + '<br>Điện thoại: ' + esc_(cfg.phone || '') + '</p>' +
     '<p><b>BÊN NHẬN (Bên B):</b> ' + esc_(cu.name || '') + '<br>Đại diện: ' + esc_(rep) + ' &nbsp;&nbsp;&nbsp;&nbsp; Điện thoại: ' + esc_(repPhone) + '<br>Địa chỉ nhận hàng: ' + esc_(place || '') + '</p>';
 }
@@ -4218,10 +4224,10 @@ function buildExport_(u, p) {
     if (kind === 'tbgh') {
       title = 'Thông báo giao hàng ' + dl.code; fname = 'TBGH_' + dl.code;
       var goods = cfg.goods_phrase || 'thiết bị PCCC', coName = cfg.company_name || '', short = 'Ha To';
-      body = letterhead_() + '<h1>THÔNG BÁO GIAO HÀNG</h1><p style="text-align:center">Số: ' + esc_(dl.code) + ', ' + esc_(viDateLong_(dl.date)) + '</p><p><b>Kính gửi:</b> ' + esc_(pcx.cu.name || '') + '</p>' +
+      body = letterhead_() + '<h1>THÔNG BÁO GIAO HÀNG</h1><p style="text-align:center">Số: ' + esc_(dl.code) + ', ' + esc_(dlDateLong_(dl)) + '</p><p><b>Kính gửi:</b> ' + esc_(pcx.cu.name || '') + '</p>' +
         '<p>' + esc_(basis) + ' giữa ' + esc_(coName) + ' (' + short + ') và ' + esc_(pcx.cu.name || '') + ' về việc cung cấp ' + esc_(goods) + '.</p>' +
         '<p>Công ty ' + short.toUpperCase() + ' xin thông báo kế hoạch giao hàng cho công trình <b>' + esc_(pcx.pr.name || '') + '</b> như sau:</p>' +
-        '<p>- Thời gian giao: ' + esc_(viDate_(dl.date)) + '<br>- Địa điểm: ' + esc_(dl.place || pcx.pr.name || '') + '<br>- Số lượng hàng và chủng loại như sau:</p>' +
+        '<p>- Thời gian giao dự kiến: ' + esc_(dlEta_(dl)) + '<br>- Địa điểm: ' + esc_(dl.place || pcx.pr.name || '') + '<br>- Số lượng hàng và chủng loại như sau:</p>' +
         dlTable_(lines) + '<p>Đồng thời để thuận tiện cho quá trình giao nhận hàng hóa rất mong quý công ty chuẩn bị nhân sự, thiết bị, kho bãi sau khi nhận được thông báo này.</p><p>Rất mong nhận được sự hợp tác của Quý công ty.</p>' + sigRight_('ĐẠI DIỆN ' + String(coName).toUpperCase());
     } else if (kind === 'bbgh') {
       title = 'Biên bản giao nhận hàng ' + dl.code; fname = 'BBGH_' + dl.code;
