@@ -240,7 +240,7 @@ function newQuoteForCustomer(pj) {
 function quotesTable(rows, showProject, showCust) {
   /* bản 40: gộp theo mã — mỗi mã 1 dòng (bản mới nhất), ▸ xổ các bản cũ (chữ xám, thụt lề); ô "Hiện tất cả các bản" */
   var byCode = {}; rows.forEach(function (r) { (byCode[r.code] = byCode[r.code] || []).push(r); });
-  Object.keys(byCode).forEach(function (k) { byCode[k].sort(function (a, b) { return b.version - a.version; }); byCode[k].forEach(function (r, i) { r._old = i > 0; r._n = byCode[k].length - 1; }); });
+  Object.keys(byCode).forEach(function (k) { byCode[k].sort(function (a, b) { return b.version - a.version; }); byCode[k].forEach(function (r, i) { r._old = i > 0; r._n = byCode[k].length - 1; r._bk = quoteBucket_(qState(byCode[k][0])); }); });
   var open = {}, all = false, watch = false, vis = [], tbl = null;
   try { all = localStorage.getItem('qAllVer') === '1'; } catch (e) { }
   function fill() {
@@ -260,11 +260,11 @@ function quotesTable(rows, showProject, showCust) {
   if (showProject) cols.push({ k: 'project_name', label: 'Dự án', fmt: pjCell }, { k: 'customer_name', label: 'Khách hàng' });
   else if (showCust) cols.push({ k: 'customer_name', label: 'Khách hàng', max: 30 });
   cols.push({ k: 'date', label: 'Ngày', fmt: function (r) { return D(r.date); } }, { k: 'line_count', label: 'Số dòng', cls: 'r' }, { k: 'total', label: 'Tổng (có VAT)', cls: 'r', fmt: function (r) { return M(r.total); } },
-    { k: 'status', label: 'Trạng thái', fmt: function (r) { return r.converted_to ? h('span', { class: 'badge b-ok' }, 'Đã chốt') : r._old ? h('span', { class: 'badge', style: 'color:var(--mut);background:var(--soft)' }, 'Đã thay thế') : qStateBadge(r); } }, { k: 'converted_to', label: 'Đã chuyển thành', fmt: function (r) { return r.converted_to ? h('span', { class: 'badge b-ok' }, r.converted_to) : ''; } });
+    { k: 'status', label: 'Trạng thái', fmt: qStatusCell }, { k: 'converted_to', label: 'Đã chuyển thành', val: function (r) { return r.won ? r.won.docs.map(function (d) { return d.code; }).join(', ') : r.converted_to || ''; }, fmt: qConvCell });
   cols.push(clipCol());
   tbl = table({ rows: vis, cols: cols, search: function (r) { return [r.code, r.project_name, r.customer_name].join(' '); }, onRow: function (r) { go('quote/' + r.id); },
     rowCls: function (r) { return r._old ? 'qold-row' : qRowCls(r); },
-    select: bulkActs('quote', 'BaoGia'), xls: 'Danh_sach_bao_gia', filters: showProject ? [custFilter(rows)] : null });
+    select: bulkActs('quote', 'BaoGia'), xls: 'Danh_sach_bao_gia', filters: (showProject ? [custFilter(rows)] : []).concat([qBucketFilter()]) });      // bản 73: lọc khách giữ vị trí 0 (bộ lọc đã nhớ của bản 53 vẫn đúng)
   var cb = h('input', { type: 'checkbox', id: 'qAllVer', checked: all, onchange: function () { all = cb.checked; try { localStorage.setItem('qAllVer', all ? '1' : '0'); } catch (e) { } fill(); tbl.redraw(); } });
   // Bản 48: nút "Cần theo dõi" — chỉ hiện báo giá tô vàng / đỏ (gửi lâu, sắp hết hạn, hết hạn)
   var nW = rows.filter(function (r) { return !r._old && qWatch(r); }).length;
@@ -280,6 +280,25 @@ function qRowCls(r) { var s = qState(r).s; return s === 'expired' ? 'q-bad' : s 
 function qStateBadge(r) {
   var st = r._old ? { s: 'old', label: 'Đã thay thế' } : qState(r);
   return h('span', { class: 'badge ' + (QST_CLS[st.s] || ''), title: st.s === 'stale' || st.s === 'soon' || st.s === 'expired' ? 'Đã gửi ngày ' + D(r.date) + ', hạn báo giá ' + (r.valid_days || 30) + ' ngày' : null }, st.label);
+}
+/* Bản 73: báo giá đã chốt theo mã (máy chủ đánh dấu r.won ở bản mới nhất, quoteWonMark_) — dòng chính luôn hiện "Đã chốt" + HĐ/PO bấm mở được */
+function qStatusCell(r) {
+  if (r._old) return r.converted_to ? h('span', { class: 'badge b-ok' }, 'Đã chốt') : h('span', { class: 'badge', style: 'color:var(--mut);background:var(--soft)' }, 'Đã thay thế');
+  if (r.won) return h('span', { style: 'display:inline-flex;flex-direction:column;align-items:flex-start;gap:2px' }, h('span', { class: 'badge b-ok' }, 'Đã chốt'), r.won.editing ? h('span', { class: 'mut qedit', style: 'font-size:11px;white-space:nowrap', title: 'Đã chốt ở bản ' + qNo({ code: r.code, version: r.won.version }) + '; bản ' + qNo(r) + ' đang sửa, chưa chuyển HĐ / PO' }, 'đang sửa ' + qNo(r).replace(r.code, '').replace(/^\./, '').trim()) : null);
+  return qStateBadge(r);
+}
+function qConvCell(r) {
+  var ds = r.won ? r.won.docs : r.converted_to ? String(r.converted_to).split(',').map(function (c) { return { code: c.trim() }; }).filter(function (d) { return d.code; }) : [];
+  if (!ds.length) return '';
+  return h('span', { class: 'qconv', style: 'display:inline-flex;gap:4px;flex-wrap:wrap' }, ds.map(function (d) {
+    return d.id ? h('a', { class: 'badge b-ok', href: '#/doc/' + d.id, title: 'Mở ' + d.code, onclick: function (e) { e.stopPropagation(); } }, d.code) : h('span', { class: 'badge b-ok' }, d.code);
+  }));
+}
+/* Bản 73: nút lọc trạng thái — số báo giá (theo mã, không đếm bản cũ) + tổng tiền có VAT (quoteSum_ trong Code.gs; mã đã chốt tính bản đã chốt) */
+var QBUCKETS = [['open', 'Đang chào'], ['won', 'Đã chốt'], ['lost', 'Không chốt']];
+function qBucketFilter() {
+  return { label: 'Trạng thái', opts: QBUCKETS, get: function (r) { return r._bk || quoteBucket_(qState(r)); },
+    tally: function (rs) { var hd = rs.filter(function (r) { return !r._old; }); return [hd.length, hd.length ? '· ' + M(quoteSum_(hd)) + ' đ' : '']; } };
 }
 /* Bộ lọc khách hàng: chỉ liệt kê khách có trong danh sách đang xem */
 function custFilter(rows) {
