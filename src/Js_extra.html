@@ -42,9 +42,9 @@ function quoteIssues(rec, lines) {
   return out;
 }
 function quoteLastPriceIssues(rec, lines) {
-  var pj = S.projects.filter(function (x) { return x.id === rec.project_id; })[0]; if (!pj) return Promise.resolve([]);
+  var pj = S.projects.filter(function (x) { return x.id === rec.project_id; })[0], cid = rec.customer_id || (pj && pj.customer_id); if (!cid) return Promise.resolve([]);     // bản 71: khách nhận báo giá (không chỉ khách của dự án)
   var keys = []; lines.forEach(function (l) { if (l.code) keys.push(l.code); if (l.name) keys.push(l.name); });
-  return safe(call('lastPrices', { customer_id: pj.customer_id, keys: keys, exclude_id: rec.id || '' })).then(function (m) {
+  return safe(call('lastPrices', { customer_id: cid, keys: keys, exclude_id: rec.id || '' })).then(function (m) {
     var out = []; if (!m) return out;
     lines.forEach(function (l, i) {
       var e = (l.code && m[String(l.code).toLowerCase()]) || m[String(l.name || '').toLowerCase()]; if (!e) return;

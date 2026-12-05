@@ -3,7 +3,7 @@
  * Dữ liệu: Google Sheet (script gắn trực tiếp vào file). Giao diện: Index.html
  * Chạy hàm setup() một lần để tạo các sheet, rồi Deploy > Web app.
  */
-const APP_VERSION = '1.63.0';
+const APP_VERSION = '1.64.0';
 const TZ = 'Asia/Ho_Chi_Minh';
 const PRICE_SHEETS = ['DuLieu_Chung', 'Trang tính1']; // sheet bảng giá (cập nhật trực tiếp trên trang tính)
 const CACHE_TTL = 600;      // giây (10 phút); keepWarm làm mới mỗi 5 phút nên cache luôn nóng
@@ -2245,10 +2245,9 @@ ACTIONS.search = function (u, p) {
 };
 // Giá đã báo / ký gần nhất cho cùng khách (theo mã hàng hoặc tên)
 ACTIONS.lastPrices = function (u, p) {
-  need_(u, 'quotes', 'view');
-  var pids = {}; readTable_('PROJECTS').forEach(function (x) { if (x.customer_id === p.customer_id) pids[x.id] = 1; });
+  need_(u, 'quotes', 'view');      // bản 71: lấy khách của từng BG (custOfQuote_) — BG gửi khách khác trong dự án, BG theo khách
   var keys = {}; (p.keys || []).forEach(function (k) { if (k) keys[strip_(k)] = 1; });
-  var qs = readTable_('QUOTES').filter(function (q) { return pids[q.project_id] && q.id !== p.exclude_id; }).sort(function (a, b) { return String(b.date).localeCompare(String(a.date)) || (b.version - a.version); });
+  var qs = readTable_('QUOTES').filter(function (q) { return p.customer_id && custOfQuote_(q) === p.customer_id && q.id !== p.exclude_id; }).sort(function (a, b) { return String(b.date).localeCompare(String(a.date)) || (b.version - a.version); });
   var qi = groupBy_(readTable_('QUOTE_ITEMS'), 'quote_id'), res = {};
   qs.forEach(function (q) {
     (qi[q.id] || []).forEach(function (it) {
@@ -2258,6 +2257,55 @@ ACTIONS.lastPrices = function (u, p) {
     });
   });
   return res;
+};
+/* ===== Bản 71: giá đã báo cho cùng khách — hiện ngay dưới dòng hàng của báo giá đang soạn =====
+   Mỗi dòng trả tối đa PHIST_MAX lần báo gần nhất (mỗi mã BG lấy bản đã chốt, không có thì bản mới nhất; bỏ BG đang soạn).
+   Khớp mặt hàng: mã HA TO → mã nhớ theo tên / model+hãng (ITEM_ALIAS) → tên (bỏ dấu, bỏ ký tự lạ).
+   Giá = đơn giá sau CK dòng (netPrice_); won = BG đã chuyển HĐ / PO (converted_to hoặc DOCS.source_quote_id). */
+var PHIST_MAX = 3;
+function priceHistKeys_(it, al) {
+  var ks = [], code = String(it.code || '').trim().toUpperCase(), nm = strip_(it.name).replace(/[^a-z0-9]+/g, ' ').trim();
+  if (code) ks.push('C:' + code);
+  var kd = it.name ? aliasKeyD_(it.name) : '', km = aliasKeyM_(it.model, it.brand), km0 = aliasKeyM_(it.model, '');
+  [kd, km, km0].forEach(function (k) { if (k && k !== 'D:' && al[k]) ks.push('C:' + String(al[k]).toUpperCase()); });
+  if (nm) ks.push('N:' + nm);
+  return ks;
+}
+function quotePriceHistory_(cid, lines, exclude) {
+  if (!cid) return lines.map(function () { return []; });
+  var al = {}; readTable_('ITEM_ALIAS').forEach(function (a) { al[a.akey] = a.item_code; });
+  var exCode = ''; if (exclude) readTable_('QUOTES').forEach(function (q) { if (q.id === exclude) exCode = q.code; });
+  var won = {}; readTable_('DOCS').forEach(function (d) { if (d.source_quote_id && d.status !== 'HUY') won[d.source_quote_id] = won[d.source_quote_id] || d.code || d.doc_no; });
+  // mỗi mã BG lấy 1 phiên bản: bản đã chốt (mới nhất) nếu có, không thì bản mới nhất. Mọi phiên bản của BG đang soạn đều bỏ (cùng một BG, không phải "lần trước")
+  var pickQ = {}; readTable_('QUOTES').forEach(function (q) {
+    if (q.id === exclude || (exCode && q.code === exCode) || custOfQuote_(q) !== cid) return;
+    var w = !!(q.converted_to || won[q.id]), o = pickQ[q.code];
+    if (!o || (w && !o.w) || (w === o.w && num_(q.version) > num_(o.q.version))) pickQ[q.code] = { q: q, w: w };
+  });
+  var qs = Object.keys(pickQ).map(function (k) { return pickQ[k].q; });
+  qs.sort(function (a, b) { return String(b.date).localeCompare(String(a.date)) || num_(b.version) - num_(a.version) || String(b.code).localeCompare(String(a.code)); });
+  var qi = groupBy_(readTable_('QUOTE_ITEMS'), 'quote_id'), idx = {};
+  qs.forEach(function (q, qn) {
+    var seen = {};
+    (qi[q.id] || []).slice().sort(byLine_).forEach(function (it) {
+      priceHistKeys_(it, al).forEach(function (k) {
+        if (seen[k]) return; seen[k] = 1;
+        (idx[k] = idx[k] || []).push({ qn: qn, quote_id: q.id, code: q.code, version: num_(q.version), date: q.date, price: netPrice_(it.price, it.disc_pct), qty: num_(it.qty), unit: it.unit || '',
+          name: it.name || '', won: q.converted_to || won[q.id] || '', status: q.converted_to || won[q.id] ? 'Đã chốt' : q.status || 'Nháp', disc_total: num_(q.disc_value) > 0 });
+      });
+    });
+  });
+  return lines.map(function (l) {
+    var out = [], got = {};
+    priceHistKeys_(l, al).forEach(function (k) { (idx[k] || []).forEach(function (e) { if (!got[e.quote_id]) { got[e.quote_id] = 1; out.push(e); } }); });
+    out.sort(function (a, b) { return a.qn - b.qn; });
+    return out.slice(0, PHIST_MAX).map(function (e) { var r = Object.assign({}, e); delete r.qn; return r; });
+  });
+}
+ACTIONS.quotePriceHistory = function (u, p) {
+  need_(u, 'quotes', 'view');
+  var ls = p.lines || []; if (ls.length > MATCH_MAX_ROWS) throw new Error('Tối đa ' + MATCH_MAX_ROWS + ' dòng mỗi lần tra giá cũ.');
+  return quotePriceHistory_(String(p.customer_id || ''), ls.map(function (r) { return { code: r.code, name: r.name, model: r.model, brand: r.brand }; }), String(p.exclude_id || ''));
 };
 ACTIONS.copyQuote = function (u, p) {
   need_(u, 'quotes', 'create');
