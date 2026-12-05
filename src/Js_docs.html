@@ -155,8 +155,8 @@ PAGES.quote = function (p, q) {
     /* Bản 52: chọn "Theo khách" ngay trong ô Dự án; đổi dự án / khách được khi báo giá chưa chuyển HĐ / PO (máy chủ kiểm lại).
        Ô Công trình in trên báo giá: gõ tay hoặc chọn gợi ý; trống = tên dự án (theo khách thì không in). */
     var lockPj = !!d.lock_project, init = Object.assign({}, qt, { project_id: isRetail(qt.project_id) ? QUOTE_LE : qt.project_id });
-    var pf = form([{ k: 'project_id', group: 'Báo giá cho', label: 'Dự án', req: true, type: 'select', opts: quoteProjOpts(qt.project_id), blank: '— chọn dự án —', disabled: lockPj, onchange: function (e) { if (e.target.value !== QUOTE_LE) setVal(pf.inputs.customer_id, pjCustOf(e.target.value)); if (isNew) applyTermsPref(e.target.value); siteHints(); } },
-      { k: 'customer_id', label: 'Khách hàng nhận báo giá', req: true, type: 'select', opts: custOpts(qt.customer_id), blank: '— chọn khách hàng —', disabled: lockPj, onchange: function () { if (isNew) applyTermsPref(pf.inputs.project_id.value); siteHints(); } },
+    var pf = form([{ k: 'project_id', group: 'Báo giá cho', label: 'Dự án', req: true, type: 'select', opts: quoteProjOpts(qt.project_id), blank: '— chọn dự án —', disabled: lockPj, search: true, subs: projSubs(), onchange: function (e) { if (e.target.value !== QUOTE_LE) setVal(pf.inputs.customer_id, pjCustOf(e.target.value)); if (isNew) applyTermsPref(e.target.value); siteHints(); } },
+      { k: 'customer_id', label: 'Khách hàng nhận báo giá', req: true, type: 'select', opts: custOpts(qt.customer_id), blank: '— chọn khách hàng —', disabled: lockPj, search: true, subs: custSubs(), onchange: function () { if (isNew) applyTermsPref(pf.inputs.project_id.value); siteHints(); } },
       { k: 'site', label: 'Công trình (in trên báo giá)', ph: 'Gõ hoặc chọn gợi ý', full: true }, { k: 'date', label: 'Ngày báo giá', type: 'date' }, { k: 'status', label: 'Trạng thái báo giá', type: 'select', opts: [['Nháp', 'Nháp'], ['Đã gửi', 'Đã gửi'], ['Không chốt', 'Không chốt']], disabled: !!qt.converted_to }, { k: 'vat_pct', label: 'Thuế GTGT', type: 'number', unit: '%', min: 0, max: 100, oninput: function () { le.redraw(); } }, { k: 'valid_text', label: 'Hiệu lực báo giá (nhập tay)', ph: '30 ngày kể từ ngày báo giá' },
       { k: 'contact_name', group: 'Người nhận', label: 'Người nhận báo giá', ph: 'Để trống = lấy đại diện dự án / liên hệ khách hàng' }, { k: 'contact_phone', label: 'Số điện thoại người nhận' }, { k: 'contact_email', label: 'Email người nhận' },
       { k: 'warranty_text', group: 'Điều kiện bán hàng', label: 'Bảo hành', ph: 'VD: 12 tháng kể từ ngày giao hàng' }, { k: 'deliver_place', label: 'Địa điểm giao hàng', ph: 'Chọn gợi ý hoặc nhập tay' }, { k: 'deliver_time', label: 'Thời gian giao hàng', ph: 'VD: 7 ngày kể từ ngày xác nhận đơn hàng' },
@@ -170,7 +170,7 @@ PAGES.quote = function (p, q) {
       safe(call('quoteSites', { customer_id: cid })).then(function (a) { if (!a || pf.inputs.customer_id.value !== cid) return; dlSite.innerHTML = ''; a.forEach(function (x) { dlSite.appendChild(h('option', { value: x })); }); });
     }
     siteHints();
-    if (lockPj) pf.inputs.project_id.parentNode.appendChild(h('div', { class: 'mut fnote', id: 'pjLock' }, 'Đã chuyển HĐ / PO: không đổi dự án, khách được.'));
+    if (lockPj) pf.inputs.project_id._combo.parentNode.appendChild(h('div', { class: 'mut fnote', id: 'pjLock' }, 'Đã chuyển HĐ / PO: không đổi dự án, khách được.'));
     [['deliver_place', ['Tại chân công trình', 'Tại kho Ha To']], ['pay_method', ['100% trước khi giao hàng', 'Tạm ứng, thanh toán sau']], ['warranty_text', ['12 tháng kể từ ngày giao hàng', '24 tháng kể từ ngày giao hàng']], ['deliver_time', ['7 ngày kể từ ngày xác nhận đơn hàng', '2 tuần kể từ ngày xác nhận đơn hàng']]].forEach(function (x) {
       var dl = h('datalist', { id: 'dl_' + x[0] }, x[1].map(function (o) { return h('option', { value: o }); })); pf.inputs[x[0]].setAttribute('list', 'dl_' + x[0]); pf.el.appendChild(dl);
     });
@@ -267,6 +267,8 @@ function vatSync(inp, le) {
 }
 var QUOTE_LE = '__LE';   // giá trị "Theo khách" trong ô Dự án của báo giá (chỉ ở giao diện, không lưu)
 function quoteProjOpts(keep) { return [[QUOTE_LE, 'Theo khách (không có dự án)']].concat(S.projects.filter(function (p) { return p.kind !== 'LE' && (!p.archived || p.id === keep); }).map(function (p) { return [p.id, projLabel(p)]; })); }
+function custSubs() { var o = {}; S.customers.forEach(function (c) { o[c.id] = [c.code, c.tax_code ? 'MST ' + c.tax_code : ''].filter(Boolean).join(' · '); }); return o; }   // bản 69: dòng phụ ô chọn khách (gõ mã / MST cũng lọc được)
+function projSubs() { var o = {}; S.projects.forEach(function (p) { o[p.id] = custName(p.customer_id); }); return o; }
 function custOpts(keep) { return S.customers.filter(function (c) { return c.status !== 'Ngừng' || c.id === keep; }).map(function (c) { return [c.id, c.name + (c.short_name ? ' (' + c.short_name + ')' : '')]; }); }
 function quoteToCustomer(qt) {
   var cs = sel(custOpts('').filter(function (c) { return c[0] !== qt.customer_id; }), '', null, '— chọn khách hàng —');
@@ -373,12 +375,12 @@ PAGES.doc = function (p, q) {
     var doc = d.doc, lines = d.items.map(function (x) { var o = Object.assign({}, x); if (!(num(o.cost) > 0) || (!o.cost_src && num(o.cost) === num(o.cost_list))) { o.cost = ''; o.cost_src = ''; }     /* dữ liệu cũ: giá chốt trùng bảng giá = chưa chốt (giá vốn không đổi) */ return o; }), canEdit = isNew ? S.perms.docs.create : S.perms.docs.edit;
     var terms = (doc.terms || []).map(function (x) { return Object.assign({}, x); }), attached = (doc.attached || []).map(function (x) { return Object.assign({}, x); });
     v.innerHTML = '';
-    var fields = [{ k: 'project_id', label: 'Dự án', req: true, type: 'select', opts: projOpts(doc.project_id), blank: '— chọn —', disabled: !isNew }, { k: 'doc_no', label: doc.type === 'PO' ? 'Số PO' : doc.type === 'HD' ? 'Số hợp đồng' : 'Số PLHD' }, { k: 'sign_date', label: 'Ngày ký', type: 'date' }, { k: 'delivery_date', label: 'Ngày giao dự kiến', type: 'date' }, { k: 'vat_pct', label: 'VAT', type: 'number', unit: '%', min: 0, max: 100 }];
+    var fields = [{ k: 'project_id', label: 'Dự án', req: true, type: 'select', opts: projOpts(doc.project_id), blank: '— chọn —', disabled: !isNew, search: true, subs: projSubs() }, { k: 'doc_no', label: doc.type === 'PO' ? 'Số PO' : doc.type === 'HD' ? 'Số hợp đồng' : 'Số PLHD' }, { k: 'sign_date', label: 'Ngày ký', type: 'date' }, { k: 'delivery_date', label: 'Ngày giao dự kiến', type: 'date' }, { k: 'vat_pct', label: 'VAT', type: 'number', unit: '%', min: 0, max: 100 }];
     var pjC = function (pid) { return ((S.projects || []).filter(function (x) { return x.id === pid; })[0] || {}); };
     if (isNew && doc.type === 'PO' && doc.parent_id && !q.customer) { var hdP = sibs.filter(function (x) { return x.id === doc.parent_id; })[0]; if (hdP && hdP.customer_id) doc.customer_id = hdP.customer_id; }     // bản 63: PO từ HĐ theo khách của HĐ
     if (!doc.customer_id) doc.customer_id = q.customer || pjC(doc.project_id).customer_id || '';
     var parentC = function () { var pid = f && f.inputs.parent_id ? f.inputs.parent_id.value : doc.parent_id, hd = sibs.filter(function (x) { return x.id === pid; })[0]; return hd ? (hd.customer_id || pjC(hd.project_id).customer_id) : ''; };
-    fields.splice(1, 0, { k: 'customer_id', label: 'Khách hàng (bên mua)', req: true, type: 'select', opts: custOpts(doc.customer_id), blank: '— chọn —', disabled: doc.type === 'PLHD' });
+    fields.splice(1, 0, { k: 'customer_id', label: 'Khách hàng (bên mua)', req: true, type: 'select', opts: custOpts(doc.customer_id), blank: '— chọn —', disabled: doc.type === 'PLHD', search: true, subs: custSubs() });
     if (doc.type === 'PLHD') { if (!isNew && !doc.status) doc.status = 'DA_KY'; fields.splice(2, 0, { k: 'status', label: 'Trạng thái phụ lục', type: 'select', opts: [['NHAP', 'Nháp — chưa tính vào giá trị HĐ'], ['DA_KY', 'Đã ký — tính vào giá trị HĐ'], ['HUY', 'Hủy / Thay thế — không tính']] }); }
     if (doc.type === 'HD') fields.push({ k: 'currency', label: 'Tiền tệ' }, { k: 'pay_method', label: 'Hình thức thanh toán' }, { k: 'late_penalty', label: 'Phạt chậm' }, { k: 'pay_docs', label: 'Chứng từ thanh toán (ghi chú nội bộ)', full: true });
     /* HĐ gốc: Phụ lục HĐ luôn thuộc 1 HĐ; PO của hồ sơ "theo khách" chọn HĐ hoặc để đứng riêng */

@@ -28,7 +28,7 @@ let ok = 0, bad = 0; const T = (n, c, x) => { if (c) { ok++; console.log('  ✓'
   const th = await E(`[...document.querySelectorAll('#view thead th:not(.ck)')].map(x=>x.textContent).join('|')`);
   T('cột tài chính tách riêng', /Giá trị ký/.test(th) && /Doanh thu ghi nhận/.test(th) && /Giá vốn/.test(th) && /Chi phí phát sinh/.test(th) && /Lợi nhuận gộp/.test(th) && /Còn phải thu/.test(th), th);
   T('thanh giao hàng có % và đã giao / tổng', /40%\s*1,2 tr \/ 3 tr/.test(await E(`document.querySelector('#view tbody').textContent`)), await E(`document.querySelector('#view tbody').textContent`));
-  T('tên công trình cắt gọn, rê chuột xem đủ', await E(`[...document.querySelectorAll('#view tbody td.ell')].some(td=>/rất dài để kiểm tra cắt chữ/.test(td.title))`));
+  T('tên công trình cắt gọn, rê chuột xem đủ', await E(`[...document.querySelectorAll('#view tbody td.ell')].some(td=>/rất dài để kiểm tra cắt chữ/.test(td.dataset.full))`));
   await E(`location.hash='#/project/${pj.id}'`); await sleep(1800);
   const vt = await E(`document.querySelector('#view').textContent`);
   T('trang dự án: khối Tài chính (thực tế / dự kiến / thu tiền)', /Tài chính dự án/.test(vt) && /Thực tế/.test(vt) && /Dự kiến/.test(vt) && /Còn phải thu \(theo hàng đã giao\)\s*820\.000/.test(vt), vt.slice(0, 600));

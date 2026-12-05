@@ -10,7 +10,7 @@ const NOTOAST = pg => pg.ev(`document.querySelectorAll('.toast').forEach(x=>x.re
   await pg.send('Emulation.setDeviceMetricsOverride', { width: 1366, height: 900, deviceScaleFactor: 1, mobile: false });
   const add = n => E(`addD(today(),${n})`), go = async (hs, w) => { await E(`MEMO={};location.hash=${JSON.stringify(hs)}`); await sleep(w || 2200); };
   const btn = async (sel) => E(`(()=>{const b=document.querySelector(${JSON.stringify(sel)});if(!b)return false;b.click();return true})()`);
-  const FI = l => `([...document.querySelectorAll('#view label')].find(x=>x.querySelector('.fl')&&x.querySelector('.fl').textContent.trim()===${JSON.stringify(l)})||{querySelector:()=>({})}).querySelector('input,select,textarea')`;
+  const FI = l => `(()=>{const x=[...document.querySelectorAll('#view label')].find(x=>x.querySelector('.fl')&&x.querySelector('.fl').textContent.trim()===${JSON.stringify(l)});if(!x)return {};return x.querySelector('select.ss-sel')||x.querySelector('input,select,textarea')})()`;
   const okBtn = async () => { await E(`document.querySelector('#modals .ov:last-child .mf button.pri').click()`); await sleep(1500); };
   await E(`(()=>{const ss=ss_();if(ss.getSheetByName('DuLieu_Chung'))return;const sh=ss.insertSheet('DuLieu_Chung');const v=[['STT','Thương hiệu','Nhóm hàng','Tên tiếng Việt','Model','ĐVT','Giá vốn','Giá bán tham chiếu','Trạng thái'],
     [1,'Tomoken','Bình','Bình chữa cháy bột ABC 4kg','MFZL4','Bình',250000,360000,'Đang bán'],[2,'Hochiki','Báo cháy','Đầu báo khói quang','SLR-24','Cái',400000,650000,'Đang bán']];sh.getRange(1,1,v.length,v[0].length).setValues(v);})()`);

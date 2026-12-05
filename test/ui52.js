@@ -16,7 +16,7 @@ const SHOT = process.env.SHOT_DIR || '/tmp';
   await E(`reloadLookups()`); await sleep(800);
   const get = id => A('get', { table: 'quotes', id }).then(r => r.data.quote);
   const lab = t => `[...document.querySelectorAll('#view label')].find(l=>l.textContent.trim().startsWith(${JSON.stringify(t)}))`;
-  const inp = t => `(${lab(t)}.querySelector('select,input,textarea'))`;
+  const inp = t => `(${lab(t)}.querySelector('select.ss-sel')||${lab(t)}.querySelector('select,input,textarea'))`;   // bản 69: ô chọn gõ lọc → lấy select gốc
   const save = async () => { await E(`[...document.querySelectorAll('#acts button.pri')].find(b=>b.textContent==='Lưu').click()`); await sleep(1800); };
 
   console.log('— 1. Báo giá mới theo khách, gõ công trình');

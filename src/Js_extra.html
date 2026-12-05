@@ -299,8 +299,8 @@ function taskPanel(o) {
       var meta = [t.remind !== '' && t.remind != null ? '🔔 ' + remLabel(t.remind) : '', t.repeat ? '🔁 ' + REP_LB[t.repeat] : ''].filter(Boolean).join(' · ');
       return (function () {
         var tr = h('tr', { style: late ? 'background:var(--bad-bg)' : '' });
-        tr.append(h('td', null, chk), h('td', { style: 'min-width:200px;' + (!taskIsOpen(t) ? 'text-decoration:line-through;color:var(--mut)' : '') }, dot, t.title), h('td', null, h('span', { class: 'badge' }, t.type || 'Khác')));
-        if (!pid) tr.append(h('td', { class: 'mut', style: 'cursor:' + (t.project_id ? 'pointer' : 'default'), onclick: function () { if (t.project_id) go('project/' + t.project_id); } }, t.project || ''));
+        tr.append(h('td', null, chk), h('td', { class: 'tasktt', style: (!taskIsOpen(t) ? 'text-decoration:line-through;color:var(--mut)' : '') }, dot, t.title), h('td', null, h('span', { class: 'badge' }, t.type || 'Khác')));
+        if (!pid) tr.append(clipCell(t.project || '', { class: 'ell clipc mut', style: 'cursor:' + (t.project_id ? 'pointer' : 'default'), onclick: function () { if (t.project_id) go('project/' + t.project_id); } }));      // bản 69: tên dự án 1 dòng, rê chuột xem đủ
         tr.append(h('td', null, D(t.start_date)), h('td', null, D(t.end_date)), h('td', null, taskLeft(t, td)), h('td', null, stSel), h('td', { class: 'mut', style: 'font-size:12px' }, meta), h('td', { class: 'mut', style: 'max-width:200px;font-size:12px' }, t.note || ''),
           h('td', { style: 'white-space:nowrap' }, h('button', { onclick: function () { taskModal(t, pid, reload); } }, '✎ Sửa'), taskIsOpen(t) ? sel([['1', '+1 ngày'], ['3', '+3 ngày'], ['7', '+1 tuần']], '', function (ev) { var n = Number(ev.target.value); if (!n) return; safe(call('taskSave', { rec: Object.assign({}, t, { end_date: addD(t.end_date || today(), n) }) })).then(function (r) { if (r) { toast('Đã dời hạn'); reload(); } }); }, 'Dời hạn') : null, h('button', { title: 'Nhân bản', onclick: function () { taskModal(Object.assign({}, t, { id: '', status: 'Chưa làm', done_at: '' }), pid, reload); } }, '⧉'),
             h('button', { class: 'dng', onclick: function () { confirmBox('Xóa công việc “' + t.title + '”? Không khôi phục được.', function () { safe(call('taskRemove', { id: t.id })).then(function () { toast('Đã xóa'); reload(); }); }, 'Xóa công việc'); } }, '🗑 Xóa')));
@@ -358,7 +358,7 @@ function todayCard() {
         return h('tr', { class: 'today-it', 'data-kind': x.kind },
           h('td', null, h('span', { class: 'badge ' + k[0] }, k[1])),
           h('td', { style: 'min-width:240px' }, x.link ? h('a', { href: '#/' + x.link.join('/') }, x.title) : x.title),
-          h('td', { class: 'mut' }, x.project || ''),
+          clipCell(x.project || '', { class: 'ell clipc mut' }),
           h('td', { style: 'white-space:nowrap' }, when),
           h('td', { style: 'white-space:nowrap;text-align:right' },
             h('button', { type: 'button', title: 'Chuyển thành việc trong bảng Công việc để theo dõi', onclick: function () { taskModal({ title: x.title, type: k[2], project_id: x.project_id || '', end_date: today() }, '', function () { route(); }); } }, 'Tạo việc'), ' ',

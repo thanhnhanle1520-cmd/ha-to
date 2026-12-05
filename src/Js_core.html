@@ -508,6 +508,89 @@ function combo(inp, list) {
   });
   return inp;
 }
+/* Bản 69: ô chọn dài (khách hàng, dự án) gõ chữ để lọc. <select> vẫn giữ giá trị (form get/set/check, onchange như cũ), chỉ ẩn đi;
+   ô chữ phía trước hiện tên đang chọn, gõ lọc theo tên + dòng phụ (mã, MST…) không cần dấu; ↑↓ Enter chọn, Esc trả lại. Không nhận chữ tự do. */
+function selSearch(s, subs) {
+  var inp = h('input', { type: 'text', class: 'ss-in', autocomplete: 'off', role: 'combobox', 'aria-expanded': 'false', 'aria-label': s.getAttribute('aria-label') || '' }),
+    box = h('div', { class: 'cb-list', role: 'listbox' }), wrap = h('div', { class: 'cb ss' }), cur = -1, typed = false, shown = [];
+  var btn = h('button', { type: 'button', class: 'cb-btn', tabindex: '-1', title: 'Chọn từ danh sách', onmousedown: function (e) { e.preventDefault(); }, onclick: function () { if (box.style.display === 'block') close(); else { inp.focus(); typed = false; open(); } } }, '▾');
+  subs = subs || {};
+  s.tabIndex = -1; s.setAttribute('aria-hidden', 'true'); s.classList.add('ss-sel');
+  wrap.append(inp, btn, box, s); s._combo = wrap; s._ssIn = inp;
+  function opts() { return Array.prototype.slice.call(s.options).filter(function (o) { return o.value !== ''; }); }
+  function blank() { var b = s.querySelector('option[value=""]'); return b ? b.textContent : ''; }
+  function sync() { var o = s.options[s.selectedIndex]; inp.value = o && o.value !== '' ? o.textContent : ''; inp.placeholder = blank(); inp.disabled = s.disabled; btn.disabled = s.disabled; }
+  function open() {
+    var q = typed ? strip(inp.value).trim() : '', ws = q.split(/\s+/).filter(Boolean);
+    shown = opts().filter(function (o) { var t = strip(o.textContent + ' ' + (subs[o.value] || '')); return ws.every(function (w) { return t.indexOf(w) >= 0; }); });
+    box.innerHTML = ''; cur = -1;
+    shown.slice(0, 200).forEach(function (o, i) {
+      if (o.value === s.value && !typed) cur = i;
+      box.appendChild(h('div', { class: 'cb-it' + (o.value === s.value ? ' on' : ''), role: 'option', onmousedown: function (e) { e.preventDefault(); pick(o.value); } }, o.textContent, subs[o.value] ? h('small', { class: 'mut ss-sub' }, subs[o.value]) : null));
+    });
+    if (typed && shown.length) cur = 0;
+    if (!shown.length) box.appendChild(h('div', { class: 'cb-it mut' }, 'Không có ' + (blank().replace(/^[\s—–-]*(chọn\s*)?|[\s—–-]+$/gi, '') || 'mục') + ' nào khớp "' + inp.value.trim() + '"'));
+    hi(); box.style.display = 'block'; inp.setAttribute('aria-expanded', 'true');
+  }
+  function hi() { var k = box.querySelectorAll('.cb-it:not(.mut)'); k.forEach(function (e, i) { e.classList.toggle('hi', i === cur); }); if (k[cur]) k[cur].scrollIntoView({ block: 'nearest' }); }
+  function close() { box.style.display = 'none'; inp.setAttribute('aria-expanded', 'false'); typed = false; }
+  function pick(v) { var ch = s.value !== v; s.value = v; close(); sync(); if (ch) s.dispatchEvent(new Event('change', { bubbles: true })); }
+  inp.addEventListener('focus', function () { typed = false; open(); try { inp.select(); } catch (e) { } });
+  inp.addEventListener('input', function () { typed = true; open(); });
+  inp.addEventListener('blur', function () { setTimeout(function () { if (document.activeElement === inp) return; if (!inp.value.trim() && blank() && s.value) pick(''); else { close(); sync(); } }, 120); });
+  inp.addEventListener('keydown', function (e) {
+    var n = box.querySelectorAll('.cb-it:not(.mut)').length;
+    if (e.key === 'ArrowDown') { e.preventDefault(); if (box.style.display !== 'block') open(); else if (n) { cur = (cur + 1) % n; hi(); } }
+    else if (e.key === 'ArrowUp') { e.preventDefault(); if (n) { cur = (cur - 1 + n) % n; hi(); } }
+    else if (e.key === 'Enter' && box.style.display === 'block') { e.preventDefault(); e.stopPropagation(); if (shown[cur]) pick(shown[cur].value); }
+    else if (e.key === 'Escape' && box.style.display === 'block') { e.preventDefault(); e.stopPropagation(); close(); sync(); }
+    else if (e.key === 'Tab' && box.style.display === 'block' && typed && shown.length === 1) pick(shown[0].value);
+  });
+  /* giá trị đổi bằng mã (setVal, đổi dự án → tự đổi khách, nạp lại danh sách) → ô chữ cập nhật theo */
+  var d = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value');
+  Object.defineProperty(s, 'value', { configurable: true, get: function () { return d.get.call(s); }, set: function (v) { d.set.call(s, v); sync(); } });
+  s.addEventListener('change', sync);
+  new MutationObserver(sync).observe(s, { childList: true, attributes: true, attributeFilter: ['disabled'] });
+  s.focus = function () { inp.focus(); };      // form.check() nhảy tới ô thiếu
+  sync();
+  return s;
+}
+/* Bản 69: trước khi lưu khách / dự án mới (hoặc đổi tên), hỏi máy chủ có tên trùng / gần giống không (dupCheck ở Code.gs).
+   Có → hộp cảnh báo: Mở bản đã có / Vẫn tạo / Quay lại sửa. Không trùng hoặc tên không đổi → lưu luôn. */
+function dupGuard(o, save) {
+  if (o.orig != null && strip(o.orig).trim() === strip(o.name).trim()) return save();
+  safe(call('dupCheck', { table: o.table, name: o.name, id: o.id || '', customer_id: o.customer_id || '' })).then(function (list) {
+    if (!list) return;
+    if (!list.length) return save();
+    var what = o.table === 'customers' ? 'khách hàng' : 'dự án';
+    modal({ title: 'Có thể trùng ' + what, noKey: true, body: h('div', { id: 'dupBox' },
+      h('p', null, 'Đã có ' + list.length + ' ' + what + ' tên giống "' + o.name + '"' + (o.table === 'projects' ? ' của cùng khách hàng' : '') + ':'),
+      h('div', { class: 'dup-list' }, list.map(function (x) {
+        return h('div', { class: 'dup-it' }, h('div', { class: 'dup-tx' }, h('b', null, x.name), h('small', { class: 'mut' }, x.sub)), h('span', { class: 'badge ' + (x.kind === 'same' ? 'b-bad' : 'b-warn') }, x.kind === 'same' ? 'Trùng tên' : 'Gần giống'),
+          h('button', { type: 'button', class: 'mini', onclick: function () { closeAllModals(); o.open(x); } }, 'Mở'));
+      })),
+      h('p', { class: 'mut' }, o.table === 'customers' ? 'Cùng công ty thì dùng khách đã có. Chi nhánh khác MST thì vẫn tạo được, nên ghi rõ chi nhánh trong tên.' : 'Công trình khác nhau thì vẫn tạo được, nên ghi thêm giai đoạn / địa điểm cho dễ phân biệt.')),
+      buttons: [{ label: o.id ? 'Vẫn lưu' : 'Vẫn tạo', fn: function (c) { c(); save(); } }], closeLabel: 'Quay lại sửa' });
+  });
+}
+/* Bản 69: chữ bị cắt "…" (ô có data-full) → rê chuột hiện ô nổi đủ chữ ngay (không chờ như title của trình duyệt).
+   Chỉ hiện khi chữ thật sự bị cắt; dùng chung cho mọi bảng. clipCell(): ô 1 dòng cho cột Dự án / Khách hàng ngoài table(). */
+var CLIP_TIP = null;
+function clipCell(text, attrs) {
+  text = String(text == null ? '' : text);
+  return h('td', Object.assign({ class: 'ell clipc', 'data-full': text }, attrs || {}), h('div', { class: 'ellx' }, text));
+}
+document.addEventListener('mouseover', function (e) {
+  var el = e.target && e.target.closest ? e.target.closest('[data-full]') : null;
+  var x = el && (el.querySelector('.ellx') || el);
+  if (!el || x.scrollWidth <= x.clientWidth + 1) { if (CLIP_TIP) CLIP_TIP.style.display = 'none'; return; }
+  if (!CLIP_TIP) { CLIP_TIP = h('div', { class: 'cliptip', role: 'tooltip' }); document.body.appendChild(CLIP_TIP); }
+  CLIP_TIP.textContent = el.getAttribute('data-full'); CLIP_TIP.style.display = 'block';
+  var r = x.getBoundingClientRect(), w = CLIP_TIP.offsetWidth, ht = CLIP_TIP.offsetHeight;
+  CLIP_TIP.style.left = Math.max(8, Math.min(r.left - 9, innerWidth - w - 8)) + 'px';
+  CLIP_TIP.style.top = (r.bottom + ht + 6 > innerHeight ? r.top - ht - 4 : r.bottom + 4) + 'px';
+});
+document.addEventListener('scroll', function () { if (CLIP_TIP) CLIP_TIP.style.display = 'none'; }, true);
 /* form(): ô chính luôn hiện; ô có more:true gom vào mục "Thông tin thêm" thu gọn.
    check(): kiểm tra ô bắt buộc (req) và báo lỗi ngay dưới ô, trả về true nếu hợp lệ. */
 function form(fields, vals) {
@@ -521,6 +604,7 @@ function form(fields, vals) {
     else el = h('input', { type: 'text', value: v == null ? '' : v, placeholder: f.ph || '' });
     if (f.list) el = combo(el, f.list);
     if (f.disabled) el.disabled = true;
+    if (f.search && f.type === 'select') el = selSearch(el, f.subs);        // bản 69
     if (f.oninput) el.addEventListener('input', f.oninput);
     inputs[f.k] = el;
     var box = f.unit ? h('span', { class: 'unitw' }, el._combo || el, h('span', { class: 'unit', 'aria-hidden': 'true' }, f.unit)) : (el._combo || el);      // bản 51: đơn vị trong ô (đ, %, bản…)
@@ -633,7 +717,8 @@ function table(o) {
         if (c.k === 'code' && !/\bcode\b/.test(cl)) cl += ' code';
         // chữ dài không xuống dòng: cắt "…" và rê chuột để xem đủ (cột có wrap:true thì cho xuống dòng)
         var tx = typeof v === 'string' || typeof v === 'number' ? String(v) : (v && v.textContent) || '', td;
-        if (!c.wrap && tx.length > (c.max || 42)) { td = h('td', { class: cl + ' ell', title: tx }, h('div', { class: 'ellx', style: c.maxw ? 'max-width:' + c.maxw : '' }, v)); }
+        var pc = !c.maxw && /project|customer|cust_|khach/.test(c.k || '');      // bản 69: cột Dự án / Khách hàng gọn hơn mặc định
+        if (!c.wrap && tx.length > (c.max || (pc ? 34 : 42))) { td = h('td', { class: cl + ' ell', 'data-full': tx }, h('div', { class: 'ellx', style: c.maxw ? 'max-width:' + c.maxw : pc ? 'max-width:260px' : '' }, v)); }
         else { td = h('td', { class: cl + (c.wrap ? ' wr' : '') }, v); }
         tr.appendChild(td);
       });

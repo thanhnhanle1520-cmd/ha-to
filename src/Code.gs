@@ -3,7 +3,7 @@
  * Dữ liệu: Google Sheet (script gắn trực tiếp vào file). Giao diện: Index.html
  * Chạy hàm setup() một lần để tạo các sheet, rồi Deploy > Web app.
  */
-const APP_VERSION = '1.61.0';
+const APP_VERSION = '1.62.0';
 const TZ = 'Asia/Ho_Chi_Minh';
 const PRICE_SHEETS = ['DuLieu_Chung', 'Trang tính1']; // sheet bảng giá (cập nhật trực tiếp trên trang tính)
 const CACHE_TTL = 600;      // giây (10 phút); keepWarm làm mới mỗi 5 phút nên cache luôn nóng
@@ -1801,6 +1801,37 @@ function quoteMove_(u, q, fromPid) {
   audit_(u, 'Đổi dự án', 'QUOTES', q.id, q.project_id, q.code + ': ' + ((pjs[fromPid] || {}).name || fromPid) + ' → ' + ((pjs[q.project_id] || {}).name || q.project_id) + ' (' + (sib.length + 1) + ' phiên bản)');
 }
 // Gợi ý ô Công trình: tên đã ghi trên báo giá của khách (mới nhất trước) + tên dự án của khách
+/* ===== Bản 69: cảnh báo trùng khi tạo / đổi tên khách hàng, dự án (chỉ cảnh báo, người dùng vẫn được "Vẫn tạo") =====
+   nameKey_: bỏ dấu, bỏ chữ loại hình doanh nghiệp (Công ty, TNHH, Cổ phần, JSC…) và dấu câu → các từ còn lại.
+   nameNear_: 'same' = trùng hết các từ; 'near' = các từ của tên ngắn nằm đủ trong tên dài (tên ngắn ≥ 2 từ hoặc 1 từ ≥ 5 chữ). */
+var NAME_STOP_ = ['tong cong ty', 'cong ty', 'cty', 'co phan', 'trach nhiem huu han', 'tnhh', 'mot thanh vien', 'mtv', 'cp', 'jsc', 'co', 'ltd', 'company', 'limited', 'corp', 'corporation', 'tap doan'];
+function nameKey_(s) {
+  var t = ' ' + strip_(s).replace(/[^a-z0-9]+/g, ' ') + ' ';
+  NAME_STOP_.forEach(function (w) { t = t.split(' ' + w + ' ').join(' '); t = t.split(' ' + w + ' ').join(' '); });
+  return t.trim().split(/\s+/).filter(Boolean);
+}
+function nameNear_(a, b) {
+  var ka = nameKey_(a), kb = nameKey_(b);
+  if (!ka.length || !kb.length) return '';
+  if (ka.join(' ') === kb.join(' ')) return 'same';
+  var sh = ka.length <= kb.length ? ka : kb, lg = sh === ka ? kb : ka;
+  if (sh.length < 2 && sh[0].length < 5) return '';
+  var i = 0; for (var j = 0; j < lg.length && i < sh.length; j++) if (lg[j] === sh[i]) i++;   // các từ tên ngắn xuất hiện theo đúng thứ tự trong tên dài
+  return i === sh.length ? 'near' : '';
+}
+ACTIONS.dupCheck = function (u, p) {
+  var name = String(p.name || '').trim(), id = String(p.id || ''), out = [];
+  if (!name) return out;
+  if (p.table === 'customers') {
+    need_(u, 'customers', 'view');
+    readTable_('CUSTOMERS').forEach(function (c) { if (c.id === id) return; var k = nameNear_(name, c.name); if (k) out.push({ id: c.id, code: c.code, name: c.name, sub: [c.code, c.tax_code ? 'MST ' + c.tax_code : 'chưa có MST', c.status === 'Ngừng' ? 'Ngừng' : ''].filter(Boolean).join(' · '), kind: k }); });
+  } else if (p.table === 'projects') {
+    need_(u, 'projects', 'view');
+    var cid = String(p.customer_id || ''); if (!cid) return out;
+    readTable_('PROJECTS').forEach(function (x) { if (x.id === id || x.customer_id !== cid || (x.kind || 'DA') === 'LE') return; var k = nameNear_(name, x.name); if (k) out.push({ id: x.id, code: x.code, name: x.name, sub: [x.code, x.status, x.archived === '1' ? 'Đã lưu trữ' : ''].filter(Boolean).join(' · '), kind: k }); });
+  } else throw new Error('Loại dữ liệu kiểm trùng không hợp lệ.');
+  return out.sort(function (a, b) { return (a.kind === 'same' ? 0 : 1) - (b.kind === 'same' ? 0 : 1); }).slice(0, 8);
+};
 ACTIONS.quoteSites = function (u, p) {
   need_(u, 'quotes', 'view');
   var cid = String(p.customer_id || ''), seen = {}, out = [];
