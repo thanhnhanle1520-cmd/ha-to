@@ -768,11 +768,12 @@ function table(o) {
   function drawChips() {
     fEls.forEach(function (g) {
       if (g.tagName === 'SELECT') { g.value = st.f[g._i] || ''; return; }
-      var base = filtered(g._i), cnt = {}, f = g._f, cur = st.f[g._i] || '';
-      base.forEach(function (r) { var k = String(f.get(r)); cnt[k] = (cnt[k] || 0) + 1; });
+      var base = filtered(g._i), cnt = {}, grp = {}, f = g._f, cur = st.f[g._i] || '';
+      base.forEach(function (r) { var k = String(f.get(r)); cnt[k] = (cnt[k] || 0) + 1; (grp[k] = grp[k] || []).push(r); });
+      var tl = function (k) { return f.tally ? f.tally(k === '' ? base : grp[k] || []) : k === '' ? base.length : cnt[k] || 0; };      // bản 73: f.tally(rows) → [số, chữ phụ] (chữ phụ ẩn trên điện thoại)
       g.innerHTML = '';
-      [['', 'Tất cả', base.length]].concat(f.opts.map(function (x) { return [String(x[0]), x[1], cnt[String(x[0])] || 0]; })).forEach(function (x) {
-        g.appendChild(h('button', { type: 'button', class: 'fchip' + (x[0] === cur ? ' on' : ''), 'aria-pressed': x[0] === cur ? 'true' : 'false', onclick: function () { setF(g._i, x[0]); } }, x[1], ' ', h('span', { class: 'fn' }, String(x[2]))));
+      [['', 'Tất cả', tl('')]].concat(f.opts.map(function (x) { return [String(x[0]), x[1], tl(String(x[0]))]; })).forEach(function (x) {
+        g.appendChild(h('button', { type: 'button', class: 'fchip' + (x[0] === cur ? ' on' : ''), 'aria-pressed': x[0] === cur ? 'true' : 'false', onclick: function () { setF(g._i, x[0]); } }, x[1], ' ', Array.isArray(x[2]) ? [h('span', { class: 'fn' }, String(x[2][0])), x[2][1] ? ' ' : null, x[2][1] ? h('span', { class: 'fn fsum' }, x[2][1]) : null] : h('span', { class: 'fn' }, String(x[2]))));
       });
     });
   }
