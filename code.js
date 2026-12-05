@@ -3,7 +3,7 @@
  * Dữ liệu: Google Sheet (script gắn trực tiếp vào file). Giao diện: Index.html
  * Chạy hàm setup() một lần để tạo các sheet, rồi Deploy > Web app.
  */
-const APP_VERSION = '1.65.0';
+const APP_VERSION = '1.66.0';
 const TZ = 'Asia/Ho_Chi_Minh';
 const PRICE_SHEETS = ['DuLieu_Chung', 'Trang tính1']; // sheet bảng giá (cập nhật trực tiếp trên trang tính)
 const CACHE_TTL = 600;      // giây (10 phút); keepWarm làm mới mỗi 5 phút nên cache luôn nóng
@@ -1149,6 +1149,7 @@ ACTIONS.list = function (u, p) {
     var qi = groupBy_(readTable_('QUOTE_ITEMS'), 'quote_id'), nRef = fileCountByRef_();
     var latest = {}, tdq = today_(); rows.forEach(function (q) { if (!latest[q.code] || q.version > latest[q.code]) latest[q.code] = q.version; });
     rows = rows.map(function (q) { var o = Object.assign({}, q); pj(o); var t = quoteTotals_(q, qi[q.id] || []); o.sub = t.sub; o.vat = t.vat; o.total = t.total; o.is_latest = q.version === latest[q.code]; o.line_count = (qi[q.id] || []).length; o.n_files = nRef[q.id] || 0; o.qstate = quoteState_(q, o.is_latest, tdq); return o; });
+    quoteWonMark_(rows, readTable_('DOCS'));      // bản 73: đã chốt tính theo mã — bản mới nhất mang nhãn "Đã chốt" + HĐ/PO dù có bản sửa sau
   } else if (key === 'docs') {
     var advSum = {}, advTerm = {}, paySum = {}, nFiles = {};
     readTable_('FILES').forEach(function (x) { if (x.doc_id) nFiles[x.doc_id] = (nFiles[x.doc_id] || 0) + 1; });
@@ -2662,6 +2663,33 @@ function quoteState_(q, isLatest, td) {
   o.watch = o.s !== 'sent';
   return o;
 }
+/* ---- Bản 73: báo giá đã chốt theo MÃ (không theo từng bản).
+   Một bản bất kỳ đã chuyển HĐ/PO/PLHD (QUOTES.converted_to hoặc DOCS.source_quote_id) → bản mới nhất của mã đó:
+   qstate = Đã chốt (editing = bản mới nhất chưa chuyển, tức đang sửa sau khi chốt), won = { docs:[{id,code,type}], version, total } của bản chốt gần nhất.
+   rows: dòng đã có total, qstate, is_latest (ACTIONS.list). Không đổi dữ liệu. */
+function quoteWonMark_(rows, docs) {
+  var byCode = groupBy_(rows, 'code'), dByCode = {}, dBySrc = {};
+  docs.forEach(function (d) { dByCode[d.project_id + '|' + d.code] = d; if (d.source_quote_id) (dBySrc[d.source_quote_id] = dBySrc[d.source_quote_id] || []).push(d); });
+  Object.keys(byCode).forEach(function (code) {
+    var vs = byCode[code], head = vs.filter(function (x) { return x.is_latest; })[0];
+    if (!head) return;
+    var conv = vs.filter(function (x) { return x.converted_to || dBySrc[x.id]; }).sort(function (a, b) { return num_(b.version) - num_(a.version); });
+    if (!conv.length) return;
+    var seen = {}, out = [];
+    conv.forEach(function (q) {
+      String(q.converted_to || '').split(',').forEach(function (c) { c = c.trim(); if (!c || seen[c]) return; seen[c] = 1; var d = dByCode[q.project_id + '|' + c]; out.push({ id: d ? d.id : '', code: c, type: d ? d.type : '' }); });
+      (dBySrc[q.id] || []).forEach(function (d) { if (seen[d.code]) return; seen[d.code] = 1; out.push({ id: d.id, code: d.code, type: d.type }); });
+    });
+    var w = conv[0], editing = !(head.converted_to || dBySrc[head.id]);
+    head.won = { docs: out, version: w.version, total: w.total, editing: editing };
+    head.qstate = { s: 'won', label: 'Đã chốt', editing: editing };
+  });
+  return rows;
+}
+/* Nhóm trạng thái cho nút lọc danh sách báo giá: open = đang chào (nháp, đã gửi, cần theo dõi), won = đã chốt, lost = không chốt, old = bản cũ */
+function quoteBucket_(st) { var s = (st || {}).s; return s === 'won' ? 'won' : s === 'lost' ? 'lost' : s === 'old' ? 'old' : 'open'; }
+/* Tổng tiền (có VAT) của các báo giá: mã đã chốt lấy tổng của bản đã chốt, còn lại lấy bản đang xem */
+function quoteSum_(rows) { return round_(rows.reduce(function (a, r) { return a + num_(r.won ? r.won.total : r.total); }, 0)); }
 // ---- Cần xử lý hôm nay: tự động + việc thêm tay
 ACTIONS.todayList = function (u, p) {
   need_(u, 'dashboard', 'view');
