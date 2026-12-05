@@ -465,7 +465,7 @@ function hdCard(doc, f, terms, attached, HDD, isNew, redrawTerms, redrawAttached
     project_name: e0.project_name || '', place: e0.place || '', receiver: e0.receiver || '', deliver_time: e0.deliver_time || '', pay_text: e0.pay_text || '',
     pay_docs_text: e0.pay_docs_text != null ? e0.pay_docs_text : (tpl.pay_docs_text || ''), basis: e0.basis != null ? e0.basis : (tpl.basis || ''), price_note: e0.price_note != null ? e0.price_note : (tpl.price_note || ''),
     time_note: e0.time_note != null ? e0.time_note : (tpl.time_note || ''), delivery_text: e0.delivery_text != null ? e0.delivery_text : (tpl.delivery_text || ''), clauses: e0.clauses != null ? e0.clauses : (tpl.clauses || ''),
-    wvalue: e0.wvalue || (doc.warranty_months ? num(doc.warranty_months) : (isNew ? 12 : 0)), wunit: e0.wunit || 'tháng', pay_tpl: e0.pay_tpl || '' };
+    wvalue: e0.wvalue || (doc.warranty_months ? num(doc.warranty_months) : (isNew ? 12 : 0)), wunit: e0.wunit || 'tháng', pay_tpl: e0.pay_tpl || '', alt_cust: e0.alt_cust || '' };
   if (isNew && !attached.length && tpl.attached) tpl.attached.forEach(function (x) { attached.push(Object.assign({}, x)); });
   var el = h('div', { class: 'card' }), noEdited = !isNew || !!(doc.doc_no), lastAuto = '';
   function prj() { return S.projects.filter(function (x) { return x.id === f.inputs.project_id.value; })[0]; }
@@ -516,10 +516,24 @@ function hdCard(doc, f, terms, attached, HDD, isNew, redrawTerms, redrawAttached
           h('div', { class: 'full' }, h('button', { type: 'button', onclick: function () { ['basis', 'price_note', 'time_note', 'delivery_text', 'clauses', 'pay_docs_text'].forEach(function (k) { X[k] = tpl[k] || ''; }); build(); } }, 'Khôi phục văn bản mẫu gốc')))));
   }
   f.inputs.project_id.addEventListener('change', onProject); f.inputs.sign_date.addEventListener('change', refreshNo);
-  if (f.inputs.customer_id) f.inputs.customer_id.addEventListener('change', function () { fillA(cust(selC())); lastAuto = f.inputs.doc_no ? f.inputs.doc_no.value : ''; build(); refreshNo(); });
-  build();
+  if (f.inputs.customer_id) f.inputs.customer_id.addEventListener('change', function () { fillA(cust(selC())); lastAuto = f.inputs.doc_no ? f.inputs.doc_no.value : ''; build(); refreshNo(); if (X.alt_cust && X.alt_cust === selC()) X.alt_cust = ''; drawAlt(); });
+  /* Bản 70: công ty nhận hồ sơ (B) — ngay dưới ô Khách hàng (bên mua). Trống: chỉ hiện nút "+ Công ty nhận hồ sơ". */
+  var altBox = h('div', { class: 'full altc', id: 'altCust' }), altOpen = false;
+  function altChanged() { altBox.dispatchEvent(new Event('change', { bubbles: true })); }
+  function drawAlt() {
+    altBox.innerHTML = '';
+    if (!X.alt_cust && !altOpen) { altBox.appendChild(h('button', { type: 'button', class: 'lnk', id: 'btnAltC', title: 'Khách ký HĐ là bên mua, nhưng BBGH / hồ sơ thanh toán cần đứng tên công ty khác (vd để thanh toán với chủ đầu tư)', onclick: function () { altOpen = true; drawAlt(); var i = altBox.querySelector('.ss-in'); if (i) i.focus(); } }, '+ Công ty nhận hồ sơ')); return; }
+    var a = selC(), s = selSearch(sel(custOpts(X.alt_cust).filter(function (c) { return c[0] !== a; }), X.alt_cust, function (e) { X.alt_cust = e.target.value; altChanged(); }, '— chọn công ty nhận hồ sơ —'), custSubs());
+    altBox.appendChild(h('label', { class: 'altlb' }, h('span', { class: 'fl' }, 'Công ty nhận hồ sơ (in BBGH, TBGH, đề nghị thanh toán… cho công ty này; HĐ vẫn in bên mua)'),
+      h('div', { class: 'altrow' }, s._combo,
+        h('button', { type: 'button', title: 'Thêm khách hàng mới làm công ty nhận hồ sơ', onclick: function () { customerModal(null, function (r) { if (r && r.id) { X.alt_cust = r.id; drawAlt(); altChanged(); } }); } }, '+ Khách mới'),
+        h('button', { type: 'button', class: 'mini', id: 'btnAltX', 'aria-label': 'Bỏ công ty nhận hồ sơ', title: 'Bỏ công ty nhận hồ sơ', onclick: function () { X.alt_cust = ''; altOpen = false; drawAlt(); altChanged(); } }, '✕'))));
+  }
+  var lbC = f.inputs.customer_id && f.inputs.customer_id.closest('label');
+  if (lbC) lbC.parentNode.insertBefore(altBox, lbC.nextSibling);
+  build(); drawAlt();
   if (isNew) { if (f.inputs.project_id.value) onProject(); } else { lastAuto = ''; }
-  return { el: el, get: function () { return JSON.parse(JSON.stringify(X)); }, set: function (e) { Object.keys(e || {}).forEach(function (k) { X[k] = e[k]; }); build(); } };
+  return { el: el, get: function () { return JSON.parse(JSON.stringify(X)); }, set: function (e) { Object.keys(e || {}).forEach(function (k) { X[k] = e[k]; }); build(); drawAlt(); } };
 }
 
 function plhdPicker(doc, d, le, f) {

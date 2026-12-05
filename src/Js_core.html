@@ -200,20 +200,47 @@ function exportDone(r) {          // báo kết quả xuất file: có liên k�
 }
 /* Bản 67: Excel = file .xlsx thật (số tiền là số, Excel tự hiện dấu nghìn theo máy). Số liệu lấy từ Code.gs (exportXlsx), ở đây chỉ ghi file. */
 function xlsxExport(p) { return safe(call('exportXlsx', p)).then(function (r) { if (!r) return null; XlsxWrite.download(r.name, r.sheets); toast('Đã tạo file ' + r.name); return r; }); }
+/* Bản 70: HĐ có "công ty nhận hồ sơ" → máy chủ trả { ask } → hỏi In cho A / In cho B (nhớ lựa chọn theo HĐ, Enter = lần trước), rồi gọi lại với party.
+   callExport(p) = call('export') có xử lý câu hỏi đó; bấm Đóng → null (không xuất). bulk:true → không hỏi, dùng lựa chọn đã nhớ (chưa có = A). */
+function partyKey(ask) { return 'hatoParty:' + (ask.hd || ''); }
+function partyPick(ask) {
+  var last = null; try { last = localStorage.getItem(partyKey(ask)); } catch (e) { console.warn('[HATO] không đọc được lựa chọn In cho A / B', e); }
+  return new Promise(function (res) {
+    var done = false, pick = function (pt, close) { done = true; try { localStorage.setItem(partyKey(ask), pt); } catch (e) { console.warn('[HATO] không nhớ được lựa chọn In cho A / B', e); } close(); res(pt); };
+    var row = function (pt, nm, sub) { return { label: pt === 'A' ? 'In cho A' : 'In cho B', on: (last || 'A') === pt, pt: pt, nm: nm, sub: sub }; };
+    var opts = [row('A', ask.a, 'bên ký hợp đồng'), row('B', ask.b, 'công ty nhận hồ sơ')];
+    var m = modal({ title: 'In chứng từ cho công ty nào?', noKey: true, body: h('div', { id: 'partyBox', class: 'party-list' }, opts.map(function (o) {
+        var bt = h('button', { type: 'button', class: 'party-it' + (o.on ? ' on' : ''), onclick: function () { pick(o.pt, function () { m.close(); }); } }, h('b', null, o.label + ': ' + o.nm), h('small', { class: 'mut' }, o.sub)); bt.setAttribute('data-pt', o.pt); return bt;
+      }), h('p', { class: 'mut', style: 'margin:6px 0 0' }, 'Hợp đồng gốc vẫn in tên bên ký (A). Lần sau ô đã chọn được tô sẵn, bấm Enter để in.')),
+      buttons: [], closeLabel: 'Đóng', onclose: function () { if (!done) res(null); } });
+    var on = document.querySelector('#partyBox .party-it.on'); if (on) on.focus();
+  });
+}
+function callExport(p, bulk) {
+  var go = bulk ? raw : call;
+  return go('export', p, bulk || undefined).then(function (r) {
+    if (!r || !r.ask) return r;
+    var pt0 = null; if (bulk) { try { pt0 = localStorage.getItem(partyKey(r.ask)); } catch (e) { console.warn('[HATO] không đọc được lựa chọn In cho A / B', e); } }
+    return (bulk ? Promise.resolve(pt0 || 'A') : partyPick(r.ask)).then(function (pt) {
+      if (!pt) return null;
+      return go('export', Object.assign({}, p, { party: pt }), bulk || undefined).then(function (x) { if (x) x._party = pt; return x; });
+    });
+  });
+}
 function doExport(kind, id, format) {
   if (format === 'pdf') return previewExport(kind, id);     // PDF: xem trước ngay trên màn hình, rồi in hoặc tải
   if (format === 'xls') return xlsxExport({ kind: kind, id: id });     // PDF: xem trước ngay trên màn hình, rồi in hoặc tải
-  return safe(call('export', { kind: kind, id: id, format: format, drive: 1 }).then(function (r) { return window.DocxWrite ? DocxWrite.convert(r) : r; })).then(function (r) { if (r) { dl(r.name, r.mime, r.base64); exportDone(r); } });
+  return safe(callExport({ kind: kind, id: id, format: format, drive: 1 }).then(function (r) { return r && window.DocxWrite ? DocxWrite.convert(r) : r; })).then(function (r) { if (r) { dl(r.name, r.mime, r.base64); exportDone(r); } });
 }
 function previewExport(kind, id) {
-  return safe(call('export', { kind: kind, id: id, format: 'html' })).then(function (r) {
+  return safe(callExport({ kind: kind, id: id, format: 'html' })).then(function (r) {
     if (!r) return;
     var fr = h('iframe', { style: 'width:100%;height:72vh;border:1px solid var(--line-in);background:#fff' }); fr.srcdoc = r.html;
     modal({
       title: r.title, wide: true, body: fr,
       buttons: [
         { label: 'In', cls: 'pri', fn: function () { try { fr.contentWindow.focus(); fr.contentWindow.print(); } catch (e) { toast('Trình duyệt chặn in, hãy bấm Tải PDF.', true); } } },
-        { label: 'Tải PDF', fn: function () { safe(call('export', { kind: kind, id: id, format: 'pdf', drive: 1 })).then(function (x) { if (x) { dl(x.name, x.mime, x.base64); exportDone(x); } }); } }
+        { label: 'Tải PDF', fn: function () { safe(call('export', { kind: kind, id: id, format: 'pdf', drive: 1, party: r._party || '' })).then(function (x) { if (x) { dl(x.name, x.mime, x.base64); exportDone(x); } }); } }
       ], closeLabel: 'Đóng'
     });
   });
@@ -239,7 +266,7 @@ function bulkExport(kind, ids, fmt, base) {
     if (i >= ids.length) return Promise.resolve();
     var id = ids[i++]; st.textContent = 'Đang xuất ' + i + '/' + ids.length + '…';
     var job = fmt === 'xls' ? raw('exportXlsx', { kind: kind, id: id }, true).then(function (x) { return XlsxWrite.build(x.sheets).arrayBuffer().then(function (ab) { return { name: x.name, bytes: new Uint8Array(ab) }; }); })      // bản 67: .xlsx thật
-      : raw('export', { kind: kind, id: id, format: fmt === 'pdf' ? 'html' : fmt }, true);
+      : callExport({ kind: kind, id: id, format: fmt === 'pdf' ? 'html' : fmt }, true);      // bản 70: HĐ có công ty nhận hồ sơ → theo lựa chọn In cho A / B đã nhớ
     return job.then(function (r) { return fmt === 'doc' && window.DocxWrite ? DocxWrite.convert(r) : r; }).then(function (r) { out.push(r); }, function (e) { errs.push((e && e.message) || String(e)); }).then(step);
   }
   return step().then(function () {

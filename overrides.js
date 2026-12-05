@@ -8,10 +8,10 @@ function exportDone(r) { toast('Đã tải ' + r.name); }
 function doExport(kind, id, format) {
   if (format === 'pdf') return previewExport(kind, id);
   if (format === 'xls') return xlsxExport({ kind: kind, id: id });     // bản 67: .xlsx thật (Js_core)
-  return safe(call('export', { kind: kind, id: id, format: format }).then(DocxWrite.convert)).then(function (r) { if (r) { dl(r.name, r.mime, r.base64); exportDone(r); } });     // Word: 1 file .docx
+  return safe(callExport({ kind: kind, id: id, format: format }).then(function (r) { return r && DocxWrite.convert(r); })).then(function (r) { if (r) { dl(r.name, r.mime, r.base64); exportDone(r); } });     // Word: 1 file .docx
 }
 function previewExport(kind, id) {                   // PDF = xem trước rồi In → Lưu thành PDF (tức thì, không qua máy chủ)
-  return safe(call('export', { kind: kind, id: id, format: 'html' })).then(function (r) {
+  return safe(callExport({ kind: kind, id: id, format: 'html' })).then(function (r) {
     if (!r) return;
     var fr = h('iframe', { style: 'width:100%;height:72vh;border:1px solid #d1d5db;background:#fff' }); fr.srcdoc = r.html;
     modal({ title: r.title, wide: true, body: fr, buttons: [{ label: 'In / Lưu PDF', cls: 'pri', fn: function () { try { fr.contentWindow.focus(); fr.contentWindow.print(); } catch (e) { toast('Trình duyệt chặn in.', true); } } }], closeLabel: 'Đóng' });
