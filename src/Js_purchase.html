@@ -127,12 +127,12 @@ PAGES.purchase = function (p, q) {
     var lines = d.items.map(function (x) { return Object.assign({ _saved: 1 }, x); });
     v.innerHTML = '';
     var supOpts = function () { return sups.map(function (s) { return [s.id, s.name + (s.tax_code ? ' · MST ' + s.tax_code : '')]; }); };
-    var f = form([{ k: 'supplier_id', label: 'Nhà cung cấp', req: true, type: 'select', opts: supOpts(), blank: '— chọn nhà cung cấp —' }, { k: 'order_date', label: 'Ngày đặt', type: 'date' }, { k: 'eta', label: 'Dự kiến về', type: 'date' },
-      { k: 'status', label: 'Trạng thái', type: 'select', opts: [['NHAP', 'Nháp (chưa đặt)'], ['DA_DAT', 'Đã đặt'], ['HUY', 'Hủy']] }, { k: 'vat_pct', label: 'VAT mặc định %', type: 'number' }, { k: 'note', label: 'Ghi chú', type: 'textarea', full: true }],
+    var f = form([{ k: 'supplier_id', group: 'Nhà cung cấp', w: 'l', label: 'Nhà cung cấp', req: true, type: 'select', opts: supOpts(), blank: '— chọn nhà cung cấp —' }, { k: 'order_date', group: 'Ngày và thuế', w: 's', label: 'Ngày đặt', type: 'date' }, { k: 'eta', w: 's', label: 'Dự kiến về', type: 'date' },
+      { k: 'status', w: 'l', label: 'Trạng thái', type: 'seg', opts: [['NHAP', 'Nháp (chưa đặt)'], ['DA_DAT', 'Đã đặt'], ['HUY', 'Hủy']] }, { k: 'vat_pct', w: 's', label: 'VAT mặc định %', type: 'number' }, { k: 'note', label: 'Ghi chú', type: 'textarea', full: true, grow: true }],
       Object.assign({}, pu, { status: pu.status === 'VE_MOT_PHAN' || pu.status === 'DA_VE' ? 'DA_DAT' : pu.status }));
     if (canEdit && S.perms.suppliers.create) f.inputs.supplier_id.closest('label').appendChild(h('a', { href: 'javascript:void 0', style: 'font-size:12px', onclick: function () { supplierModal({}, function (s) { if (!s) return; sups.push(s); var nv = sel(supOpts(), s.id, null, '— chọn nhà cung cấp —'); f.inputs.supplier_id.innerHTML = nv.innerHTML; f.inputs.supplier_id.value = s.id; f.inputs.supplier_id.dispatchEvent(new Event('change')); }); } }, '+ Nhà cung cấp mới'));
-    var head = h('div', { class: 'card' }, f.el); v.appendChild(head);
-    if (!isNew) head.insertBefore(h('div', { style: 'display:flex;gap:10px;align-items:center;margin-bottom:8px' }, purBadge(pu.disp_status), pu.disp_status !== 'NHAP' && pu.disp_status !== 'HUY' ? h('span', { class: 'mut' }, 'Đã về ' + P(pu.received_pct)) : null, h('span', { class: 'mut', style: 'margin-left:auto' }, 'Tạo: ' + (pu.created_by || '') + ' · ' + D(pu.created_at))), head.firstChild);
+    var head = formCard('Thông tin đơn mua', f, 'puHead'); v.appendChild(head);      // bản 72
+    if (!isNew) head.insertBefore(h('div', { style: 'display:flex;gap:10px;align-items:center;margin-bottom:8px' }, purBadge(pu.disp_status), pu.disp_status !== 'NHAP' && pu.disp_status !== 'HUY' ? h('span', { class: 'mut' }, 'Đã về ' + P(pu.received_pct)) : null, h('span', { class: 'mut', style: 'margin-left:auto' }, 'Tạo: ' + (pu.created_by || '') + ' · ' + D(pu.created_at))), f.el);
     /* dòng hàng */
     var tb = h('tbody'), tf = h('tfoot');
     function draw() {

@@ -51,7 +51,7 @@ let ok = 0, bad = 0; const T = (n, c, x) => { if (c) { ok++; console.log('  ✓'
   if (process.env.SHOT) await pg.shot('/tmp/s18_files_bbgh.png');
   T('lọc loại BBGH → còn 1 tệp', await E(`[...document.querySelectorAll('#view tbody tr')].filter(r=>r.querySelector('a[target]')).length`) === 1);
   await E(`MEMO={};location.hash='#/quote/${qt.id}'`); await sleep(1500);
-  T('trang báo giá có khối Tệp đính kèm với tệp đã gắn', /📎 Tệp đính kèm/.test(await E(`document.querySelector('#view').textContent`)) && /BG_ky\.pdf/.test(await E(`document.querySelector('#view').textContent`)));
+  T('trang báo giá có khối Tệp đính kèm với tệp đã gắn', /Tệp đính kèm/.test(await E(`document.querySelector('#view').textContent`)) && /BG_ky\.pdf/.test(await E(`document.querySelector('#view').textContent`)));
   await E(`MEMO={};location.hash='#/delivery/${dv.id}'`); await sleep(1500);
   T('trang giao hàng có tệp BBGH', /BBGH_scan\.pdf/.test(await E(`document.querySelector('#view').textContent`)));
   await E(`MEMO={};location.hash='#/project/${pj.id}/quotes'`); await sleep(1200);

@@ -497,11 +497,11 @@ TABS.files = function (host, b) {
 };
 /* Tệp đính kèm của báo giá / phiếu giao hàng / phiếu bảo hành */
 function refFilesCard(pid, refType, refId, kind, code) {
-  var card = h('div', { class: 'card' }, h('h3', null, '📎 Tệp đính kèm')), list = h('div'), st = h('span', { class: 'mut' });
+  var card = h('div', { class: 'card filecard' }, h('h3', null, 'Tệp đính kèm')), list = h('div'), st = h('span', { class: 'mut' });
   if (!refId) { card.appendChild(h('div', { class: 'mut' }, 'Lưu trước, sau đó đính kèm tệp tại đây.')); return card; }
   var inp = h('input', { type: 'file', multiple: true });
   function load() { return call('list', { table: 'files', project_id: pid }).then(function (rows) { rows = rows.filter(function (r) { return r.ref_id === refId; }); list.innerHTML = ''; list.appendChild(rows.length ? filesTable(rows, false, load) : h('div', { class: 'mut' }, 'Chưa có tệp đính kèm.')); }); }
-  if (S.perms.files.create) card.appendChild(h('div', { class: 'bar2' }, inp, h('button', { class: 'pri', type: 'button', onclick: function () {
+  if (S.perms.files.create) card.appendChild(h('div', { class: 'bar2' }, inp, h('button', { type: 'button', onclick: function () {      // bản 72: nút thường, màn chỉ 1 nút đỏ (Lưu)
     var fl = Array.prototype.slice.call(inp.files); if (!fl.length) return toast('Chọn tệp trước', true);
     uploadFiles(fl, { project_id: pid, ref_type: refType, ref_id: refId, kind: kind }, st).then(function (n) { if (n) toast('Đã đính kèm ' + n + '/' + fl.length + ' tệp'); inp.value = ''; load(); });
   } }, 'Tải lên'), st, h('span', { class: 'mut' }, 'PDF, ảnh, bản vẽ… tối đa 50MB/tệp'),

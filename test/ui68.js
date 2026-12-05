@@ -58,7 +58,7 @@ const NOTOAST = pg => pg.ev(`document.querySelectorAll('.toast').forEach(x=>x.re
   await go('#/delivery/' + d0.id, 2800);
   const f0 = await E(`({eta:!!${FI('Thời gian giao dự kiến')},pd:(${FI('Ngày trên TBGH / biên bản')}||{}).value,det:(()=>{const d=[...document.querySelectorAll('#view details.fmore')].find(x=>/Thông tin in biên bản/.test(x.querySelector('summary').textContent));return d?{open:d.open,s:d.querySelector('summary').textContent,has:/Căn cứ theo/.test(d.textContent)&&/Bên A giữ/.test(d.textContent)}:null})()})`);
   T('có ô "Thời gian giao dự kiến" và "Ngày trên TBGH / biên bản" (mặc định Theo ngày giao)', f0.eta && f0.pd === '', f0);
-  T('mục "Thông tin in biên bản (5 mục…)" đóng sẵn, chứa Căn cứ + số bản', f0.det && !f0.det.open && f0.det.has && /\(5 mục/.test(f0.det.s), f0.det);
+  T('mục "Thông tin in biên bản (6 mục…)" đóng sẵn, chứa Căn cứ + số bản + ngày in (bản 72)', f0.det && !f0.det.open && f0.det.has && /\(6 mục/.test(f0.det.s), f0.det);
   await E(`document.querySelector('#btnEtaDate').click()`); await sleep(200);
   T('nút "Lấy ngày giao" → "Ngày 22/11/2026"', await E(`${FI('Thời gian giao dự kiến')}.value`) === 'Ngày 22/11/2026');
   await E(`(()=>{const i=${FI('Thời gian giao dự kiến')};i.value='';i.focus();i.dispatchEvent(new Event('input'))})()`); await sleep(300);

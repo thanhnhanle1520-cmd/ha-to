@@ -620,12 +620,53 @@ document.addEventListener('mouseover', function (e) {
 document.addEventListener('scroll', function () { if (CLIP_TIP) CLIP_TIP.style.display = 'none'; }, true);
 /* form(): ô chính luôn hiện; ô có more:true gom vào mục "Thông tin thêm" thu gọn.
    check(): kiểm tra ô bắt buộc (req) và báo lỗi ngay dưới ô, trả về true nếu hợp lệ. */
+/* ===== Bản 72: biểu mẫu chứng từ gọn, rõ ô nào cần điền ===== */
+/* Ô ghi chú 1 dòng tự giãn theo chữ (trình duyệt có field-sizing thì để CSS lo) */
+function taGrow(ta) {
+  if (window.CSS && CSS.supports && CSS.supports('field-sizing', 'content')) return ta;
+  var fit = function () { if (!ta.isConnected) return; ta.style.height = 'auto'; ta.style.height = Math.min(ta.scrollHeight + 2, 240) + 'px'; };
+  ta.addEventListener('input', fit); ta.addEventListener('focus', fit); setTimeout(fit, 0);
+  return ta;
+}
+/* Hàng nút chọn một (Nháp / Đã giao / Hủy). Ô <select> gốc vẫn giữ giá trị: f.get, nháp, test đọc như cũ */
+function segPick(s, label) {
+  var wrap = h('div', { class: 'seg', role: 'radiogroup', 'aria-label': label || '' });
+  var btns = Array.prototype.slice.call(s.options).map(function (o) {
+    return h('button', { type: 'button', role: 'radio', 'data-v': o.value, onclick: function () { if (s.disabled || s.value === o.value) return; s.value = o.value; s.dispatchEvent(new Event('input', { bubbles: true })); s.dispatchEvent(new Event('change', { bubbles: true })); } }, o.textContent);
+  });
+  function sync() { btns.forEach(function (b) { var on = b.getAttribute('data-v') === s.value; b.classList.toggle('on', on); b.setAttribute('aria-checked', on ? 'true' : 'false'); b.tabIndex = on ? 0 : -1; b.disabled = s.disabled; }); }
+  wrap.addEventListener('keydown', function (e) {      // mũi tên trái / phải đổi lựa chọn như nhóm radio
+    var k = e.key === 'ArrowRight' || e.key === 'ArrowDown' ? 1 : e.key === 'ArrowLeft' || e.key === 'ArrowUp' ? -1 : 0; if (!k) return;
+    e.preventDefault(); var i = btns.findIndex(function (b) { return b.classList.contains('on'); }), n = btns[(i + k + btns.length) % btns.length]; n.click(); n.focus();
+  });
+  var d = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value');
+  Object.defineProperty(s, 'value', { configurable: true, get: function () { return d.get.call(s); }, set: function (v) { d.set.call(s, v); sync(); } });
+  s.addEventListener('change', sync);
+  new MutationObserver(sync).observe(s, { attributes: true, attributeFilter: ['disabled'] });
+  s.classList.add('seg-sel'); s.tabIndex = -1; s.setAttribute('aria-hidden', 'true');
+  wrap.append.apply(wrap, btns); wrap.appendChild(s); sync();
+  return wrap;
+}
+/* Thẻ biểu mẫu: tiêu đề + chú thích "* bắt buộc" khi có ô bắt buộc */
+function formCard(title, f, id) {
+  return h('div', { class: 'card fcard', id: id || null }, h('h3', { class: 'fhead' }, h('span', null, title), f.hasReq ? h('span', { class: 'freq' }, h('b', null, '*'), ' bắt buộc') : null), f.el);
+}
+/* Mục gập (chứng từ kèm theo, thông tin in…): tiêu đề + dòng tóm tắt; nội dung chỉ hiện khi mở */
+function foldCard(title, body, o) {
+  o = o || {};
+  var note = h('span', { class: 'fold-note' }), d = h('details', { class: 'card fold', id: o.id || null }, h('summary', null, h('span', { class: 'fold-t' }, title), note), h('div', { class: 'fold-b' }, body));
+  if (o.open) d.open = true;
+  d.setNote = function (t) { note.textContent = t || ''; };
+  if (o.note) d.setNote(o.note);
+  return d;
+}
 function form(fields, vals) {
-  var inputs = {}, labels = {}, root = h('div', { class: 'fg' }), moreGrid = null, moreBox = null, nMore = 0;
+  var wide = fields.some(function (f) { return f.w; }), gcls = wide ? 'fg fg12' : 'fg';      // bản 72: f.w = độ rộng theo nội dung (xs/s/m/l/xl) trên lưới 12 cột
+  var inputs = {}, labels = {}, root = h('div', { class: gcls }), moreGrid = null, moreBox = null, nMore = 0;
   fields.forEach(function (f) {
     var v = vals[f.k], el;
-    if (f.type === 'select') el = sel(f.opts, v, f.onchange, f.blank);
-    else if (f.type === 'textarea') el = h('textarea', { value: v || '' });
+    if (f.type === 'select' || f.type === 'seg') el = sel(f.opts, v, f.onchange, f.blank);
+    else if (f.type === 'textarea') el = h('textarea', { value: v || '', class: f.grow ? 'grow' : null, rows: f.grow ? 1 : null });      // bản 72: grow = 1 dòng, gõ dài tự giãn
     else if (f.type === 'number') el = h('input', { type: 'number', value: v == null ? '' : v, min: f.min != null ? f.min : null, max: f.max != null ? f.max : null });
     else if (f.type === 'date') el = dateInput(v);
     else el = h('input', { type: 'text', value: v == null ? '' : v, placeholder: f.ph || '' });
@@ -633,12 +674,14 @@ function form(fields, vals) {
     if (f.disabled) el.disabled = true;
     if (f.search && f.type === 'select') el = selSearch(el, f.subs);        // bản 69
     if (f.oninput) el.addEventListener('input', f.oninput);
+    if (f.grow && f.type === 'textarea') taGrow(el);
     inputs[f.k] = el;
+    if (f.type === 'seg') el._combo = segPick(el, f.label);      // bản 72: vài lựa chọn → hàng nút bấm, ô chọn gốc giữ giá trị
     var box = f.unit ? h('span', { class: 'unitw' }, el._combo || el, h('span', { class: 'unit', 'aria-hidden': 'true' }, f.unit)) : (el._combo || el);      // bản 51: đơn vị trong ô (đ, %, bản…)
-    var lb = labels[f.k] = h('label', { class: (f.full ? 'full' : '') + (f.short ? ' short' : '') }, h('span', { class: 'fl' + (f.req ? ' req' : '') }, f.label), box);
+    var lb = labels[f.k] = h(f.type === 'seg' ? 'div' : 'label', { class: (f.full ? 'full' : '') + (f.short ? ' short' : '') + (f.w ? ' w-' + f.w : '') + (f.type === 'seg' ? ' flab' : '') }, h('span', { class: 'fl' + (f.req ? ' req' : '') }, f.label), box);
     if (f.group && !f.more) root.appendChild(h('div', { class: 'fgrp full' }, f.group));      // bản 51: tiêu đề nhóm trường
     if (f.more) {
-      if (!moreGrid) { moreGrid = h('div', { class: 'fg' }); moreBox = h('details', { class: 'full fmore' }, h('summary', null, 'Thông tin thêm'), moreGrid); moreBox._lb = typeof f.more === 'string' ? f.more : 'Thông tin thêm'; }      // bản 68: more = chuỗi → tên mục
+      if (!moreGrid) { moreGrid = h('div', { class: gcls }); moreBox = h('details', { class: 'full fmore' }, h('summary', null, 'Thông tin thêm'), moreGrid); moreBox._lb = typeof f.more === 'string' ? f.more : 'Thông tin thêm'; }      // bản 68: more = chuỗi → tên mục
       moreGrid.appendChild(lb); nMore++;
       if (v != null && v !== '' && !f.disabled) moreBox.setAttribute('data-filled', (+moreBox.getAttribute('data-filled') || 0) + 1);
     } else root.appendChild(lb);
@@ -663,7 +706,7 @@ function form(fields, vals) {
     return true;
   }
   return {
-    el: root, inputs: inputs, check: check,
+    el: root, inputs: inputs, check: check, hasReq: fields.some(function (f) { return f.req && !f.more && !f.disabled; }),
     get: function () {
       var o = {};
       fields.forEach(function (f) { var e = inputs[f.k]; o[f.k] = f.type === 'number' ? (e.value === '' ? '' : num(e.value)) : e.value; });      // ô số: .value đã là số chuẩn (numify)
