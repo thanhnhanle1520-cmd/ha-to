@@ -106,7 +106,8 @@ const SHOT = process.env.SHOT_DIR || '/tmp', PART1 = process.env.PART1 === '1';
   if (!qn) { console.log('    sau Lưu:', await E(`location.hash+' | '+[...document.querySelectorAll('.toast,#modals .ov')].map(x=>x.textContent.slice(0,200)).join(' || ')`)); }
   const QI = (await A('get', { table: 'quotes', id: qn.id })).data.items;
   T('lưu: dòng khớp có mã + giá Bảng giá, SL 1.100', QI.some(x => x.code === 'SP0001' && x.qty === 1100 && x.price === 600000), QI.map(x => [x.code, x.qty, x.price]));
-  T('dòng không mã giữ tên, ĐVT, SL 36,5', QI.some(x => !x.code && x.name === 'Ống thép mạ kẽm D100' && x.unit === 'm' && x.qty === 36.5));
+  // bản 74 (anh yêu cầu): hàng chưa có mã mặc định "Thêm vào Bảng giá" → dòng có mã mới; tên, ĐVT, SL giữ như cũ
+  T('dòng chưa có mã giữ tên, ĐVT, SL 36,5 (bản 74: có mã mới trong Bảng giá)', QI.some(x => /^SP\d+$/.test(x.code || '') && x.name === 'Ống thép mạ kẽm D100' && x.unit === 'm' && x.qty === 36.5), QI.map(x => [x.code, x.name]));
   T('2 dòng MFZ4 cùng mã đã chọn SP0004, thông số gộp nằm ở dòng 2', QI.filter(x => x.code === 'SP0004').length === 2 && QI.some(x => x.code === 'SP0004' && /kèm giá treo/.test(x.spec || '')), QI.map(x => [x.code, x.spec]));
   await E(`location.hash='#/quote/${qn.id}'`); await sleep(2500);
   m = await MT([{ code: 'MFZ4', name: 'Bình bột ABC 4kg' }]);

@@ -3,7 +3,7 @@
  * Dữ liệu: Google Sheet (script gắn trực tiếp vào file). Giao diện: Index.html
  * Chạy hàm setup() một lần để tạo các sheet, rồi Deploy > Web app.
  */
-const APP_VERSION = '1.66.0';
+const APP_VERSION = '1.67.0';
 const TZ = 'Asia/Ho_Chi_Minh';
 const PRICE_SHEETS = ['DuLieu_Chung', 'Trang tính1']; // sheet bảng giá (cập nhật trực tiếp trên trang tính)
 const CACHE_TTL = 600;      // giây (10 phút); keepWarm làm mới mỗi 5 phút nên cache luôn nóng
@@ -988,8 +988,19 @@ ACTIONS.catalogAddMany = function (u, p) {
     RT = { user: RT.user, ss: RT.ss };
     var sh = catSheet_(), m = catCols_(sh), rm = catRowMap_(sh, m), out = [];
     rows.forEach(function (r, i) { if (!String(r.name || '').trim()) throw new Error('Dòng ' + (i + 1) + ': thiếu tên hàng.'); });
-    rows.forEach(function (r) { var f = catNorm_(r); if (!f.status) f.status = 'Đang bán'; out.push({ key: r.key || '', code: catAdd_(sh, m, rm, f), name: f.name }); });
-    audit_(u, 'Tạo', 'BANGGIA', '', '', out.length + ' mã từ tờ khai: ' + out.map(function (x) { return x.code; }).join(', '));
+    /* bản 74 (p.dedupe): hàng đã có trong Bảng giá cùng tên + model + hãng (kể cả vừa thêm ở lần gửi trước bị mất mạng, hay 2 dòng giống nhau trong cùng file)
+       → trả lại mã cũ, không thêm mã mới. Gửi lại bao nhiêu lần cũng không nhân đôi. */
+    var sameKey = function (r) { return [strip_(r.name).replace(/[^a-z0-9]+/g, ' ').trim(), String(r.model || '').toUpperCase().replace(/[^A-Z0-9]/g, ''), strip_(r.brand).replace(/[^a-z0-9]/g, '')].join('|'); }, have = {};
+    if (p.dedupe) catalog_().forEach(function (c) { var k = sameKey(c); if (!have[k]) have[k] = c.code; });
+    rows.forEach(function (r) {
+      var f = catNorm_(r); if (!f.status) f.status = 'Đang bán';
+      var k = p.dedupe ? sameKey(f) : '';
+      if (k && have[k]) { out.push({ key: r.key || '', code: have[k], name: f.name, existed: true }); return; }
+      var code = catAdd_(sh, m, rm, f); if (k) have[k] = code;
+      out.push({ key: r.key || '', code: code, name: f.name });
+    });
+    var made = out.filter(function (x) { return !x.existed; });
+    if (made.length) audit_(u, 'Tạo', 'BANGGIA', '', '', made.length + ' mã từ ' + (p.from === 'quote' ? 'nhập hàng báo giá' : 'tờ khai') + ': ' + made.map(function (x) { return x.code; }).join(', '));
     RT.cat = null;
     return out;
   });
@@ -3276,8 +3287,8 @@ function aliasKeyD_(desc) { return 'D:' + strip_(desc).replace(/[^a-z0-9]+/g, ' 
 function aliasKeyM_(model, brand) { var m = String(model || '').toUpperCase().replace(/[^A-Z0-9]/g, ''); return m ? 'M:' + m + '|' + strip_(brand).replace(/[^a-z0-9]/g, '') : ''; }
 /* ===== Bản 54: khớp dòng hàng nhập vào báo giá (file mẫu / dán vùng ô) với Bảng giá =====
    Thứ tự, dừng ở bước đầu có kết quả: 1) ô Mã là mã HA TO → đúng mã đó; 2) đã nhớ lựa chọn (ITEM_ALIAS theo tên / model+hãng);
-   3) model trùng đúng 1 mã đang bán → khớp; 2 mã trở lên → "Cần chọn" (không tự chọn); 4) không có model: tên trùng hẳn;
-   5) không khớp → "Chưa có mã" kèm vài gợi ý theo tên. Mã khách đã mua / được báo giá gần nhất đứng đầu danh sách chọn. */
+   3) model trùng đúng 1 mã đang bán → khớp; 2 mã trở lên → "Cần chọn" (không tự chọn); 4) không có model (hoặc model không có trong Bảng giá): tên trùng hẳn;
+   4b) bản 74: tên gần giống (itemNear_) → "Cần chọn"; 5) không khớp → "Chưa có mã" kèm vài gợi ý theo tên. Mã khách đã mua / được báo giá gần nhất đứng đầu danh sách chọn. */
 var MATCH_MAX_ROWS = 1000;
 function quoteMatchLines_(rows, cid) {
   if (rows.length > MATCH_MAX_ROWS) throw new Error('Tối đa ' + MATCH_MAX_ROWS + ' dòng mỗi lần nhập (đang có ' + rows.length + ' dòng).');
@@ -3309,12 +3320,32 @@ function quoteMatchLines_(rows, cid) {
       var b = strip_(brand); if (b && cs.length > 1) { var same = cs.filter(function (c) { return strip_(c.brand) === b; }); if (same.length) cs = same; }
     }
     if (!cs.length && name) cs = byName[nk(name)] || [];
+    if (!cs.length && name) {      // bản 74: tên gần giống (tên khách ghi khác Bảng giá) → "Cần chọn", không tự chọn
+      var fz = itemNear_(name, cat, nk);
+      if (fz.length) return { status: 'pick', by: 'gan', cands: fz.map(card), note: 'Tên gần giống — chọn mã hoặc Thêm mới vào Bảng giá' };
+    }
     var live = cs.filter(function (c) { return c.status !== 'Ngừng'; });
     if (live.length === 1) return { status: 'ok', by: model ? 'model' : 'ten', item: card(live[0]) };
     if (cs.length) return { status: 'pick', by: model ? 'model' : 'ten', cands: rank(cs).map(card), note: live.length ? '' : 'Mã khớp đã ngừng bán' };
     var sug = name ? catalogFilter_(name.split(/\s+/).slice(0, 4).join(' '), '', '').slice(0, 5) : [];
     return { status: 'none', cands: rank(sug).map(card) };
   });
+}
+/* Bản 74: dò tên gần giống — so từng chữ (không dấu); điểm = 2 × số chữ chung / (tổng số chữ hai bên), lấy ≥ 0,6 và ít nhất 2 chữ chung.
+   Tối đa 5 mã, điểm cao trước; mã đang bán trước mã ngừng bán khi bằng điểm. */
+var ITEM_NEAR_MIN = 0.6;
+function itemNear_(name, cat, nk) {
+  var toks = function (s) { var o = {}; nk(s).split(' ').forEach(function (t) { if (t) o[t] = 1; }); return Object.keys(o); };
+  var a = toks(name); if (a.length < 2) return [];
+  var out = [];
+  cat.forEach(function (c) {
+    var b = toks(c.name); if (!b.length) return;
+    var bs = {}; b.forEach(function (t) { bs[t] = 1; });
+    var n = a.filter(function (t) { return bs[t]; }).length, sc = 2 * n / (a.length + b.length);
+    if (n >= 2 && sc >= ITEM_NEAR_MIN) out.push({ c: c, sc: sc });
+  });
+  out.sort(function (x, y) { return y.sc - x.sc || (x.c.status === 'Ngừng') - (y.c.status === 'Ngừng') || String(x.c.code).localeCompare(String(y.c.code)); });
+  return out.slice(0, 5).map(function (x) { return x.c; });
 }
 ACTIONS.quoteMatchLines = function (u, p) {
   need_(u, 'quotes', 'view');
