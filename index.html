@@ -412,6 +412,8 @@ table.le .le-no{border:0;background:none;color:var(--mut);padding:4px 6px;min-wi
 @media(max-width:760px){.tkln-main{grid-template-columns:minmax(0,1fr)}.tkln-guide{order:2}.tkln-nav button{min-height:40px}.tkln-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.leln-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.leln-f input,.leln-f textarea{min-height:44px;font-size:16px}}
 /* bản 80: tổng theo mức VAT trong hộp Tạo đơn mua */
 .qbtot{margin:6px 0 0 auto;border-collapse:collapse}.qbtot td{padding:2px 8px;font-variant-numeric:tabular-nums}.qbtot tr.mut td{color:var(--mut)}#quickBuy select.puvat{width:76px}#quickBuy .qbvat{display:flex;gap:6px;align-items:center}#quickBuy .fg label .qbvat select{width:84px;flex:none}#quickBuy .qbvat button{white-space:nowrap}#quickBuy tbody input[type=number]{max-width:100px}
+/* bản 81: cột Dự án / Khách hàng hiện đủ tên, xuống dòng */
+table.t td.pjw{min-width:220px;white-space:normal;overflow-wrap:anywhere}.pjc,table.t td.pjw{max-width:440px}.pjc-p{font-weight:500}.pjc-k{color:var(--mut);font-size:13px;margin-top:1px}
 </style>
 
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr@4.6.13/dist/flatpickr.min.css">
@@ -743,7 +745,7 @@ function xlsNum(tx) {
   return m[4] ? { v: Math.round(n * 1e6) / 1e8, z: 'p' } : { v: n, z: m[3] ? 'q' : 'm' };
 }
 function tableXlsx(name, cols, rows) {
-  var cs = cols.filter(function (c) { return c.label && c.xls !== false; });
+  var cs = [].concat.apply([], cols.filter(function (c) { return c.label && c.xls !== false; }).map(function (c) { return c.xsplit || [c]; }));      // bản 81: cột gộp → tách lại khi ra Excel
   var head = cs.map(function (c) { return c.label === '📎' ? 'Số tệp' : c.label; });
   var data = rows.map(function (r) {
     return cs.map(function (c) {
@@ -770,6 +772,10 @@ var STATUS_LB = { NHAP: 'Nháp', DA_GIAO: 'Đã giao', HUY: 'Hủy' };
 function badge(s) { return h('span', { class: 'badge ' + (STATUS_CLS[s] || '') }, STATUS_LB[s] || s); }
 var TYPE_LB = { HD: 'Hợp đồng', PO: 'PO', PLHD: 'Phụ lục HĐ' };
 function projLabel(p) { return p.code + ' · ' + p.name; }
+/* bản 81: danh sách hiện ĐỦ tên dự án + khách hàng — 1 cột 2 dòng (dòng trên dự án, dòng dưới khách), chữ dài thì xuống dòng.
+   File Excel vẫn tách 2 cột "Dự án", "Khách hàng" (xsplit). */
+function pjCustCell(r) { return h('div', { class: 'pjc' }, h('div', { class: 'pjc-p' }, pjCell(r)), r.customer_name ? h('div', { class: 'pjc-k' }, r.customer_name) : null); }
+function pjCustCol() { return { k: 'project_name', label: 'Dự án / Khách hàng', wrap: true, cls: 'pjw', fmt: pjCustCell, xsplit: [{ k: 'project_name', label: 'Dự án', fmt: pjCell }, { k: 'customer_name', label: 'Khách hàng' }] }; }
 function pjCell(r) { return r.project_kind === 'LE' ? h('span', { class: 'badge b-info', title: r.project_name }, 'Theo khách') : r.project_code + ' · ' + r.project_name; }
 function projOpts(keep) { return S.projects.filter(function (p) { return !p.archived || p.id === keep; }).map(function (p) { return [p.id, projLabel(p)]; }); }
 function custName(id) { var c = by(S.customers, 'id')[id]; return c ? c.name : ''; }
@@ -2403,7 +2409,7 @@ PAGES.projects = function (p, q) {
     if (kind !== 'ALL') rows = rows.filter(function (r) { return (r.kind || 'DA') === kind; });
     var cost = S.perms.canCost, v = $('#view'); v.innerHTML = '';
     var red = function (x) { return h('span', { class: x < 0 ? 'neg' : '' }, M(x)); };
-    var cols = [{ k: 'code', label: 'Mã' }, { k: 'name', label: 'Tên công trình', max: 30, maxw: '300px' }, { k: 'customer_name', label: 'Khách hàng', max: 26, maxw: '230px', fmt: function (r) { return r.n_other_customers ? h('span', null, r.customer_name, h('span', { class: 'badge b-info', style: 'margin-left:4px' }, '+' + r.n_other_customers)) : r.customer_name; } }, { k: 'status', label: 'Trạng thái', fmt: function (r) { return badge(r.status); } },
+    var cols = [{ k: 'code', label: 'Mã' }, { k: 'name', label: 'Tên công trình', wrap: true, cls: 'pjw' }, { k: 'customer_name', label: 'Khách hàng', wrap: true, cls: 'pjw', fmt: function (r) { return r.n_other_customers ? h('span', null, r.customer_name, h('span', { class: 'badge b-info', style: 'margin-left:4px' }, '+' + r.n_other_customers)) : r.customer_name; } }, { k: 'status', label: 'Trạng thái', fmt: function (r) { return badge(r.status); } },
       { k: 'value', label: 'Giá trị ký', cls: 'r', fmt: function (r) { return M(r.value); }, val: function (r) { return r.value; } },
       { k: 'delivered_pct', label: 'Giao hàng (đã giao / giá trị ký)', fmt: function (r) { return progCell(r.delivered_value, r.value); }, val: function (r) { return r.delivered_pct; }, xv: function (r) { return { v: r.value > 0 ? Math.round(Math.min(1, r.delivered_value / r.value) * 1000) / 1000 : 0, z: 'p' }; } },      // bản 67: Excel = tỷ lệ % (trước là chữ "27%15 tr / 41,2 tr")
       { k: 'revenue', label: 'Doanh thu ghi nhận', cls: 'r', fmt: function (r) { return M(r.revenue); }, val: function (r) { return r.revenue; } }];
@@ -2635,7 +2641,7 @@ TABS.docs = function (host, b) {
 function plhdTag(r) { return r.type === 'PLHD' && r.status && r.status !== 'DA_KY' ? h('span', { class: 'badge ' + (r.status === 'HUY' ? 'b-bad' : ''), style: 'margin-left:4px' }, r.status === 'HUY' ? 'Hủy' : 'Nháp – chưa tính') : null; }
 function docsTable(rows, showProject) {
   var cols = [{ k: 'code', label: 'Mã' }, { k: 'type', label: 'Loại', fmt: function (r) { return h('span', null, h('span', { class: 'badge b-info' }, TYPE_LB[r.type]), plhdTag(r)); } }, { k: 'doc_no', label: 'Số văn bản', fmt: function (r) { var a = r.ext && !Array.isArray(r.ext) && r.ext.alt_cust ? custName(r.ext.alt_cust) : ''; return a ? h('span', null, r.doc_no || '', h('small', { class: 'badge b-info altbadge', style: 'margin-left:6px', title: 'BBGH / hồ sơ thanh toán in được cho công ty này' }, 'Hồ sơ: ' + a)) : (r.doc_no || ''); } }];
-  if (showProject) cols.push({ k: 'project_name', label: 'Dự án', fmt: pjCell }, { k: 'customer_name', label: 'Khách hàng' });
+  if (showProject) cols.push(pjCustCol());
   else if (multiCust(rows)) cols.push({ k: 'customer_name', label: 'Khách hàng', max: 30 });
   if (rows.some(function (r) { return r.parent_code && r.type !== 'PO'; }) || rows.filter(function (r) { return r.type === 'HD'; }).length > 1) cols.push({ k: 'parent_code', label: 'Thuộc HĐ', fmt: function (r) { return r.parent_code || ''; } });
   cols.push({ k: 'sign_date', label: 'Ngày ký', fmt: function (r) { return D(r.sign_date); } }, { k: 'value', label: 'Giá trị', cls: 'r', fmt: function (r) { return M(r.value); } });
@@ -2679,7 +2685,7 @@ function quotesTable(rows, showProject, showCust) {
     return h('span', { style: 'white-space:nowrap' }, tg, h('b', null, r.code), r._n > 0 ? h('span', { class: 'mut', style: 'font-size:11px;margin-left:6px' }, (r._n + 1) + ' bản') : null);
   };
   var cols = [{ k: 'code', label: 'Mã', fmt: codeCell }, { k: 'version', label: 'Bản', cls: 'c', fmt: verCell }];
-  if (showProject) cols.push({ k: 'project_name', label: 'Dự án', fmt: pjCell }, { k: 'customer_name', label: 'Khách hàng' });
+  if (showProject) cols.push(pjCustCol());
   else if (showCust) cols.push({ k: 'customer_name', label: 'Khách hàng', max: 30 });
   cols.push({ k: 'date', label: 'Ngày', fmt: function (r) { return D(r.date); } }, { k: 'line_count', label: 'Số dòng', cls: 'r' }, { k: 'total', label: 'Tổng (có VAT)', cls: 'r', fmt: function (r) { return M(r.total); } },
     { k: 'status', label: 'Trạng thái', fmt: qStatusCell }, { k: 'converted_to', label: 'Đã chuyển thành', val: function (r) { return r.won ? r.won.docs.map(function (d) { return d.code; }).join(', ') : r.converted_to || ''; }, fmt: qConvCell });
@@ -2818,7 +2824,7 @@ function deliveryDocTables(st, box) {     // bảng cũ: mỗi HĐ / Phụ lục
 }
 function deliveriesTable(rows, showProject) {
   var cols = [{ k: 'code', label: 'Mã' }, { k: 'date', label: 'Ngày giao', fmt: function (r) { return D(r.date); } }, { k: 'status', label: 'Trạng thái', fmt: function (r) { return badge(r.status); } }];
-  if (showProject) cols.push({ k: 'project_name', label: 'Dự án', fmt: pjCell }, { k: 'customer_name', label: 'Khách hàng' });
+  if (showProject) cols.push(pjCustCol());
   cols.push({ k: 'deliverer', label: 'Người giao' }, { k: 'place', label: 'Địa điểm' }, { k: 'receiver', label: 'Người nhận' }, { k: 'line_count', label: 'Số dòng', cls: 'r' }, clipCol());
   return table({ rows: rows, cols: cols, search: function (r) { return [r.code, r.project_name, r.customer_name, r.place, r.receiver].join(' '); }, onRow: function (r) { go('delivery/' + r.id); },
     filters: [{ label: 'Mọi trạng thái', opts: [['NHAP', 'Nháp'], ['DA_GIAO', 'Đã giao'], ['HUY', 'Hủy']], get: function (r) { return r.status; } }] });

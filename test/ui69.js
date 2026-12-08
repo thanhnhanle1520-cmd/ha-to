@@ -141,8 +141,9 @@ const SHOT = process.env.SHOT_DIR || '/tmp';
   await pg.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: short.x, y: short.y }); await sleep(250);
   T('tên ngắn không bị cắt → không hiện ô nổi', await E(`!document.querySelector('.cliptip')||getComputedStyle(document.querySelector('.cliptip')).display==='none'`));
   await go('#/projects', 2500);
-  st = await E(`(()=>{const td=[...document.querySelectorAll('#view tbody td.ell')].find(t=>(t.dataset.full||'').includes('Tổ hợp'));return td?{w:Math.round(td.querySelector('.ellx').getBoundingClientRect().width),title:td.getAttribute('title')}:null})()`);
-  T('danh sách Dự án: tên dài cắt gọn, có data-full, không còn title (tránh 2 ô nổi)', st && st.w <= 302 && !st.title, st);
+  // bản 81: danh sách Dự án hiện ĐỦ tên (xuống dòng), không cắt "…"
+  st = await E(`(()=>{const td=[...document.querySelectorAll('#view tbody td.pjw')].find(t=>t.textContent.includes('Tổ hợp'));return td?{w:Math.round(td.getBoundingClientRect().width),ell:!!td.querySelector('.ellx'),title:td.getAttribute('title')}:null})()`);
+  T('danh sách Dự án: tên dài hiện đủ (xuống dòng), không còn title (tránh 2 ô nổi)', st && !st.ell && st.w <= 442 && !st.title, st);
   console.log('— 8. Điện thoại: danh sách không tràn ngang, ô cao ≥ 44px');
   await pg.send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 2, mobile: true });
   await E(`location.hash='#/projects';setTimeout(()=>location.reload(),50)`); await sleep(5500); await go('#/projects'); await click('+ Dự án'); await sleep(600); await type('cotec'); await sleep(200);
