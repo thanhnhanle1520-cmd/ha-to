@@ -3,7 +3,7 @@
  * Dữ liệu: Google Sheet (script gắn trực tiếp vào file). Giao diện: Index.html
  * Chạy hàm setup() một lần để tạo các sheet, rồi Deploy > Web app.
  */
-const APP_VERSION = '1.70.0';
+const APP_VERSION = '1.71.0';
 const TZ = 'Asia/Ho_Chi_Minh';
 const PRICE_SHEETS = ['DuLieu_Chung', 'Trang tính1']; // sheet bảng giá (cập nhật trực tiếp trên trang tính)
 const CACHE_TTL = 600;      // giây (10 phút); keepWarm làm mới mỗi 5 phút nên cache luôn nóng
@@ -3270,7 +3270,7 @@ ACTIONS.buyableLines = function (u, p) {
     (c.basis_lines || []).forEach(function (l) {
       if (!(l.qty > 0)) return;
       out.push({ project_id: pr.id, project_code: pr.code, project_name: pr.name, project_status: pr.status || '', customer_name: (cus[pr.customer_id] || {}).name || '', doc_id: l.doc_id, doc_code: l.doc_code, doc_type: l.doc_type, doc_item_id: l.id,
-        code: l.code || '', name: l.name, model: l.model || '', brand: l.brand || '', unit: l.unit || '', spec: l.spec || '', qty: l.qty, ordered: l.ordered || 0, received: l.received || 0, need: Math.max(0, l.qty - (l.ordered || 0)), cost: l.cost_plan != null ? l.cost_plan : l.cost });
+        code: l.code || '', name: l.name, model: l.model || '', brand: l.brand || '', unit: l.unit || '', spec: l.spec || '', qty: l.qty, ordered: l.ordered || 0, received: l.received || 0, need: Math.max(0, l.qty - (l.ordered || 0)), cost: l.cost_plan != null ? l.cost_plan : l.cost, vat: l.vat });      // bản 80: vat = VAT của dòng HĐ/PO (lineVat_)
     });
   });
   return out;
