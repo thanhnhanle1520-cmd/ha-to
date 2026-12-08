@@ -1043,7 +1043,7 @@ function lineEditor(o) {
   function draw() {
     body.innerHTML = '';
     lines.forEach(function (l, i) {
-      var tr = h('tr', null, h('td', { class: 'c mut', style: 'width:28px' }, i + 1));
+      var tr = h('tr', null, h('td', { class: 'c', style: 'width:28px' }, h('button', { type: 'button', class: 'le-no', title: 'Mở bảng chi tiết dòng ' + (i + 1), 'aria-label': 'Chi tiết dòng ' + (i + 1), onclick: function () { detail(i); } }, i + 1)));
       cols.forEach(function (c) {
         var k = c[0], type = c[2], td = h('td', { class: (type === 'n' || type === 'ro' ? 'n' : '') + (mode === 'quote' && (k === 'cost' || k === 'coef') ? ' hide-sm' : ''), style: 'min-width:' + (type === 'n' && MONEY_COLS[k] ? Math.max(c[3], 136) : c[3]) + 'px' });
         if (type === 'vat') {      // VAT riêng của dòng: trống = theo mức VAT chung của văn bản
@@ -1113,6 +1113,79 @@ function lineEditor(o) {
     var cur = snap(), n = 0, lb = '';
     while (U.length) { var e = U.pop(); R.push({ s: cur, label: e.label, id: e.id }); cur = e.s; n++; lb = e.label; if (e.id === id) break; }
     put(cur); note('Đã hoàn tác: ' + lb + (n > 1 ? ' (và ' + (n - 1) + ' thay đổi sau đó)' : ''));
+  }
+  /* Bản 77: bảng nhỏ "Chi tiết dòng" (như bản 76 cho tờ khai): mọi ô của 1 dòng trong 1 hộp, cả ô bị ẩn trên điện thoại (Giá mua, Hệ số).
+     ◀ i / n ▶ hoặc PageUp / PageDown chuyển dòng. Sửa trong hộp của mỗi dòng = 1 bước hoàn tác (đóng hộp rồi Ctrl+Z).
+     Không có công thức mới: thành tiền dùng amt(), giá mua / hệ số / đơn giá dùng recalc() như bảng. */
+  var LN_TIP = {
+    quote: ['Gõ Giá mua và Hệ số → Đơn giá tự tính. Sửa Đơn giá → Hệ số tự tính lại.', 'Hệ số dưới 1 (ô đỏ) là đang bán dưới giá mua.', 'VAT % để trống = theo VAT chung của báo giá.'],
+    doc: ['Đơn giá chốt là giá bán theo HĐ / PO.', 'Giá mua (chốt) để trống = dùng giá Bảng giá; khi có đơn mua / tờ khai gắn vào, giá tự điền.', 'VAT % để trống = theo VAT chung của văn bản.'],
+    delivery: ['SL giao là số giao lần này.', 'Tên, quy cách, model in ra biên bản giao hàng.']
+  };
+  function detail(i0) {
+    var i = i0, bx = h('div', { class: 'tkln leln' }), s0 = null, m, ins = {}, ros = {};
+    var ed = cols.filter(function (c) { return c[2] === 'text' || c[2] === 'n' || c[2] === 'vat'; });
+    var rc = cols.filter(function (c) { return (c[2] === 'ro' && c[0] !== 'doc_code') || c[2] === 'src' || c[2] === 'buy'; });
+    function commit() { var s = snap(), id = 0; if (s0 != null && s !== s0) { id = push(s0, 'Sửa chi tiết dòng ' + (i + 1)); pre = null; } s0 = s; return id; }
+    function roVal(l, k) {
+      if (k === 'amount') return M(amt(l));
+      if (k === 'source') return l.source === 'QUOTE' ? 'Trong BG' : 'Ngoài BG';
+      if (k === '_buy') { var bb = o.buy && l.id ? o.buy[l.id] : null; return bb ? String(bb.refs) : '—'; }
+      if (k === 'cost_list') return num(l.cost) > 0 ? '— (đã có giá chốt)' : M(l.cost_list != null && l.cost_list !== '' ? l.cost_list : '');      // như cột ở bảng
+      return l[k] === '' || l[k] == null ? '—' : M(l[k]);
+    }
+    function refresh() {      // cập nhật ô khác (hệ số / đơn giá tính lại) và ô chỉ đọc, không vẽ lại hộp để giữ con trỏ
+      var l = lines[i]; if (!l) return;
+      Object.keys(ins).forEach(function (k) { var e = ins[k]; if (e === document.activeElement) return; e.value = MONEY_COLS[k] ? moneyShow(l[k]) : k === 'vat_line' ? (l.vat_line == null ? '' : l.vat_line) : l[k] == null ? '' : l[k]; });
+      Object.keys(ros).forEach(function (k) { ros[k].textContent = roVal(l, k); });
+      var cf = ins.coef; if (cf) cf.classList.toggle('neg-in', num(l.coef) > 0 && num(l.coef) < 1);
+    }
+    function changed(full, k) {
+      if (full) draw();
+      else { drawFoot(); var a = body.querySelectorAll('[data-amt]')[i]; if (a) a.textContent = M(amt(lines[i]));
+        var cl = k && body.querySelector('[data-k="' + k + '"][data-i="' + i + '"]'); if (cl) cl.value = ins[k].value; }      // ô cùng tên ở bảng chính hiện ngay chữ đang gõ
+      if (o.onChange) o.onChange(); refresh(); }
+    function field(c, l) {
+      var k = c[0], type = c[2], money = type === 'n' && MONEY_COLS[k], locked = !!o.readOnly || ((k === 'price' || k === 'disc_pct' || k === 'cost' || k === 'coef') && !canPrice), e;
+      var lab = c[1] || k, big = k === 'name' || k === 'spec' || k === 'note';
+      if (big) e = h('textarea', { rows: k === 'name' ? 2 : 1, value: l[k] == null ? '' : l[k] });
+      else e = h('input', { type: money || type === 'text' ? 'text' : 'number', inputmode: money ? 'decimal' : null, step: money || type === 'text' ? null : 'any', min: type === 'vat' ? 0 : type === 'n' && !money ? 0 : null, max: type === 'vat' ? 20 : null,
+        value: money ? moneyShow(l[k]) : k === 'vat_line' ? (l.vat_line == null ? '' : l.vat_line) : l[k] == null ? '' : l[k], placeholder: k === 'vat_line' ? N(docVat()) : k === 'cost' && mode === 'doc' ? 'chưa chốt' : '' });
+      e.id = 'leln_' + k; e.disabled = locked; e.setAttribute('aria-label', lab);
+      e.addEventListener('input', function () {
+        var v = e.value; l[k] = type === 'text' ? v : money ? moneyNum(v) : v === '' ? '' : num(v);
+        if (k === 'cost' && mode === 'doc') l.cost_src = '';
+        changed(false, k);
+      });
+      e.addEventListener('change', function () { if (mode === 'quote' && (k === 'cost' || k === 'coef' || k === 'price')) recalc(l, k); changed(true); });
+      if (money) e.addEventListener('blur', function () { e.value = moneyShow(l[k]); });
+      ins[k] = e;
+      return h('label', { class: 'leln-f' + (big ? ' full' : '') + (mode === 'quote' && (k === 'cost' || k === 'coef') ? ' inner' : '') }, h('span', null, lab, mode === 'quote' && (k === 'cost' || k === 'coef') && !/nội bộ/.test(lab) ? h('small', { class: 'mut' }, ' · nội bộ') : null), e);
+    }
+    function drawD(fid) {
+      var l = lines[i], n = lines.length; bx.innerHTML = ''; ins = {}; ros = {};
+      if (!l) { if (m) m.close(); return; }
+      var nav = h('div', { class: 'tkln-nav' },
+        h('button', { type: 'button', id: 'lelnPrev', title: 'Dòng trước (PageUp)', 'aria-label': 'Dòng trước', disabled: i <= 0, onclick: function () { commit(); i--; drawD('lelnPrev'); } }, '◀'),
+        h('b', { id: 'lelnPos', 'aria-live': 'polite' }, 'Dòng ' + (i + 1) + ' / ' + n),
+        h('button', { type: 'button', id: 'lelnNext', title: 'Dòng sau (PageDown)', 'aria-label': 'Dòng sau', disabled: i >= n - 1, onclick: function () { commit(); i++; drawD('lelnNext'); } }, '▶'),
+        h('span', { class: 'sp' }),
+        l.code ? h('span', { class: 'badge b-info' }, l.code) : null, l.doc_code ? h('span', { class: 'badge' }, l.doc_code) : null);
+      var guide = h('div', { class: 'tkln-guide' }, h('b', null, 'Ghi chú khi nhập'), h('ul', null, (LN_TIP[mode] || []).map(function (t) { return h('li', null, t); })),
+        h('div', { class: 'mut', style: 'font-size:12px;margin-top:6px' }, 'PageUp / PageDown: chuyển dòng · Esc: đóng. Sửa xong muốn quay lại: đóng bảng rồi Ctrl+Z.'));
+      var grid = h('div', { class: 'leln-grid' }, ed.map(function (c) { return field(c, l); }));
+      var roBox = rc.length ? h('div', { class: 'tkgrid tkln-grid', style: 'margin-top:10px' }, rc.map(function (c) { var sp = h('b', null, roVal(l, c[0])); ros[c[0]] = sp; return h('div', { class: 'tkkv' + (c[0] === 'amount' ? ' tkln-cost' : '') }, h('span', { class: 'mut' }, c[1] || (c[0] === '_buy' ? 'Đơn mua / TK' : c[0])), sp); })) : null;
+      bx.appendChild(nav); bx.appendChild(h('div', { class: 'tkln-main' }, guide, h('div', { class: 'tkln-right' }, grid, roBox)));
+      refresh();
+      setTimeout(function () { var fe = fid && document.getElementById(fid); if (fe && !fe.disabled) fe.focus(); else if (fid !== undefined) { var f1 = bx.querySelector('input:not([disabled]),textarea:not([disabled])'); if (f1 && !(window.matchMedia && matchMedia('(pointer: coarse)').matches)) f1.focus(); } }, 0);
+    }
+    bx.addEventListener('keydown', function (e) {
+      if (e.key === 'PageUp' && i > 0) { e.preventDefault(); commit(); i--; drawD(''); }
+      else if (e.key === 'PageDown' && i < lines.length - 1) { e.preventDefault(); commit(); i++; drawD(''); }
+    });
+    flush(); s0 = snap(); drawD();
+    m = modal({ title: 'Chi tiết dòng hàng', wide: true, body: bx, onclose: function () { var id = commit(); if (id) note('Đã sửa chi tiết dòng ' + (i + 1), id); } });
+    m.el.classList.add('tkln-md');
   }
   /* Bản 74: dán vùng ô từ Excel vào bảng (như Excel): bấm 1 ô rồi Ctrl+V → điền từ ô đó xuống dưới và sang phải.
      Cột chỉ đọc (Thành tiền…) và cột bị khóa giá thì bỏ qua; thiếu dòng thì thêm dòng mới; ô số đọc kiểu VN (1.250.000 · 16,5).
