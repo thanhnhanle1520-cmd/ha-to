@@ -3,7 +3,7 @@
  * Dữ liệu: Google Sheet (script gắn trực tiếp vào file). Giao diện: Index.html
  * Chạy hàm setup() một lần để tạo các sheet, rồi Deploy > Web app.
  */
-const APP_VERSION = '1.69.0';
+const APP_VERSION = '1.70.0';
 const TZ = 'Asia/Ho_Chi_Minh';
 const PRICE_SHEETS = ['DuLieu_Chung', 'Trang tính1']; // sheet bảng giá (cập nhật trực tiếp trên trang tính)
 const CACHE_TTL = 600;      // giây (10 phút); keepWarm làm mới mỗi 5 phút nên cache luôn nóng
@@ -814,7 +814,7 @@ var ACTIONS = {};
 
 // Gộp nhiều lần đọc vào MỘT lượt gọi máy chủ (mỗi lượt gọi Apps Script tốn khoảng 1 giây chờ mạng)
 ACTIONS.batch = function (u, p) {
-  var calls = (p.calls || []).slice(0, 10), READ_OK = { list: 1, dashboard: 1, projectBundle: 1, deliveryStats: 1, catalogList: 1 };
+  var calls = (p.calls || []).slice(0, 10), READ_OK = { list: 1, dashboard: 1, projectBundle: 1, projectSteps: 1, deliveryStats: 1, catalogList: 1 };
   return calls.map(function (c) {
     try {
       if (!READ_OK[c.a]) throw new Error('Không gộp được: ' + c.a);
@@ -1439,6 +1439,61 @@ ACTIONS.projectProfit = function (u, p) {      // bản 49: tab Lãi trong dự 
   if (!readTable_('PROJECTS').some(function (x) { return x.id === p.id; })) throw new Error('Không tìm thấy dự án.');
   return profitByDoc_(p.id);
 };
+/* ===== Bản 79: thanh quy trình bán hàng Khách hàng → Báo giá → PO/HĐ → Giao hàng =====
+   Mỗi bước là 1 mục trong SALES_STEPS_ (key + hàm tính từ dữ liệu sẵn có, KHÔNG thêm cột).
+   state: 'done' xong | 'part' làm dở | 'todo' chưa làm | 'off' chưa tới lượt (bước trước chưa có gì).
+   now = bước cần làm tiếp (bước xa nhất chưa xong mà đã mở). Thêm bước (Tờ khai, Mua hàng) = thêm 1 mục đúng vị trí. */
+var SALES_STEPS_ = [
+  { key: 'customer', fn: function (x) {
+    var cu = x.cust;
+    if (!cu || !cu.id) return { state: 'todo', miss: [] };
+    var miss = [];
+    if (!String(cu.tax_code || '').trim()) miss.push('MST');
+    if (!String(cu.address || '').trim()) miss.push('địa chỉ');
+    return { state: miss.length ? 'part' : 'done', id: cu.id, name: cu.short_name || cu.name || '', miss: miss };
+  } },
+  { key: 'quote', fn: function (x) {
+    if (!x.quotes.length) return x.docs.length ? { state: 'done', n: 0, direct: true, won: [] } : { state: 'todo', n: 0, won: [] };
+    var won = x.won.map(function (q) { return { id: q.id, code: q.code, version: q.version }; });
+    var last = x.quotes.slice().sort(function (a, b) { return String(b.date).localeCompare(String(a.date)) || num_(b.version) - num_(a.version); })[0];
+    return { state: won.length ? 'done' : 'part', n: x.codes, won: won, last: { id: last.id, code: last.code, version: last.version } };
+  } },
+  { key: 'doc', fn: function (x) {
+    var open = x.quotes.filter(function (q) { return !x.wonCode[q.code]; }).sort(function (a, b) { return String(b.date).localeCompare(String(a.date)) || num_(b.version) - num_(a.version); })[0];
+    var docs = x.docs.map(function (d) { return { id: d.id, code: d.code, type: d.type, doc_no: d.doc_no || '' }; });
+    if (!docs.length) return { state: 'todo', docs: [], quote: open || x.won[0] ? { id: (open || x.won[0]).id } : null };
+    var ratio = x.wonSub > 0 ? x.value / x.wonSub : 1;
+    return { state: ratio >= 0.995 ? 'done' : 'part', docs: docs, pct: Math.min(1, ratio) };
+  } },
+  { key: 'delivery', fn: function (x) {
+    var pct = num_(x.calc.delivered_pct);
+    return { state: pct >= 0.999 ? 'done' : pct > 0 ? 'part' : 'todo', pct: pct, n: x.deliveries.length };
+  } }
+];
+function salesSteps_(pr) {
+  var idx = index_(), c = calcProject_(pr.id);
+  var quotes = readTable_('QUOTES').filter(function (q) { return q.project_id === pr.id; });
+  var docs = (idx.docsByProject[pr.id] || []).filter(function (d) { return d.type !== 'PLHD'; });
+  var src = {}; (idx.docsByProject[pr.id] || []).forEach(function (d) { if (d.source_quote_id) src[d.source_quote_id] = 1; });
+  var byCode = groupBy_(quotes, 'code'), won = [], wonCode = {}, wonSub = 0, qiB = qiBy_();
+  Object.keys(byCode).forEach(function (code) {      // mã đã chốt: lấy bản chốt mới nhất (như quoteWonMark_)
+    var w = byCode[code].filter(function (q) { return q.converted_to || src[q.id]; }).sort(function (a, b) { return num_(b.version) - num_(a.version); })[0];
+    if (!w) return;
+    won.push(w); wonCode[code] = 1; wonSub += quoteTotals_(w, qiB[w.id] || []).sub;
+  });
+  var x = { cust: readTable_('CUSTOMERS').filter(function (k) { return k.id === pr.customer_id; })[0], quotes: quotes, codes: Object.keys(byCode).length, docs: docs, won: won, wonCode: wonCode, wonSub: wonSub,
+    value: num_(c.value), calc: c, deliveries: idx.delByProject[pr.id] || [] };
+  var out = SALES_STEPS_.map(function (st) { return Object.assign({ key: st.key }, st.fn(x)); });
+  for (var i = 1; i < out.length; i++) if (out[i - 1].state === 'todo' || out[i - 1].state === 'off') out[i].state = 'off';
+  for (var j = out.length - 1; j >= 0; j--) if (out[j].state === 'todo' || out[j].state === 'part') { out[j].now = true; break; }
+  return out;
+}
+ACTIONS.projectSteps = function (u, p) {
+  need_(u, 'projects', 'view');
+  var pr = readTable_('PROJECTS').filter(function (x) { return x.id === p.id; })[0];
+  if (!pr) throw new Error('Không tìm thấy dự án.');
+  return { project: { id: pr.id, code: pr.code, name: pr.name }, steps: salesSteps_(pr) };
+};
 ACTIONS.projectBundle = function (u, p) {
   need_(u, 'projects', 'view');
   var pr = readTable_('PROJECTS').filter(function (x) { return x.id === p.id; })[0];
@@ -1501,7 +1556,7 @@ ACTIONS.projectBundle = function (u, p) {
   var lk = poLinks_(pr.id), lkOf = {};     // bản 63: dòng PO → hạng mục HĐ (nối sẵn hoặc tự khớp) cho ô "Lấy dòng hàng từ HĐ"
   Object.keys(lk).forEach(function (k) { lk[k].links.forEach(function (x) { lkOf[x.it.id] = x.m.to; }); });
   c.lines.forEach(function (l) { if (l.doc_type === 'PO') l.ref_link = lkOf[l.id] || ''; });
-  return { project: pr, customer: cust, summary: maskProjectCalc_(u, c), lines: c.lines, docs: docsOut, breakdown: breakdown, money: mon, steps: steps, flow: flow, customers: custs, imports: imports, imp_warn: cost ? impTaxDupWarn_(pr.id) : null };
+  return { project: pr, customer: cust, summary: maskProjectCalc_(u, c), lines: c.lines, docs: docsOut, breakdown: breakdown, money: mon, steps: steps, flow: flow, sales: salesSteps_(pr), customers: custs, imports: imports, imp_warn: cost ? impTaxDupWarn_(pr.id) : null };
 };
 
 // ---------- Lưu ----------

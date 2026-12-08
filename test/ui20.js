@@ -78,7 +78,8 @@ let ok = 0, bad = 0; const T = (n, c, x) => { if (c) { ok++; console.log('  ✓'
   await pg.shot('/tmp/s20_purchase.png');
   await E(`MEMO={};location.hash='#/project/${PA.pj.id}/overview'`); await sleep(2000);
   const ov = await E(`document.querySelector('#view').textContent`);
-  T('dự án: thanh bước có "Mua hàng"; quy trình có bước Mua hàng với mã ĐM', /3\. Mua hàng/.test(ov) && /Mua hàng.*DM\d{4}-/.test(await E(`document.querySelector('.flow').textContent`)), ov.slice(0, 300));
+  // bản 79: thanh quy trình bán hàng bỏ bước Mua hàng (anh sẽ thêm lại sau); khối "Quy trình dự án" vẫn có Mua hàng
+  T('dự án: thanh quy trình không còn "Mua hàng"; khối quy trình có bước Mua hàng với mã ĐM', !/Mua hàng/.test(await E(`[...document.querySelectorAll('#salesBar .sb-st b')].map(e=>e.textContent).join('|')`)) && /Mua hàng.*DM\d{4}-/.test(await E(`document.querySelector('.flow').textContent`)), ov.slice(0, 300));
   T('khối Tài chính có "chênh lệch giá mua" +172.000 (bình giá bình quân 212k, tủ +50k×2)', /trong đó chênh lệch giá mua\s*\+172\.000/.test(ov), (ov.match(/chênh lệch giá mua.{0,20}/)||[])[0]);
   T('bảng khối lượng có Đã đặt / Đã về', /đã đặt \/ đã về/.test(ov) && await E(`[...document.querySelectorAll('#view th')].some(t=>t.textContent==='Đã về')`));
   await pg.shot('/tmp/s20_project.png');

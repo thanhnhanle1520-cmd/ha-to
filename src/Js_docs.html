@@ -150,6 +150,7 @@ PAGES.quote = function (p, q) {
   return (isNew ? Promise.resolve({ quote: { project_id: q.project || '', vat_pct: 10, valid_text: '30 ngày kể từ ngày báo giá', date: today(), note: '', deliver_place: 'Tại chân công trình', pay_method: '100% trước khi giao hàng', status: 'Nháp' }, items: [], versions: [] }) : call('get', { table: 'quotes', id: id })).then(function (d) {
     var qt = d.quote, lines = d.items.map(function (x) { return Object.assign({}, x); }), canEdit = isNew ? S.perms.quotes.create : S.perms.quotes.edit;
     v.innerHTML = '';
+    if (!isNew) v.appendChild(salesMini(qt.project_id, 'quote'));     // bản 79
     var pjCustOf = function (pid) { return ((S.projects || []).filter(function (x) { return x.id === pid; })[0] || {}).customer_id || ''; };
     if (!qt.customer_id) qt.customer_id = q.customer || pjCustOf(qt.project_id);
     /* Bản 52: chọn "Theo khách" ngay trong ô Dự án; đổi dự án / khách được khi báo giá chưa chuyển HĐ / PO (máy chủ kiểm lại).
@@ -375,6 +376,7 @@ PAGES.doc = function (p, q) {
     var doc = d.doc, lines = d.items.map(function (x) { var o = Object.assign({}, x); if (!(num(o.cost) > 0) || (!o.cost_src && num(o.cost) === num(o.cost_list))) { o.cost = ''; o.cost_src = ''; }     /* dữ liệu cũ: giá chốt trùng bảng giá = chưa chốt (giá vốn không đổi) */ return o; }), canEdit = isNew ? S.perms.docs.create : S.perms.docs.edit;
     var terms = (doc.terms || []).map(function (x) { return Object.assign({}, x); }), attached = (doc.attached || []).map(function (x) { return Object.assign({}, x); });
     v.innerHTML = '';
+    if (!isNew) v.appendChild(salesMini(doc.project_id, 'doc'));     // bản 79
     var fields = [{ k: 'project_id', label: 'Dự án', req: true, type: 'select', opts: projOpts(doc.project_id), blank: '— chọn —', disabled: !isNew, search: true, subs: projSubs() }, { k: 'doc_no', label: doc.type === 'PO' ? 'Số PO' : doc.type === 'HD' ? 'Số hợp đồng' : 'Số PLHD' }, { k: 'sign_date', label: 'Ngày ký', type: 'date' }, { k: 'delivery_date', label: 'Ngày giao dự kiến', type: 'date' }, { k: 'vat_pct', label: 'VAT', type: 'number', unit: '%', min: 0, max: 100 }];
     var pjC = function (pid) { return ((S.projects || []).filter(function (x) { return x.id === pid; })[0] || {}); };
     if (isNew && doc.type === 'PO' && doc.parent_id && !q.customer) { var hdP = sibs.filter(function (x) { return x.id === doc.parent_id; })[0]; if (hdP && hdP.customer_id) doc.customer_id = hdP.customer_id; }     // bản 63: PO từ HĐ theo khách của HĐ
@@ -649,6 +651,7 @@ PAGES.delivery = function (p, q) {
   return load.then(function (d) {
     var dv = d.delivery, lines = d.items.map(function (x) { return Object.assign({}, x); }), canEdit = isNew ? S.perms.deliveries.create : S.perms.deliveries.edit;
     var codes = {}; v.innerHTML = '';
+    if (!isNew) v.appendChild(salesMini(dv.project_id, 'delivery'));     // bản 79
     /* bản 68: thời gian giao dự kiến ghi tay; ngày trên TBGH / biên bản để trống được; thông tin in biên bản gom vào 1 mục đóng sẵn */
     var MB = 'Thông tin in biên bản';
     /* bản 72: nhóm Đợt giao / Người và nơi giao; Trạng thái là hàng nút; ngày in TBGH chuyển vào mục in biên bản */
