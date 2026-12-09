@@ -52,7 +52,7 @@ const SHOT = process.env.SHOT_DIR || '/tmp', PART1 = process.env.PART1 === '1';
   await E(`(()=>{const s=HTMLInputElement.prototype.__lookupSetter__('value');s.call(__g.inputs.amount,'500.000');s.call(__g.inputs.qty,'2');s.call(__g.inputs.vat,'8');return 1})()`);
   T('sửa xong: hợp lệ, get() = {500000, 2, 8}', await E(`__g.check()`) === true && JSON.stringify(await E(`__g.get()`)) === JSON.stringify({ amount: 500000, qty: 2, vat: 8 }));
   const st = await E(`(()=>{const l=__g.el.querySelector('label'),i=__g.inputs.qty;return [getComputedStyle(l.querySelector('.fl')).fontSize,getComputedStyle(l.querySelector('.fl')).fontWeight,Math.round(i.getBoundingClientRect().height),getComputedStyle(i).fontSize]})()`);
-  T('nhãn 13px đậm vừa, ô cao 36px chữ 14px', st[0] === '13px' && st[1] === '500' && st[2] >= 36 && st[3] === '14px', st);
+  T('nhãn 13px đậm vừa, ô cao 26px chữ 13px (bản 82: gọn kiểu ECUS)', st[0] === '13px' && st[1] === '500' && st[2] >= 26 && st[2] <= 28 && st[3] === '13px', st);
   await E(`document.querySelectorAll('.toast').forEach(t=>t.remove());__g.el.remove();1`);
 
   console.log('— 4. Bảng dòng hàng báo giá');
@@ -80,7 +80,7 @@ const SHOT = process.env.SHOT_DIR || '/tmp', PART1 = process.env.PART1 === '1';
   T('tab đang chọn: chữ đỏ đậm (đủ tương phản)', await E(`getComputedStyle(document.querySelector('.tabs a.on')).color`) === 'rgb(196, 21, 27)');
   await E(`location.hash='#/quote/new?project=${pj.id}'`); await sleep(2000);
   await E(`document.documentElement.style.fontSize='200%';document.body.style.zoom='2';1`); await sleep(400);
-  T('zoom 200%: nhãn và ô không chồng nhau', await E(`(()=>{const ls=[...document.querySelectorAll('#view .fg > label')].slice(0,8);return ls.every(l=>{const a=l.querySelector('.fl').getBoundingClientRect(),c=[...l.querySelectorAll('input,select,textarea')].find(x=>x.offsetParent);if(!c)return true;const b=c.getBoundingClientRect();return a.bottom<=b.top+1})})()`));
+  T('zoom 200%: nhãn và ô không chồng nhau', await E(`(()=>{const ls=[...document.querySelectorAll('#view .fg > label')].slice(0,8);return ls.every(l=>{const a=l.querySelector('.fl').getBoundingClientRect(),c=[...l.querySelectorAll('input,select,textarea')].find(x=>x.offsetParent);if(!c)return true;const b=c.getBoundingClientRect();return a.bottom<=b.top+1||a.right<=b.left+1})})()`));      // bản 82: nhãn có thể nằm bên trái ô
   await E(`document.documentElement.style.fontSize='';document.body.style.zoom='';1`);
 
   console.log('— 7. Điện thoại');

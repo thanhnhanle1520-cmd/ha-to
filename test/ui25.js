@@ -26,10 +26,10 @@ const txt = h => String(h || '').replace(/<[^>]+>/g, ' ').replace(/&nbsp;/g, ' '
   sm = (await A('projectBundle', { id: pj.id })).data.summary;
   T('đã chốt 280.000 → lãi dự kiến 3.800.000', sm.profit === 3800000, sm.profit);
   await E(`MEMO={};location.hash='#/doc/${po.id}'`); await sleep(1800);
-  const LT = `[...document.querySelectorAll('#view table.le')].find(t=>/Giá mua \\(bảng giá\\)/.test(t.querySelector('thead').textContent))`;
-  const cl = await E(`[...${LT}.querySelectorAll('tbody tr')].slice(0,2).map(tr=>[...tr.querySelectorAll('td')].map(td=>td.textContent.trim()))`);
-  const hd = await E(`[...${LT}.querySelectorAll('thead th')].map(t=>t.textContent.trim())`), ci = hd.indexOf('Giá mua (bảng giá)');
-  T('dòng đã chốt: cột bảng giá hiện "—"; dòng chưa chốt hiện 120.000', ci > 0 && cl[0][ci] === '—' && cl[1][ci] === '120.000', [ci, cl[0] && cl[0][ci], cl[1] && cl[1][ci]]);
+  const LT = `[...document.querySelectorAll('#view table.le')].find(t=>/Giá mua \\(chốt/.test(t.querySelector('thead').textContent))`;
+  // bản 82: bỏ cột "Giá mua (bảng giá)" — giá bảng giá ghi nhỏ dưới ô Giá mua chốt khi chưa chốt
+  const cl = await E(`[...${LT}.querySelectorAll('tbody tr')].slice(0,2).map(tr=>{const x=tr.querySelector('.cl-hint');return x?x.textContent:''})`);
+  T('dòng đã chốt: không ghi giá bảng giá; dòng chưa chốt ghi "Bảng giá: 120.000"', cl[0] === '' && cl[1] === 'Bảng giá: 120.000', cl);
   T('chứng từ kèm theo: chọn từ danh sách (C/O, C/Q, packing list…) + cột hình thức bản', await E(`!!document.querySelector('datalist option[value="Danh mục hàng hóa (Packing list)"]') && !!document.querySelector('datalist option[value="Sao đơn vị nhập khẩu"]') && /Hình thức bản/.test(document.querySelector('#view').textContent)`));
   T('ô giá chốt chưa nhập để trống ("chưa chốt")', await E(`(()=>{const i=[...${LT}.querySelectorAll('tbody tr')][1].querySelectorAll('input');return [...i].some(x=>x.placeholder==='chưa chốt'&&x.value==='')})()`));
   T('có nút "Tạo phiếu giao"', await E(`!!document.querySelector('#btnDeliver')`));

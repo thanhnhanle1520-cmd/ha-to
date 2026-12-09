@@ -85,7 +85,7 @@ function quickBuyModal(doc, docIds, after) {
         var n = 0; rows.forEach(function (r) { if (r.ck.checked) { r.vi.value = vat.value; n++; } }); sum(); toast(n ? 'Đã đặt VAT ' + N(num(vat.value)) + '% cho ' + n + ' dòng đã tick' : 'Chưa tick dòng nào', !n);
       } }, 'Áp cho dòng đã tick')))),
       h('div', { class: 'bar2', style: 'margin:6px 0' }, h('label', { style: 'display:flex;gap:4px;align-items:center' }, onlyNeed, 'Chỉ hiện dòng còn cần mua'), h('span', { class: 'mut' }, 'Mua nhiều nhà cung cấp: tick dòng của nhà cung cấp này, lưu, rồi bấm "Tạo đơn mua" lần nữa cho nhà cung cấp khác.')),
-      h('div', { class: 'tw', style: 'max-height:50vh;overflow:auto' }, h('table', { class: 't' }, h('thead', null, h('tr', null, h('th'), h('th', null, 'Hàng hóa'), h('th', { class: 'c' }, 'ĐVT'), ['SL văn bản', 'Đã đặt', 'Còn cần', 'SL mua', 'Giá mua'].map(function (x) { return h('th', { class: 'r' }, x); }), h('th', { class: 'c' }, 'VAT'), h('th', { class: 'r' }, 'Thành tiền'))), tb)),
+      h('div', { class: 'tw', style: 'max-height:50vh;overflow:auto' }, h('table', { class: 't tgrid' }, h('thead', null, h('tr', null, h('th'), h('th', null, 'Hàng hóa'), h('th', { class: 'c' }, 'ĐVT'), ['SL văn bản', 'Đã đặt', 'Còn cần', 'SL mua', 'Giá mua'].map(function (x) { return h('th', { class: 'r' }, x); }), h('th', { class: 'c' }, 'VAT'), h('th', { class: 'r' }, 'Thành tiền'))), tb)),
       tot);
     modal({ title: 'Tạo đơn mua từ ' + doc.code, wide: true, body: body, buttons: [{ label: 'Tạo đơn mua', cls: 'pri', fn: function (close) {
       if (!ss.value) return toast('Chọn nhà cung cấp', true);
@@ -208,7 +208,7 @@ PAGES.purchase = function (p, q) {
       if (!lines.length) return toast('Đơn mua chưa có dòng hàng', true);
       lines.forEach(function (l) { l.vat_line = num(v); }); draw(); toast('Đã đặt VAT ' + N(num(v)) + '% cho ' + lines.length + ' dòng — bấm "Lưu" để ghi');
     } }, 'Áp cho tất cả dòng'));
-    var tblWrap = h('div', { class: 'tw' }, h('table', { class: 't' }, h('thead', null, h('tr', null, ['#', 'Dự án / văn bản', 'Hàng hóa', 'Mã hàng', 'ĐVT', 'SL đặt', 'Giá mua thực', 'VAT %', 'Thành tiền', 'Đã về', 'Ghi chú', ''].map(function (x, i) { return h('th', { class: i >= 5 && i <= 9 ? 'r' : i === 4 ? 'c' : '' }, x); }))), tb, tf));
+    var tblWrap = h('div', { class: 'tw' }, h('table', { class: 't tgrid' }, h('thead', null, h('tr', null, ['#', 'Dự án / văn bản', 'Hàng hóa', 'Mã hàng', 'ĐVT', 'SL đặt', 'Giá mua thực', 'VAT %', 'Thành tiền', 'Đã về', 'Ghi chú', ''].map(function (x, i) { return h('th', { class: i >= 5 && i <= 9 ? 'r' : i === 4 ? 'c' : '' }, x); }))), tb, tf));
     var pickBtn = canEdit ? h('button', { class: 'pri', type: 'button', onclick: function () {
       buyPicker(lines, function (add) {
         add.forEach(function (l) {
