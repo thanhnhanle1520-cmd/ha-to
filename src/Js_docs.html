@@ -471,12 +471,17 @@ PAGES.doc = function (p, q) {
     /* bản 87: chia các khối thành tab (kiểu tờ khai ECUS) — chỉ ẩn / hiện, không đổi dữ liệu; một nút Lưu cho tất cả */
     /* bản 88: tab Giao hàng & hồ sơ có bảng đợt giao (TBGH / BBGH / BBGNCT, xuất xưởng, bảo hành); tab Thu tiền theo đợt điều khoản thanh toán */
     var canMoney = !!((S.perms.advances && S.perms.advances.view) || (S.perms.payments && S.perms.payments.view)), HUB = null, hubDel = null, hubMoney = null;
-    if (!isNew) { hubDel = h('div', { class: 'card', id: 'docDeliv' }, h('div', { class: 'mut' }, 'Đang tải đợt giao…')); v.insertBefore(hubDel, attFold); if (canMoney) { hubMoney = h('div', { class: 'card', id: 'docMoney' }, h('div', { class: 'mut' }, 'Đang tải thu tiền…')); v.appendChild(hubMoney); } }
-    var TABOF = { docHead: 'info', docLines: 'lines', hdText: 'terms', docTerms: 'terms', docDeliv: 'giao', attFold: 'giao', docStock: 'giao', docCosts: 'costs', docMoney: 'money', docFiles: 'files' }, grp = {};
+    /* bản 89: tab Mua hàng (nguồn giá vốn từng dòng) + Báo cáo (lãi, giao, thu tiền) — giá vốn / lãi chỉ người xem được chi phí (như tab Lãi dự án) */
+    var canCost = !!(S.perms.canCost && S.perms.costs && S.perms.costs.view), PROF = null, hubBuy = null, hubRep = null;
+    if (!isNew) { hubDel = h('div', { class: 'card', id: 'docDeliv' }, h('div', { class: 'mut' }, 'Đang tải đợt giao…')); v.insertBefore(hubDel, attFold); hubRep = h('div', { class: 'card', id: 'docReport' }, h('div', { class: 'mut' }, 'Đang tải báo cáo…')); v.appendChild(hubRep);
+      if (canCost) { hubBuy = h('div', { class: 'card', id: 'docBuy' }, h('div', { class: 'mut' }, 'Đang tải nguồn hàng…')); v.appendChild(hubBuy); }
+      if (canMoney) { hubMoney = h('div', { class: 'card', id: 'docMoney' }, h('div', { class: 'mut' }, 'Đang tải thu tiền…')); v.appendChild(hubMoney); } }
+    var TABOF = { docHead: 'info', docLines: 'lines', hdText: 'terms', docTerms: 'terms', docDeliv: 'giao', attFold: 'giao', docStock: 'giao', docCosts: 'costs', docMoney: 'money', docBuy: 'buy', docReport: 'report', docFiles: 'files' }, grp = {};
     [].slice.call(v.children).forEach(function (e) { if (e === mini) return; var k = TABOF[e.id] || 'info'; (grp[k] = grp[k] || []).push(e); });
     var TDEF = [{ k: 'info', t: 'Thông tin chung' }, { k: 'lines', t: 'Dòng hàng' }, doc.type === 'HD' ? { k: 'terms', t: 'Điều khoản', empty: 'Chưa có mẫu nội dung hợp đồng.' } : null,
+      canCost ? { k: 'buy', t: 'Mua hàng', empty: 'Lưu văn bản trước rồi mới tạo đơn mua.' } : null,
       { k: 'giao', t: 'Giao hàng & hồ sơ' }, S.perms.costs && S.perms.costs.view ? { k: 'costs', t: 'Chi phí', empty: 'Lưu văn bản trước rồi mới ghi chi phí cho văn bản này.' } : null,
-      canMoney ? { k: 'money', t: 'Thu tiền', empty: 'Lưu văn bản trước rồi mới ghi tạm ứng / thanh toán.' } : null, { k: 'files', t: 'Tệp' }].filter(Boolean);
+      canMoney ? { k: 'money', t: 'Thu tiền', empty: 'Lưu văn bản trước rồi mới ghi tạm ứng / thanh toán.' } : null, { k: 'report', t: 'Báo cáo', empty: 'Lưu văn bản trước để xem báo cáo.' }, { k: 'files', t: 'Tệp' }].filter(Boolean);
     TDEF.forEach(function (d) { d.els = grp[d.k] || []; });
     var tab0 = p[2] || '';
     var TS = tabSet(TDEF, tab0, { id: 'docTabs', label: 'Các phần của ' + TYPE_LB[doc.type], onShow: function (k, user) {
@@ -494,12 +499,18 @@ PAGES.doc = function (p, q) {
       if (isNew || !HUB) TS.set('giao', isNew ? 'off' : '', na ? na + ' hồ sơ' : '', isNew ? 'Lưu văn bản trước rồi mới tạo phiếu giao' : '');
       else { var gs = hubGiaoState(HUB, na); TS.set('giao', gs[0], gs[1], gs[2]); }
       if (TS.has('costs') && isNew) TS.set('costs', 'off', '', 'Lưu văn bản trước');
+      if (TS.has('buy')) { if (isNew) TS.set('buy', 'off', '', 'Lưu văn bản trước'); else if (PROF) { var bs = profBuyState(PROF); TS.set('buy', bs[0], bs[1], bs[2]); } }
+      if (isNew) TS.set('report', 'off', '', 'Lưu văn bản trước');
       if (TS.has('money')) { if (isNew) TS.set('money', 'off', '', 'Lưu văn bản trước'); else if (HUB && HUB.money) { var ms = hubMoneyState(HUB); TS.set('money', ms[0], ms[1], ms[2]); } }
     };
     var loadHub = function () {      // đọc lại sau khi thêm / sửa phiếu xuất xưởng, bảo hành, tạm ứng, thanh toán
       if (isNew) return Promise.resolve();
-      return call('docHub', { id: doc.id }).then(function (r) { HUB = r; docDelivFill(hubDel, doc, r, loadHub); if (hubMoney) docMoneyFill(hubMoney, doc, r, loadHub); tabState(); })
-        .catch(function (e) { [hubDel, hubMoney].forEach(function (c) { if (c) { c.innerHTML = ''; c.appendChild(h('div', { class: 'neg' }, 'Không tải được chứng từ liên kết: ' + ((e && e.message) || e))); } }); });
+      return Promise.all([call('docHub', { id: doc.id }), canCost ? call('projectProfit', { id: doc.project_id }) : null]).then(function (rr) {
+        var r = rr[0]; HUB = r; PROF = rr[1] ? (rr[1].docs || []).filter(function (x) { return x.id === doc.id; })[0] || null : null;
+        docDelivFill(hubDel, doc, r, loadHub); if (hubMoney) docMoneyFill(hubMoney, doc, r, loadHub);
+        if (hubBuy) docBuyFill(hubBuy, doc, PROF, function () { var b = $('#btnQuickBuy'); if (b) b.click(); });
+        docReportFill(hubRep, doc, r, PROF, canCost); tabState(); })
+        .catch(function (e) { [hubDel, hubMoney, hubBuy, hubRep].forEach(function (c) { if (c) { c.innerHTML = ''; c.appendChild(h('div', { class: 'neg' }, 'Không tải được chứng từ liên kết: ' + ((e && e.message) || e))); } }); });
     };
     var tsT = 0, tsLater = function () { clearTimeout(tsT); tsT = setTimeout(tabState, 60); };
     ['input', 'change', 'click'].forEach(function (ev) { TS.panes.addEventListener(ev, tsLater); });
@@ -917,5 +928,48 @@ function docMoneyFill(card, doc, H, reload) {
   });
   card.appendChild(h('h4', { style: 'margin:10px 0 4px' }, 'Đã ghi'));
   card.appendChild(h('div', { class: 'tw' }, h('table', { class: 't tgrid', id: 'hubRecs' }, h('thead', null, h('tr', null, ['Số', 'Loại', 'Ngày', 'Đợt', 'Số tiền', 'Ghi chú', 'In'].map(function (x, i) { return h('th', { class: i === 4 ? 'r' : '' }, x); }))), tb2)));
+}
+
+/* ---- Bản 89: tab Mua hàng (nguồn giá vốn từng dòng) và Báo cáo (số liệu ở Code.gs profitByDoc_ / docHub_) ---- */
+function profBuyState(D) {
+  if (!D.lines.length) return ['', '', ''];
+  if (D.n_missing || D.lines.some(function (l) { return l.missing; })) { var n = D.lines.filter(function (l) { return l.missing; }).length; return ['need', n + ' dòng chưa có giá vốn', 'Nên chốt giá vốn: tạo đơn mua, gắn tờ khai hoặc nhập giá mua']; }
+  return ['ok', '', ''];
+}
+function docBuyFill(card, doc, D, quickBuy) {
+  card.innerHTML = '';
+  var canBuy = S.perms.purchases && S.perms.purchases.create && (doc.type !== 'PLHD' || doc.status === 'DA_KY');
+  var miss = D ? D.lines.filter(function (l) { return l.missing; }).length : 0;
+  card.appendChild(h('div', { class: 'bar2' }, h('h3', { style: 'margin:0' }, 'Nguồn hàng và giá vốn từng dòng'), h('span', { class: 'mut' }, D ? (miss ? miss + ' dòng chưa có giá vốn' : 'Đủ giá vốn') : ''), h('span', { class: 'sp' }),
+    canBuy ? h('button', { type: 'button', class: miss ? 'pri' : '', id: 'btnHubBuy', onclick: quickBuy }, '+ Tạo đơn mua') : null));
+  if (!D || !D.lines.length) { card.appendChild(h('div', { class: 'mut' }, 'Chưa có dòng hàng.')); return; }
+  var tb = h('tbody');
+  D.lines.forEach(function (l) {
+    tb.appendChild(h('tr', { class: l.missing ? 'hub-miss' : '' }, h('td', { class: 'c' }, l.line_no), h('td', { class: 'code' }, l.code), h('td', null, l.name), h('td', { class: 'r' }, N(l.qty) + ' ' + l.unit),
+      h('td', { class: 'r' }, M(l.price)), h('td', { class: 'r' }, l.cost > 0 ? M(l.cost) : ''), h('td', { class: 'r' }, l.nk_unit ? M(l.nk_unit) : ''),
+      h('td', null, h('span', { class: 'badge ' + (PSRC_CLS[l.src] || '') }, PSRC_LB[l.src] || l.src)), h('td', { class: 'mut' }, (l.refs || []).join(', '))));
+  });
+  card.appendChild(h('div', { class: 'tw' }, h('table', { class: 't tgrid hub-t', id: 'buyLines' }, h('thead', null, h('tr', null, ['#', 'Mã', 'Hàng', 'SL', 'Giá bán', 'Giá vốn', 'Thuế NK/đvt', 'Nguồn', 'Chứng từ (đơn mua / tờ khai)'].map(function (x, i) { return h('th', { class: i >= 3 && i <= 6 ? 'r' : '' }, x); }))), tb)));
+  card.appendChild(h('div', { class: 'mut', style: 'font-size:12px;margin-top:4px' }, 'Giá vốn = giá đơn mua / tờ khai đã chốt; chưa chốt thì theo bảng giá. Dòng vàng: chưa có giá vốn (nên bổ sung).'));
+}
+function docReportFill(card, doc, H, D, canCost) {
+  card.innerHTML = '';
+  var kp = function (l, v, cls, sub) { return h('div', { class: 'kpi' }, h('div', { class: 'l' }, l), h('div', { class: 'v ' + (cls || ''), style: 'font-size:18px' }, v), sub ? h('div', { class: 'mut', style: 'font-size:12px' }, sub) : null); };
+  var g = H.deliv, m = H.money;
+  card.appendChild(h('h3', null, 'Báo cáo ' + (doc.code || '')));
+  var tiles = [kp('Giá trị (gồm VAT)', M(H.total)), kp('Đã giao', Math.round(g.pct * 100) + '%', g.pct >= 0.999 ? 'pos' : '', g.list.length + ' đợt' + (g.left ? ' · còn ' + g.left + ' dòng' : ''))];
+  if (m) tiles.push(kp('Đã thu', M(m.got)), kp('Còn phải thu', M(m.left), m.left > 0 ? 'neg' : 'pos'));
+  card.appendChild(h('div', { class: 'grid g3', id: 'repKpi' }, tiles));
+  if (canCost && D) {
+    if (!D.in_basis) card.appendChild(h('div', { class: 'mut', style: 'margin-top:8px' }, 'Văn bản này không dùng để tính lãi (dự án tính theo ' + (doc.type === 'PO' ? 'HĐ' : 'PO') + '). Xem tab Lãi của dự án.'));
+    else {
+      card.appendChild(h('h4', { style: 'margin:12px 0 4px' }, 'Lãi (chưa VAT)'));
+      card.appendChild(h('div', { class: 'tw' }, h('table', { class: 't tgrid', id: 'repProfit' }, h('thead', null, h('tr', null, ['', 'Doanh thu', 'Giá vốn hàng', 'Chi phí Ha To', 'Lãi', 'Biên'].map(function (x, i) { return h('th', { class: i ? 'r' : '' }, x); }))),
+        h('tbody', null,
+          h('tr', null, h('td', null, 'Dự kiến (theo giá trị ký)'), h('td', { class: 'r' }, M(D.value)), h('td', { class: 'r' }, M(D.cost_goods)), h('td', { class: 'r' }, M(D.cost_hato)), h('td', { class: 'r ' + (D.profit < 0 ? 'neg' : '') }, M(D.profit)), h('td', { class: 'r' }, D.value ? P(D.margin) : '')),
+          h('tr', null, h('td', null, 'Thực tế (theo hàng đã giao)'), h('td', { class: 'r' }, M(D.revenue)), h('td', { class: 'r' }, M(D.cogs)), h('td', { class: 'r' }, M(D.cost_hato)), h('td', { class: 'r ' + (D.profit_real < 0 ? 'neg' : '') }, M(D.profit_real)), h('td', { class: 'r' }, D.revenue ? P(D.margin_real) : ''))))));
+      if (D.n_missing) card.appendChild(h('div', { class: 'warn-t', style: 'margin-top:6px;color:var(--warn)' }, '⚠ ' + D.n_missing + ' dòng chưa có giá vốn, lãi đang tính cao hơn thực tế. Xem tab Mua hàng.'));
+    }
+  }
 }
 </script>
