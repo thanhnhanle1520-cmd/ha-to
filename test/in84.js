@@ -1,0 +1,48 @@
+// Bản 84: mẫu in / xuất — Quy cách in ngay dưới Tên hàng (bỏ cột Quy cách), Ghi chú nhiều dòng in từng dòng có "- "
+const vm = require('vm'), path = require('path'); const { makeEnv } = require('./harness2');
+let ok = 0, bad = 0; const T = (n, c, x) => { if (c) { ok++; console.log('  ✓', n); } else { bad++; console.log('  ✗ FAIL:', n, JSON.stringify(x === undefined ? '' : x).slice(0, 600)); } };
+const CODE = path.join(__dirname, '../src/Code.gs');
+const E = makeEnv(CODE), F = n => vm.runInContext(n, E.ctx), A = (a, p) => E.X.api(a, p);
+A('taskList', {});
+console.log('— 1. Hàm gộp chữ');
+T('Tên + Quy cách → 2 dòng', F('nameText_')('Bảng nội quy', '600x400mm') === 'Bảng nội quy\n600x400mm');
+T('không có Quy cách → chỉ Tên', F('nameText_')('Van góc', '') === 'Van góc' && F('nameText_')('Van góc', null) === 'Van góc');
+T('Ghi chú 1 dòng: giữ nguyên, không thêm "- "', F('noteText_')('Giao trước 10/12') === 'Giao trước 10/12');
+T('Ghi chú nhiều dòng: mỗi dòng có "- ", bỏ dòng trống, giữ dòng đã có "-"/"+"', F('noteText_')('Màu đỏ\r\n\n- Có chân\n+ Kèm ốc') === '- Màu đỏ\n- Có chân\n+ Kèm ốc', F('noteText_')('Màu đỏ\r\n\n- Có chân\n+ Kèm ốc'));
+T('chữ đặc biệt vẫn được thoát HTML, xuống dòng thành <br>', F('brText_')('A<b>\nB&C') === 'A&lt;b&gt;<br>B&amp;C');
+const cu = A('save', { table: 'customers', rec: { name: 'Công ty In 84', tax_code: '0312345678' } }).data;
+const pj = A('save', { table: 'projects', rec: { name: 'Dự án in 84', customer_id: cu.id } }).data;
+const items = [{ name: 'Bảng nội quy PCCC\n- In UV trên Alu', spec: 'Kích thước 600x400mm', brand: 'Ha To', origin: 'Việt Nam', unit: 'Cái', qty: 2, price: 265000, cost: 200000, note: 'Màu đỏ\nCó lỗ bắt vít' },
+  { name: 'Van góc D50', unit: 'Cái', qty: 1, price: 450000, cost: 300000, note: 'Hàng có sẵn' }];
+console.log('— 2. Báo giá (PDF / Word)');
+const q = A('save', { table: 'quotes', rec: { project_id: pj.id, vat_pct: 10 }, items }).data.quote;
+const bq = A('export', { kind: 'quote', id: q.id, format: 'html' }).data.html;
+T('không còn cột Quy cách', !/<th[^>]*>Quy cách<\/th>/.test(bq));
+T('ô Tên: tên 2 dòng + quy cách dòng 3', bq.includes('<td>Bảng nội quy PCCC<br>- In UV trên Alu<br>Kích thước 600x400mm</td>'), (bq.match(/<td>Bảng nội quy[^]*?<\/td>/) || [])[0]);
+T('ô Ghi chú: "- Màu đỏ<br>- Có lỗ bắt vít"; ghi chú 1 dòng giữ nguyên', bq.includes('<td>- Màu đỏ<br>- Có lỗ bắt vít</td>') && bq.includes('<td>Hàng có sẵn</td>'));
+T('dòng tổng: colspan khớp số cột (7)', /<td class="tot" colspan="7"/.test(bq));
+const bw = A('export', { kind: 'quote', id: q.id, format: 'doc' });
+T('xuất Word vẫn chạy', bw.ok && bw.data.docx && /Kích thước 600x400mm/.test(bw.data.docx.html), bw.error);
+console.log('— 3. Excel báo giá');
+const xl = A('exportXlsx', { kind: 'quote', id: q.id }).data, rows = xl.sheets[0].rows, hi = rows.findIndex(r => r && r[0] === 'STT');
+const head = rows[hi], r1 = rows[hi + 1];
+T('Excel: không còn cột Quy cách', !head.includes('Quy cách') && head[1] === 'Tên hàng hóa', head);
+T('Excel: ô Tên có quy cách xuống dòng, ô Ghi chú có "- "', r1[1] === 'Bảng nội quy PCCC\n- In UV trên Alu\nKích thước 600x400mm' && r1[head.length - 1] === '- Màu đỏ\n- Có lỗ bắt vít', r1);
+T('Excel: cột Tên và Ghi chú tự xuống dòng', xl.sheets[0].wrap.includes(1) && xl.sheets[0].wrap.includes(head.length - 1), xl.sheets[0].wrap);
+console.log('— 4. Hợp đồng');
+const hd = A('save', { table: 'docs', rec: { type: 'HD', project_id: pj.id, customer_id: cu.id, vat_pct: 10, sign_date: '2026-12-01', terms: [{ name: 'Đợt 1', pct: 100, days: 30 }] }, items }).data.doc;
+const bh = A('export', { kind: 'hd', id: hd.id, format: 'html' });
+const hh = bh.ok ? bh.data.html : '';
+T('HĐ: không còn cột QUY CÁCH, tên + quy cách cùng ô', bh.ok && !/QUY CÁCH/.test(hh) && hh.includes('Bảng nội quy PCCC<br>- In UV trên Alu<br>Kích thước 600x400mm'), bh.error);
+T('HĐ: ghi chú nhiều dòng có "- ", dòng tổng colspan 7', hh.includes('- Màu đỏ<br>- Có lỗ bắt vít') && /colspan="7" style="text-align:right"><b>TỔNG CỘNG/.test(hh));
+console.log('— 5. Biên bản giao hàng / Thông báo giao hàng');
+const hi2 = A('get', { table: 'docs', id: hd.id }).data.items;
+const d = A('save', { table: 'deliveries', rec: { project_id: pj.id, date: '2026-12-05', status: 'NHAP' }, items: [{ doc_id: hd.id, doc_item_id: hi2[0].id, name: hi2[0].name, unit: 'Cái', qty: 2, note: 'Giao tầng 1\nKý nhận' }], force: true });
+T('lập phiếu giao thử', d.ok, d.error);
+const did = (d.data.delivery || d.data).id;
+['bbgh', 'tbgh'].forEach(k => {
+  const x = A('export', { kind: k, id: did, format: 'html' }), xh = x.ok ? x.data.html : '';
+  T(k.toUpperCase() + ': quy cách (lấy từ dòng HĐ) in dưới tên, ghi chú từng dòng', x.ok && xh.includes('Bảng nội quy PCCC<br>- In UV trên Alu<br>Kích thước 600x400mm') && xh.includes('- Giao tầng 1<br>- Ký nhận'), x.error || (xh.match(/<td>Bảng nội quy[^]*?<\/td>/) || [])[0]);
+});
+console.log(`\n${ok} đạt, ${bad} lỗi`);
+process.exit(bad ? 1 : 0);

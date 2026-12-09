@@ -45,7 +45,7 @@ let ok = 0, bad = 0; const T = (n, c, x) => { if (c) { ok++; console.log('  ✓'
   const tt = find(sh, /^Tổng thanh toán$/), ttv = right(sh, tt[0], amtH[0].replace(/\d+/g, '').charCodeAt(0) - tt[0].replace(/\d+/g, '').charCodeAt(0));
   T('Tổng thanh toán = tổng của app (Code.gs), là số', ttv && ttv.t === 'n' && ttv.v === pdfMoney[pdfMoney.length - 1], { ttv, last: pdfMoney[pdfMoney.length - 1] });
   T('dòng tiêu đề cột đứng yên khi cuộn; tên công ty + BÁO GIÁ gộp ô; có Bằng chữ, Bảo hành', f.frozen && sh.merges === 2 && !!find(sh, /^BÁO GIÁ$/) && !!find(sh, /^Bằng chữ: /) && !!find(sh, /^Bảo hành: 12 tháng$/), { frozen: f.frozen, merges: sh.merges });
-  T('Quy cách hiện khi có dòng có quy cách', !!find(sh, /^Quy cách$/) && !!find(sh, /^2x1,5mm$/));
+  T('bản 84: không còn cột Quy cách, quy cách in dưới tên trong cùng ô', !find(sh, /^Quy cách$/) && !!find(sh, /\n2x1,5mm$/));
 
   console.log('— 2. Báo giá nhiều mức VAT + giảm giá tổng');
   f = await grab(`doExport('quote',${JSON.stringify(q2.id)},'xls')`); sh = f.sheets['Bao gia'];
