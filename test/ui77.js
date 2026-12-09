@@ -13,7 +13,7 @@ const SHOT = process.env.SHOT_DIR || '/tmp';
     await sleep(w || 2800); };
   const KC = { z: ['KeyZ', 90] };
   const ctrlZ = async () => { for (const type of ['keyDown', 'keyUp']) await pg.send('Input.dispatchKeyEvent', { type, key: 'z', code: 'KeyZ', windowsVirtualKeyCode: 90, modifiers: 2 }); await sleep(300); };
-  const rows = () => E(`[...document.querySelectorAll('table.le tbody tr')].filter(t=>t.querySelector('input')).map(t=>{const g=l=>{const i=t.querySelector('input[aria-label^="'+l+'"]');return i?i.value:null};return {name:g('Tên hàng'),qty:g('SL'),cost:g('Giá mua'),price:g('Đơn giá'),coef:g('Hệ số'),note:g('Ghi chú')}})`);
+  const rows = () => E(`[...document.querySelectorAll('table.le tbody tr')].filter(t=>t.querySelector('input')).map(t=>{const g=l=>{const i=t.querySelector('input[aria-label^="'+l+'"],textarea[aria-label^="'+l+'"]');return i?i.value:null};return {name:g('Tên hàng'),qty:g('SL'),cost:g('Giá mua'),price:g('Đơn giá'),coef:g('Hệ số'),note:g('Ghi chú')}})`);
   const total = () => E(`(()=>{const r=[...document.querySelectorAll('table.le tfoot tr')].find(t=>/Tổng thanh toán|Tổng giá trị \\(có VAT\\)/.test(t.textContent));return r?r.cells[1].textContent:null})()`);
   const md = `[...document.querySelectorAll('#modals .md.tkln-md')].pop()`;
   const pos = () => E(`(()=>{const m=${md};return m?m.querySelector('#lelnPos').textContent:''})()`);

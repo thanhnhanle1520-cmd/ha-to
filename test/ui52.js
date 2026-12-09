@@ -29,7 +29,7 @@ const SHOT = process.env.SHOT_DIR || '/tmp';
   T('gợi ý công trình của khách: tên đã dùng + tên dự án', dl.includes('Xưởng nhuộm số 2') && dl.includes('Nhà máy dệt Phước Long'), dl);
   await E(`(()=>{const s=${inp('Công trình')};s.value='Kho xưởng Bình Dương';s.dispatchEvent(new Event('input',{bubbles:true}));return 1})()`);
   await E(`(()=>{const b=[...document.querySelectorAll('button')].find(x=>/dòng trống/i.test(x.textContent));b.click();return 1})()`); await sleep(300);
-  await E(`(()=>{const tr=document.querySelector('table.le tbody tr');const n=tr.querySelector('input[type=text]:not([data-num])');n.value='Bình CO2 5kg';n.dispatchEvent(new Event('input',{bubbles:true}));const q=tr.querySelector('input[data-num]');q.value='2';q.dispatchEvent(new Event('input',{bubbles:true}));return 1})()`);
+  await E(`(()=>{const tr=document.querySelector('table.le tbody tr');const n=tr.querySelector('textarea[data-k="name"]');n.value='Bình CO2 5kg';n.dispatchEvent(new Event('input',{bubbles:true}));const q=tr.querySelector('input[data-num]');q.value='2';q.dispatchEvent(new Event('input',{bubbles:true}));return 1})()`);
   await pg.shot(SHOT + '/ui52_bg_theo_khach.png');
   await save(); await NOPOP();
   const ql = (await A('list', { table: 'quotes' })).data.filter(x => x.site === 'Kho xưởng Bình Dương');

@@ -182,6 +182,7 @@ PAGES.quote = function (p, q) {
     }
     var le = lineEditor({ mode: 'quote', lines: lines, disc: qt, readOnly: !canEdit, getCustomer: function () { return pf.inputs.customer_id.value; }, getQuoteId: function () { return qt.id || ''; }, getVat: function () { return pf.inputs.vat_pct.value; }, getCoef: function () { return pf.inputs.coef ? pf.inputs.coef.value : 0; } });
     vatSync(pf.inputs.vat_pct, le);
+    pf.inputs.vat_pct.closest('label').style.display = 'none';      // bản 83: VAT chọn ở từng dòng, bỏ ô VAT chung phía trên (giá trị cũ vẫn lưu)
     if (S.perms.canPrice && pf.inputs.coef) pf.inputs.coef.parentNode.appendChild(h('button', { type: 'button', style: 'margin-top:4px', onclick: function () { var n = le.applyCoef(pf.inputs.coef.value); if (!n) toast('Nhập hệ số > 0 và có giá mua', true);      /* bản 66: áp được thì thông báo kèm nút Hoàn tác (lineEditor) */ } }, 'Áp cho tất cả dòng'));
     if (isNew && qt.project_id) applyTermsPref(qt.project_id);
     function cur() {   // giá trị form → bản ghi gửi máy chủ ("Theo khách" → retail, máy chủ chọn hồ sơ theo khách của khách)
@@ -396,6 +397,7 @@ PAGES.doc = function (p, q) {
     fields.forEach(function (x) { var l = LAY[x.k]; if (!l) return; x.w = l[0]; if (l[1]) x.group = l[1]; });
     var f = form(fields, doc), le = lineEditor({ mode: 'doc', lines: lines, buy: d.buy || {}, getVat: function () { return f.inputs.vat_pct ? f.inputs.vat_pct.value : 10; } }), hdc = null;
     vatSync(f.inputs.vat_pct, le);
+    if (f.inputs.vat_pct) f.inputs.vat_pct.closest('label').style.display = 'none';      // bản 83
     if (f.inputs.parent_id) {
       var pWrap = f.inputs.parent_id.closest('label');
       var setParent = function (list, pid) { var cur = f.inputs.parent_id.value, o = hdOpts(list); if (doc.type === 'PLHD' && !cur && o.length === 1) cur = o[0][0]; var ns = sel(o, cur, null, doc.type === 'PLHD' ? '— chọn HĐ gốc —' : '— PO riêng (không thuộc HĐ) —'); f.inputs.parent_id.innerHTML = ns.innerHTML; f.inputs.parent_id.value = cur; pWrap.style.display = showParent(list, pid) ? '' : 'none'; };

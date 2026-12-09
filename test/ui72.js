@@ -30,10 +30,10 @@ let PGL = null;
   const h1 = await E(`(()=>{const c=document.querySelector('#docHead');
     const lb=t=>[...c.querySelectorAll('label')].find(x=>x.querySelector('.fl').textContent.trim()===t);
     return {t:c.querySelector('h3').textContent, req:!!c.querySelector('.freq'), grp:[...c.querySelectorAll('.fgrp')].map(x=>x.textContent),
-      wPj:lb('Dự án').offsetWidth, wVat:lb('VAT').offsetWidth, wNo:lb('Số PO').offsetWidth, fg12:c.querySelector('.fg').classList.contains('fg12')}})()`);
+      wPj:lb('Dự án').offsetWidth, vatHid:![...c.querySelectorAll('label')].some(x=>x.offsetParent&&/^VAT/.test(x.querySelector('.fl')?x.querySelector('.fl').textContent.trim():'')), wNo:lb('Số PO').offsetWidth, fg12:c.querySelector('.fg').classList.contains('fg12')}})()`);
   T('tiêu đề "Thông tin PO" + chú thích "* bắt buộc"', /Thông tin PO/.test(h1.t) && /\* bắt buộc/.test(h1.t) && h1.req, h1);
   T('nhóm "Bên mua", "Số và ngày"', h1.grp.join('|') === 'Bên mua|Số và ngày', h1.grp);
-  T('ô VAT hẹp hơn ô Số PO, ô Số PO hẹp hơn ô Dự án', h1.fg12 && h1.wVat < h1.wNo && h1.wNo < h1.wPj, h1);
+  T('ô VAT chung đã ẩn (bản 83: VAT từng dòng), ô Số PO hẹp hơn ô Dự án', h1.fg12 && h1.vatHid && h1.wNo < h1.wPj, h1);
   const ta = await E(`(()=>{const t=${FI('Ghi chú')};return {cls:t.className,h:t.offsetHeight}})()`);
   T('Ghi chú là ô 1 dòng (cao < 46px)', /grow/.test(ta.cls) && ta.h < 46, ta);
   await E(`(()=>{const t=${FI('Ghi chú')};t.value='dòng 1\\ndòng 2\\ndòng 3\\ndòng 4\\ndòng 5';t.dispatchEvent(new Event('input',{bubbles:true}))})()`); await sleep(200);
@@ -108,8 +108,8 @@ let PGL = null;
 
   console.log('— 5. Điện thoại 390px: ô xếp 1 cột, không tràn ngang');
   await size(390, 844, true); await go('#/doc/' + B.po1.id, 3200);
-  const m = await E(`(()=>{const c=document.querySelector('#docHead');const a=[...c.querySelectorAll('label')].filter(x=>x.offsetParent);const pj=a.find(x=>/Dự án/.test(x.textContent)),vat=a.find(x=>x.querySelector('.fl').textContent==='VAT');return {pj:pj.offsetWidth,card:c.clientWidth,vat:vat.offsetWidth,sw:document.querySelector('#view').scrollWidth,vw:document.querySelector('#view').clientWidth}})()`);
-  T('Dự án rộng hết thẻ, VAT nửa thẻ, không tràn ngang', m.pj > m.card * 0.85 && m.vat < m.card * 0.6 && m.sw <= m.vw + 1, m);
+  const m = await E(`(()=>{const c=document.querySelector('#docHead');const a=[...c.querySelectorAll('label')].filter(x=>x.offsetParent);const pj=a.find(x=>/Dự án/.test(x.textContent)),vat=a.find(x=>x.querySelector('.fl')&&x.querySelector('.fl').textContent==='VAT');return {pj:pj.offsetWidth,card:c.clientWidth,vat:vat?vat.offsetWidth:0,sw:document.querySelector('#view').scrollWidth,vw:document.querySelector('#view').clientWidth}})()`);
+  T('Dự án rộng hết thẻ, không còn ô VAT chung, không tràn ngang', m.pj > m.card * 0.85 && m.vat === 0 && m.sw <= m.vw + 1, m);
   await full('s72_5_dien_thoai_po.png', 390);
   await go('#/delivery/' + dl.id, 3200);
   T('phiếu giao trên điện thoại không tràn ngang', await E(`document.querySelector('#view').scrollWidth<=document.querySelector('#view').clientWidth+1`));

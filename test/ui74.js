@@ -22,9 +22,9 @@ const SHOT = process.env.SHOT_DIR || '/tmp';
   const pj = (await A('save', { table: 'projects', rec: { name: 'Chung cư Sunrise Q7', customer_id: cu.id, status: 'Đang chào giá' } })).data;
   await E(`HatoStore.syncNow()`); await E(`MEMO={};reloadLookups()`); await sleep(800);
 
-  const rows = () => E(`[...document.querySelectorAll('table.le tbody tr')].filter(t=>t.querySelector('input')).map(t=>{const g=k=>{const i=t.querySelector('input[data-k="'+k+'"]');return i?i.value:null};return {name:g('name'),unit:g('unit'),qty:g('qty'),price:g('price'),model:g('model')}})`);
+  const rows = () => E(`[...document.querySelectorAll('table.le tbody tr')].filter(t=>t.querySelector('input')).map(t=>{const g=k=>{const i=t.querySelector('[data-k="'+k+'"]');return i?i.value:null};return {name:g('name'),unit:g('unit'),qty:g('qty'),price:g('price'),model:g('model')}})`);
   const pasteOn = (sel, t) => E(`(()=>{const el=${sel};const dt=new DataTransfer();dt.setData('text/plain',${JSON.stringify(t)});const ev=new ClipboardEvent('paste',{clipboardData:dt,bubbles:true,cancelable:true});el.dispatchEvent(ev);return ev.defaultPrevented})()`);
-  const cell = (i, k) => `document.querySelector('table.le tbody input[data-k="${k}"][data-i="${i}"]')`;
+  const cell = (i, k) => `document.querySelector('table.le tbody [data-k="${k}"][data-i="${i}"]')`;
   const toastTxt = () => E(`[...document.querySelectorAll('#toasts .toast')].map(t=>t.textContent).join(' || ')`);
   const go = async hs => { await E(`MEMO={};location.hash=${JSON.stringify(hs)}`); await sleep(600); if (await E(`!!document.getElementById('leaveBox')`)) await E(`[...document.querySelectorAll('#modals .ov button')].find(b=>b.textContent.trim()==='Bỏ thay đổi').click()`); await sleep(2500); await NOPOP(); };
 
@@ -96,9 +96,9 @@ const SHOT = process.env.SHOT_DIR || '/tmp';
   await E(`[...document.querySelectorAll('button')].find(b=>b.textContent==='+ Dòng trống').click()`); await sleep(200);
   T('dán 1 ô chữ bình thường → để trình duyệt dán', (await pasteOn(cell(0, 'unit'), 'Cái')) === false);
   await E(`${cell(0, 'name')}.focus()`); await sleep(200);
-  T('ô Tên hàng mở khung chữ', await E(`!!document.getElementById('growBox')`));
+  T('ô Tên hàng là ô nhiều dòng (bản 83), không mở khung nổi', await E(`${cell(0, 'name')}.tagName==='TEXTAREA' && !document.getElementById('growBox')`));
   const names = ['Lăng phun D13', 'Van góc kèm van giảm áp D50', 'Họng tiếp nước 2 cửa D65', 'Trụ chữa cháy ngoài nhà 3 cửa', 'Bình chữa cháy ABC 8kg'];
-  T('dán 5 tên vào khung chữ ô Tên dòng 1 → chặn dán thường', await pasteOn(`document.getElementById('growBox')`, names.join('\r\n') + '\r\n'));
+  T('dán 5 tên vào ô Tên dòng 1 → chặn dán thường', await pasteOn(cell(0, 'name'), names.join('\r\n') + '\r\n'));
   await sleep(300); L = await rows();
   T('5 tên điền xuống dòng 1–5, tự thêm 3 dòng', L.length === 5 && L.map(x => x.name).join('|') === names.join('|'), L.map(x => x.name));
   T('thông báo "Đã dán 5 ô vào cột Tên hàng (dòng 1–5), thêm 3 dòng mới" + Hoàn tác', /Đã dán 5 ô vào cột Tên hàng \(dòng 1–5\), thêm 3 dòng mới/.test(await toastTxt()) && /Hoàn tác/.test(await toastTxt()), await toastTxt());

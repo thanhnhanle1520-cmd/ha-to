@@ -202,19 +202,18 @@ PAGES.purchase = function (p, q) {
       catBtn.style.display = canEdit && canCat && n ? '' : 'none'; catBtn.textContent = '+ Thêm ' + n + ' dòng chưa có mã vào Bảng giá'; }
     function total() { codeBtns(); var tt = moneyTotals(lines, f.inputs.vat_pct.value, null, true), gs = tt.groups, t = tt.gross, vt = tt.vat; tf.innerHTML = ''; tf.appendChild(h('tr', null, h('td', { colspan: 8, class: 'r' }, 'Cộng (chưa VAT) · ' + gs.map(function (g) { return 'VAT ' + N(g.rate) + '%: ' + M(g.vat); }).join(' · ') + ' · Tổng có VAT'), h('td', { class: 'r' }, h('b', null, M(t)), h('div', { class: 'mut' }, M(t + vt))), h('td', { colspan: 3 }))); }
     f.inputs.vat_pct.addEventListener('input', function () { draw(); });
-    /* bản 68: áp VAT mặc định cho mọi dòng */
-    if (canEdit) f.inputs.vat_pct.closest('label').appendChild(h('button', { type: 'button', class: 'mini', id: 'btnPuVatAll', onclick: function () {
-      var v = f.inputs.vat_pct.value; if (v === '') return toast('Chưa nhập VAT mặc định', true);
-      if (!lines.length) return toast('Đơn mua chưa có dòng hàng', true);
-      lines.forEach(function (l) { l.vat_line = num(v); }); draw(); toast('Đã đặt VAT ' + N(num(v)) + '% cho ' + lines.length + ' dòng — bấm "Lưu" để ghi');
-    } }, 'Áp cho tất cả dòng'));
+    /* bản 83: VAT đã chọn ở từng dòng → ẩn ô "VAT mặc định" phía trên (vẫn giữ giá trị cũ khi lưu); dòng cũ để trống điền đúng mức VAT chung cũ (tiền không đổi) */
+    f.inputs.vat_pct.closest('label').style.display = 'none';
+    var puVat0 = f.inputs.vat_pct.value === '' ? 10 : num(f.inputs.vat_pct.value);
+    lines.forEach(function (l) { if (l.vat_line === '' || l.vat_line == null) l.vat_line = puVat0; });
+    function puNewVat(l) { if (l && l.vat !== '' && l.vat != null) return num(l.vat); var last = lines[lines.length - 1]; return last && last.vat_line !== '' && last.vat_line != null ? num(last.vat_line) : puVat0; }
     var tblWrap = h('div', { class: 'tw' }, h('table', { class: 't tgrid' }, h('thead', null, h('tr', null, ['#', 'Dự án / văn bản', 'Hàng hóa', 'Mã hàng', 'ĐVT', 'SL đặt', 'Giá mua thực', 'VAT %', 'Thành tiền', 'Đã về', 'Ghi chú', ''].map(function (x, i) { return h('th', { class: i >= 5 && i <= 9 ? 'r' : i === 4 ? 'c' : '' }, x); }))), tb, tf));
     var pickBtn = canEdit ? h('button', { class: 'pri', type: 'button', onclick: function () {
       buyPicker(lines, function (add) {
         add.forEach(function (l) {
           var ex = lines.filter(function (x) { return x.doc_item_id === l.doc_item_id && !x._saved; })[0];
           if (ex) ex.qty = num(ex.qty) + num(l.qty);
-          else lines.push({ vat_line: num(f.inputs.vat_pct.value), id: '', project_id: l.project_id, project_code: l.project_code, doc_id: l.doc_id, doc_code: l.doc_code, doc_item_id: l.doc_item_id, code: l.code, name: l.name, model: l.model, brand: l.brand, unit: l.unit, spec: l.spec, qty: l.qty, price: l.cost, cost: l.cost, note: '' });
+          else lines.push({ vat_line: puNewVat(l), id: '', project_id: l.project_id, project_code: l.project_code, doc_id: l.doc_id, doc_code: l.doc_code, doc_item_id: l.doc_item_id, code: l.code, name: l.name, model: l.model, brand: l.brand, unit: l.unit, spec: l.spec, qty: l.qty, price: l.cost, cost: l.cost, note: '' });
         });
         draw(); toast('Đã đưa ' + add.length + ' dòng vào đơn mua');
       }, q.project);

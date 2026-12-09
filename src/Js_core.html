@@ -997,17 +997,63 @@ function priceHist(o, lines, body, usePrice) {
   }
   return { fill: fill, load: load, reset: function () { cache = {}; load(); } };
 }
+/* ===== Bản 83: bảng dòng hàng gọn =====
+   Ô nhiều dòng (Tên, Quy cách, Ghi chú): Alt+Enter / Shift+Enter xuống dòng, Enter sang ô cùng cột dòng dưới. Ô tự cao theo chữ.
+   Phím mũi tên: ↑ ↓ sang ô cùng cột dòng trên / dưới (ô nhiều dòng: chỉ khi con trỏ ở dòng đầu / cuối của ô); ← → sang ô bên cạnh khi con trỏ ở đầu / cuối chữ.
+   Ô có gợi ý (Thương hiệu - Xuất xứ) giữ ↑ ↓ để chọn gợi ý. */
+var LE_MULTI = { name: 1, spec: 1, note: 1 };
+function taFit(t) { if (!t || !t.isConnected) return; t.style.height = 'auto'; t.style.height = (t.scrollHeight + 2) + 'px'; }
+var BO_LOADED = 0;
+function boListLoad() {      // danh sách gợi ý "Thương hiệu - Xuất xứ": Code.gs brandOrigins (Bảng giá + BG / HĐ cũ), tải 1 lần mỗi lần mở app
+  if (BO_LOADED) return; BO_LOADED = 1;
+  var dl = document.getElementById('boList') || document.body.appendChild(h('datalist', { id: 'boList' }));
+  call('brandOrigins', {}).then(function (r) { dl.innerHTML = ''; (r || []).forEach(function (x) { dl.appendChild(h('option', { value: x })); }); }, function (e) { BO_LOADED = 0; toast('Không tải được gợi ý Thương hiệu - Xuất xứ: ' + (e && e.message || e), true); });
+}
+function leMove(from, dRow, dCol) {
+  var tb = from.closest('table.le'); if (!tb) return false;
+  var nx = null;
+  if (dRow) { var k = from.getAttribute('data-k'), i = +from.getAttribute('data-i'); if (!k) return false; nx = tb.querySelector('tbody [data-k="' + k + '"][data-i="' + (i + dRow) + '"]'); if (nx && (nx.disabled || nx.readOnly)) nx = null; }
+  else { var fs = leFields(tb), j = fs.indexOf(from), c = fs[j + dCol]; if (j >= 0 && c && c.closest('tr') === from.closest('tr')) nx = c; }
+  if (!nx) return false;
+  nx._skipGrow = 1; nx.focus(); if (nx.select && nx.tagName === 'INPUT') try { nx.select(); } catch (e) { }
+  if (nx.tagName === 'TEXTAREA') { var p = dCol < 0 ? nx.value.length : 0; try { nx.setSelectionRange(p, p); } catch (e) { } }
+  return true;
+}
+document.addEventListener('keydown', function (e) {
+  var t = e.target; if (e.ctrlKey || e.metaKey || !t.closest || !t.closest('table.le tbody') || !/^(INPUT|TEXTAREA)$/.test(t.tagName)) return;
+  var ta = t.tagName === 'TEXTAREA', v = t.value || '', s0 = t.selectionStart, s1 = t.selectionEnd, txt = !/^(number|checkbox)$/.test(t.type) && s0 != null;
+  if (ta && e.key === 'Enter') {
+    if (e.altKey) { e.preventDefault(); var a = s0, b = s1; t.value = v.slice(0, a) + '\n' + v.slice(b); t.setSelectionRange(a + 1, a + 1); t.dispatchEvent(new Event('input', { bubbles: true })); return; }
+    if (e.shiftKey) return;      // Shift+Enter: trình duyệt tự xuống dòng
+    e.preventDefault(); leMove(t, 1, 0); return;
+  }
+  if (e.altKey || e.shiftKey) return;
+  if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
+    if (t.getAttribute('list')) return;      // ô có gợi ý: ↑ ↓ chọn gợi ý
+    var up = e.key === 'ArrowUp';
+    if (ta && (up ? v.slice(0, s0).indexOf('\n') >= 0 : v.slice(s1).indexOf('\n') >= 0)) return;      // còn dòng trong ô: di chuyển con trỏ như thường
+    if (leMove(t, up ? -1 : 1, 0)) e.preventDefault();
+    return;
+  }
+  if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+    var left = e.key === 'ArrowLeft';
+    if (txt && !(s0 === 0 && s1 === v.length) && (s0 !== s1 || (left ? s0 > 0 : s1 < v.length))) return;      // con trỏ chưa ở đầu / cuối chữ (cả ô đang bôi đen thì vẫn sang ô bên)
+    if (leMove(t, 0, left ? -1 : 1)) e.preventDefault();
+  }
+});
 function lineEditor(o) {
   var lines = o.lines, mode = o.mode, canPrice = S.perms.canPrice, root = h('div'), body = h('tbody'), foot = h('tfoot');
   var cols = {
-    quote: [['name', 'Tên hàng', 'text', 220], ['spec', 'Quy cách / kích thước', 'text', 110], ['model', 'Model', 'text', 90], ['brand', 'Hãng', 'text', 70], ['unit', 'ĐVT', 'text', 50], ['qty', 'SL', 'n', 65], ['cost', 'Giá mua (nội bộ)', 'n', 100], ['coef', 'Hệ số', 'n', 62], ['price', 'Đơn giá', 'n', 100], ['disc_pct', 'CK %', 'n', 55], ['amount', 'Thành tiền', 'ro', 110], ['vat_line', 'VAT %', 'vat', 58], ['note', 'Ghi chú', 'text', 100]],
-    doc: [['name', 'Tên hàng', 'text', 220], ['spec', 'Quy cách / kích thước', 'text', 100], ['model', 'Model', 'text', 90], ['origin', 'Xuất xứ', 'text', 70], ['unit', 'ĐVT', 'text', 50], ['qty', 'SL', 'n', 70], ['price_offer', 'Đơn giá chào', 'ro', 100], ['price', 'Đơn giá chốt', 'n', 100], ['cost_list', 'Giá mua (bảng giá)', 'ro', 100], ['cost', 'Giá mua (chốt, sửa được)', 'n', 110], ['_rs', '', 'rs', 28], ['_buy', 'Đơn mua / TK', 'buy', 90], ['amount', 'Thành tiền', 'ro', 110], ['vat_line', 'VAT %', 'vat', 58], ['source', 'Nguồn', 'src', 80], ['note', 'Ghi chú', 'text', 90]],
-    delivery: [['doc_code', 'Văn bản', 'ro', 90], ['name', 'Tên hàng', 'text', 220], ['spec', 'Quy cách / kích thước', 'text', 100], ['model', 'Model', 'text', 90], ['unit', 'ĐVT', 'text', 50], ['qty', 'SL giao', 'n', 80], ['note', 'Ghi chú', 'text', 120]]
+    quote: [['name', 'Tên hàng', 'text', 260], ['spec', 'Quy cách / kích thước', 'text', 170], ['model', 'Model', 'text', 80], ['bo', 'Thương hiệu - Xuất xứ', 'bo', 170], ['unit', 'ĐVT', 'text', 44], ['qty', 'SL', 'n', 52], ['cost', 'Giá mua (nội bộ)', 'n', 100], ['coef', 'Hệ số', 'n', 50], ['price', 'Đơn giá', 'n', 100], ['disc_pct', 'CK %', 'n', 55], ['amount', 'Thành tiền', 'ro', 110], ['vat_line', 'VAT %', 'vat', 58], ['note', 'Ghi chú', 'text', 100]],
+    doc: [['name', 'Tên hàng', 'text', 260], ['spec', 'Quy cách / kích thước', 'text', 170], ['model', 'Model', 'text', 80], ['bo', 'Thương hiệu - Xuất xứ', 'bo', 170], ['unit', 'ĐVT', 'text', 44], ['qty', 'SL', 'n', 56], ['price_offer', 'Đơn giá chào', 'ro', 100], ['price', 'Đơn giá chốt', 'n', 100], ['cost_list', 'Giá mua (bảng giá)', 'ro', 100], ['cost', 'Giá mua (chốt, sửa được)', 'n', 110], ['_rs', '', 'rs', 28], ['_buy', 'Đơn mua / TK', 'buy', 90], ['amount', 'Thành tiền', 'ro', 110], ['vat_line', 'VAT %', 'vat', 58], ['source', 'Nguồn', 'src', 80], ['note', 'Ghi chú', 'text', 90]],
+    delivery: [['doc_code', 'Văn bản', 'ro', 90], ['name', 'Tên hàng', 'text', 260], ['spec', 'Quy cách / kích thước', 'text', 170], ['model', 'Model', 'text', 90], ['unit', 'ĐVT', 'text', 50], ['qty', 'SL giao', 'n', 80], ['note', 'Ghi chú', 'text', 120]]
   }[mode];
   if (mode === 'quote' && !lines.some(function (l) { return num(l.disc_pct); })) cols = cols.filter(function (c) { return c[0] !== 'disc_pct'; });   // bản 35: bỏ CK% (chỉ hiện với báo giá cũ đã có chiết khấu)
   if (mode === 'doc' && !(o.buy && Object.keys(o.buy).length)) cols = cols.filter(function (c) { return c[2] !== 'buy'; });      // chưa có đơn mua nào → ẩn cột
   /* bản 82: bảng HĐ/PO bỏ cột "Giá mua (bảng giá)" và "Nguồn" (anh yêu cầu); hộp Chi tiết dòng vẫn hiện đủ (dCols). Giá bảng giá ghi nhỏ dưới ô Giá mua chốt. */
-  var dCols = cols; if (mode === 'doc') cols = cols.filter(function (c) { return c[0] !== 'cost_list' && c[0] !== 'source'; });
+  /* bản 83: cột gộp "Thương hiệu - Xuất xứ" (type bo); hộp Chi tiết dòng vẫn 2 ô riêng */
+  var dCols = [].concat.apply([], cols.map(function (c) { return c[2] === 'bo' ? [['brand', 'Thương hiệu', 'text', 90], ['origin', 'Xuất xứ', 'text', 80]] : [c]; }));
+  if (mode === 'doc') cols = cols.filter(function (c) { return c[0] !== 'cost_list' && c[0] !== 'source'; });
   function colCls(c) { var k = c[0], t = c[2]; return (t === 'ro' || t === 'src' ? ' le-ro' : '') + ((mode === 'doc' && (k === 'cost' || k === '_rs' || k === '_buy')) || (mode === 'quote' && k === 'cost') ? ' le-buy' : ''); }      // bản 82: ô tự tính xám, ô giá mua vàng nhạt
   function recalc(l, k) {      // giá mua / hệ số → đơn giá; đơn giá → hệ số
     if (k === 'price') { if (num(l.cost) > 0) l.coef = coefOf_(num(l.price), num(l.cost)); }
@@ -1016,6 +1062,9 @@ function lineEditor(o) {
   lines.forEach(function (l) { if (mode === 'quote' && (l.coef == null || l.coef === '' || num(l.coef) === 0) && num(l.cost) > 0 && num(l.price) > 0) l.coef = coefOf_(num(l.price), num(l.cost)); });
   function amt(l) { return lineAmount(l, mode !== 'quote'); }
   function docVat() { return o.getVat ? num(o.getVat()) : 10; }
+  /* bản 83: VAT nằm ở từng dòng (ô VAT chung trên đầu đã ẩn). Dòng cũ để trống → điền VAT chung cũ; dòng mới lấy VAT dòng trên cùng (dòng đầu = VAT chung, mặc định 10). */
+  if (mode !== 'delivery') lines.forEach(function (l) { if (l.vat_line === '' || l.vat_line == null) l.vat_line = docVat(); });
+  function newVat() { for (var j = lines.length - 1; j >= 0; j--) if (lines[j].vat_line !== '' && lines[j].vat_line != null) return num(lines[j].vat_line); return docVat(); }
   function total() { var t = 0; lines.forEach(function (l) { t += amt(l); }); return t; }
   function drawFoot() {
     foot.innerHTML = '';
@@ -1061,16 +1110,23 @@ function lineEditor(o) {
         else if (type === 'rs') { var diff = mode === 'doc' && num(l.cost) > 0; td.appendChild(diff ? h('button', { title: 'Xóa giá chốt, dùng lại giá bảng giá (' + M(l.cost_list || 0) + ')', style: 'border:none;background:none;color:var(--warn)', onclick: function () { step('Đã dùng lại giá bảng giá dòng ' + (i + 1), function () { l.cost = ''; l.cost_src = ''; draw(); if (o.onChange) o.onChange(); }); } }, '↺') : h('span')); }
         else if (type === 'ro') td.appendChild(h('span', { style: 'padding:4px 5px;display:block;text-align:' + (k === 'doc_code' ? 'left' : 'right') }, k === 'amount' ? M(amt(l)) : k === 'doc_code' ? (l.doc_code || '—') : k === 'cost_list' ? (num(l.cost) > 0 ? h('span', { class: 'mut', title: 'Đã có giá mua chốt — báo cáo dùng giá chốt' }, '—') : M(l.cost_list != null && l.cost_list !== '' ? l.cost_list : '')) : M(l[k])));
         else if (type === 'buy') { var bb = o.buy && l.id ? o.buy[l.id] : null; if (bb) { var ids = String(bb.pids).split(','), rf = String(bb.refs).split('; '); ids.forEach(function (pid, j) { var cd = (rf[j] || '').split(' · '); var isTk = /^TK/.test(pid); td.appendChild(h('a', { href: (isTk ? '#/import/' : '#/purchase/') + pid, title: (cd[1] || '') + (isTk ? ' — mở tờ khai' : ' — mở đơn mua'), style: 'display:block;padding:2px 4px;font-size:12px;white-space:nowrap' }, cd[0] || pid)); }); } else td.appendChild(h('span', { class: 'mut', style: 'padding:4px;display:block' }, '—')); }
+        else if (type === 'bo') {      // bản 83: "Thương hiệu - Xuất xứ" 1 ô, gợi ý khi gõ (datalist #boList); lưu vẫn tách brand / origin
+          boListLoad();
+          td.appendChild(h('input', { 'data-k': k, 'data-i': i, 'aria-label': c[1] + ' dòng ' + (i + 1), type: 'text', list: 'boList', value: boText_(l.brand, l.origin), title: boText_(l.brand, l.origin) || null, disabled: !!o.readOnly, autocomplete: 'off',
+            oninput: function (e) { var bp = boParse_(e.target.value); l.brand = bp.brand; l.origin = bp.origin; if (o.onChange) o.onChange(); } }));
+        }
         else if (type === 'src') td.appendChild(h('span', { class: 'badge ' + (l.source === 'QUOTE' ? 'b-info' : 'b-warn'), style: 'margin:4px' }, l.source === 'QUOTE' ? 'Trong BG' : 'Ngoài BG'));
         else {
           var priceLocked = (k === 'price' || k === 'disc_pct' || k === 'cost' || k === 'coef') && !canPrice;
           var money = type === 'n' && MONEY_COLS[k];      // bản 45: ô tiền có dấu chấm nghìn (12.345.678.900), gõ có hay không dấu chấm đều được
-          var inp = h('input', { 'data-k': k, 'data-i': i, 'aria-label': c[1] + ' dòng ' + (i + 1), type: money ? 'text' : type === 'n' ? 'number' : 'text', inputmode: money ? 'decimal' : null, min: type === 'n' && !money ? 0 : null, step: money ? null : 'any', value: money ? moneyShow(l[k]) : l[k] == null ? '' : l[k], disabled: priceLocked, style: k === 'coef' && mode === 'quote' ? (num(l.coef) > 0 && num(l.coef) < 1 ? 'background:var(--bad-bg);color:var(--bad);font-weight:600' : '') : k === 'cost' && mode === 'doc' ? (num(l.cost) === 0 && !num(l.cost_list) ? 'background:var(--bad-bg)' : num(l.cost) > 0 ? 'background:var(--warn-bg)' : '') : '', placeholder: k === 'cost' && mode === 'doc' ? 'chưa chốt' : '',
+          var multi = type === 'text' && LE_MULTI[k];      // bản 83: Tên, Quy cách, Ghi chú = ô nhiều dòng (Alt+Enter xuống dòng), tự cao theo chữ
+          var inp = h(multi ? 'textarea' : 'input', { 'data-k': k, 'data-i': i, 'aria-label': c[1] + ' dòng ' + (i + 1), type: multi ? null : money ? 'text' : type === 'n' ? 'number' : 'text', rows: multi ? 1 : null, class: multi ? 'lta' : null, inputmode: money ? 'decimal' : null, min: type === 'n' && !money ? 0 : null, step: money ? null : 'any', value: money ? moneyShow(l[k]) : l[k] == null ? '' : l[k], disabled: priceLocked, style: k === 'coef' && mode === 'quote' ? (num(l.coef) > 0 && num(l.coef) < 1 ? 'background:var(--bad-bg);color:var(--bad);font-weight:600' : '') : k === 'cost' && mode === 'doc' ? (num(l.cost) === 0 && !num(l.cost_list) ? 'background:var(--bad-bg)' : num(l.cost) > 0 ? 'background:var(--warn-bg)' : '') : '', placeholder: k === 'cost' && mode === 'doc' ? 'chưa chốt' : '',
             onblur: money ? function (e) { e.target.value = moneyShow(l[k]); } : null,
             oninput: function (e) { l[k] = money ? moneyNum(e.target.value) : type === 'n' ? (e.target.value === '' ? '' : num(e.target.value)) : e.target.value; if (k === 'cost' && mode === 'doc') l.cost_src = ''; if (type === 'n') { drawFoot(); var a = tr.querySelector('[data-amt]'); if (a) a.textContent = M(amt(l)); } if (PH && (k === 'price' || k === 'disc_pct')) PH.fill(); if (o.onChange) o.onChange(); }, onchange: function () { if (PH && PH_KEYS[k]) PH.load(); if (mode === 'quote' && (k === 'cost' || k === 'coef' || k === 'price')) { recalc(l, k); draw(); if (o.onChange) o.onChange(); } else if (k === 'cost' && mode === 'doc') draw(); } });
           td.appendChild(inp);
           if (k === 'cost' && mode === 'doc' && !(num(l.cost) > 0) && num(l.cost_list) > 0 && !(o.buy && l.id && o.buy[l.id])) td.appendChild(h('div', { class: 'cl-hint', title: 'Giá mua trong Bảng giá — đang dùng tính giá vốn khi chưa chốt' }, 'Bảng giá: ' + M(l.cost_list)));
-          if (type === 'text' && GROW_COLS[k]) growCell(inp);
+          if (multi) { inp.addEventListener('input', function () { taFit(inp); }); }
+          else if (type === 'text' && GROW_COLS[k]) growCell(inp);
           if (k === 'price' && PH) td.appendChild(h('button', { type: 'button', class: 'phist', 'data-li': i, hidden: true }));     // bản 71: giá đã báo lần trước cho khách
           if (k === 'qty') inp.addEventListener('keydown', function (e) { if (e.key === 'Enter' && !e.ctrlKey && !e.metaKey) { e.preventDefault(); q.focus(); } });   // bản 54: Enter ở ô SL → về ô tìm hàng để thêm dòng kế
           if (k === 'cost' && mode === 'doc' && o.buy && l.id && o.buy[l.id]) { var bq = o.buy[l.id], same = num(l.cost) === bq.price, tkx = (bq.tk || []).map(function (t) { return 'TK ' + t.decl_no + ' dòng ' + t.line_no + ': ' + M(t.base) + ' + thuế NK ' + M(t.tax) + ' = ' + M(t.cost); }).join('\n'); td.appendChild(h('div', { class: 'buyref', title: 'Giá mua theo ' + (tkx ? 'tờ khai / đơn mua: ' + bq.refs + '\n' + tkx : 'đơn mua: ' + bq.refs), style: 'font-size:11px;line-height:1.2;padding:2px 4px;white-space:normal;color:' + (same ? 'var(--ok)' : 'var(--warn)') }, (same ? '✓ ' : '≠ ') + ((bq.tk || []).length ? 'tờ khai: ' : 'đơn mua: ') + M(bq.price))); }
@@ -1084,14 +1140,16 @@ function lineEditor(o) {
     if (!lines.length) body.appendChild(h('tr', null, h('td', { colspan: cols.length + 2, class: 'mut c', style: 'padding:14px' }, 'Chưa có dòng hàng. Tìm hàng trong bảng giá bên dưới hoặc thêm dòng trống.')));
     drawFoot();
     if (PH) { PH.fill(); PH.load(); }
+    requestAnimationFrame(function () { [].forEach.call(body.querySelectorAll('textarea.lta'), taFit); });
   }
   var PH = mode === 'quote' && o.getCustomer ? priceHist(o, lines, body, function (l, e, i) {     // bản 71: "Dùng giá này" = 1 bước hoàn tác
     step('Đã dùng giá ' + M(e.price) + ' (' + e.code + ') cho dòng ' + (i + 1), function () { l.price = e.price; if (num(l.disc_pct)) l.disc_pct = 0; recalc(l, 'price'); draw(); if (o.onChange) o.onChange(); });
   }) : null;
   function add(l) {
-    var base = { id: '', code: '', name: '', spec: '', coef: '', model: '', brand: '', origin: '', unit: '', qty: 1, price: 0, cost: 0, disc_pct: 0, note: '', source: 'EXTRA', vat_line: mode === 'delivery' ? '' : docVat() };
-    if (hold) { lines.push(Object.assign(base, l)); return; }
-    step('Đã thêm dòng ' + (base.name || l.name ? '“' + (l.name || base.name) + '”' : 'trống'), function () { lines.push(Object.assign(base, l)); draw(); if (o.onChange) o.onChange(); });
+    var base = { id: '', code: '', name: '', spec: '', coef: '', model: '', brand: '', origin: '', unit: '', qty: 1, price: 0, cost: 0, disc_pct: 0, note: '', source: 'EXTRA', vat_line: mode === 'delivery' ? '' : newVat() };
+    var v0 = base.vat_line; base = Object.assign(base, l); if (mode !== 'delivery' && (base.vat_line === '' || base.vat_line == null)) base.vat_line = v0;      // bản 83: dòng thêm luôn có VAT
+    if (hold) { lines.push(base); return; }
+    step('Đã thêm dòng ' + (base.name ? '“' + base.name + '”' : 'trống'), function () { lines.push(base); draw(); if (o.onChange) o.onChange(); });
   }
   var hold = false;   // bản 54: thêm nhiều dòng một lần chỉ vẽ lại bảng 1 lần (bản 66: và hoàn tác 1 lần)
   function batch(fn, label) { var n0 = lines.length; step(function () { return label || 'Đã thêm ' + (lines.length - n0) + ' dòng'; }, function () { hold = true; try { fn(); } finally { hold = false; draw(); if (o.onChange) o.onChange(); } }); }
@@ -1199,7 +1257,7 @@ function lineEditor(o) {
      Cột chỉ đọc (Thành tiền…) và cột bị khóa giá thì bỏ qua; thiếu dòng thì thêm dòng mới; ô số đọc kiểu VN (1.250.000 · 16,5).
      Cả lần dán là 1 bước hoàn tác. Chỉ 1 ô chữ không xuống dòng → để trình duyệt dán bình thường. */
   function pasteCols(k) {
-    var ed = cols.filter(function (c) { return (c[2] === 'text' || c[2] === 'n' || c[2] === 'vat') && !((c[0] === 'price' || c[0] === 'disc_pct' || c[0] === 'cost' || c[0] === 'coef') && !canPrice); });
+    var ed = cols.filter(function (c) { return (c[2] === 'text' || c[2] === 'n' || c[2] === 'vat' || c[2] === 'bo') && !((c[0] === 'price' || c[0] === 'disc_pct' || c[0] === 'cost' || c[0] === 'coef') && !canPrice); });
     var at = ed.map(function (c) { return c[0]; }).indexOf(k); return at < 0 ? [] : ed.slice(at);
   }
   function pasteGrid(t0, k, i0) {
@@ -1208,11 +1266,12 @@ function lineEditor(o) {
     var w = Math.min(cs.length, grid.reduce(function (m, r) { return Math.max(m, r.length); }, 0));
     grid.forEach(function (r, ri) {
       var li = i0 + ri;
-      while (lines.length <= li) { lines.push({ id: '', code: '', name: '', spec: '', coef: '', model: '', brand: '', origin: '', unit: '', qty: 1, price: 0, cost: 0, disc_pct: 0, note: '', source: 'EXTRA', vat_line: mode === 'delivery' ? '' : docVat() }); add0++; }
+      while (lines.length <= li) { lines.push({ id: '', code: '', name: '', spec: '', coef: '', model: '', brand: '', origin: '', unit: '', qty: 1, price: 0, cost: 0, disc_pct: 0, note: '', source: 'EXTRA', vat_line: mode === 'delivery' ? '' : newVat() }); add0++; }
       var l = lines[li];
       for (var ci = 0; ci < w; ci++) {
         var c = cs[ci], key = c[0], v = String(r[ci] == null ? '' : r[ci]).trim();
         if (c[2] === 'text') { l[key] = v; n++; continue; }
+        if (c[2] === 'bo') { var bp = boParse_(v); l.brand = bp.brand; l.origin = bp.origin; n++; continue; }
         var x = v === '' ? '' : numVN(v);
         if (x !== '' && (isNaN(x) || x < 0)) { bad.push(c[1] + ' dòng ' + (li + 1) + ': "' + v + '"'); continue; }
         l[key] = key === 'vat_line' ? x : x === '' ? 0 : x; n++;

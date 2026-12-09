@@ -3,7 +3,7 @@
  * Dữ liệu: Google Sheet (script gắn trực tiếp vào file). Giao diện: Index.html
  * Chạy hàm setup() một lần để tạo các sheet, rồi Deploy > Web app.
  */
-const APP_VERSION = '1.73.0';
+const APP_VERSION = '1.74.0';
 const TZ = 'Asia/Ho_Chi_Minh';
 const PRICE_SHEETS = ['DuLieu_Chung', 'Trang tính1']; // sheet bảng giá (cập nhật trực tiếp trên trang tính)
 const CACHE_TTL = 600;      // giây (10 phút); keepWarm làm mới mỗi 5 phút nên cache luôn nóng
@@ -528,6 +528,18 @@ function catalogFilter_(q, brand, group) {
     for (var i = 0; i < toks.length; i++) if (r.s.indexOf(toks[i]) < 0) return false;
     return true;
   });
+}
+/* Bản 83: cột "Thương hiệu - Xuất xứ" gộp 1 ô trên màn hình, dữ liệu vẫn lưu brand / origin riêng (dữ liệu cũ giữ nguyên). */
+function boText_(brand, origin) {
+  var b = String(brand == null ? '' : brand).trim(), o = String(origin == null ? '' : origin).trim();
+  if (!o) return b; if (!b) return ' - ' + o;
+  if (strip_(b) === strip_(o) || strip_(b).slice(-strip_(o).length - 1) === ' ' + strip_(o)) return b;   // hãng đã ghi kèm xuất xứ
+  return b + ' - ' + o;
+}
+function boParse_(s) {
+  var t = String(s == null ? '' : s), i = t.lastIndexOf(' - ');
+  if (i < 0) return { brand: t.trim(), origin: '' };
+  return { brand: t.slice(0, i).trim(), origin: t.slice(i + 3).trim() };
 }
 function slimCat_(r) { var o = {}; for (var k in r) if (k !== 's') o[k] = r[k]; return o; }
 
@@ -1122,6 +1134,16 @@ ACTIONS.coefSave = function (u, p) {
     audit_(u, 'Sửa', 'BANGGIA', '', '', 'Hệ số giá bán');
     return true;
   });
+};
+// Bản 83: gợi ý "Thương hiệu - Xuất xứ" khi gõ (Bảng giá + dòng BG/HĐ/PO đã có), dùng nhiều đứng trước.
+ACTIONS.brandOrigins = function (u) {
+  if (!['quotes', 'docs', 'deliveries', 'purchases'].some(function (m) { return can_(u, m, 'view'); })) throw new Error('Bạn không có quyền thực hiện thao tác này (báo giá / HĐ).');
+  var cnt = {};
+  function add(b, o) { var t = boText_(b, o); if (!t.trim() || t.indexOf(' - ') === 0) return; cnt[t] = (cnt[t] || 0) + 1; }
+  catalogOpt_('Gợi ý thương hiệu').forEach(function (r) { add(r.brand, r.origin); });
+  readTable_('QUOTE_ITEMS').forEach(function (r) { add(r.brand, r.origin); });
+  readTable_('DOC_ITEMS').forEach(function (r) { add(r.brand, r.origin); });
+  return Object.keys(cnt).sort(function (a, b) { return cnt[b] - cnt[a] || a.localeCompare(b); }).slice(0, 500);
 };
 ACTIONS.catalogSearch = function (u, p) {
   var lim = Math.min(num_(p.limit) || 20, 60), all = catalogFilter_(p.q, p.brand || '', p.group || '');
