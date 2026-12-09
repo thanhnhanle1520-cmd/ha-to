@@ -24,7 +24,7 @@ const SHOT = process.env.SHOT_DIR || '/tmp';
   const o0 = await E(`[...${inp('Dự án')}.options].map(o=>o.textContent)`);
   T('ô Dự án có "Theo khách (không có dự án)" đứng đầu, không có hồ sơ "Theo khách – …"', o0[1] === 'Theo khách (không có dự án)' && !o0.some(x => /Theo khách –/.test(x)), o0);
   await E(`(()=>{const s=${inp('Dự án')};s.value='__LE';s.dispatchEvent(new Event('change',{bubbles:true}));const k=${inp('Khách hàng nhận')};k.value=${JSON.stringify(cA.id)};k.dispatchEvent(new Event('change',{bubbles:true}));return 1})()`); await sleep(900);
-  T('chú thích: theo khách để trống thì không in Công trình', /không in dòng Công trình/.test(await E(`document.querySelector('#siteNote').textContent`)));
+  T('chú thích: theo khách để trống thì không in Công trình', /không in dòng Công trình/.test(await E(`${inp('Công trình')}.placeholder`)));
   const dl = await E(`[...document.querySelectorAll('#dl_site option')].map(o=>o.value)`);
   T('gợi ý công trình của khách: tên đã dùng + tên dự án', dl.includes('Xưởng nhuộm số 2') && dl.includes('Nhà máy dệt Phước Long'), dl);
   await E(`(()=>{const s=${inp('Công trình')};s.value='Kho xưởng Bình Dương';s.dispatchEvent(new Event('input',{bubbles:true}));return 1})()`);
@@ -42,7 +42,7 @@ const SHOT = process.env.SHOT_DIR || '/tmp';
   await E(`location.hash='#/quote/${ql[0].id}'`); await sleep(2200);
   T('mở lại: ô Dự án = Theo khách, sửa được', await E(`${inp('Dự án')}.value==='__LE'&&!${inp('Dự án')}.disabled&&!${inp('Khách hàng nhận')}.disabled`));
   await E(`(()=>{const s=${inp('Dự án')};s.value=${JSON.stringify(p2.id)};s.dispatchEvent(new Event('change',{bubbles:true}));return 1})()`); await sleep(500);
-  T('chọn dự án: khách tự đổi theo dự án, chú thích in tên dự án', await E(`${inp('Khách hàng nhận')}.value`) === cB.id && /Trường tiểu học An Phú/.test(await E(`document.querySelector('#siteNote').textContent`)));
+  T('chọn dự án: khách tự đổi theo dự án, chú thích in tên dự án', await E(`${inp('Khách hàng nhận')}.value`) === cB.id && /Trường tiểu học An Phú/.test(await E(`${inp('Công trình')}.placeholder`)));
   await save(); await NOPOP();
   T('lưu: báo giá chuyển sang dự án mới', (await get(ql[0].id)).project_id === p2.id, (await get(ql[0].id)).project_id);
 

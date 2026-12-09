@@ -1,4 +1,4 @@
-// Bản 60 (sửa ở bản 83: Tên / Quy cách / Ghi chú là ô nhiều dòng tự cao, không mở khung nổi; Model vẫn mở khung) — bảng dòng hàng: ô chữ (Tên hàng, Quy cách…) bấm vào mở khung rộng hiện đủ chữ; Tab sang ô nhập kế tiếp, hết dòng xuống dòng sau
+// Bản 60 (bản 86: dòng 2 có Model để hiện cột Model; sửa ở bản 83: Tên / Quy cách / Ghi chú là ô nhiều dòng tự cao, không mở khung nổi; Model vẫn mở khung) — bảng dòng hàng: ô chữ (Tên hàng, Quy cách…) bấm vào mở khung rộng hiện đủ chữ; Tab sang ô nhập kế tiếp, hết dòng xuống dòng sau
 const { launch, open } = require('./cdp'); const sleep = ms => new Promise(r => setTimeout(r, ms));
 let ok = 0, bad = 0; const T = (n, c, x) => { if (c) { ok++; console.log('  ✓', n); } else { bad++; console.log('  ✗ FAIL:', n, JSON.stringify(x === undefined ? '' : x).slice(0, 600)); } };
 const SHOT = process.env.SHOT_DIR || '/tmp';
@@ -16,7 +16,7 @@ const SHOT = process.env.SHOT_DIR || '/tmp';
   const LONG = 'Bảng nội quy PCCC, Kích thước 600x400mm, in UV trên Alu dày 3mm, có lỗ bắt vít 4 góc';
   const cu = (await A('save', { table: 'customers', rec: { name: 'Công ty TNHH Kỹ thuật Nam Việt' } })).data;
   const pj = (await A('save', { table: 'projects', rec: { name: 'Xưởng Nam Việt', customer_id: cu.id } })).data;
-  const q = (await A('save', { table: 'quotes', rec: { project_id: pj.id, customer_id: cu.id, vat_pct: 8 }, items: [{ name: LONG, spec: 'Kích thước 600x400mm', unit: 'Cái', qty: 41, cost: 220000, price: 265000 }, { name: 'Bảng tiêu lệnh PCCC', spec: 'Kích thước 400x850mm', unit: 'Cái', qty: 41, cost: 60000, price: 65000 }] })).data.quote;
+  const q = (await A('save', { table: 'quotes', rec: { project_id: pj.id, customer_id: cu.id, vat_pct: 8 }, items: [{ name: LONG, spec: 'Kích thước 600x400mm', unit: 'Cái', qty: 41, cost: 220000, price: 265000 }, { name: 'Bảng tiêu lệnh PCCC', spec: 'Kích thước 400x850mm', model: 'TL-01', unit: 'Cái', qty: 41, cost: 60000, price: 65000 }] })).data.quote;
   await E(`HatoStore.syncNow()`); await E(`MEMO={};reloadLookups()`); await sleep(800);
   await go('#/quote/' + q.id, 3000);
 

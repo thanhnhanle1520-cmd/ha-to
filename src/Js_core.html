@@ -1054,6 +1054,10 @@ function lineEditor(o) {
   /* bản 83: cột gộp "Thương hiệu - Xuất xứ" (type bo); hộp Chi tiết dòng vẫn 2 ô riêng */
   var dCols = [].concat.apply([], cols.map(function (c) { return c[2] === 'bo' ? [['brand', 'Thương hiệu', 'text', 90], ['origin', 'Xuất xứ', 'text', 80]] : [c]; }));
   if (mode === 'doc') cols = cols.filter(function (c) { return c[0] !== 'cost_list' && c[0] !== 'source'; });
+  /* bản 86: cột Model ẩn khi mọi dòng trống (nhường chỗ Tên / Quy cách); nút "+ Cột Model" để hiện; dòng nào có model (nhập file, dán, chọn bảng giá) thì tự hiện */
+  var colsAll = cols, modelHid = false;
+  function hasModel() { return lines.some(function (l) { return String(l.model == null ? '' : l.model).trim(); }); }
+  if (cols.some(function (c) { return c[0] === 'model'; }) && !hasModel()) { cols = cols.filter(function (c) { return c[0] !== 'model'; }); modelHid = true; }
   function colCls(c) { var k = c[0], t = c[2]; return (t === 'ro' || t === 'src' ? ' le-ro' : '') + ((mode === 'doc' && (k === 'cost' || k === '_rs' || k === '_buy')) || (mode === 'quote' && k === 'cost') ? ' le-buy' : ''); }      // bản 82: ô tự tính xám, ô giá mua vàng nhạt
   function recalc(l, k) {      // giá mua / hệ số → đơn giá; đơn giá → hệ số
     if (k === 'price') { if (num(l.cost) > 0) l.coef = coefOf_(num(l.price), num(l.cost)); }
@@ -1083,7 +1087,9 @@ function lineEditor(o) {
         inp('discPct', pctShow, '%', 'Giảm theo % tổng tiền hàng', function (v) { setD('pct', Math.min(100, v)); }), '%  hoặc số tiền',
         inp('discAmt', D ? M(D) : '', 'số tiền', 'Gõ thẳng số tiền giảm (làm tròn)', function (v) { setD('amt', Math.round(v)); }), 'hoặc tổng thanh toán',
         inp('discWant', D ? M(totD) : '', 'tổng mong muốn', 'Gõ tổng thanh toán mong muốn (đã gồm VAT) → tự tính số tiền giảm', function (v) { setD('amt', v > 0 ? discForTotal_(gs0, Math.round(v)) : 0); }));
-      foot.append(row(lab, D ? '−' + M(D) : '0'));
+      /* bản 86: chưa giảm giá thì chỉ hiện nút "Giảm giá…", bấm mới mở 3 ô */
+      if (D || discOpen) foot.append(row(lab, D ? '−' + M(D) : '0'));
+      else if (!o.readOnly) foot.append(row(h('button', { type: 'button', class: 'mini', id: 'btnDiscOpen', title: 'Giảm giá tổng: theo %, số tiền hoặc tổng thanh toán mong muốn', onclick: function () { discOpen = true; drawFoot(); var e = document.getElementById('discPct'); if (e) e.focus(); } }, 'Giảm giá…'), ''));
       if (D) foot.append(row('Cộng sau giảm giá', M(t - D)));
       gs = gsD; t = t - D; many = gs.length > 1;
     }
@@ -1096,7 +1102,9 @@ function lineEditor(o) {
         foot.append(rr('Nội bộ (không in) — Tổng giá mua', M(tc)), lg, rr('Hệ số trung bình (bán/mua)', N(coefOf_(t, tc)))); }
     }
   }
+  var discOpen = false;
   function draw() {
+    if (modelHid && hasModel()) showModel();
     body.innerHTML = '';
     lines.forEach(function (l, i) {
       var tr = h('tr', null, h('td', { class: 'c', style: 'width:28px' }, h('button', { type: 'button', class: 'le-no', title: 'Mở bảng chi tiết dòng ' + (i + 1), 'aria-label': 'Chi tiết dòng ' + (i + 1), onclick: function () { detail(i); } }, i + 1)));
@@ -1372,11 +1380,14 @@ function lineEditor(o) {
   fGroup.addEventListener('change', search); fBrand.addEventListener('change', search);
   q.addEventListener('input', function () { pendQty = ''; search(); });
   document.addEventListener('click', function (e) { if (!root.contains(e.target)) dd.style.display = 'none'; });
-  var thead = h('thead', null, h('tr', null, h('th', null, '#'), cols.map(function (c) { return h('th', { class: (c[2] === 'n' || (c[2] === 'ro' && c[0] !== 'doc_code') ? 'r' : '') + (mode === 'quote' && (c[0] === 'cost' || c[0] === 'coef') ? ' hide-sm' : '') + colCls(c) }, c[1]); }), h('th', null, h('span', { class: 'vh' }, 'Xóa dòng'))));
-  var leg = mode === 'delivery' ? null : h('div', { class: 'le-leg', 'aria-hidden': 'true' }, h('i', { class: 'sw' }), 'ô nhập', h('i', { class: 'sw le-ro' }), 'máy tự tính', h('i', { class: 'sw le-buy' }), 'giá mua (nội bộ)');      // bản 82: chú thích màu
-  if (leg) root.appendChild(leg);      // bản 85: phiếu giao không có chú thích màu (trước in chữ "null")
-  root.append(h('div', { class: 'tw' }, h('table', { class: 'le' }, thead, body, foot)),
-    h('div', { class: 'bar2', style: 'margin-top:8px' }, fGroup, fBrand, h('div', { class: 'pick', style: 'flex:1;min-width:260px' }, q, dd), h('button', { onclick: function () { add({ source: 'EXTRA', price: 0 }); } }, '+ Dòng trống'), mode === 'delivery' ? null : mode === 'quote' ? h('button', { id: 'btnQImp', title: 'Nhập nhiều dòng hàng: dán vùng ô từ Excel hoặc chọn file mẫu HA TO, tự khớp mã Bảng giá', onclick: function () { quoteImport(root, o.getCustomer ? o.getCustomer() : ''); } }, 'Nhập hàng (Excel / dán)') : h('button', { onclick: function () { importLines(root, mode); } }, 'Nhập file')));
+  /* bản 86: bỏ dòng chú thích màu phía trên bảng; chú thích nằm ở tiêu đề cột (rê chuột) */
+  var TIP = { ro: 'Ô xám: máy tự tính, không cần nhập', buy: 'Ô vàng: giá mua nội bộ, không in cho khách' };
+  function mkHead() { return h('thead', null, h('tr', null, h('th', null, '#'), cols.map(function (c) { var cc = colCls(c); return h('th', { class: (c[2] === 'n' || (c[2] === 'ro' && c[0] !== 'doc_code') ? 'r' : '') + (mode === 'quote' && (c[0] === 'cost' || c[0] === 'coef') ? ' hide-sm' : '') + cc, title: /le-buy/.test(cc) ? 'Ô vàng: giá mua nội bộ, không in cho khách' : /le-ro/.test(cc) ? 'Ô xám: máy tự tính, không cần nhập' : null, style: modelHid && c[0] === 'name' ? 'width:30%' : null }, c[1]); }), h('th', null, h('span', { class: 'vh' }, 'Xóa dòng')))); }
+  var thead = mkHead(), leTable = h('table', { class: 'le' }, thead, body, foot);
+  var btnModel = modelHid && !o.readOnly ? h('button', { type: 'button', class: 'mini', id: 'btnShowModel', title: 'Hiện cột Model để nhập', onclick: function () { showModel(); draw(); } }, '+ Cột Model') : null;
+  function showModel() { if (!modelHid) return; modelHid = false; cols = colsAll; var nh = mkHead(); leTable.replaceChild(nh, thead); thead = nh; if (btnModel) btnModel.remove(); }
+  root.append(h('div', { class: 'tw' }, leTable),
+    h('div', { class: 'bar2', style: 'margin-top:8px' }, fGroup, fBrand, h('div', { class: 'pick', style: 'flex:1;min-width:260px' }, q, dd), h('button', { onclick: function () { add({ source: 'EXTRA', price: 0 }); } }, '+ Dòng trống'), btnModel, mode === 'delivery' ? null : mode === 'quote' ? h('button', { id: 'btnQImp', title: 'Nhập nhiều dòng hàng: dán vùng ô từ Excel hoặc chọn file mẫu HA TO, tự khớp mã Bảng giá', onclick: function () { quoteImport(root, o.getCustomer ? o.getCustomer() : ''); } }, 'Nhập hàng (Excel / dán)') : h('button', { onclick: function () { importLines(root, mode); } }, 'Nhập file')));
   root.histReload = function () { if (PH) PH.load(); };   // đổi khách → tra lại (bộ nhớ tạm theo khách)
   root.add = add; root.addCat = addCat; root.batch = batch; root.lines = function () { return lines; }; root.redraw = draw; root.total = total;
   root.step = function (label, fn) { step(label, function () { fn(); draw(); if (o.onChange) o.onChange(); }); };      // bản 66: trang ngoài sửa dòng hàng → 1 bước hoàn tác

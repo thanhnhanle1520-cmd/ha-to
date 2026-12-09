@@ -92,6 +92,7 @@ const SHOT = process.env.SHOT_DIR || '/tmp';
   await ctrlZ();
 
   console.log('— 5. Giảm giá tổng cũng hoàn tác được');
+  await E(`(document.getElementById('btnDiscOpen')||{click(){}}).click()`); await sleep(200);   // bản 86: ô giảm giá mở bằng nút "Giảm giá…"
   await E(`(()=>{const i=document.getElementById('discPct');i.focus();i.value='10';i.dispatchEvent(new Event('input',{bubbles:true}));i.dispatchEvent(new Event('change',{bubbles:true}));return 1})()`); await sleep(300);
   const tD = await total();
   T('giảm 10% → tổng giảm', tD !== t0, tD);

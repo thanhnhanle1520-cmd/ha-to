@@ -379,7 +379,7 @@ PAGES.customer = function (p) {
       S.perms.docs.create ? h('button', { title: 'HĐ / PO ký trực tiếp với khách, không theo dự án', onclick: function () { safe(call('ensureRetail', { customer_id: c.id })).then(function (r) { if (r) { reloadLookups(); go('project/' + r.id + '/docs'); } }); } }, 'HĐ / PO theo khách') : null,
       S.perms.projects.create ? h('button', { class: 'pri', onclick: function () { projectModal({ customer_id: c.id }, function (r) { if (r && r.id) go('project/' + r.id); else route(); }); } }, '+ Dự án') : null]);
     v.appendChild(h('div', { id: 'kpibar' },
-      h('div', { class: 'i' }, h('span', null, 'Trạng thái'), h('b', null, h('span', { class: 'badge ' + (c.status === 'Hoạt động' ? 'b-ok' : '') }, c.status || '—'))),
+      c.status && c.status !== 'Hoạt động' ? h('div', { class: 'i' }, h('span', null, 'Trạng thái'), h('b', null, h('span', { class: 'badge b-bad' }, c.status))) : null,      // bản 86: chỉ hiện khi khách "Ngừng"
       h('div', { class: 'i' }, h('span', null, 'Dự án / hồ sơ'), h('b', null, sm.n_projects)),
       h('div', { class: 'i' }, h('span', null, 'Báo giá · HĐ/PO'), h('b', null, sm.n_quotes + ' · ' + sm.n_docs)),
       h('div', { class: 'i' }, h('span', null, 'Giá trị ký (chưa VAT)'), h('b', null, M(sm.signed))),

@@ -71,7 +71,7 @@ const SHOT = process.env.SHOT_DIR || '/tmp';
 
   console.log('— Gắn tờ khai từ trang HĐ');
   await E(`MEMO={};location.hash='#/doc/${hd.id}'`); await sleep(1800);
-  T('trang HĐ có nút "Gắn tờ khai" và "DS xuất hóa đơn"', await E(`!!document.querySelector('#btnTkLink') && !!document.querySelector('#btnInvList')`));
+  T('trang HĐ có nút "Gắn tờ khai"; "DS xuất hóa đơn" trong In / Xuất (bản 86)', await E(`!!document.querySelector('#btnTkLink') && !document.querySelector('#btnInvList') && !!document.querySelector('#btnDocPrint')`));
   T('cột "Đơn mua / TK" có link tới tờ khai', await E(`!![...document.querySelectorAll('a')].find(a=>a.getAttribute('href')==='#/import/${tkId}')`));
   await E(`document.querySelector('#btnTkLink').click()`); await sleep(1000);
   const sug = await E(`[...document.querySelectorAll('.md tbody tr')].map(tr=>tr.querySelector('select').selectedOptions[0].text)`);
@@ -90,7 +90,7 @@ const SHOT = process.env.SHOT_DIR || '/tmp';
   T('tab dự án liệt kê hàng nhập khẩu đã gắn', b.imports.length === 2 && b.imports.some(x => x.cost === 8274210), b.imports);
 
   console.log('— DS xuất hóa đơn');
-  await E(`document.querySelector('#btnInvList').click()`); await sleep(900);
+  await E(`document.querySelector('#btnDocPrint').click()`); await sleep(300); await E(`document.querySelector('.pop #btnInvList').click()`); await sleep(900);
   const inv = await E(`[...document.querySelectorAll('.md tbody tr')].map(tr=>tr.children[1].textContent)`);
   T('tên hàng theo tờ khai cho dòng đã gắn, dòng khác giữ tên HĐ', /^Đầu phun nước hướng lên 74oC/.test(inv[0]) && /TK$/.test(inv[0]) && /^Súng phun chữa cháy/.test(inv[1]) && /^Tủ chữa cháy trong nhà$/.test(inv[2]), inv);
   await E(`window.__dl=[];XlsxWrite.download=function(n,sh){__dl.push({n:n,rows:sh[0].rows})};[...document.querySelectorAll('.md .mf button')].find(b=>b.textContent==='Excel').click()`); await sleep(300);

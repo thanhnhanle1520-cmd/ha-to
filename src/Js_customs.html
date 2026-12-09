@@ -395,8 +395,8 @@ function catPick(q, onPick) {
 function docImpBar(doc, d, lines, canEdit) {
   if (!doc.id) return null;
   var tkOn = S.perms.imports && S.perms.imports.view && d.n_imports > 0, n = 0; Object.keys(d.buy || {}).forEach(function (k) { if ((d.buy[k].tk || []).length) n++; });
+  if (!tkOn) return null;      // bản 86: "DS xuất hóa đơn" chuyển vào nút In / Xuất; không có tờ khai thì không cần thanh này
   return h('div', { class: 'bar2', style: 'margin-bottom:6px' }, tkOn && canEdit && S.perms.imports.edit ? h('button', { id: 'btnTkLink', onclick: function () { tkLinkModal(doc, lines); } }, 'Gắn tờ khai') : null,
-    h('button', { id: 'btnInvList', title: 'Tên hàng theo tờ khai nhập khẩu + SL + đơn giá, để xuất hóa đơn', onclick: function () { invoiceListModal(doc, lines); } }, 'DS xuất hóa đơn'),
     tkOn ? h('span', { class: 'mut' }, n ? n + ' dòng lấy giá vốn từ tờ khai nhập khẩu' : 'Hàng nhập khẩu: bấm "Gắn tờ khai" để lấy giá vốn (đơn giá tính thuế + thuế NK) vào cột Giá mua.') : null);
 }
 function tkLinkModal(doc, lines) {
