@@ -1374,7 +1374,8 @@ function lineEditor(o) {
   document.addEventListener('click', function (e) { if (!root.contains(e.target)) dd.style.display = 'none'; });
   var thead = h('thead', null, h('tr', null, h('th', null, '#'), cols.map(function (c) { return h('th', { class: (c[2] === 'n' || (c[2] === 'ro' && c[0] !== 'doc_code') ? 'r' : '') + (mode === 'quote' && (c[0] === 'cost' || c[0] === 'coef') ? ' hide-sm' : '') + colCls(c) }, c[1]); }), h('th', null, h('span', { class: 'vh' }, 'Xóa dòng'))));
   var leg = mode === 'delivery' ? null : h('div', { class: 'le-leg', 'aria-hidden': 'true' }, h('i', { class: 'sw' }), 'ô nhập', h('i', { class: 'sw le-ro' }), 'máy tự tính', h('i', { class: 'sw le-buy' }), 'giá mua (nội bộ)');      // bản 82: chú thích màu
-  root.append(leg, h('div', { class: 'tw' }, h('table', { class: 'le' }, thead, body, foot)),
+  if (leg) root.appendChild(leg);      // bản 85: phiếu giao không có chú thích màu (trước in chữ "null")
+  root.append(h('div', { class: 'tw' }, h('table', { class: 'le' }, thead, body, foot)),
     h('div', { class: 'bar2', style: 'margin-top:8px' }, fGroup, fBrand, h('div', { class: 'pick', style: 'flex:1;min-width:260px' }, q, dd), h('button', { onclick: function () { add({ source: 'EXTRA', price: 0 }); } }, '+ Dòng trống'), mode === 'delivery' ? null : mode === 'quote' ? h('button', { id: 'btnQImp', title: 'Nhập nhiều dòng hàng: dán vùng ô từ Excel hoặc chọn file mẫu HA TO, tự khớp mã Bảng giá', onclick: function () { quoteImport(root, o.getCustomer ? o.getCustomer() : ''); } }, 'Nhập hàng (Excel / dán)') : h('button', { onclick: function () { importLines(root, mode); } }, 'Nhập file')));
   root.histReload = function () { if (PH) PH.load(); };   // đổi khách → tra lại (bộ nhớ tạm theo khách)
   root.add = add; root.addCat = addCat; root.batch = batch; root.lines = function () { return lines; }; root.redraw = draw; root.total = total;

@@ -3,7 +3,7 @@
  * Dữ liệu: Google Sheet (script gắn trực tiếp vào file). Giao diện: Index.html
  * Chạy hàm setup() một lần để tạo các sheet, rồi Deploy > Web app.
  */
-const APP_VERSION = '1.75.0';
+const APP_VERSION = '1.76.0';
 const TZ = 'Asia/Ho_Chi_Minh';
 const PRICE_SHEETS = ['DuLieu_Chung', 'Trang tính1']; // sheet bảng giá (cập nhật trực tiếp trên trang tính)
 const CACHE_TTL = 600;      // giây (10 phút); keepWarm làm mới mỗi 5 phút nên cache luôn nóng
@@ -1265,8 +1265,22 @@ ACTIONS.get = function (u, p) {
 ACTIONS.deliveryBasis = function (u, p) {      // căn cứ + chứng từ mặc định theo các dòng đang chọn trên phiếu giao
   need_(u, 'deliveries', 'view');
   var it = (p.items || []).map(function (x) { return { doc_id: x.doc_id || '' }; });
-  return { basis_auto: basisAuto_({}, it), doc_attached: docAttOf_(it) };
+  return { basis_auto: basisAuto_({}, it), doc_attached: docAttOf_(it), supply: deliverySupply_(p.items || []) };
 };
+/* Bản 85: nguồn hàng của từng dòng phiếu giao — đơn mua / tờ khai đã gắn dòng HĐ/PO (đã đặt, đã về) và tồn kho theo mã.
+   Chỉ để nhắc trên màn hình phiếu giao, không chặn lưu (việc chặn "giao quá hàng đã về" vẫn ở deliverySave). */
+function deliverySupply_(items) {
+  var idx = index_(), bb = purBuyByLine_(), pm = purchaseMap_().byLine, sl = null, out = {};
+  items.forEach(function (x) {
+    var id = x.doc_item_id; if (!id || out[id]) return;
+    var di = (idx.itemsByDoc[x.doc_id] || []).filter(function (r) { return r.id === id; })[0] || {};
+    var code = String(x.code || di.code || '').trim().toUpperCase(), a = bb[id], m = pm[id];
+    var st = null;
+    if (code) { sl = sl || stockLedger_(); st = sl.items[code] ? num_(sl.items[code].qty) : 0; }
+    out[id] = { refs: a ? a.refs.slice() : [], ordered: m ? m.qty : 0, received: m ? m.rec : 0, code: code, stock: st };
+  });
+  return out;
+}
 // Dòng hàng có thể giao (theo văn bản của dự án) kèm KL còn lại
 ACTIONS.deliverable = function (u, p) {
   need_(u, 'deliveries', 'view');

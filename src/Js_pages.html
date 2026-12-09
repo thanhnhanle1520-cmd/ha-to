@@ -369,9 +369,9 @@ PAGES.customers = function () {
 
 
 /* ---- Hồ sơ khách hàng: thông tin · dự án · báo giá · HĐ/PO · lịch sử giao dịch ---- */
-var CU_TABS = [['info', 'Thông tin'], ['projects', 'Dự án'], ['quotes', 'Báo giá'], ['docs', 'HĐ / PO'], ['history', 'Lịch sử giao dịch']];
+var CU_TABS = [['projects', 'Dự án'], ['quotes', 'Báo giá'], ['docs', 'HĐ / PO'], ['history', 'Lịch sử giao dịch']];
 PAGES.customer = function (p) {
-  var id = p[1], tab = p[2] || 'projects';
+  var id = p[1], tab = p[2] && p[2] !== 'info' ? p[2] : 'projects';      // bản 85: thông tin khách luôn hiện ở đầu trang, bỏ tab Thông tin
   return call('customerBundle', { id: id }).then(function (b) {
     var c = b.customer, v = $('#view'), sm = b.sum; v.innerHTML = '';
     setTitle((c.code ? c.code + ' · ' : '') + c.name, [
@@ -385,16 +385,17 @@ PAGES.customer = function (p) {
       h('div', { class: 'i' }, h('span', null, 'Giá trị ký (chưa VAT)'), h('b', null, M(sm.signed))),
       h('div', { class: 'i' }, h('span', null, 'Doanh thu ghi nhận (đã giao)'), h('b', null, M(sm.delivered))),
       h('div', { class: 'i' }, h('span', null, 'Đã thu (có VAT)'), h('b', null, M(sm.paid)))));
+    /* bản 85: khối thông tin khách hàng luôn hiện (MST, địa chỉ, người đại diện, liên hệ, tài khoản); thiếu thì ghi "chưa có" */
+    var kv = function (k, x, key) { return h('div', { class: 'kv' + (!x && key ? ' miss' : '') }, h('span', null, k), h('span', null, x || (key ? 'chưa có' : '—'))); };
+    v.appendChild(h('div', { class: 'card', id: 'cuInfo', style: 'padding:0' }, h('div', { class: 'fhead', style: 'padding:6px 10px;margin:0;border-radius:8px 8px 0 0' }, h('b', null, 'Thông tin khách hàng')),
+      h('div', { class: 'cuinfo' }, kv('Mã số thuế', c.tax_code, 1), kv('Địa chỉ', c.address, 1), kv('Người đại diện', c.rep_name ? c.rep_name + (c.rep_title ? ' – ' + c.rep_title : '') : '', 1),
+        kv('Người liên hệ', c.contact), kv('Điện thoại', c.phone ? h('a', { href: 'tel:' + String(c.phone).replace(/[^\d+]/g, '') }, c.phone) : ''), kv('Email', c.email ? h('a', { href: 'mailto:' + c.email }, c.email) : ''),
+        kv('Tài khoản NH', c.bank_account), kv('Tên viết tắt', c.short_name))));
     var tabs = h('div', { class: 'tabs' }, CU_TABS.map(function (t) { return h('a', { class: t[0] === tab ? 'on' : '', onclick: function () { history.replaceState(null, '', '#/customer/' + id + '/' + t[0]); S.lastHash = location.hash; route(); } }, t[1] + ({ projects: ' (' + b.projects.length + ')', quotes: ' (' + b.quotes.length + ')', docs: ' (' + b.docs.length + ')' }[t[0]] || '')); }));
     v.appendChild(tabs);
     var host = h('div'); v.appendChild(host);
     var dash = function (x) { return x ? x : h('span', { class: 'mut' }, '—'); };
-    if (tab === 'info') {
-      var kv = function (k, x) { return h('div', { style: 'display:flex;gap:10px;padding:6px 0;border-bottom:1px solid var(--line)' }, h('span', { class: 'mut', style: 'width:190px;flex:none' }, k), h('span', null, dash(x))); };
-      host.appendChild(h('div', { class: 'grid g2' },
-        h('div', { class: 'card' }, h('h3', null, 'Thông tin pháp lý'), kv('Tên đầy đủ', c.name), kv('Tên viết tắt', c.short_name), kv('Mã số thuế', c.tax_code), kv('Người đại diện', c.rep_name ? c.rep_name + (c.rep_title ? ' – ' + c.rep_title : '') : ''), kv('Tài khoản ngân hàng', c.bank_account)),
-        h('div', { class: 'card' }, h('h3', null, 'Địa chỉ và liên hệ'), kv('Địa chỉ', c.address), kv('Người liên hệ', c.contact), kv('Điện thoại', c.phone ? h('a', { href: 'tel:' + String(c.phone).replace(/[^\d+]/g, '') }, c.phone) : ''), kv('Email', c.email ? h('a', { href: 'mailto:' + c.email }, c.email) : ''), kv('Mã khách hàng', c.code))));
-    } else if (tab === 'projects') {
+    if (tab === 'projects') {
       host.appendChild(table({ rows: b.projects, search: function (r) { return r.code + ' ' + r.name; }, onRow: function (r) { go('project/' + r.id); }, empty: 'Khách hàng chưa có dự án.',
         cols: [{ k: 'code', label: 'Mã' }, { k: 'name', label: 'Dự án / hồ sơ', fmt: function (r) { return r.kind === 'LE' ? h('span', null, h('span', { class: 'badge b-info' }, 'Theo khách'), ' ', r.name) : r.name; } },
           { k: 'status', label: 'Trạng thái', fmt: function (r) { return h('span', null, h('span', { class: 'badge' }, r.status || ''), r.share ? h('span', { class: 'badge ' + (BID_CLS[r.bid] || ''), style: 'margin-left:4px', title: 'Dự án nhiều khách — số liệu chỉ tính phần của khách này' }, 'Gói: ' + (r.bid || '—')) : null); } },

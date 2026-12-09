@@ -29,8 +29,9 @@ let ok = 0, bad = 0; const T = (n, c, x) => { if (c) { ok++; console.log('  ✓'
   const kp = await E(`document.querySelector('#kpibar').textContent`);
   T('hồ sơ có tổng: giá trị ký 3.000.000, đã thu 1.000.000', /Giá trị ký.*3\.000\.000/.test(kp) && /Đã thu.*1\.000\.000/.test(kp), kp);
   T('tab Dự án có dự án', /Kho lạnh Long An/.test(await E(`document.querySelector('#view').textContent`)));
-  for (const [k, re] of [['info', /0312345678.*12 Nguyễn Văn Linh/s], ['docs', /HĐ-01/], ['history', /Thu tiền.*Tạm ứng đợt 1|Ký hợp đồng/s]]) {
-    await E(`[...document.querySelectorAll('#view .tabs a')].find(a=>a.textContent.startsWith(${JSON.stringify({ info: 'Thông tin', docs: 'HĐ / PO', history: 'Lịch sử' }[k])})).click()`); await sleep(1000);
+  T('bản 85: khối thông tin khách luôn hiện (MST, địa chỉ)', /0312345678.*12 Nguyễn Văn Linh/s.test(await E(`document.querySelector('#cuInfo').textContent`)));
+  for (const [k, re] of [['docs', /HĐ-01/], ['history', /Thu tiền.*Tạm ứng đợt 1|Ký hợp đồng/s]]) {
+    await E(`[...document.querySelectorAll('#view .tabs a')].find(a=>a.textContent.startsWith(${JSON.stringify({ docs: 'HĐ / PO', history: 'Lịch sử' }[k])})).click()`); await sleep(1000);
     T('tab ' + k, re.test(await E(`document.querySelector('#view').textContent`)), (await E(`document.querySelector('#view').textContent`)).slice(0, 300));
   }
   const bdl = (await A('customerBundle', { id: cu.id })).data;

@@ -673,12 +673,36 @@ PAGES.delivery = function (p, q) {
       bHint.textContent = 'In trên biên bản: "Căn cứ theo ' + (BLB[t] || 'Đơn đặt hàng / HĐ') + ' số: ' + (no || '……') + '"' + (!no ? ' — chưa có số, hãy gõ số PO / HĐ của khách.' : '');
       if (!no && autoB && lines.some(function (l) { return l.name; })) { var dt = f.inputs.basis_no.closest('details'); if (dt) dt.open = true; }      // bản 68: thiếu số căn cứ thì mở sẵn mục in biên bản
     }
-    function refreshBasis() { safe(call('deliveryBasis', { items: lines.map(function (l) { return { doc_id: l.doc_id || '' }; }) })).then(function (r) { if (r) { autoB = r.basis_auto; docAtt = r.doc_attached || []; drawBasis(); } }); }
+    function refreshBasis() { safe(call('deliveryBasis', { items: lines.map(function (l) { return { doc_id: l.doc_id || '', doc_item_id: l.doc_item_id || '', code: l.code || '' }; }) })).then(function (r) { if (r) { autoB = r.basis_auto; docAtt = r.doc_attached || []; drawBasis(); drawSupply(r.supply || {}); } }); }
+    /* bản 85: nguồn hàng từng dòng — đơn mua / tờ khai / tồn kho; dòng chưa có nguồn thì báo vàng (chỉ nhắc, không chặn lưu) */
+    var supBox = h('div', { id: 'dlSupply', class: 'dlsup', hidden: true });
+    function drawSupply(sup) {
+      var rows = [], warn = 0, need = {};
+      lines.forEach(function (l) { if (l.doc_item_id && l.name) need[l.doc_item_id] = (need[l.doc_item_id] || 0) + num(l.qty); });
+      lines.forEach(function (l, i) {
+        if (!l.name) return;
+        var x = l.doc_item_id ? sup[l.doc_item_id] : null, q = l.doc_item_id ? need[l.doc_item_id] : num(l.qty), src = [], bad = '';
+        if (!l.doc_item_id) { src.push('Hàng ngoài HĐ/PO'); }
+        else if (x) {
+          if (x.refs.length) src.push(x.refs.join('; ') + (x.ordered > 0 ? ' — đã về ' + N(x.received) + '/' + N(x.ordered) : ''));
+          if (x.stock != null && (x.stock > 0 || !x.refs.length)) src.push('Tồn kho ' + x.code + ': ' + N(x.stock));
+          if (!x.refs.length && !(x.stock > 0)) bad = 'Chưa có đơn mua / tờ khai' + (x.code ? ', kho hết hàng' : ', chưa có mã hàng để xem tồn kho');
+          else if (!x.refs.length && x.stock < q) bad = 'Kho chỉ còn ' + N(x.stock) + ', giao ' + N(q);
+          else if (x.refs.length && x.ordered > 0 && x.received < q && !(x.stock >= q)) bad = 'Hàng chưa về đủ (' + N(x.received) + '/' + N(q) + ')';
+        }
+        if (bad) warn++;
+        rows.push(h('tr', { class: bad ? 'sup-bad' : '' }, h('td', { class: 'c mut' }, i + 1), h('td', null, String(l.name).split('\n')[0]), h('td', null, src.length ? src.join(' · ') : '—'), h('td', null, bad ? h('b', null, bad) : h('span', { class: 'pos' }, l.doc_item_id ? 'Có nguồn' : ''))));
+      });
+      supBox.innerHTML = ''; supBox.hidden = !rows.length; if (!rows.length) return;
+      supBox.appendChild(h('div', { class: 'dlsup-h' + (warn ? ' bad' : '') }, warn ? '⚠ ' + warn + ' dòng chưa có nguồn hàng đủ — kiểm tra trước khi giao' : '✓ Các dòng đều có nguồn hàng (đơn mua / tờ khai / tồn kho)'));
+      supBox.appendChild(h('div', { class: 'tw' }, h('table', { class: 't tgrid' }, h('thead', null, h('tr', null, ['#', 'Hàng giao', 'Nguồn hàng (mua từ đâu)', 'Tình trạng'].map(function (t) { return h('th', null, t); }))), h('tbody', null, rows))));
+    }
     f.inputs.basis_type.addEventListener('change', drawBasis); f.inputs.basis_no.addEventListener('input', drawBasis);
     f.inputs.basis_no.parentNode.appendChild(bHint);
     var att = (dv.attached || []).map(function (x) { return Object.assign({}, x); }), docAtt = d.doc_attached || [], ate = attEditor(att);
     var le = lineEditor({ mode: 'delivery', lines: lines });
     var r0 = le.redraw; le.redraw = function () { r0.apply(le, arguments); refreshBasis(); };
+    le.addEventListener('change', function (e) { if (e.target && e.target.getAttribute && e.target.getAttribute('data-k') === 'qty') refreshBasis(); });      // bản 85: đổi SL → tính lại nguồn hàng
     function save(force) {
       var rec = Object.assign({}, dv, f.get(), { attached: att });
       return safe(call('save', { table: 'deliveries', rec: rec, items: lines, force: !!force })).then(function (r) {
@@ -708,7 +732,7 @@ PAGES.delivery = function (p, q) {
     var pick = h('div', { class: 'pickwrap', id: 'dlPick' }, h('div', { class: 'mut' }, 'Đang tải…'));
     var filesBox = S.perms.files.view ? refFilesCard(dv.project_id, 'delivery', isNew ? '' : dv.id, 'BBGH', dv.code) : null;
     var nLines = h('span', { class: 'ttl-n' });
-    v.appendChild(h('div', { class: 'card', id: 'dlLines' }, h('h3', null, 'Hàng giao', nLines), pick, le, h('div', { class: 'mut', style: 'margin-top:6px' }, 'Hàng ngoài văn bản: tìm trong bảng giá ở ô phía trên hoặc thêm dòng trống (sẽ không trừ vào khối lượng văn bản).')));
+    v.appendChild(h('div', { class: 'card', id: 'dlLines' }, h('h3', null, 'Hàng giao', nLines), pick, le, h('div', { class: 'mut', style: 'margin-top:6px' }, 'Hàng ngoài văn bản: tìm trong bảng giá ở ô phía trên hoặc thêm dòng trống (sẽ không trừ vào khối lượng văn bản).'), supBox));
     if (mb) v.appendChild(h('div', { class: 'card fmcard', id: 'dlPrint' }, mb));
     var attFold = foldCard('Chứng từ kèm theo', h('div', null,
       h('div', { class: 'mut', style: 'margin-bottom:6px' }, 'Để trống thì in theo danh sách khai báo trong HĐ / PO. Mỗi đợt giao có thể bàn giao chứng từ khác nhau.'), ate,
