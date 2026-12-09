@@ -665,6 +665,7 @@ function advanceForm(kind, rec, docs, dels) {
   function refreshTerms() { var s = f.inputs.term_index, o = termOpts(); s.innerHTML = ''; o.forEach(function (x) { s.appendChild(h('option', { value: x[0] }, x[1])); }); s.value = '0'; }
   var oldGet = f.get; f.get = function () { var o = oldGet(); o.term_index = num(o.term_index); return o; };
   showInfo();
+  if (!(rec && rec.id) && cur.doc_id && num(cur.term_index)) onDocTerm();     // bản 88: ghi thu theo đợt từ tab Thu tiền → điền sẵn % và số tiền còn lại của đợt
   return f;
 }
 function itemsForm(kind, rec, docs, linesByDoc, dels) {
@@ -689,6 +690,7 @@ function itemsForm(kind, rec, docs, linesByDoc, dels) {
     var d = docs.filter(function (x) { return x.id === did; })[0]; if (d && isW && d.warranty_months) f.set('months', d.warranty_months);
   } }, 'Lấy dòng hàng từ văn bản');
   wrap.append(f.el, h('div', { class: 'bar2', style: 'margin-top:10px' }, h('b', null, 'Hàng hóa'), fill), ed);
+  if (isW && !rec.id && rec.delivery_id && !items.length) fromDel();     // bản 88: tạo từ đợt giao trong HĐ / PO → điền sẵn hàng, ngày bắt đầu
   return { el: wrap, get: function () { var o = f.get(); o.items = items.filter(function (x) { return String(x.name || '').trim(); }); return o; }, setDraft: function (d) { formSet(f, d); items.length = 0; (d.items || []).forEach(function (x) { items.push(x); }); ed.draw(); } };
 }
 
