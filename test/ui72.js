@@ -21,7 +21,8 @@ let PGL = null;
     await size(1440, 900); await sleep(200);
   };
   const FI = l => `([...document.querySelectorAll('#view label, #view .flab')].find(x=>x.querySelector('.fl')&&x.querySelector('.fl').textContent.trim()===${JSON.stringify(l)})||{querySelector:()=>null}).querySelector('input,select,textarea')`;
-  const order = () => E(`[...document.querySelectorAll('#view > .card, #view > details.card')].filter(x=>x.offsetParent||x.tagName==='DETAILS').map(x=>x.id||(x.querySelector('h3')||{}).textContent||'?')`);
+  // bản 87: PO / HĐ chia tab — thứ tự khối tính theo thứ tự tab (khối trong tab đang ẩn vẫn tính, trừ khối tự ẩn vì không có nội dung)
+  const order = () => E(`[...document.querySelectorAll('#view > .card, #view > details.card, #view .dpane > .card, #view .dpane > details.card')].filter(x=>x.offsetParent||x.tagName==='DETAILS'||(x.closest('.dpane')&&x.style.display!=='none'&&!x.classList.contains('dp-empty'))).map(x=>x.id||(x.querySelector('h3')||{}).textContent||'?')`);
   const B = await build(A, n => E(`addD(today(),${n})`));
   await E('reloadLookups()'); await sleep(500);
 

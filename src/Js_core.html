@@ -655,6 +655,40 @@ function segPick(s, label) {
 function formCard(title, f, id) {
   return h('div', { class: 'card fcard', id: id || null }, h('h3', { class: 'fhead' }, h('span', null, title), f.hasReq ? h('span', { class: 'freq' }, h('b', null, '*'), ' bắt buộc') : null), f.el);
 }
+/* Bản 87: tab trong một chứng từ (kiểu tờ khai ECUS). Chỉ ẩn / hiện khối có sẵn, không vẽ lại trang,
+   nên dữ liệu đang sửa ở tab khác vẫn giữ và một nút Lưu lưu tất cả.
+   defs: [{ k, t, els: [phần tử], empty: 'chữ khi tab chưa có gì' }]. Trạng thái tab: '' | 'ok' (✓) | 'need' (cần nhập, chấm đỏ) | 'off' (xám, vẫn bấm xem được) */
+function tabSet(defs, cur, o) {
+  o = o || {};
+  var bar = h('div', { class: 'dtabs', role: 'tablist', 'aria-label': o.label || 'Các phần của chứng từ', id: o.id || null }), panes = h('div', { class: 'dpanes' }), T = {}, keys = [], now = '';
+  defs.forEach(function (d) {
+    var n = h('span', { class: 'dt-n' }), b = h('button', { type: 'button', role: 'tab', class: 'dtab', id: 'tab-' + d.k, 'data-k': d.k, 'aria-selected': 'false', 'aria-controls': 'pane-' + d.k, tabindex: '-1', onclick: function () { show(d.k, true); } }, h('span', { class: 'dt-t' }, d.t), n);
+    var p = h('div', { class: 'dpane', id: 'pane-' + d.k, role: 'tabpanel', 'aria-labelledby': 'tab-' + d.k });
+    var els = (d.els || []).filter(Boolean);
+    els.forEach(function (e) { p.appendChild(e); });
+    if (!els.length && d.empty) p.appendChild(h('div', { class: 'card mut dp-empty' }, d.empty));
+    p.hidden = true; bar.appendChild(b); panes.appendChild(p); T[d.k] = { b: b, p: p, n: n, st: '' }; keys.push(d.k);
+  });
+  bar.addEventListener('keydown', function (e) {      // ← → Home End chuyển tab (chuẩn tablist)
+    var i = keys.indexOf(now), j = e.key === 'ArrowRight' ? i + 1 : e.key === 'ArrowLeft' ? i - 1 : e.key === 'Home' ? 0 : e.key === 'End' ? keys.length - 1 : -2;
+    if (j === -2) return; e.preventDefault(); j = (j + keys.length) % keys.length; show(keys[j], true); T[keys[j]].b.focus();
+  });
+  function show(k, user) {
+    if (!T[k]) k = keys[0]; now = k;
+    keys.forEach(function (x) { var on = x === k; T[x].p.hidden = !on; T[x].b.classList.toggle('on', on); T[x].b.setAttribute('aria-selected', on ? 'true' : 'false'); T[x].b.tabIndex = on ? 0 : -1; });
+    requestAnimationFrame(function () { [].forEach.call(T[k].p.querySelectorAll('textarea.lta'), taFit); });     // ô nhiều dòng đo lại chiều cao khi hiện ra
+    if (o.onShow) o.onShow(k, !!user);
+  }
+  function set(k, st, badge, tip) {
+    var t = T[k]; if (!t) return; t.st = st || '';
+    ['ok', 'need', 'off'].forEach(function (c) { t.b.classList.toggle(c, t.st === c); });
+    t.n.textContent = badge || ''; t.n.hidden = !badge;
+    if (tip) t.b.title = tip; else t.b.removeAttribute('title');
+  }
+  keys.forEach(function (k) { set(k, ''); });
+  show(cur);
+  return { bar: bar, panes: panes, show: show, set: set, cur: function () { return now; }, state: function (k) { return T[k] ? T[k].st : ''; }, has: function (k) { return !!T[k]; } };
+}
 /* Mục gập (chứng từ kèm theo, thông tin in…): tiêu đề + dòng tóm tắt; nội dung chỉ hiện khi mở */
 function foldCard(title, body, o) {
   o = o || {};
