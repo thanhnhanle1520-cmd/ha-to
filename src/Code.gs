@@ -1538,7 +1538,11 @@ function docHub_(d, u) {
     return o;
   });
   var loose = function (list) { return list.filter(function (x) { return x.doc_id === d.id && !mine[x.delivery_id]; }).map(pickRef); };
-  var res = { doc_id: d.id, total: total, deliv: { qty: qty, done: done, pct: vAll > 0 ? vDone / vAll : qty > 0 ? done / qty : 0, left: left, list: out, certs: loose(certs), warranties: loose(wars) }, money: null };
+  /* bảng nhập nhanh đợt giao: dòng của văn bản, còn lại = đặt − đã giao (phiếu Đã giao) − đang chờ (phiếu Nháp); nơi giao / người nhận lấy từ HĐ */
+  var pend = {}; dels.forEach(function (dl) { if (dl.status !== 'NHAP') return; (ix.delItems[dl.id] || []).forEach(function (x) { if (x.doc_id === d.id) pend[x.doc_item_id] = (pend[x.doc_item_id] || 0) + num_(x.qty); }); });
+  var qLines = e.lines.map(function (l) { var dv = num_(l.delivered), pd = pend[l.id] || 0; return { doc_item_id: l.id, line_no: l.line_no, code: l.code || '', name: l.name, model: l.model || '', unit: l.unit || '', qty: num_(l.qty), delivered: dv, pending: pd, remaining: Math.max(0, num_(l.qty) - dv - pd) }; });
+  var hdX = d.type === 'HD' ? d : ix.docById[d.parent_id] || (ix.docsByProject[d.project_id] || []).filter(function (x) { return x.type === 'HD'; })[0], ex = hdX && hdX.ext && !Array.isArray(hdX.ext) ? hdX.ext : {};
+  var res = { doc_id: d.id, total: total, deliv: { lines: qLines, def: { place: ex.place || '', receiver: ex.receiver || '' }, qty: qty, done: done, pct: vAll > 0 ? vDone / vAll : qty > 0 ? done / qty : 0, left: left, list: out, certs: loose(certs), warranties: loose(wars) }, money: null };
   if (can_(u, 'advances', 'view') || can_(u, 'payments', 'view')) {
     var terms = d.terms && d.terms.length ? d.terms : [];
     if (!terms.length && d.type === 'PLHD') { var hd = ix.docById[d.parent_id]; terms = hd && hd.terms ? hd.terms : []; }
