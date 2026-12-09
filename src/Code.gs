@@ -3,7 +3,7 @@
  * Dữ liệu: Google Sheet (script gắn trực tiếp vào file). Giao diện: Index.html
  * Chạy hàm setup() một lần để tạo các sheet, rồi Deploy > Web app.
  */
-const APP_VERSION = '1.79.0';
+const APP_VERSION = '1.80.0';
 const TZ = 'Asia/Ho_Chi_Minh';
 const PRICE_SHEETS = ['DuLieu_Chung', 'Trang tính1']; // sheet bảng giá (cập nhật trực tiếp trên trang tính)
 const CACHE_TTL = 600;      // giây (10 phút); keepWarm làm mới mỗi 5 phút nên cache luôn nóng
@@ -1536,8 +1536,8 @@ ACTIONS.projectSteps = function (u, p) {
 function docHub_(d, u) {
   var ix = index_(), c = calcProject_(d.project_id), e = c.docs[d.id] || { lines: [], value: 0, value_vat: 0 };
   var total = round_(d.type === 'HD' && e.current_value_vat != null ? e.current_value_vat : e.value_vat);
-  var qty = 0, done = 0, left = 0;
-  e.lines.forEach(function (l) { var q = num_(l.qty), g = Math.min(num_(l.delivered), q); qty += q; done += g; if (g < q - 1e-9) left++; });
+  var qty = 0, done = 0, left = 0, vAll = 0, vDone = 0;      // % giao tính theo GIÁ TRỊ trước VAT (cùng cách với thanh quy trình dự án), không theo số lượng
+  e.lines.forEach(function (l) { var q = num_(l.qty), g = Math.min(num_(l.delivered), q); qty += q; done += g; vAll += q * num_(l.price); vDone += g * num_(l.price); if (g < q - 1e-9) left++; });
   var pickRef = function (x) { return { id: x.id, code: x.code, lot: x.lot || '', date: String(x.issue_date || x.start_date || '').slice(0, 10), months: num_(x.months), n_items: (x.items || []).length, delivery_id: x.delivery_id || '' }; };
   var certs = readTable_('CERTS').filter(function (x) { return x.project_id === d.project_id; }), wars = readTable_('WARRANTIES').filter(function (x) { return x.project_id === d.project_id; });
   var dels = (ix.delByProject[d.project_id] || []).filter(function (dl) { return dl.status !== 'HUY' && (ix.delItems[dl.id] || []).some(function (x) { return x.doc_id === d.id; }); })
@@ -1556,7 +1556,7 @@ function docHub_(d, u) {
   var pend = {}; dels.forEach(function (dl) { if (dl.status !== 'NHAP') return; (ix.delItems[dl.id] || []).forEach(function (x) { if (x.doc_id === d.id) pend[x.doc_item_id] = (pend[x.doc_item_id] || 0) + num_(x.qty); }); });
   var qLines = e.lines.map(function (l) { var dv = num_(l.delivered), pd = pend[l.id] || 0; return { doc_item_id: l.id, line_no: l.line_no, code: l.code || '', name: l.name, model: l.model || '', unit: l.unit || '', qty: num_(l.qty), delivered: dv, pending: pd, remaining: Math.max(0, num_(l.qty) - dv - pd) }; });
   var hdX = d.type === 'HD' ? d : ix.docById[d.parent_id] || (ix.docsByProject[d.project_id] || []).filter(function (x) { return x.type === 'HD'; })[0], ex = hdX && hdX.ext && !Array.isArray(hdX.ext) ? hdX.ext : {};
-  var res = { doc_id: d.id, total: total, deliv: { lines: qLines, def: { place: ex.place || '', receiver: ex.receiver || '' }, qty: qty, done: done, pct: qty > 0 ? done / qty : 0, left: left, list: out, certs: loose(certs), warranties: loose(wars) }, money: null };
+  var res = { doc_id: d.id, total: total, deliv: { lines: qLines, def: { place: ex.place || '', receiver: ex.receiver || '' }, qty: qty, done: done, pct: vAll > 0 ? vDone / vAll : qty > 0 ? done / qty : 0, left: left, list: out, certs: loose(certs), warranties: loose(wars) }, money: null };
   if (can_(u, 'advances', 'view') || can_(u, 'payments', 'view')) {
     var terms = d.terms && d.terms.length ? d.terms : [];
     if (!terms.length && d.type === 'PLHD') { var hd = ix.docById[d.parent_id]; terms = hd && hd.terms ? hd.terms : []; }
