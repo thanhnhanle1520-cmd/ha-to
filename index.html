@@ -75,6 +75,7 @@ tfoot td{font-weight:700;background:var(--soft)}
 .dt-n{font-size:11px;font-weight:500;background:var(--head-bg);color:var(--navy);border-radius:8px;padding:0 6px;line-height:16px}
 .dtab.on .dt-n{background:rgba(255,255,255,.22);color:#fff}.dtab.off .dt-n{background:transparent;color:var(--mut)}
 .dpane>.card:first-child{margin-top:0}
+.bp-list{display:flex;flex-direction:column;gap:4px;margin-bottom:6px}.bp-list.bp-row{flex-direction:row;flex-wrap:wrap;gap:6px 14px}.bp-ck{display:flex;align-items:center;gap:4px;cursor:pointer}
 .hub-t th.hub-dot{background:var(--soft);vertical-align:top;font-weight:500;min-width:84px}.hub-t tr.hub-miss td{background:var(--warn-bg)}.hub-t tr.hub-off td{color:var(--mut)}
 .hub-t tr.hub-part td{background:var(--buy-in)}.hp{display:inline-flex;gap:4px}.qdl{border:1px solid var(--line);border-radius:6px;padding:8px 10px;margin:6px 0 10px;background:var(--soft)}.qd-f{flex-wrap:wrap;gap:8px}.qd-f input[type=text]{min-width:200px}.qdl input.qd-q{width:90px;text-align:right}.hub-t td{vertical-align:middle}.dp-empty{padding:14px}
 @media(max-width:760px){.dtabs{margin-left:-4px;margin-right:-4px}.dtab{padding:7px 10px;min-height:36px}}
@@ -738,16 +739,20 @@ function b64bytes(b64) { var bin = atob(b64), arr = new Uint8Array(bin.length); 
 function fileSafe(s) { return strip(s).replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 40) || 'file'; }
 /* Xuất nhiều chứng từ cùng lúc. kind: quote | hd. fmt: pdf (gộp 1 trang xem trước → In một lần ra 1 PDF nhiều trang) | doc | xls (gói .zip) */
 function bulkExport(kind, ids, fmt, base) {
-  ids = (ids || []).filter(Boolean);
-  if (!ids.length) { toast('Chưa chọn chứng từ nào.', true); return Promise.resolve(null); }
-  if (ids.length > BULK_MAX) { toast('Mỗi lần xuất tối đa ' + BULK_MAX + ' chứng từ (đang chọn ' + ids.length + ').', true); return Promise.resolve(null); }
+  return bulkExportJobs((ids || []).filter(Boolean).map(function (id) { return { kind: kind, id: id }; }), fmt, base);
+}
+/* Bản 90: xuất nhiều chứng từ KHÁC LOẠI cùng lúc (HĐ + TBGH + BBGH + BBGNCT + xuất xưởng + bảo hành…). jobs: [{ kind, id, label? }] */
+function bulkExportJobs(jobs, fmt, base) {
+  jobs = (jobs || []).filter(function (j) { return j && j.id; });
+  if (!jobs.length) { toast('Chưa chọn chứng từ nào.', true); return Promise.resolve(null); }
+  if (jobs.length > BULK_MAX) { toast('Mỗi lần xuất tối đa ' + BULK_MAX + ' chứng từ (đang chọn ' + jobs.length + ').', true); return Promise.resolve(null); }
   var out = [], errs = [], i = 0, st = h('div', { class: 'toast' }, ''); $('#toasts').appendChild(st); busy(1);
   function step() {
-    if (i >= ids.length) return Promise.resolve();
-    var id = ids[i++]; st.textContent = 'Đang xuất ' + i + '/' + ids.length + '…';
+    if (i >= jobs.length) return Promise.resolve();
+    var jb = jobs[i++], kind = jb.kind, id = jb.id; st.textContent = 'Đang xuất ' + i + '/' + jobs.length + '…';
     var job = fmt === 'xls' ? raw('exportXlsx', { kind: kind, id: id }, true).then(function (x) { return XlsxWrite.build(x.sheets).arrayBuffer().then(function (ab) { return { name: x.name, bytes: new Uint8Array(ab) }; }); })      // bản 67: .xlsx thật
       : callExport({ kind: kind, id: id, format: fmt === 'pdf' ? 'html' : fmt }, true);      // bản 70: HĐ có công ty nhận hồ sơ → theo lựa chọn In cho A / B đã nhớ
-    return job.then(function (r) { return fmt === 'doc' && window.DocxWrite ? DocxWrite.convert(r) : r; }).then(function (r) { out.push(r); }, function (e) { errs.push((e && e.message) || String(e)); }).then(step);
+    return job.then(function (r) { return fmt === 'doc' && window.DocxWrite ? DocxWrite.convert(r) : r; }).then(function (r) { out.push(r); }, function (e) { errs.push((jb.label ? jb.label + ': ' : '') + ((e && e.message) || String(e))); }).then(step);
   }
   return step().then(function () {
     busy(-1); st.remove();
@@ -939,7 +944,7 @@ function modal(o) {
   var close = function () { if (ctl) ctl.end(); ov.remove(); if (o.onclose) o.onclose(); back(); };
   var closeSaved = function () { if (ctl) ctl.clear(); ov.remove(); if (o.onclose) o.onclose(); back(); };
   var foot = h('div', { class: 'mf' });
-  (o.buttons || []).forEach(function (b) { foot.appendChild(h('button', { class: b.cls || '', onclick: function () { b.fn(closeSaved); } }, b.label)); });
+  (o.buttons || []).forEach(function (b) { foot.appendChild(h('button', { class: b.cls || '', id: b.id || null, onclick: function () { b.fn(closeSaved); } }, b.label)); });
   var closeBtn = h('button', { onclick: close }, o.closeLabel || 'Đóng'); foot.appendChild(closeBtn);
   var md = h('div', { class: 'md' + (o.wide ? ' wide' : ''), role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': tid, tabindex: '-1' }, h('div', { class: 'mh' }, h('b', { id: tid }, o.title), h('button', { onclick: close, title: 'Đóng (Esc)', 'aria-label': 'Đóng' }, '✕')), h('div', { class: 'mb' }, o.body), foot);
   ov.appendChild(md); $('#modals').appendChild(ov); ov._close = close;
@@ -3714,8 +3719,9 @@ PAGES.doc = function (p, q) {
     /* bản 86: In / Xuất gom HĐ (PDF, Word) + DS xuất hóa đơn (trước là nút riêng trên bảng dòng hàng) */
     if (!isNew) acts.push(menuBtn('In / Xuất', function () {
       return (doc.type === 'HD' ? [{ head: 'Hợp đồng' }, { label: 'PDF', id: 'miHdPdf', fn: function () { doExport('hd', doc.id, 'pdf'); } }, { label: 'Word', id: 'miHdDoc', fn: function () { doExport('hd', doc.id, 'doc'); } }, { sep: true }] : [])
-        .concat([{ label: 'DS xuất hóa đơn', id: 'btnInvList', title: 'Tên hàng theo tờ khai nhập khẩu + SL + đơn giá, để xuất hóa đơn', fn: function () { invoiceListModal(doc, lines); } }]);
-    }, { id: 'btnDocPrint', title: 'In hợp đồng, danh sách xuất hóa đơn' }));
+        .concat([{ label: 'DS xuất hóa đơn', id: 'btnInvList', title: 'Tên hàng theo tờ khai nhập khẩu + SL + đơn giá, để xuất hóa đơn', fn: function () { invoiceListModal(doc, lines); } },
+          { sep: true }, { label: 'In hàng loạt…', id: 'miBulk', title: 'Chọn đợt giao, tick mẫu (TBGH, BBGH, BBGNCT, xuất xưởng, bảo hành' + (doc.type === 'HD' ? ', HĐ' : '') + '), xuất 1 lần', fn: function () { bulkPrintModal(doc); } }]);      // bản 90
+    }, { id: 'btnDocPrint', title: 'In hợp đồng, danh sách xuất hóa đơn, in hàng loạt' }));
     if (!isNew && S.perms.purchases && S.perms.purchases.create && (doc.type !== 'PLHD' || doc.status === 'DA_KY')) acts.push(h('button', { id: 'btnQuickBuy', title: 'Tick dòng hàng, chọn nhà cung cấp, nhập giá → tạo đơn mua liên kết sẵn với ' + doc.code, onclick: function () {
       var ids = [doc.id]; (sibs || []).forEach(function (x) { if (x.type === 'PLHD' && (x.parent_id === doc.id || (doc.type === 'PLHD' && x.parent_id === doc.parent_id))) ids.push(x.id); }); if (doc.type === 'PLHD' && doc.parent_id) ids.push(doc.parent_id);
       quickBuyModal(doc, ids, function () { if (S.draftCtl) S.draftCtl.clear(); MEMO = {}; route(); });
@@ -4187,7 +4193,7 @@ function docDelivFill(card, doc, H, reload) {
   var canDl = P0.deliveries && P0.deliveries.create && (doc.type !== 'PLHD' || doc.status === 'DA_KY');
   card.appendChild(h('div', { class: 'bar2' }, h('h3', { style: 'margin:0' }, 'Giao hàng theo đợt'),
     h('span', { class: 'mut' }, g.qty ? 'Đã giao ' + Math.round(g.pct * 100) + '%' + (g.left ? ' · còn ' + g.left + ' dòng chưa giao đủ' : ' · đủ hàng') : 'Chưa có dòng hàng'),
-    h('span', { class: 'sp' }), canDl ? h('a', { href: '#/delivery/new?project=' + doc.project_id + '&doc=' + doc.id, class: 'mut', id: 'lnkDlFull', title: 'Mở phiếu giao đầy đủ (thông tin in biên bản, số bản, hàng ngoài văn bản…)' }, 'Mở phiếu giao đầy đủ ›') : null));
+    h('span', { class: 'sp' }), g.list.length || g.certs.length || g.warranties.length ? h('button', { type: 'button', id: 'btnHubBulk', title: 'In nhiều đợt / nhiều mẫu cùng lúc', onclick: function () { bulkPrintModal(doc); } }, 'In hàng loạt') : null, canDl ? h('a', { href: '#/delivery/new?project=' + doc.project_id + '&doc=' + doc.id, class: 'mut', id: 'lnkDlFull', title: 'Mở phiếu giao đầy đủ (thông tin in biên bản, số bản, hàng ngoài văn bản…)' }, 'Mở phiếu giao đầy đủ ›') : null));
   if (canDl && g.lines.some(function (l) { return l.remaining > 0; })) card.appendChild(quickDeliv(doc, g, reload));     // anh chọn: nhập đợt giao ngay trong tab
   if (!g.list.length && !g.certs.length && !g.warranties.length) { card.appendChild(h('div', { class: 'mut', style: 'padding:6px 0' }, 'Chưa có đợt giao nào cho văn bản này.')); return; }
   var tb = h('tbody'), ST = { NHAP: 'Nháp', DA_GIAO: 'Đã giao' };
@@ -4327,6 +4333,59 @@ function quickDeliv(doc, g, reload) {
       h('button', { type: 'button', onclick: function () { [].forEach.call(box.querySelectorAll('.qd-q'), function (x) { x.value = 0; qty[x.getAttribute('data-id')] = 0; }); } }, 'Xóa hết SL'),
       h('span', { class: 'mut', style: 'font-size:12px' }, 'Để 0 = không giao dòng đó đợt này. Thông tin in biên bản, số bản… sửa ở phiếu giao (bấm số GH).')));
   return box;
+}
+/* ---- Bản 90: In hàng loạt — chọn đợt giao + tick mẫu (HĐ, TBGH, BBGH, BBGNCT, xuất xưởng, bảo hành), xuất 1 lần:
+   PDF gộp (1 trang xem trước, In 1 lần) hoặc Word (mỗi chứng từ 1 file, gói .zip). Chỉ đọc, không đổi dữ liệu. ---- */
+var BULK_FORMS = [['tbgh', 'TBGH'], ['bbgh', 'BBGH'], ['bbct', 'BBGNCT'], ['cnxx', 'Xuất xưởng'], ['bh', 'Bảo hành']];
+function bulkPrintJobs(doc, H, pickDl, pickForm, withHd) {      // thứ tự in: HĐ → từng đợt (TBGH, BBGH, BBGNCT, xuất xưởng, bảo hành) → phiếu không theo đợt
+  var jobs = [], g = H.deliv;
+  if (withHd && doc.type === 'HD') jobs.push({ kind: 'hd', id: doc.id, label: 'HĐ ' + doc.code });
+  var refs = function (dl) { return { cnxx: dl.certs, bh: dl.warranties }; };
+  g.list.forEach(function (dl) {
+    if (!pickDl[dl.id]) return;
+    BULK_FORMS.forEach(function (f) {
+      if (!pickForm[f[0]]) return;
+      if (f[0] === 'cnxx' || f[0] === 'bh') refs(dl)[f[0]].forEach(function (r) { jobs.push({ kind: f[0], id: r.id, label: f[1] + ' ' + (r.code || '') }); });
+      else jobs.push({ kind: f[0], id: dl.id, label: f[1] + ' ' + dl.code });
+    });
+  });
+  if (pickDl._loose) {
+    if (pickForm.cnxx) g.certs.forEach(function (r) { jobs.push({ kind: 'cnxx', id: r.id, label: 'Xuất xưởng ' + (r.code || '') }); });
+    if (pickForm.bh) g.warranties.forEach(function (r) { jobs.push({ kind: 'bh', id: r.id, label: 'Bảo hành ' + (r.code || '') }); });
+  }
+  return jobs;
+}
+function bulkPrintModal(doc) {
+  return safe(call('docHub', { id: doc.id })).then(function (H) {
+    if (!H) return;
+    var g = H.deliv, ST = { NHAP: 'Nháp', DA_GIAO: 'Đã giao' }, pickDl = {}, pickForm = {}, withHd = doc.type === 'HD';
+    var anyDone = g.list.some(function (dl) { return dl.status === 'DA_GIAO'; });
+    g.list.forEach(function (dl) { if (!anyDone || dl.status === 'DA_GIAO') pickDl[dl.id] = 1; });      // mặc định: các đợt Đã giao (chưa có đợt nào giao thì chọn hết)
+    if (g.certs.length || g.warranties.length) pickDl._loose = 1;
+    BULK_FORMS.forEach(function (f) { pickForm[f[0]] = 1; });
+    var sum = h('div', { class: 'mut', id: 'bpSum', 'aria-live': 'polite' }), cnt = {};
+    var cb = function (on, fn, lb, id) { return h('label', { class: 'bp-ck' }, h('input', { type: 'checkbox', checked: !!on, id: id || null, onchange: function (e) { fn(e.target.checked); redraw(); } }), ' ', lb); };
+    var redraw = function () {
+      var jobs = bulkPrintJobs(doc, H, pickDl, pickForm, withHd);
+      BULK_FORMS.forEach(function (f) { var n = jobs.filter(function (j) { return j.kind === f[0]; }).length; if (cnt[f[0]]) cnt[f[0]].textContent = '(' + n + ')'; });
+      sum.textContent = jobs.length ? 'Sẽ xuất ' + jobs.length + ' chứng từ' + (jobs.length > BULK_MAX ? ' — quá ' + BULK_MAX + ', bỏ bớt đợt giao' : '') + '.' : 'Chưa chọn chứng từ nào.';
+      return jobs;
+    };
+    var dlBox = h('div', { class: 'bp-list', id: 'bpDl' }, g.list.map(function (dl, n) {
+      return cb(pickDl[dl.id], function (v) { if (v) pickDl[dl.id] = 1; else delete pickDl[dl.id]; }, h('span', null, h('b', null, 'Đợt ' + (n + 1)), ' · ' + dl.code + ' · ' + D(dl.date) + ' · ' + (ST[dl.status] || dl.status) + (dl.status === 'DA_GIAO' && dl.missing.length ? ' ' : ''), dl.status === 'DA_GIAO' && dl.missing.length ? h('span', { class: 'warn-t', style: 'color:var(--warn)' }, 'thiếu ' + dl.missing.join(', ')) : null), 'bpDl_' + dl.id);
+    }).concat(pickDl._loose ? [cb(1, function (v) { if (v) pickDl._loose = 1; else delete pickDl._loose; }, 'Xuất xưởng / bảo hành không theo đợt', 'bpLoose')] : []));
+    if (!g.list.length && !pickDl._loose) dlBox.appendChild(h('div', { class: 'mut' }, 'Chưa có đợt giao nào. Chỉ in được hợp đồng.'));
+    var fmBox = h('div', { class: 'bp-list bp-row', id: 'bpForms' }, (withHd ? [cb(1, function (v) { withHd = v; }, 'Hợp đồng', 'bpHd')] : []).concat(BULK_FORMS.map(function (f) {
+      return cb(1, function (v) { pickForm[f[0]] = v ? 1 : 0; }, h('span', null, f[1] + ' ', cnt[f[0]] = h('span', { class: 'mut' })), 'bpF_' + f[0]);
+    })));
+    var run = function (fmt, close) { var jobs = redraw(); if (!jobs.length) return toast('Chưa chọn chứng từ nào.', true); if (jobs.length > BULK_MAX) return toast('Mỗi lần xuất tối đa ' + BULK_MAX + ' chứng từ.', true); close(); bulkExportJobs(jobs, fmt, fileSafe(doc.code || 'chung_tu') + '_ho_so_' + today()); };
+    modal({ title: 'In hàng loạt ' + (doc.code || ''), body: h('div', { id: 'bulkPrint' },
+        h('h4', { style: 'margin:0 0 4px' }, 'Đợt giao'), dlBox,
+        h('h4', { style: 'margin:10px 0 4px' }, 'Mẫu in'), fmBox, sum,
+        h('p', { class: 'mut', style: 'font-size:12px;margin:6px 0 0' }, 'PDF gộp: mở 1 trang xem trước, bấm In một lần ra 1 file PDF nhiều trang. Word: mỗi chứng từ 1 file, gói chung 1 file .zip. Phiếu chưa tạo thì không in (xem chấm vàng ở tab Giao hàng & hồ sơ).')),
+      buttons: [{ label: 'PDF gộp', cls: 'pri', id: 'btnBpPdf', fn: function (c) { run('pdf', c); } }, { label: 'Word (zip)', id: 'btnBpDoc', fn: function (c) { run('doc', c); } }], closeLabel: 'Đóng' });
+    redraw();
+  });
 }
 </script>
 

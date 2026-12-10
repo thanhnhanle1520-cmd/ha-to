@@ -258,16 +258,20 @@ function b64bytes(b64) { var bin = atob(b64), arr = new Uint8Array(bin.length); 
 function fileSafe(s) { return strip(s).replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 40) || 'file'; }
 /* Xuất nhiều chứng từ cùng lúc. kind: quote | hd. fmt: pdf (gộp 1 trang xem trước → In một lần ra 1 PDF nhiều trang) | doc | xls (gói .zip) */
 function bulkExport(kind, ids, fmt, base) {
-  ids = (ids || []).filter(Boolean);
-  if (!ids.length) { toast('Chưa chọn chứng từ nào.', true); return Promise.resolve(null); }
-  if (ids.length > BULK_MAX) { toast('Mỗi lần xuất tối đa ' + BULK_MAX + ' chứng từ (đang chọn ' + ids.length + ').', true); return Promise.resolve(null); }
+  return bulkExportJobs((ids || []).filter(Boolean).map(function (id) { return { kind: kind, id: id }; }), fmt, base);
+}
+/* Bản 90: xuất nhiều chứng từ KHÁC LOẠI cùng lúc (HĐ + TBGH + BBGH + BBGNCT + xuất xưởng + bảo hành…). jobs: [{ kind, id, label? }] */
+function bulkExportJobs(jobs, fmt, base) {
+  jobs = (jobs || []).filter(function (j) { return j && j.id; });
+  if (!jobs.length) { toast('Chưa chọn chứng từ nào.', true); return Promise.resolve(null); }
+  if (jobs.length > BULK_MAX) { toast('Mỗi lần xuất tối đa ' + BULK_MAX + ' chứng từ (đang chọn ' + jobs.length + ').', true); return Promise.resolve(null); }
   var out = [], errs = [], i = 0, st = h('div', { class: 'toast' }, ''); $('#toasts').appendChild(st); busy(1);
   function step() {
-    if (i >= ids.length) return Promise.resolve();
-    var id = ids[i++]; st.textContent = 'Đang xuất ' + i + '/' + ids.length + '…';
+    if (i >= jobs.length) return Promise.resolve();
+    var jb = jobs[i++], kind = jb.kind, id = jb.id; st.textContent = 'Đang xuất ' + i + '/' + jobs.length + '…';
     var job = fmt === 'xls' ? raw('exportXlsx', { kind: kind, id: id }, true).then(function (x) { return XlsxWrite.build(x.sheets).arrayBuffer().then(function (ab) { return { name: x.name, bytes: new Uint8Array(ab) }; }); })      // bản 67: .xlsx thật
       : callExport({ kind: kind, id: id, format: fmt === 'pdf' ? 'html' : fmt }, true);      // bản 70: HĐ có công ty nhận hồ sơ → theo lựa chọn In cho A / B đã nhớ
-    return job.then(function (r) { return fmt === 'doc' && window.DocxWrite ? DocxWrite.convert(r) : r; }).then(function (r) { out.push(r); }, function (e) { errs.push((e && e.message) || String(e)); }).then(step);
+    return job.then(function (r) { return fmt === 'doc' && window.DocxWrite ? DocxWrite.convert(r) : r; }).then(function (r) { out.push(r); }, function (e) { errs.push((jb.label ? jb.label + ': ' : '') + ((e && e.message) || String(e))); }).then(step);
   }
   return step().then(function () {
     busy(-1); st.remove();
@@ -459,7 +463,7 @@ function modal(o) {
   var close = function () { if (ctl) ctl.end(); ov.remove(); if (o.onclose) o.onclose(); back(); };
   var closeSaved = function () { if (ctl) ctl.clear(); ov.remove(); if (o.onclose) o.onclose(); back(); };
   var foot = h('div', { class: 'mf' });
-  (o.buttons || []).forEach(function (b) { foot.appendChild(h('button', { class: b.cls || '', onclick: function () { b.fn(closeSaved); } }, b.label)); });
+  (o.buttons || []).forEach(function (b) { foot.appendChild(h('button', { class: b.cls || '', id: b.id || null, onclick: function () { b.fn(closeSaved); } }, b.label)); });
   var closeBtn = h('button', { onclick: close }, o.closeLabel || 'Đóng'); foot.appendChild(closeBtn);
   var md = h('div', { class: 'md' + (o.wide ? ' wide' : ''), role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': tid, tabindex: '-1' }, h('div', { class: 'mh' }, h('b', { id: tid }, o.title), h('button', { onclick: close, title: 'Đóng (Esc)', 'aria-label': 'Đóng' }, '✕')), h('div', { class: 'mb' }, o.body), foot);
   ov.appendChild(md); $('#modals').appendChild(ov); ov._close = close;
