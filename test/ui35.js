@@ -14,7 +14,7 @@ const PREV = path.join(__dirname, '..', 'dist', '__xem_bao_gia.html');
   await pg.send('Emulation.setDeviceMetricsOverride', { width: 1366, height: 560, deviceScaleFactor: 1, mobile: false });
   await E(`document.querySelector('#nav').classList.add('open')`); await sleep(400);
   const nv = await E(`(()=>{const n=document.querySelector('#nav');const g=[...n.querySelectorAll('.grp')].map(e=>({t:e.textContent,h:e.clientHeight,sh:e.scrollHeight}));return {g,scroll:n.scrollHeight>n.clientHeight,oy:getComputedStyle(n).overflowY}})()`);
-  T('màn hình thấp (560px): tên 6 nhóm menu đủ chiều cao, không bị cắt chữ', nv.g.length === 6 && nv.g.every(x => x.h >= 13 && x.h >= x.sh), nv.g);
+  T('màn hình thấp (560px): tên 5 nhóm menu (bản 92) đủ chiều cao, không bị cắt chữ', nv.g.length === 5 && nv.g.every(x => x.h >= 13 && x.h >= x.sh), nv.g);
   T('menu cuộn dọc được thay vì ép chữ', nv.scroll && nv.oy === 'auto', nv);
   await pg.shot(SHOT + '/s35_1_menu_man_hinh_thap.png');
   await E(`document.querySelector('#nav').classList.remove('open')`);

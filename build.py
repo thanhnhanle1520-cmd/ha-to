@@ -34,4 +34,6 @@ else: open(D + '/config.js', 'w').write('window.HATO_CLIENT_ID = "";\n')
 import hashlib
 h = hashlib.md5(b''.join(open(D + '/' + f, 'rb').read() for f in sorted(os.listdir(D)) if os.path.isfile(D + '/' + f))).hexdigest()[:8]
 sw = rd(D + '/sw.js').replace('__BUILD__', h); open(D + '/sw.js', 'w', encoding='utf-8').write(sw)
-print('OK dist/ build', h)
+# bản 91: GitHub Pages chạy index.html + code.js + sw.js ở THƯ MỤC GỐC → chép luôn ra gốc, không để sót (V87–V90 sót code.js → lỗi "docHub")
+for f in ['index.html', 'code.js', 'sw.js']: shutil.copy(D + '/' + f, R + '/' + f)
+print('OK dist/ build', h, '(đã chép index.html, code.js, sw.js ra gốc)')
