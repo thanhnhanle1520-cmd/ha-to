@@ -2104,7 +2104,19 @@ function buildNav() {
   nav.addEventListener('click', function (e) { if (!canHover && e.target.closest('a') && nav.classList.contains('open') && innerWidth < 760) { nav.classList.remove('open'); try { localStorage.setItem('navOpen', '0'); } catch (x) { } setTg(); } });
 }
 function parseHash() { var s = location.hash.replace(/^#\/?/, ''), a = s.split('?'), q = {}; (a[1] || '').split('&').forEach(function (kv) { if (kv) { var p = kv.split('='); q[p[0]] = decodeURIComponent(p[1] || ''); } }); return { path: a[0].split('/').filter(Boolean), q: q }; }
-function backToList(def) { var h0 = S.lastList && S.lastList.length > 2 ? S.lastList : '#/' + def; if (h0 === location.hash) route(); else location.hash = h0; }
+/* bản 95: lưu / xóa trong trang soạn (BG, HĐ/PO, phiếu giao) → quay về đúng chỗ đã mở nó (tab PO/HĐ, trang dự án…), không ra danh sách ngoài */
+function editKey_(hs) { var p = String(hs || '').split('?')[0].replace(/^#\/?/, '').split('/'); return /^(quote|doc|delivery)$/.test(p[0]) ? p[0] + '/' + (p[1] || '') : ''; }
+function noteEditFrom_(prev, cur) {
+  var k = editKey_(cur), pk = editKey_(prev); S.editFrom = S.editFrom || {};
+  if (!k || !prev || pk === k) return;
+  if (pk && S.editFrom[pk] && editKey_(S.editFrom[pk]) === k) return;      // đang quay về trang cha (VD phiếu giao → PO) thì giữ chỗ cũ của trang cha
+  S.editFrom[k] = prev;
+}
+function backToList(def) {
+  var k = editKey_(location.hash), f = k && S.editFrom ? S.editFrom[k] : '';
+  if (f) { if (f === location.hash) route(); else location.hash = f; return; }
+  var h0 = S.lastList && S.lastList.length > 2 ? S.lastList : '#/' + def; if (h0 === location.hash) route(); else location.hash = h0;
+}
 function go(path) { location.hash = '#/' + path; }
 function route() {
   if (!S.user) return;
@@ -2113,6 +2125,7 @@ function route() {
   var k = page === 'quote' ? 'quotes' : page === 'customer' ? 'customers' : page === 'project' ? 'projects' : page === 'doc' ? 'docs' : /^(delivery|deliveries|certs|warranties|costs|advances|payments)$/.test(page) ? 'docs' : page === 'purchase' || page === 'suppliers' ? 'purchases' : page === 'import' ? 'imports' : page === 'stockv' ? 'stock' : page;
   document.querySelectorAll('#nav a').forEach(function (a) { a.classList.toggle('on', a.getAttribute('data-k') === k); });
   if (!/^(quote|doc|delivery)$/.test(page)) S.lastList = location.hash;
+  if (location.hash !== S.lastHash) noteEditFrom_(S.lastHash, location.hash);     // bản 95
   if (S.draftCtl) { if (location.hash === S.lastHash && S.draftCtl.changed && S.draftCtl.changed()) S.keepDraft = S.draftCtl.id; S.draftCtl.end(); S.draftCtl = null; draftStatus(''); }
   window.__quoteCheck = null;
   // Ghi nhận vị trí cuộn TRƯỚC khi thay khung (bản 23): vẽ lại cùng trang (đồng bộ xong) giữ đúng chỗ đang xem, không giật về đầu trang

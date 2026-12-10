@@ -1,0 +1,37 @@
+// Bản 95: mẫu in — cột Thương hiệu / Xuất xứ: thương hiệu dòng trên, xuất xứ dòng dưới; ngoài Tên hàng và Ghi chú, các ô canh giữa
+const vm = require('vm'), path = require('path'), fs = require('fs'); const { makeEnv } = require('./harness2');
+let ok = 0, bad = 0; const T = (n, c, x) => { if (c) { ok++; console.log('  ✓', n); } else { bad++; console.log('  ✗ FAIL:', n, JSON.stringify(x === undefined ? '' : x).slice(0, 600)); } };
+const E = makeEnv(path.join(__dirname, '../src/Code.gs')), F = n => vm.runInContext(n, E.ctx), A = (a, p) => E.X.api(a, p);
+A('taskList', {});
+console.log('— 1. Hàm boHtml_');
+T('hãng + nước → 2 dòng', F('boHtml_')({ brand: '83MEC', origin: 'Việt Nam' }) === '83MEC<br>Việt Nam');
+T('chỉ hãng / chỉ nước / trống', F('boHtml_')({ brand: 'Ha To' }) === 'Ha To' && F('boHtml_')({ origin: 'Ý', brand: '  ' }) === 'Ý' && F('boHtml_')({}) === '');
+T('chữ đặc biệt được thoát HTML', F('boHtml_')({ brand: 'A&B', origin: '<x>' }) === 'A&amp;B<br>&lt;x&gt;');
+const cu = A('save', { table: 'customers', rec: { name: 'Công ty In 95' } }).data;
+const pj = A('save', { table: 'projects', rec: { name: 'Dự án in 95', customer_id: cu.id } }).data;
+const items = [{ name: 'Bình chữa cháy ABC 4kg', model: '83MEC.ABC.4KG', brand: '83MEC', origin: 'Việt Nam', unit: 'Bình', qty: 118, price: 250000, note: 'Giao tầng 1' }];
+const C = '<td style="text-align:center">';
+const row = (h) => (h.match(/<tr><td class="c">1<\/td>[^]*?<\/tr>/) || [''])[0];
+console.log('— 2. Biên bản giao hàng / TBGH');
+const hd = A('save', { table: 'docs', rec: { type: 'HD', project_id: pj.id, customer_id: cu.id, vat_pct: 8, sign_date: '2026-12-01', terms: [{ name: 'Đợt 1', pct: 100, days: 30 }], attached: [{ name: 'Biên bản giao hàng', qty: 2, form: 'Bản gốc' }] }, items }).data.doc;
+const hi = A('get', { table: 'docs', id: hd.id }).data.items;
+const did = A('save', { table: 'deliveries', rec: { project_id: pj.id, date: '2026-12-08', status: 'DA_GIAO' }, items: [{ doc_id: hd.id, doc_item_id: hi[0].id, name: hi[0].name, model: hi[0].model, brand: hi[0].brand, origin: hi[0].origin, unit: 'Bình', qty: 118, note: 'Giao tầng 1' }], force: true }).data.delivery.id;
+['bbgh', 'tbgh'].forEach(k => {
+  const h = A('export', { kind: k, id: did, format: 'html' }).data.html, r = row(h);
+  T(k.toUpperCase() + ': Thương hiệu trên, Xuất xứ dưới, canh giữa', r.includes(C + '83MEC<br>Việt Nam</td>'), r);
+  T(k.toUpperCase() + ': Model canh giữa, ĐVT + SL canh giữa', r.includes(C + '83MEC.ABC.4KG</td>') && r.includes('<td class="c">Bình</td><td class="c">118</td>'), r);
+  T(k.toUpperCase() + ': Tên hàng và Ghi chú sát trái', r.includes('<td>Bình chữa cháy ABC 4kg</td>') && r.includes('<td>Giao tầng 1</td>'), r);
+  if (k === 'bbgh') fs.writeFileSync('/tmp/in95_bbgh.html', h);
+});
+console.log('— 3. Biên bản giao nhận chứng từ');
+const ct = A('export', { kind: 'bbct', id: did, format: 'html' }).data.html;
+T('BBGNCT: Số lượng + Hình thức canh giữa', /<td class="c">02 bản<\/td><td style="text-align:center">Bản gốc<\/td>/.test(ct), (ct.match(/<td class="c">1<\/td>[^]*?<\/tr>/) || [])[0]);
+console.log('— 4. Hợp đồng, báo giá');
+const hh = A('export', { kind: 'hd', id: hd.id, format: 'html' }).data.html, rh = row(hh);
+T('HĐ: Xuất xứ 2 dòng canh giữa, SL canh giữa, tiền vẫn canh phải', rh.includes(C + '83MEC<br>Việt Nam</td>') && rh.includes('<td class="c">118</td>') && /<td class="r">250\.000<\/td>/.test(rh), rh);
+const q = A('save', { table: 'quotes', rec: { project_id: pj.id }, items }).data.quote;
+const rq = row(A('export', { kind: 'quote', id: q.id, format: 'html' }).data.html);
+T('BG: Hãng / Xuất xứ 2 dòng (bỏ dấu "/"), canh giữa', rq.includes(C + '83MEC<br>Việt Nam</td>') && !rq.includes(' /<br>'), rq);
+T('BG: xuất Word vẫn chạy', A('export', { kind: 'quote', id: q.id, format: 'doc' }).ok);
+console.log(`\n${ok} đạt, ${bad} lỗi`);
+process.exit(bad ? 1 : 0);

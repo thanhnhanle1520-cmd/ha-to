@@ -3,7 +3,7 @@
  * Dữ liệu: Google Sheet (script gắn trực tiếp vào file). Giao diện: Index.html
  * Chạy hàm setup() một lần để tạo các sheet, rồi Deploy > Web app.
  */
-const APP_VERSION = '1.85.0';
+const APP_VERSION = '1.86.0';
 const TZ = 'Asia/Ho_Chi_Minh';
 const PRICE_SHEETS = ['DuLieu_Chung', 'Trang tính1']; // sheet bảng giá (cập nhật trực tiếp trên trang tính)
 const CACHE_TTL = 600;      // giây (10 phút); keepWarm làm mới mỗi 5 phút nên cache luôn nóng
@@ -536,6 +536,9 @@ function boText_(brand, origin) {
   if (strip_(b) === strip_(o) || strip_(b).slice(-strip_(o).length - 1) === ' ' + strip_(o)) return b;   // hãng đã ghi kèm xuất xứ
   return b + ' - ' + o;
 }
+/* Bản 95: mẫu in — Thương hiệu dòng trên, Xuất xứ dòng dưới (không cắt ngang "Hãng - Nước"); ô canh giữa */
+var TDC_ = ' style="text-align:center"';
+function boHtml_(r) { return [r.brand, r.origin].map(function (x) { return String(x == null ? '' : x).trim(); }).filter(Boolean).map(esc_).join('<br>'); }
 function boParse_(s) {
   var t = String(s == null ? '' : s), i = t.lastIndexOf(' - ');
   if (i < 0) return { brand: t.trim(), origin: '' };
@@ -4335,8 +4338,8 @@ function docAttOf_(dit) {      // chứng từ kèm theo khai báo ở HĐ / PO 
 function shortCo_(c) { return String(c || '').toUpperCase().replace('KỸ THUẬT VÀ THƯƠNG MẠI', 'KT & TM'); }
 function pad2_(n) { n = Math.round(num_(n)); return (n < 10 ? '0' : '') + n; }
 function dlTable_(rows) {
-  var h = '<table><thead><tr><th class="c" style="width:30px">STT</th><th>Tên hàng hóa</th><th style="width:15%">Model</th><th style="width:16%">Thương hiệu / Xuất xứ</th><th class="c" style="width:8%">ĐVT</th><th class="c" style="width:8%">SL</th><th style="width:15%">Ghi chú</th></tr></thead>';     // tiêu đề bảng lặp lại khi sang trang
-  rows.forEach(function (r, i) { h += '<tr><td class="c">' + (i + 1) + '</td><td>' + nameHtml_(r) + '</td><td>' + esc_(r.model) + '</td><td>' + esc_([r.brand, r.origin].filter(Boolean).join(' - ')) + '</td><td class="c">' + esc_(r.unit) + '</td><td class="r">' + qty_(r.qty) + '</td><td>' + noteHtml_(r) + '</td></tr>'; });
+  var h = '<table><thead><tr><th class="c" style="width:30px">STT</th><th>Tên hàng hóa</th><th style="width:15%">Model</th><th style="width:16%">Thương hiệu /<br>Xuất xứ</th><th class="c" style="width:8%">ĐVT</th><th class="c" style="width:8%">SL</th><th style="width:15%">Ghi chú</th></tr></thead>';     // tiêu đề bảng lặp lại khi sang trang
+  rows.forEach(function (r, i) { h += '<tr><td class="c">' + (i + 1) + '</td><td>' + nameHtml_(r) + '</td><td' + TDC_ + '>' + esc_(r.model) + '</td><td' + TDC_ + '>' + boHtml_(r) + '</td><td class="c">' + esc_(r.unit) + '</td><td class="c">' + qty_(r.qty) + '</td><td>' + noteHtml_(r) + '</td></tr>'; });
   return h + '</table>';
 }
 function bbHead_(title, dl, basis, pcx, cfg, place) {
@@ -4393,7 +4396,7 @@ function lineTable_(rows, withPrice, tot) {
   var h = '<table class="it" border="1" width="100%" cellspacing="0" cellpadding="4"><tr><th style="width:5%;white-space:nowrap">STT</th><th>Tên hàng hóa</th><th style="width:' + W.m + '%">Model</th><th style="width:' + W.b + '%">Hãng /<br>Xuất xứ</th><th style="width:6.5%;white-space:nowrap">ĐVT</th><th style="width:5.5%">SL</th><th style="width:11.5%">Đơn giá</th>' + (mv ? '<th style="width:5.5%">VAT</th>' : '') + '<th style="width:13%">Thành tiền</th><th style="width:' + W.n + '%;white-space:nowrap">Ghi chú</th></tr>';
   rows.forEach(function (r, i) {
     var d = num_(r.disc_pct), net = d ? Math.round(num_(r.price) * (1 - d / 100)) : num_(r.price);     // không in cột CK%: có chiết khấu thì in đơn giá sau chiết khấu
-    h += '<tr><td class="c">' + (i + 1) + '</td><td>' + nameHtml_(r) + '</td><td>' + esc_(r.model) + '</td><td>' + [r.brand, r.origin].filter(Boolean).map(esc_).join(' /<br>') + '</td><td class="c" style="white-space:nowrap">' + esc_(r.unit) + '</td><td class="c">' + qty_(r.qty) + '</td><td class="r">' + money_(net) + '</td>' + (mv ? '<td class="c">' + qty_(r.vat) + '%</td>' : '') + '<td class="r">' + money_(r.amount) + '</td><td>' + noteHtml_(r) + '</td></tr>';
+    h += '<tr><td class="c">' + (i + 1) + '</td><td>' + nameHtml_(r) + '</td><td' + TDC_ + '>' + esc_(r.model) + '</td><td' + TDC_ + '>' + boHtml_(r) + '</td><td class="c" style="white-space:nowrap">' + esc_(r.unit) + '</td><td class="c">' + qty_(r.qty) + '</td><td class="r">' + money_(net) + '</td>' + (mv ? '<td class="c">' + qty_(r.vat) + '%</td>' : '') + '<td class="r">' + money_(r.amount) + '</td><td>' + noteHtml_(r) + '</td></tr>';
   });
   var gs = (tot.groups && tot.groups.length ? tot.groups : [{ rate: tot.vat_pct, base: tot.sub, vat: tot.vat }]).map(function (g) { return ['Thuế GTGT ' + qty_(g.rate) + '%' + (mv ? ' (trên ' + money_(g.base) + ')' : ''), g.vat, 0]; });
   var dl = tot.disc > 0 ? [['Cộng tiền hàng', tot.gross, 0], ['Giảm giá' + (tot.disc_pct ? ' (' + qty_(tot.disc_pct) + '%)' : ''), -tot.disc, 0], ['Cộng sau giảm giá', tot.sub, 0]] : [['Cộng tiền hàng', tot.sub, 0]];
@@ -4447,7 +4450,7 @@ function hdBody_(dc, items) {
   var tpl = function (k) { return ex[k] != null && String(ex[k]).trim() !== '' ? ex[k] : HD_TPL[k]; };
   var tb = '<table><tr><th class="c" style="width:28px">STT</th><th>TÊN HÀNG HÓA</th><th style="width:12%">MODEL</th><th style="width:11%">XUẤT XỨ</th><th class="c" style="width:6%">ĐVT</th><th class="c" style="width:7%">SỐ LƯỢNG</th><th class="c" style="width:11%">ĐƠN GIÁ</th><th class="c" style="width:12%">THÀNH TIỀN</th><th style="width:11%">GHI CHÚ</th></tr>';
   items.forEach(function (r, i) {
-    tb += '<tr><td class="c">' + (i + 1) + '</td><td>' + nameHtml_(r) + '</td><td>' + esc_(r.model) + '</td><td>' + esc_([r.brand, r.origin].filter(Boolean).join(' - ')) + '</td><td class="c">' + esc_(r.unit) + '</td><td class="r">' + qty_(r.qty) + '</td><td class="r">' + money_(r.price) + '</td><td class="r">' + money_(round_(num_(r.qty) * num_(r.price))) + '</td><td>' + noteHtml_(r) + '</td></tr>';
+    tb += '<tr><td class="c">' + (i + 1) + '</td><td>' + nameHtml_(r) + '</td><td' + TDC_ + '>' + esc_(r.model) + '</td><td' + TDC_ + '>' + boHtml_(r) + '</td><td class="c">' + esc_(r.unit) + '</td><td class="c">' + qty_(r.qty) + '</td><td class="r">' + money_(r.price) + '</td><td class="r">' + money_(round_(num_(r.qty) * num_(r.price))) + '</td><td>' + noteHtml_(r) + '</td></tr>';
   });
   [['TỔNG', sub, 0]].concat((gsH.length ? gsH : [{ rate: vat, base: sub, vat: 0 }]).map(function (g) { return ['VAT ' + qty_(g.rate) + '%' + (gsH.length > 1 ? ' (trên ' + money_(g.base) + ')' : ''), g.vat, 0]; }), [['TỔNG CỘNG (ĐÃ GỒM VAT)', total, 1]]).forEach(function (x) { tb += '<tr><td colspan="7" style="text-align:right">' + (x[2] ? '<b>' + x[0] + '</b>' : x[0]) + '</td><td class="r">' + (x[2] ? '<b>' + money_(x[1]) + '</b>' : money_(x[1])) + '</td><td></td></tr>'; });
   tb += '</table>';
@@ -4551,7 +4554,7 @@ function buildExport_(u, p) {
       title = 'Biên bản giao nhận chứng từ ' + dl.code; fname = 'BBCT_' + dl.code;
       var att = attNorm_(dl.attached); if (!att.length) att = docAttOf_(dit);       // phiếu giao có danh sách riêng thì dùng, không thì lấy theo HĐ / PO
       var tb = '<table><tr><th class="c" style="width:30px">STT</th><th>Tên chứng từ</th><th class="c" style="width:10%">Số lượng</th><th style="width:24%">Hình thức bản</th><th style="width:18%">Ghi chú</th></tr>' +
-        (att.length ? att.map(function (a, i) { return '<tr><td class="c">' + (i + 1) + '</td><td>' + esc_(a.name) + '</td><td class="r">' + pad2_(a.qty) + ' bản</td><td>' + esc_(a.form) + '</td><td>' + esc_(a.note) + '</td></tr>'; }).join('') : '<tr><td colspan="5" class="c"><i>(Chưa khai báo chứng từ kèm theo trong HĐ/PO)</i></td></tr>') + '</table>';
+        (att.length ? att.map(function (a, i) { return '<tr><td class="c">' + (i + 1) + '</td><td>' + esc_(a.name) + '</td><td class="c">' + pad2_(a.qty) + ' bản</td><td' + TDC_ + '>' + esc_(a.form) + '</td><td>' + esc_(a.note) + '</td></tr>'; }).join('') : '<tr><td colspan="5" class="c"><i>(Chưa khai báo chứng từ kèm theo trong HĐ/PO)</i></td></tr>') + '</table>';
       body = bbHead_('BIÊN BẢN GIAO NHẬN CHỨNG TỪ', dl, basis, pcx, cfg, dl.place) + '<p>Cùng xác nhận việc bàn giao các chứng từ kèm theo lô hàng như sau:</p>' + tb + bbCopies_(cfg, dl) + sigBlock_('ĐẠI DIỆN BÊN NHẬN', 'ĐẠI DIỆN BÊN GIAO');
     }
     plain = true;
@@ -4593,7 +4596,7 @@ function buildExport_(u, p) {
     var askw = partyApply_(p, pcw, docOfRef_(w)); if (askw) return { ask: askw };
     if (w.start_date && num_(w.months) > 0) { var d0 = new Date(w.start_date + 'T00:00:00'); d0.setMonth(d0.getMonth() + num_(w.months)); endD = Utilities.formatDate(d0, TZ, 'yyyy-MM-dd'); }
     title = 'Phiếu bảo hành ' + w.code; fname = 'PhieuBH_' + w.code;
-    var wt = '<table><tr><th class="c" style="width:30px">STT</th><th>Tên hàng hóa</th><th style="width:18%">Model</th><th class="c" style="width:8%">SL</th><th style="width:26%">Ghi chú</th></tr>' + (w.items || []).map(function (x, i) { return '<tr><td class="c">' + (i + 1) + '</td><td>' + esc_(x.name) + '</td><td>' + esc_(x.model) + '</td><td class="r">' + qty_(x.qty) + '</td><td>' + esc_(x.note || x.serial) + '</td></tr>'; }).join('') + '</table>';
+    var wt = '<table><tr><th class="c" style="width:30px">STT</th><th>Tên hàng hóa</th><th style="width:18%">Model</th><th class="c" style="width:8%">SL</th><th style="width:26%">Ghi chú</th></tr>' + (w.items || []).map(function (x, i) { return '<tr><td class="c">' + (i + 1) + '</td><td>' + esc_(x.name) + '</td><td' + TDC_ + '>' + esc_(x.model) + '</td><td class="c">' + qty_(x.qty) + '</td><td>' + esc_(x.note || x.serial) + '</td></tr>'; }).join('') + '</table>';
     body = letterhead_() + '<h1>PHIẾU BẢO HÀNH</h1><p style="text-align:center">Số: ' + esc_(w.code) + '</p><p><b>Khách hàng:</b> ' + esc_(pcw.cu.name || '') + '<br><b>Công trình:</b> ' + esc_(pcw.pr.name || '') + '<br><b>Thời hạn bảo hành:</b> ' + qty_(w.months) + ' tháng, từ ' + esc_(viDate_(w.start_date)) + (endD ? ' đến ' + esc_(viDate_(endD)) : '') + '</p>' + wt +
       '<p class="small">Điều kiện bảo hành: bảo hành miễn phí lỗi do nhà sản xuất trong thời hạn nêu trên. Không áp dụng đối với hư hỏng do lắp đặt, sử dụng sai hướng dẫn, thiên tai, hỏa hoạn hoặc tự ý sửa chữa.</p>' + sigRight_('ĐẠI DIỆN ' + String(cfg_().company_name).toUpperCase());
     plain = true;

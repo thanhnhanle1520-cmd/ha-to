@@ -63,8 +63,8 @@ const txt = h => String(h || '').replace(/<[^>]+>/g, ' ').replace(/&nbsp;/g, ' '
   console.log('— BBGH: Thương hiệu / Xuất xứ');
   const dl = (await A('save', { table: 'deliveries', rec: { project_id: pj.id, date: '2026-11-21', status: 'NHAP' }, items: [L1, L3].map(L => ({ doc_id: hd.id, doc_item_id: L.id, name: L.name, unit: L.unit, qty: 2 })) })).data.delivery;
   const t = txt((await A('export', { kind: 'bbgh', id: dl.id, format: 'html' })).data.html);
-  T('cột "Thương hiệu / Xuất xứ": Tomoken - Việt Nam, Tyco - Mỹ', /Thương hiệu \/ Xuất xứ/.test(t) && /Tomoken - Việt Nam/.test(t) && /Tyco - Mỹ/.test(t), t.slice(700, 1300));
-  T('TBGH cũng vậy', /Tyco - Mỹ/.test(txt((await A('export', { kind: 'tbgh', id: dl.id, format: 'html' })).data.html)));
+  T('cột "Thương hiệu / Xuất xứ" (bản 95: thương hiệu trên, xuất xứ dưới): Tomoken / Việt Nam, Tyco / Mỹ', /Thương hiệu \/ Xuất xứ/.test(t) && /Tomoken Việt Nam/.test(t) && /Tyco Mỹ/.test(t) && !/Tyco - Mỹ/.test(t), t.slice(700, 1300));
+  T('TBGH cũng vậy', /Tyco Mỹ/.test(txt((await A('export', { kind: 'tbgh', id: dl.id, format: 'html' })).data.html)));
 
   const errs = await E('window.__errs || []');
   console.log(`\n${ok} đạt, ${bad} lỗi`); if (errs.length) console.log('Lỗi console: ' + JSON.stringify(errs));
