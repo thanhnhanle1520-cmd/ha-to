@@ -1482,11 +1482,12 @@ function rowsEditor(cols, rows, o) {
 /* Chứng từ kèm theo (HĐ / PO / phiếu giao): chọn từ danh sách hoặc gõ tay */
 var ATT_NAMES = ['Biên bản giao hàng', 'Chứng chỉ xuất xứ hàng hóa (C/O)', 'Giấy kiểm tra chất lượng hàng hóa xuất xưởng (C/Q)', 'Báo cáo thử nghiệm', 'Giấy kiểm định phương tiện phòng cháy và chữa cháy', 'Danh mục hàng hóa (Packing list)', 'Vận đơn (Bill of lading)', 'Cam kết bảo hành'];
 var ATT_FORMS = ['Bản gốc', 'Sao đơn vị nhập khẩu', 'Sao y công chứng', 'Sao y công ty'];
+var PAY_DOC_NAMES = ['Giấy đề nghị thanh toán', 'Hóa đơn GTGT', 'Biên bản giao hàng có xác nhận của bên A', 'Biên bản bàn giao chứng từ (BBGNCT)', 'Biên bản nghiệm thu', 'Biên bản đối chiếu công nợ', 'Biên bản quyết toán', 'Giấy cam kết bảo hành', 'Bảo lãnh thanh toán', 'Bảo lãnh bảo hành', 'Chứng chỉ xuất xứ hàng hóa (C/O)', 'Giấy kiểm tra chất lượng hàng hóa xuất xưởng (C/Q)'];      // bản 96: chứng từ thanh toán
 /* bản 94: dòng thêm mới lấy số bản mặc định — o.defQty() (phiếu giao: Bên B giữ), không có thì theo dòng trên, cuối cùng là 1 */
 function attEditor(rows, o) {
   o = o || {};
   function newRow() { var d = o.defQty ? num(o.defQty()) : 0, last = rows.length ? num(rows[rows.length - 1].qty) : 0; return { qty: d > 0 ? d : last > 0 ? last : 1 }; }
-  return rowsEditor([{ k: 'name', label: 'Tên chứng từ (chọn hoặc gõ)', list: ATT_NAMES, w: 340, ph: 'Chọn trong danh sách hoặc gõ tên khác' }, { k: 'qty', label: 'Số bản', type: 'number', w: 80 },
+  return rowsEditor([{ k: 'name', label: 'Tên chứng từ (chọn hoặc gõ)', list: o.names || ATT_NAMES, w: 340, ph: 'Chọn trong danh sách hoặc gõ tên khác' }, { k: 'qty', label: 'Số bản', type: 'number', w: 80 },
     { k: 'form', label: 'Hình thức bản (chọn hoặc gõ)', list: ATT_FORMS, w: 210, ph: 'VD: Sao y công chứng' }, { k: 'note', label: 'Ghi chú', w: 160 }], rows, { newRow: newRow });
 }
 

@@ -61,7 +61,7 @@ let PGL = null;
   const g2 = await E(`[...document.querySelectorAll('#docHead .fgrp')].map(x=>x.textContent)`);
   T('HĐ: nhóm "Bên mua", "Số và ngày", "Thanh toán"', g2.join('|') === 'Bên mua|Số và ngày|Thanh toán', [g2, await E(`document.querySelector('#docHead h3').textContent+' / '+location.hash+' / '+[...document.querySelectorAll('#docHead .fl')].map(x=>x.textContent).join(',')`)]);
   o = await order();
-  T('HĐ: Dòng hàng đứng thứ 2, Tệp đính kèm cuối', o[1] === 'docLines' && o[o.length - 1] === 'docFiles', o);
+  T('HĐ: Dòng hàng ngay sau Thông tin (nội dung HĐ thuộc Thông tin chung từ bản 96), Hồ sơ tệp cuối', o.filter(x => x !== 'hdText')[1] === 'docLines' && o[o.length - 1] === 'docFiles', o);
   await full('s72_2_hd.png');
 
   console.log('— 3. Phiếu giao: nhóm, trạng thái 3 nút, chọn văn bản trong khối Hàng giao, mục in gập');

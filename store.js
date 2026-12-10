@@ -324,7 +324,7 @@
   var FILE = function (n) { return n + '.json'; };
   var LOGT = { AUDIT: 1, ERRLOG: 1 };
   /* Ghi nhớ dòng đã xóa (tệp _deleted.json trên Drive, gộp từ mọi thiết bị): máy / tab còn dữ liệu cũ không làm dòng đã xóa sống lại */
-  var TOMB_T = { PROJECTS: 1, QUOTES: 1, QUOTE_ITEMS: 1, DOCS: 1, DOC_ITEMS: 1, DELIVERIES: 1, DELIVERY_ITEMS: 1, COSTS: 1, ADVANCES: 1, PAYMENTS: 1, WARRANTIES: 1, CERTS: 1, FILES: 1, CUSTOMERS: 1, SUPPLIERS: 1, PURCHASES: 1, PURCHASE_ITEMS: 1, RECEIPTS: 1, RECEIPT_ITEMS: 1, TASKS: 1, RFQS: 1 };
+  var TOMB_T = { PROJECTS: 1, QUOTES: 1, QUOTE_ITEMS: 1, DOCS: 1, DOC_ITEMS: 1, DELIVERIES: 1, DELIVERY_ITEMS: 1, COSTS: 1, ADVANCES: 1, PAYMENTS: 1, GUARANTEES: 1, WARRANTIES: 1, CERTS: 1, FILES: 1, CUSTOMERS: 1, SUPPLIERS: 1, PURCHASES: 1, PURCHASE_ITEMS: 1, RECEIPTS: 1, RECEIPT_ITEMS: 1, TASKS: 1, RFQS: 1 };
   var TOMB = '_deleted';
   function tombOf(n) { var t = meta.tomb && meta.tomb[n]; if (!t) return null; var c = meta.tombCleared || 0, o = null; Object.keys(t).forEach(function (k) { if (t[k] > c) (o = o || {})[k] = 1; }); return o; }
   function tombUnion(p) {        // gộp danh sách đã xóa từ Drive vào máy này

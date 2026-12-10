@@ -52,7 +52,7 @@ const NOTOAST = pg => pg.ev(`document.querySelectorAll('.toast').forEach(x=>x.re
   T('PO sao có 3 dòng, giá bán giữ, giá mua từ đơn mua không chép', poIts.length === 3 && poIts[0].price === 360000 && !poIts[0].cost_src, poIts.map(x => [x.name, x.price, x.cost, x.cost_src]));
   T('HĐ gốc vẫn giữ giá mua từ đơn mua', (await A('get', { table: 'docs', id: hd.id })).data.items[0].cost_src === pu.id);
   await go('#/doc/new?project=' + p2.id + '&type=HD&copy=' + hd.id, 2800);
-  const h2 = await E(`({terms:[...document.querySelectorAll('#view .bar2 b')].filter(b=>/^Đợt/.test(b.textContent)).length,cust:${FI('Khách hàng (bên mua)')}.value,rows:document.querySelectorAll('table.le tbody tr').length})`);
+  const h2 = await E(`({terms:document.querySelectorAll('#hubTerms tr[data-term]:not([data-term=other])').length,cust:${FI('Khách hàng (bên mua)')}.value,rows:document.querySelectorAll('table.le tbody tr').length})`);
   T('nhân bản HĐ sang dự án khác: điều khoản 2 đợt, khách theo dự án mới', h2.terms === 2 && h2.cust === cu.id, h2);
   await E(`S.draftCtl&&S.draftCtl.clear()`);
 

@@ -30,7 +30,7 @@ const SHOT = process.env.SHOT_DIR || '/tmp';
 
   console.log('— 1. Tab Mua hàng');
   await go('#/doc/' + hd.id + '/buy');
-  T('HĐ có thêm tab Mua hàng (sau Điều khoản) và Báo cáo (trước Tệp)', await keys() === 'info,lines,terms,buy,giao,costs,money,report,files', await keys());
+  T('HĐ có tab Mua hàng (sau Điều khoản thanh toán) và Báo cáo (trước Hồ sơ tệp) — bản 96 gộp Điều khoản + Thu tiền', await keys() === 'info,lines,money,buy,giao,costs,report,files', await keys());
   const b = await tab('buy');
   T('1 dòng chưa có giá vốn → tab Mua hàng vàng chấm đỏ, ghi số dòng', b.st === 'need' && b.n === '1 dòng chưa có giá vốn', b);
   const rows = await E(`[...document.querySelectorAll('#buyLines tbody tr')].map(r=>({c:r.className,t:[...r.cells].map(x=>x.textContent)}))`);

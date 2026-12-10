@@ -444,7 +444,7 @@ function deliveriesTable(rows, showProject) {
 /* ---- Tải tệp lên Drive (dùng chung cho tab Tệp của dự án và phần đính kèm của HĐ / PO / PLHD) ---- */
 var FILE_MAX = 50 * 1024 * 1024, FILE_BIG = 4 * 1024 * 1024;
 function fileSize(n) { n = num(n); return !n ? '' : n >= 1048576 ? (n / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB'; }
-var FILE_KINDS = [['BG', 'Báo giá PDF'], ['HD', 'Hợp đồng'], ['BV', 'Bản vẽ'], ['BBGH', 'BBGH'], ['BH', 'Bảo hành'], ['DM', 'Đơn mua / HĐ NCC'], ['HDDV', 'Hóa đơn đầu vào'], ['KHAC', 'Khác']];
+var FILE_KINDS = [['BG', 'Báo giá PDF'], ['HD', 'Hợp đồng'], ['PLHD', 'Phụ lục HĐ'], ['PO', 'PO / Đơn đặt hàng'], ['BV', 'Bản vẽ'], ['BBGH', 'BBGH'], ['BBGNCT', 'BBGN chứng từ'], ['BH', 'Bảo hành'], ['BL', 'Bảo lãnh'], ['DNTT', 'Đề nghị TT / hóa đơn'], ['COCQ', 'CO / CQ'], ['TK', 'Tờ khai'], ['DM', 'Đơn mua / HĐ NCC'], ['HDDV', 'Hóa đơn đầu vào'], ['KHAC', 'Khác']];      // bản 96 thêm PLHD, PO, BBGNCT, BL, DNTT, COCQ, TK
 function uploadFiles(fl, where, st) {          // where: { project_id, doc_id | ref_type+ref_id, kind } -> Promise<số tệp tải được>
   var okN = 0;
   return fl.reduce(function (pr, f, i) {
@@ -520,8 +520,8 @@ function photoBtn(o) {
   return h('span', { class: 'photo' }, bt, inp, st);
 }
 function filesTable(rows, showDoc, reload) {
-  var refLb = { quote: 'Báo giá', delivery: 'Giao hàng', warranty: 'Bảo hành' }, refHref = { quote: 'quote/', delivery: 'delivery/' };
-  function where(r) { if (r.doc_code) return [TYPE_LB[r.doc_type] || 'Văn bản', r.doc_code, 'doc/' + r.doc_id]; if (r.ref_code) return [refLb[r.ref_type] || '', r.ref_code, refHref[r.ref_type] ? refHref[r.ref_type] + r.ref_id : '']; return null; }
+  var refLb = { quote: 'Báo giá', delivery: 'Giao hàng', warranty: 'Bảo hành', purchase: 'Đơn mua', guarantee: 'Bảo lãnh', term: 'Đợt TT' }, refHref = { quote: 'quote/', delivery: 'delivery/' };
+  function where(r) { if (r.ref_type === 'guarantee' && r.ref_code) return ['Bảo lãnh', r.ref_code, r.doc_id ? 'doc/' + r.doc_id + '/money' : '']; if (r.ref_type === 'term' && r.doc_code) return ['Đợt thanh toán', r.doc_code + ' · đợt', 'doc/' + r.doc_id + '/money']; if (r.doc_code) return [TYPE_LB[r.doc_type] || 'Văn bản', r.doc_code, 'doc/' + r.doc_id]; if (r.ref_code) return [refLb[r.ref_type] || '', r.ref_code, refHref[r.ref_type] ? refHref[r.ref_type] + r.ref_id : '']; return null; }
   var cols = [{ k: 'name', label: 'Tên tệp', fmt: function (r) { return h('a', { href: r.url, target: '_blank', rel: 'noopener' }, r.name); } },
     { k: 'kind', label: 'Loại', val: function (r) { return r.kind_label || ''; }, fmt: function (r) {
       if (!S.perms.files.edit) return r.kind_label || '';
@@ -555,16 +555,16 @@ TABS.files = function (host, b) {
   });
 };
 /* Tệp đính kèm của báo giá / phiếu giao hàng / phiếu bảo hành */
-function refFilesCard(pid, refType, refId, kind, code) {
+function refFilesCard(pid, refType, refId, kind, code, docId) {      // docId (bản 96): tệp của đợt TT / bảo lãnh gắn luôn HĐ để hiện ở Hồ sơ tệp
   var card = h('div', { class: 'card filecard' }, h('h3', null, 'Tệp đính kèm')), list = h('div'), st = h('span', { class: 'mut' });
   if (!refId) { card.appendChild(h('div', { class: 'mut' }, 'Lưu trước, sau đó đính kèm tệp tại đây.')); return card; }
   var inp = h('input', { type: 'file', multiple: true });
   function load() { return call('list', { table: 'files', project_id: pid }).then(function (rows) { rows = rows.filter(function (r) { return r.ref_id === refId; }); list.innerHTML = ''; list.appendChild(rows.length ? filesTable(rows, false, load) : h('div', { class: 'mut' }, 'Chưa có tệp đính kèm.')); }); }
   if (S.perms.files.create) card.appendChild(h('div', { class: 'bar2' }, inp, h('button', { type: 'button', onclick: function () {      // bản 72: nút thường, màn chỉ 1 nút đỏ (Lưu)
     var fl = Array.prototype.slice.call(inp.files); if (!fl.length) return toast('Chọn tệp trước', true);
-    uploadFiles(fl, { project_id: pid, ref_type: refType, ref_id: refId, kind: kind }, st).then(function (n) { if (n) toast('Đã đính kèm ' + n + '/' + fl.length + ' tệp'); inp.value = ''; load(); });
+    uploadFiles(fl, { project_id: pid, doc_id: docId || '', ref_type: refType, ref_id: refId, kind: kind }, st).then(function (n) { if (n) toast('Đã đính kèm ' + n + '/' + fl.length + ' tệp'); inp.value = ''; load(); });
   } }, 'Tải lên'), st, h('span', { class: 'mut' }, 'PDF, ảnh, bản vẽ… tối đa 50MB/tệp'),
-    photoBtn({ label: 'Chụp ảnh', kind: kind, code: code || '', where: function () { return { project_id: pid, ref_type: refType, ref_id: refId, kind: kind }; }, after: load })));
+    photoBtn({ label: 'Chụp ảnh', kind: kind, code: code || '', where: function () { return { project_id: pid, doc_id: docId || '', ref_type: refType, ref_id: refId, kind: kind }; }, after: load })));
   card._load = load; card.appendChild(list); load();
   return card;
 }
@@ -607,8 +607,40 @@ var ENT = {
     title: 'Xuất xưởng', add: '+ Chứng nhận xuất xưởng', exp: 'cnxx',
     cols: function (sp) { return [{ k: 'code', label: 'Số phiếu' }].concat(sp ? [{ k: 'project_name', label: 'Dự án', fmt: pjCell }] : [], [{ k: 'issue_date', label: 'Ngày cấp', fmt: function (r) { return D(r.issue_date); } }, { k: 'items', label: 'Thiết bị', fmt: function (r) { return (r.items || []).map(function (x) { return x.name; }).join('; '); } }]); },
     build: function (rec, docs, lines, pid) { return certForm(rec, docs, lines, pid); }
+  },
+  guarantees: {      // bản 96: bảo lãnh ngân hàng — mở từ tab Điều khoản thanh toán của HĐ / PO
+    title: 'Bảo lãnh', add: '+ Bảo lãnh',
+    cols: function () { return [{ k: 'kind', label: 'Loại', fmt: function (r) { return GUAR_KIND[r.kind] || r.kind; } }, { k: 'no', label: 'Số bảo lãnh' }, { k: 'doc_code', label: 'Văn bản' }, { k: 'end_date', label: 'Hết hạn', fmt: function (r) { return D(r.end_date); } }]; },
+    build: function (rec, docs) { return guarForm(rec, docs); }
   }
 };
+var GUAR_KIND = { TU: 'Bảo lãnh tạm ứng', THHD: 'Bảo lãnh thực hiện HĐ', TT: 'Bảo lãnh thanh toán', BH: 'Bảo lãnh bảo hành' };
+var GUAR_TIP = { TU: 'Ha To mở cho bên mua, bảo đảm số tiền tạm ứng. Giải tỏa khi đã giao hàng tương ứng.', THHD: 'Ha To mở cho bên mua, bảo đảm thực hiện hợp đồng. Thường hiệu lực tới khi giao đủ / nghiệm thu.', TT: 'Bên mua mở cho Ha To, bảo đảm bên mua thanh toán.', BH: 'Ha To mở cho bên mua thay cho tiền giữ lại bảo hành.' };
+function guarForm(rec, docs) {
+  var cur = Object.assign({ kind: 'TU', issuer: 'HATO', status: 'HL', remind: 15, issue_date: today() }, rec);
+  if (!rec.id && cur.kind === 'TT' && !rec.issuer) cur.issuer = 'KHACH';
+  var d = docs.filter(function (x) { return x.id === cur.doc_id; })[0] || {}, terms = termsOf(d, docs);
+  var f = form([{ k: 'kind', label: 'Loại bảo lãnh', type: 'select', opts: Object.keys(GUAR_KIND).map(function (k) { return [k, GUAR_KIND[k]]; }), req: true },
+    { k: 'term_id', label: 'Gắn với đợt thanh toán', type: 'select', opts: terms.filter(function (t) { return t.tid; }).map(function (t, i) { return [t.tid, 'Đợt ' + (i + 1) + ' · ' + t.name + ' (' + N(t.pct) + '%)']; }), blank: '(Không gắn đợt)' },
+    { k: 'no', label: 'Số bảo lãnh', req: true }, { k: 'bank', label: 'Ngân hàng phát hành' },
+    { k: 'amount', label: 'Giá trị bảo lãnh', type: 'number', unit: 'đ' }, { k: 'issuer', label: 'Bên mở', type: 'select', opts: [['HATO', 'Ha To mở cho khách'], ['KHACH', 'Khách mở cho Ha To']] },
+    { k: 'issue_date', label: 'Ngày bảo lãnh (phát hành)', type: 'date' }, { k: 'start_date', label: 'Hiệu lực từ ngày', type: 'date' },
+    { k: 'days', label: 'Số ngày hiệu lực', type: 'number', min: 0 }, { k: 'end_date', label: 'Hết hạn ngày', type: 'date' },
+    { k: 'remind', label: 'Nhắc trước (ngày)', type: 'number', min: 0, max: 365 }, { k: 'status', label: 'Tình trạng', type: 'select', opts: [['HL', 'Đang hiệu lực'], ['GT', 'Đã giải tỏa / thu hồi']] },
+    { k: 'note', label: 'Ghi chú', type: 'textarea', full: true, grow: true }], cur);
+  var lbT = function (k, t) { var l = f.inputs[k] && f.inputs[k].closest('label'); if (l) l.title = t; };
+  lbT('days', 'Tính cả ngày đầu: hiệu lực từ 10/12, 90 ngày → hết hạn 09/03. Sửa số ngày thì ngày hết hạn tự đổi, sửa ngày hết hạn thì số ngày tự đổi.');
+  lbT('end_date', 'Gia hạn: sửa ngày hết hạn rồi lưu, ngày cũ được giữ trong lịch sử.'); lbT('remind', 'Hiện ở "Cần xử lý hôm nay" khi còn bấy nhiêu ngày (mặc định 15).');
+  var tip = h('div', { class: 'mut full', style: 'grid-column:1/-1;font-size:12px' });
+  var showTip = function () { tip.textContent = GUAR_TIP[f.inputs.kind.value] || ''; }; showTip(); f.el.appendChild(tip);
+  f.inputs.kind.addEventListener('change', function () { showTip(); if (!rec.id) f.set('issuer', f.inputs.kind.value === 'TT' ? 'KHACH' : 'HATO'); });
+  var dOf = function (s) { return s ? new Date(s + 'T00:00:00Z') : null; }, iso = function (x) { return x.toISOString().slice(0, 10); };
+  var byDays = function () { var st = dOf(f.inputs.start_date.value || f.inputs.issue_date.value), n = num(f.inputs.days.value); if (st && n > 0) { st.setUTCDate(st.getUTCDate() + n - 1); f.set('end_date', iso(st)); } };
+  var byEnd = function () { var st = dOf(f.inputs.start_date.value || f.inputs.issue_date.value), e = dOf(f.inputs.end_date.value); if (st && e && e >= st) f.set('days', Math.round((e - st) / 864e5) + 1); };
+  f.inputs.days.addEventListener('input', byDays); f.inputs.start_date.addEventListener('change', byDays); f.inputs.end_date.addEventListener('change', byEnd);
+  if (rec.history && rec.history.length) f.el.appendChild(h('div', { class: 'mut full', style: 'grid-column:1/-1;font-size:12px' }, 'Đã gia hạn: ' + rec.history.map(function (x) { return 'hết hạn cũ ' + D(x.end_date); }).join(' · ')));
+  return f;
+}
 function advanceForm(kind, rec, docs, dels) {
   var isAdv = kind === 'advance', f, info = h('div', { class: 'mut', style: 'grid-column:1/-1;margin:2px 0' }), cur = Object.assign({ date: today(), vat: 'KHONG', kind: 'PHAI_THU', term_index: 0 }, rec);
   function docNow() { var id = f ? f.get().doc_id : cur.doc_id; return docs.filter(function (x) { return x.id === id; })[0]; }

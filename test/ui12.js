@@ -43,8 +43,8 @@ let ok = 0, bad = 0; const T = (n, c, x) => { if (c) { ok++; console.log('  ✓'
   const dl = (await A('list', { table: 'docs', project_id: le.id })).data;
   T('danh sách văn bản có số tệp 📎', (dl.find(x => x.id === hd2.id) || {}).n_files === 1);
   await E(`MEMO={};reloadLookups().then(()=>{location.hash='#/doc/${hd2.id}'})`); await sleep(1800);
-  T('trang HĐ có khối Tệp đính kèm và hiện tệp', /Tệp đính kèm/.test(await E(`document.querySelector('#view').textContent`)) && /HD02_scan\.pdf/.test(await E(`document.querySelector('#view').textContent`)));
-  await E(`(()=>{const dt=new DataTransfer();dt.items.add(new File([new Uint8Array([37,80,68,70])],'phu_luc_scan.pdf',{type:'application/pdf'}));const c=[...document.querySelectorAll('#view .card')].find(x=>/Tệp đính kèm/.test(x.textContent));const i=c.querySelector('input[type=file]');i.files=dt.files;[...c.querySelectorAll('button')].find(b=>b.textContent==='Tải lên').click();})()`); await sleep(2500);
+  T('trang HĐ có khối Hồ sơ tệp (bản 96, trước là Tệp đính kèm) và hiện tệp', /Hồ sơ tệp/.test(await E(`document.querySelector('#view').textContent`)) && /HD02_scan\.pdf/.test(await E(`document.querySelector('#view').textContent`)));
+  await E(`(()=>{const dt=new DataTransfer();dt.items.add(new File([new Uint8Array([37,80,68,70])],'phu_luc_scan.pdf',{type:'application/pdf'}));const c=[...document.querySelectorAll('#view .card')].find(x=>/Hồ sơ tệp/.test(x.textContent));const i=c.querySelector('input[type=file]');i.files=dt.files;[...c.querySelectorAll('button')].find(b=>b.textContent==='Tải lên').click();})()`); await sleep(2500);
   T('tải tệp từ trang HĐ', /phu_luc_scan\.pdf/.test(await E(`document.querySelector('#view').textContent`)));
   await E(`location.hash='#/doc/new?project=${le.id}&type=PLHD'`); await sleep(1800);
   const ps = await E(`(()=>{const l=[...document.querySelectorAll('#view label')].find(x=>/Thuộc HĐ gốc/.test(x.textContent));return l?{shown:l.style.display!=='none',n:l.querySelectorAll('option').length}:null})()`);

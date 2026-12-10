@@ -75,7 +75,7 @@ const SHOT = process.env.SHOT_DIR || '/tmp', PART1 = process.env.PART1 === '1';
   T('trang HĐ: thẻ tệp có nút Chụp ảnh', await E(`!!document.querySelector('#view .btnPhoto')`));
   await go('#/doc/new?project=' + pj.id + '&type=PO', 2800);
   await E(`(async()=>{const i=document.querySelector('#view input.photo-in');await __setFiles(i,[await __mkImg(2000,1500,'IMG_3001.jpg','image/jpeg',true)]);})()`); await sleep(2500);
-  const pend = await E(`[...document.querySelectorAll('#view .card')].find(c=>/Tệp đính kèm/.test(c.textContent)).textContent`);
+  const pend = await E(`document.getElementById('docFiles').textContent`);      // bản 96: thẻ đổi tên Hồ sơ tệp
   T('văn bản chưa lưu: ảnh chụp nén xong đưa vào danh sách chờ (tải khi Lưu)', /PO_moi_\d{8}_\d{4}_1\.jpg/.test(pend) && /KB/.test(pend), pend.slice(0, 200));
   await E(`S.draftCtl&&S.draftCtl.clear()`);
   await pg.send('Emulation.setDeviceMetricsOverride', { width: 1366, height: 900, deviceScaleFactor: 1, mobile: false });

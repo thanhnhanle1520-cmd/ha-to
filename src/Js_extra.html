@@ -342,7 +342,7 @@ function taskPanel(o) {
 }
 /* ---- Bản 48: "Cần xử lý hôm nay" — việc máy tự tìm từ chứng từ (giao trễ, chưa đặt mua, tờ khai chưa gắn, giao sắp tới thiếu hàng, bảo hành).
    Máy chủ (ACTIONS.todayList) quyết định mục nào hiện; ở đây chỉ vẽ. "Bỏ qua" = ghi dòng DISMISS (có sẵn), "Tạo việc" = mở form việc tay điền sẵn. */
-var TODAY_KIND = { delivery: ['b-bad', 'Giao trễ', 'Giao hàng'], short: ['b-warn', 'Thiếu hàng', 'Giao hàng'], buy: ['b-info', 'Chưa đặt mua', 'Mua hàng'], 'import': ['b-info', 'Tờ khai', 'Mua hàng'], warranty: ['b-mut', 'Bảo hành', 'Khác'] };
+var TODAY_KIND = { delivery: ['b-bad', 'Giao trễ', 'Giao hàng'], short: ['b-warn', 'Thiếu hàng', 'Giao hàng'], buy: ['b-info', 'Chưa đặt mua', 'Mua hàng'], 'import': ['b-info', 'Tờ khai', 'Mua hàng'], warranty: ['b-mut', 'Bảo hành', 'Khác'], pay: ['b-warn', 'Đến hạn thu', 'Thu tiền'], guar: ['b-warn', 'Bảo lãnh', 'Khác'] };      // bản 96: pay, guar
 function todayCard() {
   var box = h('section', { class: 'card todaybox', 'aria-labelledby': 'todayH' });
   function load() { return raw('todayList', {}, true).then(draw, function (e) { box.innerHTML = ''; box.append(h('h3', { id: 'todayH' }, 'Cần xử lý hôm nay'), h('p', { class: 'neg', role: 'alert' }, 'Không tải được danh sách: ' + (e && e.message || e))); }); }
@@ -353,7 +353,7 @@ function todayCard() {
     box.appendChild(h('div', { class: 'tw' }, h('table', { class: 't' }, h('thead', null, h('tr', null, ['Loại', 'Việc', 'Dự án', 'Ngày', 'Thao tác'].map(function (x) { return h('th', null, x); }))),
       h('tbody', null, items.map(function (x) {
         var k = TODAY_KIND[x.kind] || ['', x.kind, 'Khác'], dd = x.end_date ? dayDiff(x.end_date, td) : null;
-        var when = dd == null ? '' : dd < 0 ? 'Trễ ' + (-dd) + ' ngày' : dd === 0 ? 'Hôm nay' : x.kind === 'warranty' || x.kind === 'short' ? 'Còn ' + dd + ' ngày' : D(x.end_date);
+        var when = dd == null ? '' : dd < 0 ? 'Trễ ' + (-dd) + ' ngày' : dd === 0 ? 'Hôm nay' : x.kind === 'warranty' || x.kind === 'short' || x.kind === 'pay' || x.kind === 'guar' ? 'Còn ' + dd + ' ngày' : D(x.end_date);
         if ((x.kind === 'buy' || x.kind === 'import') && dd != null && dd <= 0) when = D(x.end_date) + (dd < 0 ? ' (' + (-dd) + ' ngày trước)' : '');
         return h('tr', { class: 'today-it', 'data-kind': x.kind },
           h('td', null, h('span', { class: 'badge ' + k[0] }, k[1])),

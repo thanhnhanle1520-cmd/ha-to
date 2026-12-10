@@ -36,7 +36,7 @@ let ok = 0, bad = 0; const T = (n, c, x) => { if (c) { ok++; console.log('  ✓'
   await E(`document.querySelectorAll('details.fold').forEach(d=>d.open=true)`); await sleep(300);
   const at = await E(`(()=>{const t=document.querySelector('#pane-giao table.le-fit');if(!t)return null;const i=t.querySelector('tbody input');return {tw:t.getBoundingClientRect().width,iw:i.getBoundingClientRect().width,cw:i.closest('td').getBoundingClientRect().width}})()`);
   T('bảng Chứng từ kèm theo co theo cột (< 950px), ô nhập lấp đầy ô bảng', at && at.tw < 950 && at.iw >= at.cw - 8, at);
-  for (const k of ['costs', 'money']) { await go('#/doc/' + po.id + '/' + k, 2000); const w = await E(`document.getElementById('pane-${k}').getBoundingClientRect().width`); T('tab ' + k + ' rộng tối đa 1000px', w <= 1000 && w > 500, w); }
+  for (const k of ['costs', 'money']) { await go('#/doc/' + po.id + '/' + k, 2000); const w = await E(`document.getElementById('pane-${k}').getBoundingClientRect().width`); const mx = k === 'money' ? 1280 : 1000; T('tab ' + k + ' rộng tối đa ' + mx + 'px (bản 96: Điều khoản thanh toán 1280)', w <= mx && w > 500, w); }
 
   console.log('— 94. Phiếu giao gọn');
   await go('#/delivery/' + dl.id, 3500);
