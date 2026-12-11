@@ -30,8 +30,8 @@ const NOTOAST = pg => pg.ev(`document.querySelectorAll('.toast').forEach(x=>x.re
 
   console.log('— 1. Nhân bản HĐ / PO');
   await go('#/doc/' + hd.id);
-  T('trang HĐ có nút "Nhân bản"', await E(`!!document.querySelector('#btnDocCopy')`));
-  await btn('#btnDocCopy'); await sleep(400);
+  T('trang HĐ có nút "Nhân bản"', await E(`(()=>{const m=document.getElementById('btnDocMore');if(!m)return false;m.click();const r=!!document.getElementById('miDocCopy');m.click();return r})()`));
+  await btn('#btnDocMore'); await sleep(200); await btn('#miDocCopy'); await sleep(400);
   const mc = await E(`(()=>{const o=document.querySelector('#modals .ov:last-child');const s=o.querySelectorAll('select');return {t:o.querySelector('h3,.mh')&&o.textContent.slice(0,40),p:s[0].value,ty:s[1].value,hint:o.querySelector('#copyHint').textContent}})()`);
   T('hộp nhân bản: mặc định cùng dự án, loại PO (dự án đã có HĐ)', mc.p === p1.id && mc.ty === 'PO', mc);
   await E(`(()=>{const s=document.querySelectorAll('#modals .ov:last-child select')[1];s.value='HD';s.dispatchEvent(new Event('change'))})()`);
@@ -95,7 +95,7 @@ const NOTOAST = pg => pg.ev(`document.querySelectorAll('.toast').forEach(x=>x.re
   console.log('— 5. Dự án: tab Dòng thời gian');
   await A('save', { table: 'payments', rec: { project_id: p1.id, doc_id: hd.id, date: await add(-3), amount: 5000000, note: 'Tạm ứng 40%' } });
   await go('#/project/' + p1.id + '/timeline', 3000);
-  const tl = await E(`(()=>{const c=document.querySelector('#tlCard');return c?{rows:[...c.querySelectorAll(':scope table.t > tbody > tr')].map(t=>t.textContent),tab:document.querySelector('.tabs a.on').textContent}:null})()`);
+  const tl = await E(`(()=>{const c=document.querySelector('#tlCard');return c?{rows:[...c.querySelectorAll(':scope table.t > tbody > tr')].map(t=>t.textContent),tab:document.querySelector('#pjSub a.on').textContent}:null})()`);
   T('tab "Dòng thời gian" đang chọn, có các mốc', tl && tl.tab === 'Dòng thời gian' && tl.rows.length >= 5, tl);
   T('có ký HĐ, đặt mua, thông quan, thu tiền, nhật ký gắn TK', ['Ký hợp đồng', 'Đặt mua', 'Thông quan TK 107700055901', 'Thu tiền', 'Gắn'].every(k => tl.rows.some(r => r.includes(k))), tl.rows);
   await NOTOAST(pg); await pg.shot(SHOT + '/ui55_timeline.png');

@@ -47,8 +47,8 @@ const SHOT = process.env.SHOT_DIR || '/tmp';
 
   console.log('— 4. Nút "Tạo PO" trên HĐ → PO mới, SL điền sẵn phần chưa ra PO');
   await go('#/doc/' + B.hd.id, 2800);
-  T('trang HĐ có nút "Tạo PO"', await E(`!!document.querySelector('#btnPoFromHd')`));
-  await E(`document.querySelector('#btnPoFromHd').click()`); await sleep(3500);
+  T('trang HĐ có nút "Tạo PO"', await E(`(()=>{const m=document.getElementById('btnDocMore');if(!m)return false;m.click();const r=!!document.getElementById('miPoFromHd');m.click();return r})()`));
+  await E(`(document.getElementById('btnDocMore').click(),document.getElementById('miPoFromHd').click())`); await sleep(3500);
   T('mở trang Tạo PO thuộc đúng HĐ', await E(`/doc\\/new\\?project=.*type=PO&parent=/.test(location.hash) && /Tạo PO/.test(document.querySelector('#title').textContent)`), await E(`location.hash`));
   const pk = await E(`(()=>{const b=document.querySelector('details.pobox');return {open:b&&b.open,sum:b&&b.querySelector('summary').textContent,rows:b?[...b.querySelectorAll('tbody tr')].map(t=>[t.children[1].textContent,t.children[4].textContent,t.children[6].textContent,(t.querySelector('input[data-num],input[type=number]')||{}).value]):[]}})()`);
   const pr = n => pk.rows.find(r => r[0].indexOf(n) === 0) || [];

@@ -27,7 +27,7 @@ const SHOT = process.env.SHOT_DIR || '/tmp';
 
   console.log('— 1. Tab Lãi');
   await E(`location.hash='#/project/${pj.id}'`); await sleep(2000);
-  T('có tab "Lãi" sau tab Chi phí', await E(`(()=>{const a=[...document.querySelectorAll('#view .tabs a')].map(x=>x.textContent);return a.indexOf('Lãi')===a.indexOf('Chi phí')+1})()`));
+  T('bản 101: nhóm "Tài chính" có tab con Lãi gộp, Chi phí khác, Tạm ứng, Thanh toán', (await E(`location.hash='#/project/${pj.id}/costs'`), await sleep(2000), await E(`[...document.querySelectorAll('#pjSub a')].map(x=>x.textContent).join('|')`)) === 'Lãi gộp|Chi phí khác|Tạm ứng|Thanh toán' && await E(`document.querySelector('#pjTabs a.on').textContent`) === 'Tài chính');
   await E(`location.hash='#/project/${pj.id}/profit'`); await sleep(2000);
   T('cảnh báo "1 dòng chưa có giá vốn"', /1 dòng chưa có giá vốn, lãi đang cao hơn thực tế/.test(await E(`(document.querySelector('.profitbox .pwarn')||{}).textContent||''`)));
   const docs = await E(`[...document.querySelectorAll('.profitbox tr.pdoc')].map(r=>r.textContent)`);
@@ -51,7 +51,7 @@ const SHOT = process.env.SHOT_DIR || '/tmp';
   T('bấm lại: đóng', await E(`document.querySelector('.profitbox tr.pdet').hidden`));
 
   console.log('— 2. Quyền, dự án trống');
-  T('không xem được chi phí → không có tab Lãi', (await E(`S.perms.canCost=false;route();1`), await sleep(1500), !(await E(`[...document.querySelectorAll('#view .tabs a')].some(x=>x.textContent==='Lãi')`))));
+  T('không xem được chi phí → không có tab Lãi', (await E(`S.perms.canCost=false;route();1`), await sleep(1500), !(await E(`[...document.querySelectorAll('#view .tabs a, #pjSub a')].some(x=>/^Lãi/.test(x.textContent))`))));
   await E(`S.perms.canCost=true;1`);
   const p0 = (await A('save', { table: 'projects', rec: { name: 'Dự án trống', customer_id: cu.id, status: 'Đang chào giá' } })).data;
   await E(`MEMO={};location.hash='#/project/${p0.id}/profit'`); await sleep(1800);

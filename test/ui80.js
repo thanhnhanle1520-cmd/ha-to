@@ -21,7 +21,7 @@ let ok = 0, bad = 0; const T = (n, c, x) => { if (c) { ok++; console.log('  ✓'
   T('buyableLines trả VAT từng dòng theo PO (trống → VAT văn bản 8)', JSON.stringify(bl.map(x => x.vat)) === '[8,10,0,5]', bl.map(x => x.vat));
 
   await E(`MEMO={};location.hash='#/doc/${po.id}'`); await sleep(2000);
-  await E(`document.querySelector('#btnQuickBuy').click()`); await sleep(1500);
+  await E(`(document.getElementById('btnDocMore').click(),document.getElementById('miQuickBuy').click())`); await sleep(1500);
   const v0 = await E(`[...document.querySelectorAll('#quickBuy tbody select.puvat')].map(s=>s.value)`);
   T('mỗi dòng có ô chọn VAT, mặc định theo dòng PO', JSON.stringify(v0) === '["8","10","0","5"]', v0);
   T('ô chung đổi tên "VAT mặc định" + nút áp', await E(`/VAT mặc định/.test(document.querySelector('#quickBuy').textContent) && !!document.querySelector('#btnQbVatAll')`));
@@ -47,7 +47,7 @@ let ok = 0, bad = 0; const T = (n, c, x) => { if (c) { ok++; console.log('  ✓'
 
   // Áp VAT mặc định cho dòng đã tick
   await E(`MEMO={};location.hash='#/doc/${po.id}'`); await sleep(2000);
-  await E(`document.querySelector('#btnQuickBuy').click()`); await sleep(1500);
+  await E(`(document.getElementById('btnDocMore').click(),document.getElementById('miQuickBuy').click())`); await sleep(1500);
   T('lần 2: chỉ còn dòng Công lắp đặt (VAT 0)', await E(`document.querySelectorAll('#quickBuy tbody tr').length===1 && document.querySelector('#quickBuy tbody select.puvat').value==='0'`));
   await E(`(()=>{const b=document.querySelector('#quickBuy');const v=[...b.querySelectorAll('select')].find(s=>s.getAttribute('aria-label')==='VAT mặc định');v.value='10';b.querySelector('#btnQbVatAll').click()})()`); await sleep(200);
   T('nút "Áp cho dòng đã tick" đặt 10%', await E(`document.querySelector('#quickBuy tbody select.puvat').value==='10'`));

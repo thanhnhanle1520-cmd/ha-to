@@ -64,7 +64,7 @@ let ok = 0, bad = 0; const T = (n, c, x) => { if (c) { ok++; console.log('  ✓'
   sm = (await A('projectBundle', { id: pj.id })).data;
   T('số liệu dự án vẫn giữ nguyên', sm.summary.revenue_vat === 1193327, sm.summary.revenue_vat);
   await E(`MEMO={};location.hash='#/project/${pj.id}'`); await sleep(1800);
-  T('trang dự án: nhãn "Lưu trữ" + nút "Bỏ lưu trữ"', await E(`!!document.querySelector('#archBadge') && document.querySelector('#btnArchive').textContent==='Bỏ lưu trữ'`));
+  T('trang dự án: nhãn "Lưu trữ" + nút "Bỏ lưu trữ" (bản 101: trong ⋯)', await E(`(()=>{document.getElementById('btnPjMore').click();const r=!!document.querySelector('#archBadge') && document.querySelector('#btnArchive').textContent==='Bỏ lưu trữ';document.getElementById('btnPjMore').click();return r})()`));
   await pg.shot('/tmp/s24_archive.png');
   r = await A('projectArchive', { id: pj.id, on: false });
   T('bỏ lưu trữ → hiện lại trong danh sách', r.ok && (await A('list', { table: 'projects' })).data.some(x => x.id === pj.id));

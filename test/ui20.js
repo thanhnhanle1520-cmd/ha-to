@@ -67,7 +67,7 @@ let ok = 0, bad = 0; const T = (n, c, x) => { if (c) { ok++; console.log('  ✓'
   await E(`(()=>{const i=[...document.querySelectorAll('#view tbody tr')].find(t=>/Tủ chữa cháy/.test(t.textContent)).querySelectorAll('input[data-num]')[1];i.value='1050000';i.dispatchEvent(new Event('input'))})()`); await sleep(200);
   T('sửa giá mua → hiện chênh lệch +50.000', /\+50\.000/.test(await E(`document.querySelector('#view tbody').textContent`)));
   await E(`[...document.querySelectorAll('#acts button')].find(b=>b.textContent==='Lưu').click()`); await sleep(2500);
-  T('lưu → mở trang đơn mua vừa tạo', /^#\/purchase\/PU/.test(await E('location.hash')) && /Hàng về theo đợt/.test(await E(`document.querySelector('#view').textContent`)), await E('location.hash'));
+  T('lưu → mở trang đơn mua vừa tạo', /^#\/purchase\/PU/.test(await E('location.hash')) && /Còn chờ về/.test(await E(`document.querySelector('#view').textContent`)), await E('location.hash'));
   await E(`[...document.querySelectorAll('#view button')].find(b=>b.textContent==='+ Đợt hàng về').click()`); await sleep(800);
   const RI = n => `[...document.querySelectorAll('.ov tbody tr')].find(t=>/${n}/.test(t.textContent)).querySelector('input')`;
   T('hộp đợt hàng về: mặc định về đủ phần còn chờ (bình 4, tủ 5)', await E(`${RI('Bình')}.value`) === '4' && await E(`${RI('Tủ')}.value`) === '5');
@@ -79,7 +79,7 @@ let ok = 0, bad = 0; const T = (n, c, x) => { if (c) { ok++; console.log('  ✓'
   await E(`MEMO={};location.hash='#/project/${PA.pj.id}/overview'`); await sleep(2000);
   const ov = await E(`document.querySelector('#view').textContent`);
   // bản 79: thanh quy trình bán hàng bỏ bước Mua hàng (anh sẽ thêm lại sau); khối "Quy trình dự án" vẫn có Mua hàng
-  T('dự án: thanh quy trình không còn "Mua hàng"; khối quy trình có bước Mua hàng với mã ĐM', !/Mua hàng/.test(await E(`[...document.querySelectorAll('#salesBar .sb-st b')].map(e=>e.textContent).join('|')`)) && /Mua hàng.*DM\d{4}-/.test(await E(`document.querySelector('.flow').textContent`)), ov.slice(0, 300));
+  T('dự án: thanh quy trình không còn "Mua hàng" (bản 101 bỏ khối quy trình trùng)', !/Mua hàng/.test(await E(`[...document.querySelectorAll('#salesBar .sb-st b')].map(e=>e.textContent).join('|')`)));
   T('khối Tài chính có "chênh lệch giá mua" +172.000 (bình giá bình quân 212k, tủ +50k×2)', /trong đó chênh lệch giá mua\s*\+172\.000/.test(ov), (ov.match(/chênh lệch giá mua.{0,20}/)||[])[0]);
   T('bảng khối lượng có Đã đặt / Đã về', /đã đặt \/ đã về/.test(ov) && await E(`[...document.querySelectorAll('#view th')].some(t=>t.textContent==='Đã về')`));
   await pg.shot('/tmp/s20_project.png');

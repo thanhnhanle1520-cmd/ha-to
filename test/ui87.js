@@ -33,7 +33,7 @@ const SHOT = process.env.SHOT_DIR || '/tmp';
   T('chỉ thấy khối Thông tin, các khối khác ẩn', await vis('docHead') && !(await vis('docLines')) && !(await vis('attFold')) && !(await vis('docFiles')));
   T('Thông tin đủ → ✓; Dòng hàng ✓ kèm số dòng "2"', t[0].st === 'ok' && t[1].st === 'ok' && t[1].n === '2', t);
   T('Giao hàng & hồ sơ hiện số hồ sơ kèm theo "2 hồ sơ"', K(t,'giao').n === '2 hồ sơ' && K(t,'giao').st === '', K(t,'giao'));
-  T('nút Lưu, Tạo phiếu giao vẫn ở thanh trên cùng', await E(`!!document.querySelector('#acts button.pri')&&!!document.getElementById('btnDeliver')`));
+  T('bản 101: thanh trên còn Lưu + nút ⋯ có Tạo phiếu giao', await E(`!!document.querySelector('#acts button.pri')&&(()=>{const m=document.getElementById('btnDocMore');if(!m)return false;m.click();const r=!!document.getElementById('miDeliver');m.click();return r})()`));
   await NOTOAST(); await pg.shot(SHOT + '/s87_1_thong_tin_chung.png');
 
   console.log('— 2. Đổi tab: không vẽ lại trang, nhớ tab trên địa chỉ');

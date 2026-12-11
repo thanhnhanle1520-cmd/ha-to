@@ -7,10 +7,10 @@ function pnlView(rows) {      // bảng tài chính theo dự án — nằm tron
     rows: rows, search: function (r) { return r.code + ' ' + r.name + ' ' + r.customer_name; }, pageSize: 20, onRow: function (r) { go('project/' + r.id); },
     cols: [{ k: 'code', label: 'Mã' }, { k: 'name', label: 'Dự án', max: 30, maxw: '300px' }, { k: 'customer_name', label: 'Khách hàng', max: 26, maxw: '220px' },
       { k: 'value', label: 'Giá trị ký', cls: 'r', fmt: function (r) { return M(r.value); } }, { k: 'revenue', label: 'Doanh thu ghi nhận', cls: 'r', fmt: function (r) { return M(r.revenue); } },
-      { k: 'cogs', label: 'Giá vốn', cls: 'r', fmt: function (r) { return M(r.cogs); } }, { k: 'cost_hato', label: 'Chi phí phát sinh', cls: 'r', fmt: function (r) { return M(r.cost_hato); } },
-      { k: 'profit_real', label: 'Lợi nhuận gộp', cls: 'r', fmt: function (r) { return h('b', { class: r.profit_real < 0 ? 'neg' : '' }, M(r.profit_real)); } },
+      { k: 'cogs', label: 'Giá vốn', cls: 'r', fmt: function (r) { return M(r.cogs); } }, { k: 'cost_hato', label: 'Chi phí khác', cls: 'r', fmt: function (r) { return M(r.cost_hato); } },
+      { k: 'profit_real', label: 'Lãi gộp', cls: 'r', fmt: function (r) { return h('b', { class: r.profit_real < 0 ? 'neg' : '' }, M(r.profit_real)); } },
       { k: 'margin_real', label: 'Biên', cls: 'r', fmt: function (r) { return r.revenue ? P(r.margin_real) : h('span', { class: 'mut' }, '—'); } },
-      { k: 'profit', label: 'Lãi dự kiến', cls: 'r', fmt: function (r) { return h('span', { class: 'mut' + (r.profit < 0 ? ' neg' : '') }, M(r.profit) + ' (' + P(r.margin) + ')'); } }],
+      { k: 'profit', label: 'Lãi gộp dự kiến', cls: 'r', fmt: function (r) { return h('span', { class: 'mut' + (r.profit < 0 ? ' neg' : '') }, M(r.profit) + ' (' + P(r.margin) + ')'); } }],
     foot: function (rs) { var a = 0, b = 0, c = 0, e = 0, x = 0; rs.forEach(function (r) { a += r.value; b += r.revenue; c += r.cogs; e += r.cost_hato; x += r.profit; }); var pr2 = b - c - e; return h('tr', null, h('td', { colspan: 3 }, 'Tổng'), h('td', { class: 'r' }, M(a)), h('td', { class: 'r' }, M(b)), h('td', { class: 'r' }, M(c)), h('td', { class: 'r' }, M(e)), h('td', { class: 'r' + (pr2 < 0 ? ' neg' : '') }, M(pr2)), h('td', { class: 'r' }, b ? P(pr2 / b) : '—'), h('td', { class: 'r mut' }, M(x))); }
   })));
   return wrap;
@@ -57,7 +57,7 @@ function dashMonths(rows, cost) {      // biểu đồ 12 tháng: cột Giá tr�
   box.addEventListener('mouseover', function (e) { var t = e.target.closest && e.target.closest('rect.hit'); if (t) pick(Number(t.dataset.i)); });
   box.addEventListener('click', function (e) { var t = e.target.closest && e.target.closest('rect.hit'); if (t) pick(Number(t.dataset.i)); });
   card.append(box, info);
-  var hd = ['Tháng', 'Giá trị ký', 'Doanh thu', 'Doanh thu cùng kỳ năm trước'].concat(cost ? ['Lợi nhuận gộp'] : []);
+  var hd = ['Tháng', 'Giá trị ký', 'Doanh thu', 'Doanh thu cùng kỳ năm trước'].concat(cost ? ['Lãi gộp'] : []);
   card.appendChild(h('details', { class: 'dtab' }, h('summary', null, 'Xem dạng bảng'), h('div', { class: 'tw' }, h('table', { class: 't' }, h('thead', null, h('tr', null, hd.map(function (x, i) { return h('th', { class: i ? 'r' : '' }, x); }))),
     h('tbody', null, rows.map(function (r) { return h('tr', null, [h('td', null, r.m.slice(5) + '/' + r.m.slice(0, 4)), h('td', { class: 'r' }, M(r.signed)), h('td', { class: 'r' }, M(r.revenue)), h('td', { class: 'r' }, M(r.ly_revenue))].concat(cost ? [h('td', { class: 'r' + (r.profit < 0 ? ' neg' : '') }, M(r.profit))] : [])); }))))));
   return card;
@@ -75,7 +75,7 @@ function dashProgress(d) {
   return card;
 }
 function dashProfit(rows, inPeriod) {      // thanh ngang: cả thanh = doanh thu ghi nhận, phần đậm = giá vốn + chi phí, phần nhạt = lãi
-  var card = h('div', { class: 'card dsec' }, h('h3', null, 'Lợi nhuận gộp theo dự án'), h('div', { class: 'dleg' }, h('span', null, h('i', { class: 'sw pc' }), 'Giá vốn + chi phí'), h('span', null, h('i', { class: 'sw pp' }), 'Phần lãi')));
+  var card = h('div', { class: 'card dsec' }, h('h3', null, 'Lãi gộp theo dự án'), h('div', { class: 'dleg' }, h('span', null, h('i', { class: 'sw pc' }), 'Giá vốn + chi phí'), h('span', null, h('i', { class: 'sw pp' }), 'Phần lãi')));
   var rs = rows.slice().sort(function (a, b) { return b.profit_real - a.profit_real; }), loss = rs.filter(function (r) { return r.profit_real < 0; }).slice(-10), max = 0;
   var top = rs.filter(function (r) { return r.profit_real >= 0; }).slice(0, 10 - loss.length).concat(loss);      // dự án lỗ luôn hiện (không bị đẩy khỏi top 10)
   top.forEach(function (r) { max = Math.max(max, r.revenue, r.cogs + r.cost_hato); });
@@ -138,7 +138,7 @@ PAGES.dashboard = function (p, q) {
     var tiles = [
       dashTile({ label: 'Giá trị ký (HĐ / PO, chưa VAT)', value: M(cu.signed), sub: k.hd_count + ' HĐ · ' + k.po_count + ' PO' + (k.plhd_count ? ' · ' + k.plhd_count + ' Phụ lục' : ''), delta: pv && dashDelta(cu.signed, pv.signed, 'money', what), href: S.perms.docs.view ? '#/docs' + qf : null }),
       dashTile({ label: 'Doanh thu ghi nhận (hàng đã giao)', value: M(cu.revenue), delta: pv && dashDelta(cu.revenue, pv.revenue, 'money', what) })];
-    if (cost) tiles.push(dashTile({ label: 'Lợi nhuận gộp', value: M(cu.profit), neg: cu.profit < 0, sub: cu.revenue ? 'Biên ' + P(cu.profit / cu.revenue) + ' · giá vốn ' + dashShort(cu.cogs) + ' · chi phí ' + dashShort(cu.cost) : 'Chưa có doanh thu', delta: pv && dashDelta(cu.profit, pv.profit, 'money', what) }));
+    if (cost) tiles.push(dashTile({ label: 'Lãi gộp', value: M(cu.profit), neg: cu.profit < 0, sub: cu.revenue ? 'Biên ' + P(cu.profit / cu.revenue) + ' · giá vốn ' + dashShort(cu.cogs) + ' · chi phí ' + dashShort(cu.cost) : 'Chưa có doanh thu', delta: pv && dashDelta(cu.profit, pv.profit, 'money', what) }));
     tiles.push(dashTile({ label: 'Báo giá (bản mới nhất)', value: N(k.quote_count), sub: 'Tổng ' + M(k.quote_total) + ' (chưa VAT)', delta: pv && dashDelta(k.quote_count, pv.quote_count, 'count', what), href: S.perms.quotes.view ? '#/quotes' + qf : null }),
       dashTile({ label: 'Tỷ lệ chốt báo giá', value: k.quote_sent ? P(k.close_rate) : '—', sub: k.quote_won + ' chốt / ' + k.quote_sent + ' đã gửi', delta: pv && dashDelta(k.close_rate, pv.close_rate, 'pct', what) }),
       dashTile({ label: 'Dự án đang thực hiện', value: N(k.active_projects), sub: 'Đã giao ' + P(k.delivered_pct_all) + ' theo giá trị', href: S.perms.projects.view ? '#/projects' : null }));

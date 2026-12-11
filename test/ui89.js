@@ -46,9 +46,11 @@ const SHOT = process.env.SHOT_DIR || '/tmp';
   await go('#/doc/' + hd.id + '/report');
   const k = await E(`[...document.querySelectorAll('#repKpi .kpi')].map(x=>x.querySelector('.l').textContent+'='+x.querySelector('.v').textContent)`);
   T('ô tóm tắt: giá trị gồm VAT, đã giao 67% (theo giá trị, như thanh quy trình), đã thu, còn phải thu', k.length === 4 && k[0] === 'Giá trị (gồm VAT)=6.600.000' && k[1] === 'Đã giao=67%' && k[2] === 'Đã thu=0' && k[3] === 'Còn phải thu=6.600.000', k);
-  const pr = await E(`[...document.querySelectorAll('#repProfit tbody tr')].map(r=>[...r.cells].map(x=>x.textContent))`);
-  T('lãi dự kiến = số của Code.gs (giá trị, giá vốn, chi phí Ha To, lãi)', num(pr[0][1]) === PF.value && num(pr[0][2]) === PF.cost_goods && num(pr[0][3]) === 500000 && num(pr[0][4]) === PF.profit, [pr[0], PF]);
-  T('lãi thực tế theo hàng đã giao = số của Code.gs', num(pr[1][1]) === PF.revenue && num(pr[1][2]) === PF.cogs && num(pr[1][4]) === PF.profit_real, [pr[1], PF]);
+  // bản 99: bảng lãi thành cây (Khoản | Dự kiến | Thực tế | Chênh lệch | %) — số vẫn lấy từ Code.gs
+  const pr = await E(`[...document.querySelectorAll('#profTree tbody tr.pl0')].map(r=>[...r.cells].map(x=>x.textContent))`);
+  const pv = n => pr.find(r => r[0].includes(n)) || [];
+  T('lãi dự kiến = số của Code.gs (doanh thu, giá vốn, chi phí khác, lãi)', num(pv('Doanh thu')[1]) === PF.value && num(pv('Giá vốn')[1]) === PF.cost_goods && num(pv('Chi phí khác')[1]) === 500000 && num(pv('Lãi gộp')[1]) === PF.profit, [pr, PF]);
+  T('lãi thực tế theo hàng đã giao = số của Code.gs', num(pv('Doanh thu')[2]) === PF.revenue && num(pv('Giá vốn')[2]) === PF.cogs && num(pv('Lãi gộp')[2]) === PF.profit_real, [pr, PF]);
   T('còn dòng chưa có giá vốn → cảnh báo lãi đang cao hơn thực tế', await E(`/chưa có giá vốn, lãi đang tính cao hơn/.test(document.getElementById('docReport').textContent)`));
   await NOTOAST(); await pg.shot(SHOT + '/s89_2_bao_cao.png');
 

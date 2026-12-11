@@ -80,7 +80,7 @@ const SHOT = process.env.SHOT_DIR || '/tmp';
   await A('save', { table: 'payments', rec: { project_id: pj.id, doc_id: hd.id, amount: 1000000, date: '2026-11-25' } });
   await E(`HatoStore.syncNow()`); await go('#/project/' + pj.id, 2800);
   T('trang dự án có nút "Báo cáo dự án"', await E(`!!document.querySelector('#btnReport')`));
-  await E(`document.querySelector('#btnReport').click()`); await sleep(1500);
+  await E(`document.querySelector('#btnReport').click()`); await sleep(200); await E(`document.getElementById('miReport').click()`); await sleep(1500);
   let fr = await E(`document.querySelector('#bcFrame').srcdoc`);
   T('xem trước: BÁO CÁO DỰ ÁN, tiến độ, doanh số, lãi', /BÁO CÁO DỰ ÁN/.test(fr) && /Tiến độ/.test(fr) && /Doanh số/.test(fr) && /Lãi gộp dự kiến/.test(fr) && /4\.700\.000/.test(fr));
   T('đã thu 1.000.000 trong báo cáo', /1\.000\.000/.test(fr));

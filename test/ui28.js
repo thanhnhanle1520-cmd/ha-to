@@ -15,8 +15,8 @@ let ok = 0, bad = 0; const T = (n, c, x) => { if (c) { ok++; console.log('  ✓'
 
   console.log('— Tạo đơn mua từ trang PO');
   await E(`MEMO={};location.hash='#/doc/${po.id}'`); await sleep(2000);
-  T('trang PO có nút "Tạo đơn mua"; chưa có đơn → chưa có cột Đơn mua', await E(`!!document.querySelector('#btnQuickBuy') && ![...document.querySelectorAll('#view table.le th')].some(t=>t.textContent==='Đơn mua')`));
-  await E(`document.querySelector('#btnQuickBuy').click()`); await sleep(1500);
+  T('trang PO có nút "Tạo đơn mua"; chưa có đơn → chưa có cột Đơn mua', await E(`(()=>{const m=document.getElementById('btnDocMore');if(!m)return false;m.click();const r=!!document.getElementById('miQuickBuy');m.click();return r})() && ![...document.querySelectorAll('#view table.le th')].some(t=>t.textContent==='Đơn mua')`));
+  await E(`(document.getElementById('btnDocMore').click(),document.getElementById('miQuickBuy').click())`); await sleep(1500);
   T('hộp tạo đơn mua: 3 dòng còn cần mua, giá mặc định = giá dự kiến', await E(`document.querySelectorAll('#quickBuy tbody tr').length===3 && [...document.querySelectorAll('#quickBuy tbody tr')][0].querySelectorAll('input[data-num]')[1].value==='250000'`));
   // NCC A: bình + tủ; bỏ tick đầu báo
   await E(`(()=>{const b=document.querySelector('#quickBuy');const sel=b.querySelector('select');sel.value=${JSON.stringify(sA.id)};const tr=[...b.querySelectorAll('tbody tr')];tr[2].querySelector('input[type=checkbox]').checked=false;const p0=tr[0].querySelectorAll('input[data-num]')[1];p0.value='240000';p0.dispatchEvent(new Event('input'))})()`); await sleep(200);
@@ -25,7 +25,7 @@ let ok = 0, bad = 0; const T = (n, c, x) => { if (c) { ok++; console.log('  ✓'
   let g = (await A('get', { table: 'docs', id: po.id })).data;
   T('đơn NCC A tạo xong → bình 240.000, tủ 1.000.000 vào giá chốt', +g.items[0].cost === 240000 && +g.items[1].cost === 1000000 && !(+g.items[2].cost), g.items.map(x => x.cost));
   // NCC B: phần còn lại
-  await E(`document.querySelector('#btnQuickBuy').click()`); await sleep(1500);
+  await E(`(document.getElementById('btnDocMore').click(),document.getElementById('miQuickBuy').click())`); await sleep(1500);
   T('lần 2: chỉ còn dòng đầu báo cần mua', await E(`document.querySelectorAll('#quickBuy tbody tr').length===1 && /Đầu báo khói/.test(document.querySelector('#quickBuy tbody').textContent)`));
   await E(`(()=>{const b=document.querySelector('#quickBuy');b.querySelector('select').value=${JSON.stringify(sB.id)};const p=b.querySelector('tbody tr').querySelectorAll('input[data-num]')[1];p.value='110000'})()`);
   await E(`[...document.querySelectorAll('.ov button')].find(b=>b.textContent==='Tạo đơn mua').click()`); await sleep(2500);
@@ -35,12 +35,12 @@ let ok = 0, bad = 0; const T = (n, c, x) => { if (c) { ok++; console.log('  ✓'
   T('dự án có 2 đơn mua của 2 nhà cung cấp, đã liên kết dòng PO', lst.length === 2 && lst.map(x => x.supplier_name).sort().join('|') === 'NCC Báo cháy|NCC Bình Tủ', lst.map(x => x.supplier_name));
   const bc = await E(`[...document.querySelectorAll('#view table.le td a[href^="#/purchase/"]')].map(a=>[a.textContent,a.title])`);
   T('cột "Đơn mua" hiện mã đơn từng dòng (2 nhà cung cấp)', bc.length === 3 && bc.filter(x => /NCC Bình Tủ/.test(x[1])).length === 2 && /NCC Báo cháy/.test(bc[2][1]), bc);
-  await E(`document.querySelector('#btnQuickBuy').scrollIntoView(); [...document.querySelectorAll('#view h3')].find(x=>/Dòng hàng/.test(x.textContent)).scrollIntoView()`); await sleep(300);
+  await E(`[...document.querySelectorAll('#view h3')].find(x=>/Dòng hàng/.test(x.textContent)).scrollIntoView()`); await sleep(300);
   await pg.shot('/tmp/s28_doc.png');
   await E(`document.querySelector('#view table.le td a[href^="#/purchase/"]').click()`); await sleep(2000);
   T('bấm mã đơn → mở trang đơn mua', /^#\/purchase\//.test(await E('location.hash')) && /NCC Bình Tủ/.test(await E(`document.querySelector('#view').textContent`)));
   await E(`MEMO={};location.hash='#/doc/${po.id}'`); await sleep(1800);
-  await E(`document.querySelector('#btnQuickBuy').click()`); await sleep(1500);
+  await E(`(document.getElementById('btnDocMore').click(),document.getElementById('miQuickBuy').click())`); await sleep(1500);
   T('đã đặt đủ → báo không còn dòng cần mua', /đã đặt mua đủ/.test(await E(`document.querySelector('#quickBuy').textContent`)));
 
   const errs = await E('window.__errs || []');

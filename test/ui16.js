@@ -26,15 +26,15 @@ let ok = 0, bad = 0; const T = (n, c, x) => { if (c) { ok++; console.log('  ✓'
   console.log('— Giao diện');
   await E(`MEMO={};location.hash='#/projects'`); await sleep(1500);
   const th = await E(`[...document.querySelectorAll('#view thead th:not(.ck)')].map(x=>x.textContent).join('|')`);
-  T('cột tài chính tách riêng', /Giá trị ký/.test(th) && /Doanh thu ghi nhận/.test(th) && /Giá vốn/.test(th) && /Chi phí phát sinh/.test(th) && /Lợi nhuận gộp/.test(th) && /Còn phải thu/.test(th), th);
+  T('cột tài chính tách riêng', /Giá trị ký/.test(th) && /Doanh thu ghi nhận/.test(th) && /Giá vốn/.test(th) && /Chi phí khác/.test(th) && /Lãi gộp/.test(th) && /Còn phải thu/.test(th), th);
   T('thanh giao hàng có % và đã giao / tổng', /40%\s*1,2 tr \/ 3 tr/.test(await E(`document.querySelector('#view tbody').textContent`)), await E(`document.querySelector('#view tbody').textContent`));
   T('tên công trình hiện đủ, xuống dòng (bản 81)', await E(`[...document.querySelectorAll('#view tbody td.pjw')].some(td=>/rất dài để kiểm tra cắt chữ/.test(td.textContent)&&!td.querySelector('.ellx'))`));
   await E(`location.hash='#/project/${pj.id}'`); await sleep(1800);
   const vt = await E(`document.querySelector('#view').textContent`);
   T('trang dự án: khối Tài chính (thực tế / dự kiến / thu tiền)', /Tài chính dự án/.test(vt) && /Thực tế/.test(vt) && /Dự kiến/.test(vt) && /Còn phải thu \(theo hàng đã giao\)\s*820\.000/.test(vt), vt.slice(0, 600));
-  T('trang dự án: Quy trình dự án 4 bước (thêm Mua hàng; chi phí / thu tiền ở khối tóm tắt)', /Quy trình dự án/.test(vt) && /HĐ \/ PO \/ Phụ lục/.test(vt) && await E(`document.querySelectorAll('.flow-step').length`) === 4);
+  T('bản 101: bỏ khối "Quy trình dự án" trùng — còn 1 thanh quy trình trên đầu trang', !/Quy trình dự án/.test(vt) && await E(`!!document.getElementById('salesBar')`));
   await E(`localStorage.setItem('hatoDashPeriod',JSON.stringify({period:'all'}));location.hash='#/dashboard'`); await sleep(2000);     // bản 50: Dashboard mặc định Tháng này → chọn Tất cả như trước
   const dt = await E(`document.querySelector('#view').textContent`);
-  T('Dashboard: Giá trị ký / Doanh thu ghi nhận / Giá vốn / Chi phí / Lợi nhuận gộp', /Giá trị ký/.test(dt) && /Doanh thu ghi nhận/.test(dt) && /Giá vốn/.test(dt) && /Chi phí phát sinh/.test(dt) && /Lợi nhuận gộp/.test(dt), dt.slice(0, 400));
+  T('Dashboard: Giá trị ký / Doanh thu ghi nhận / Giá vốn / Chi phí / Lợi nhuận gộp', /Giá trị ký/.test(dt) && /Doanh thu ghi nhận/.test(dt) && /Giá vốn/.test(dt) && /Chi phí khác/.test(dt) && /Lãi gộp/.test(dt), dt.slice(0, 400));
   console.log('Lỗi console:', JSON.stringify(pg.logs)); console.log(ok + ' đạt, ' + bad + ' lỗi'); c.proc.kill(); process.exit(0);
 })().catch(e => { console.log('CRASH', e.message); process.exit(1); });

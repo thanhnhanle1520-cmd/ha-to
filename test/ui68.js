@@ -94,7 +94,7 @@ const NOTOAST = pg => pg.ev(`document.querySelectorAll('.toast').forEach(x=>x.re
   const vOld = (await A('purchaseList', {})).data.find(x => x.id === puOld.id).value_vat;
   T('đơn cũ dòng VAT trống: tổng có VAT 5.000.000 + 4.200.000 + 10% = 10.120.000', vOld === 10120000, vOld);
   await go('#/purchase/' + puOld.id, 2500);
-  const th = await E(`[...document.querySelectorAll('#view table.t thead th')].map(x=>x.textContent).join('|')`);
+  const th = await E(`[...document.querySelector('#view table.t').querySelectorAll('thead th')].map(x=>x.textContent).join('|')`);
   T('bảng 12 cột: Giá mua thực | VAT % | Thành tiền liền nhau, bỏ cột Dự kiến / Chênh lệch', th === '#|Dự án / văn bản|Hàng hóa|Mã hàng|ĐVT|SL đặt|Giá mua thực|VAT %|Thành tiền|Đã về|Ghi chú|', th);
   const vs = await E(`[...document.querySelectorAll('#view select.puvat')].map(s=>[s.value,s.options[s.selectedIndex].textContent,[...s.options].map(o=>o.value).join()])`);
   T('dòng cũ VAT trống hiện đúng VAT chung cũ 10% (bản 83), có chọn 0/5/8/10', vs.length === 2 && vs.every(x => x[0] === '10' && x[1] === '10%' && x[2] === '0,5,8,10'), vs);

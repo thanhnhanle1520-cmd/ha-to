@@ -30,7 +30,7 @@ const SHOT = process.env.SHOT_DIR || '/tmp', fs = require('fs');
   await E(`location.hash='#/dashboard'`); await sleep(2500);
   T('nút "Tháng này" đang chọn (aria-pressed)', await E(`(document.querySelector('.dseg button[aria-pressed="true"]')||{}).textContent`) === 'Tháng này');
   const tiles = await E(`[...document.querySelectorAll('.dkpis .kpi')].map(x=>x.textContent)`);
-  T('6 ô số: Giá trị ký, Doanh thu, Lợi nhuận gộp, Báo giá, Tỷ lệ chốt, Dự án đang thực hiện', tiles.length === 6 && /^Giá trị ký/.test(tiles[0]) && /^Doanh thu/.test(tiles[1]) && /^Lợi nhuận gộp/.test(tiles[2]) && /^Báo giá/.test(tiles[3]) && /^Tỷ lệ chốt/.test(tiles[4]) && /^Dự án đang thực hiện/.test(tiles[5]), tiles);
+  T('6 ô số: Giá trị ký, Doanh thu, Lợi nhuận gộp, Báo giá, Tỷ lệ chốt, Dự án đang thực hiện', tiles.length === 6 && /^Giá trị ký/.test(tiles[0]) && /^Doanh thu/.test(tiles[1]) && /^Lãi gộp/.test(tiles[2]) && /^Báo giá/.test(tiles[3]) && /^Tỷ lệ chốt/.test(tiles[4]) && /^Dự án đang thực hiện/.test(tiles[5]), tiles);
   T('doanh thu tháng này = 50 × 360.000 + 4 × 1.850.000 + 20 × 520.000', tiles[1].includes((50 * 360000 + 4 * 1850000 + 20 * 520000).toLocaleString('vi-VN')), tiles[1]);
   T('dòng so sánh có mũi tên và chữ "so với tháng trước"', /[▲▼] \d+% \([+−].*\) so với tháng trước/.test(tiles[1]), tiles[1]);
   T('ô Báo giá: 2 (tháng trước 1) → ▲ 100%', /▲ 100% \(\+1\) so với tháng trước/.test(tiles[3]), tiles[3]);
@@ -56,7 +56,7 @@ const SHOT = process.env.SHOT_DIR || '/tmp', fs = require('fs');
   T('dự án lỗ ghi chữ "Lỗ"', pf.some(x => /Bình Dương.*Lỗ /.test(x)), pf);
   T('dự án lỗ luôn hiện (cuối danh sách); ghi chú "… và 1 dự án lỗ. Xem đủ 13"', /Lỗ /.test(pf[9]) && /và 1 dự án lỗ\. Xem đủ 13 dự án/.test(await E(`document.querySelector('.dtwo').textContent`)));
   await NOPOP(); await FULL(SHOT + '/s50_3_tien_do_lai.png', '.dtwo');
-  T('bảng tài chính thu gọn, đủ cột cũ', await E(`(()=>{const d=document.querySelector('details.dtbl');return !!d&&!d.open&&/Giá vốn/.test(d.textContent)&&/Chi phí phát sinh/.test(d.textContent)&&/Lợi nhuận gộp/.test(d.textContent)})()`));
+  T('bảng tài chính thu gọn, đủ cột cũ', await E(`(()=>{const d=document.querySelector('details.dtbl');return !!d&&!d.open&&/Giá vốn/.test(d.textContent)&&/Chi phí khác/.test(d.textContent)&&/Lãi gộp/.test(d.textContent)})()`));
   await E(`document.querySelector('.dseg button[data-p="month"]').click()`); await sleep(2000);
 
   console.log('— 4. Bấm số mở danh sách theo kỳ');

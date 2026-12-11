@@ -165,8 +165,9 @@ PAGES.purchase = function (p, q) {
         var at = h('td', { class: 'r' }, M(amt)), dif = h('div', { class: 'pudif' }), upd = function () { at.textContent = M(lineAmount(l, true)); diff(); total(); };
         function diff() { var c = num(l.cost); dif.innerHTML = ''; if (c > 0 && num(l.price) > 0 && Math.round(num(l.price)) !== Math.round(c)) dif.appendChild(h('span', { class: num(l.price) > c ? 'neg' : 'pos', title: 'So với giá mua dự kiến ' + M(c) }, (num(l.price) > c ? '+' : '') + M(num(l.price) - c) + ' so dự kiến')); }
         diff();
-        tb.appendChild(h('tr', null, h('td', { class: 'c mut' }, i + 1), h('td', null, h('span', { class: 'code' }, l.project_code || ''), h('div', { class: 'mut', style: 'font-size:12px' }, l.doc_code || '')), h('td', null, l.name + (l.model ? ' · ' + l.model : ''), l.brand ? h('div', { class: 'mut', style: 'font-size:12px' }, l.brand) : null), codeCell(l, i), h('td', { class: 'c' }, l.unit || ''),
-          h('td', { class: 'r' }, qi), h('td', { class: 'r' }, pi, dif), h('td', { class: 'r' }, vi), at, h('td', { class: 'r' }, l.received ? N(l.received) : ''), h('td', null, ni),
+        var full = num(l.received) > 0 && num(l.received) >= num(l.qty) - 1e-9;      // bản 100: dòng đã về đủ tô xám, ghi ✓
+        tb.appendChild(h('tr', { class: full ? 'pu-done' : '' }, h('td', { class: 'c mut' }, i + 1), h('td', null, h('span', { class: 'code' }, l.project_code || ''), h('div', { class: 'mut', style: 'font-size:12px' }, l.doc_code || '')), h('td', null, l.name + (l.model ? ' · ' + l.model : ''), l.brand ? h('div', { class: 'mut', style: 'font-size:12px' }, l.brand) : null), codeCell(l, i), h('td', { class: 'c' }, l.unit || ''),
+          h('td', { class: 'r' }, qi), h('td', { class: 'r' }, pi, dif), h('td', { class: 'r' }, vi), at, h('td', { class: 'r', title: full ? 'Đã về đủ — sửa / xóa ở mục Hàng về bên dưới' : '' }, l.received ? (full ? '✓ ' : '') + N(l.received) : ''), h('td', null, ni),
           h('td', null, num(l.received) > 0 ? null : h('button', { class: 'dng', type: 'button', title: 'Bỏ dòng', onclick: function () { lines.splice(i, 1); draw(); } }, '✕'))));
       });
       if (!lines.length) tb.appendChild(h('tr', null, h('td', { colspan: 12, class: 'mut' }, 'Chưa có dòng hàng. Bấm "Chọn hàng cần mua" để lấy dòng từ HĐ/PO của các dự án.')));
@@ -270,15 +271,27 @@ function puCatAdd(list, done) {
     } }] });
   });
 }
+/* Bản 100: trên = phần CÒN CHỜ VỀ (đặt − đã về; về đủ thì không hiện); dưới = từng đợt đã về, khóa, có Sửa / Xóa (hàng lỗi trả NCC). Số đặt gốc không đổi. */
 function receiptsCard(pu, d) {
-  var card = h('div', { class: 'card rcard' }, h('h3', null, 'Hàng về theo đợt'));
+  var card = h('div', { class: 'card rcard', id: 'puRecv' }, h('h3', null, 'Hàng về'));
   var canRec = S.perms.purchases.edit && pu.status === 'DA_DAT';
-  if (canRec) card.appendChild(h('div', { class: 'bar2' }, h('button', { class: 'pri', onclick: function () { receiptModal(pu, d, null); } }, '+ Đợt hàng về')));
-  else if (pu.status !== 'DA_DAT') card.appendChild(h('div', { class: 'mut' }, 'Chuyển trạng thái "Đã đặt" để ghi hàng về.'));
-  var name = {}; d.items.forEach(function (it) { name[it.id] = it.name; });
-  card.appendChild(d.receipts.length ? table({ rows: d.receipts, cols: [{ k: 'code', label: 'Mã' }, { k: 'date', label: 'Ngày về', fmt: function (r) { return D(r.date); } },
-    { k: 'items', label: 'Hàng về', sort: false, fmt: function (r) { var t = r.items.map(function (x) { return (name[x.purchase_item_id] || '?') + ': ' + N(x.qty); }).join(' · '); return h('div', { class: 'ellx', title: t }, t); } },
-    { k: 'note', label: 'Ghi chú' }, { k: 'created_by', label: 'Người ghi' }], onRow: S.perms.purchases.edit ? function (r) { receiptModal(pu, d, r); } : null }) : h('div', { class: 'mut' }, 'Chưa có đợt hàng về.'));
+  var got = {}; d.receipts.forEach(function (r) { r.items.forEach(function (x) { got[x.purchase_item_id] = (got[x.purchase_item_id] || 0) + num(x.qty); }); });
+  var wait = d.items.filter(function (it) { return num(it.qty) - (got[it.id] || 0) > 1e-9; });
+  card.appendChild(h('div', { class: 'bar2' }, h('b', null, wait.length ? 'Còn chờ về · ' + wait.length + ' dòng' : (d.items.length ? '✓ Đã về đủ' : 'Chưa có dòng hàng')),
+    canRec && wait.length ? h('button', { class: 'pri', id: 'btnRecvNew', onclick: function () { receiptModal(pu, d, null); } }, '+ Đợt hàng về') : null));
+  if (pu.status !== 'DA_DAT') card.appendChild(h('div', { class: 'mut' }, 'Chuyển trạng thái "Đã đặt" để ghi hàng về.'));
+  if (wait.length) card.appendChild(h('div', { class: 'tw' }, h('table', { class: 't tgrid', id: 'puWait' }, h('thead', null, h('tr', null, ['Dự án', 'Hàng hóa', 'ĐVT', 'SL đặt', 'Đã về', 'Còn chờ'].map(function (x, i) { return h('th', { class: i >= 3 ? 'r' : '' }, x); }))),
+    h('tbody', null, wait.map(function (it) { return h('tr', null, h('td', null, it.project_code || ''), h('td', null, it.name + (it.model ? ' · ' + it.model : '')), h('td', null, it.unit || ''), h('td', { class: 'r' }, N(it.qty)), h('td', { class: 'r' }, got[it.id] ? N(got[it.id]) : ''), h('td', { class: 'r' }, h('b', null, N(num(it.qty) - (got[it.id] || 0))))); })))));
+  var name = {}, unit = {}; d.items.forEach(function (it) { name[it.id] = it.name + (it.model ? ' · ' + it.model : ''); unit[it.id] = it.unit || ''; });
+  card.appendChild(h('h4', { style: 'margin:14px 0 4px' }, 'Đã về · ' + d.receipts.length + ' đợt'));
+  if (!d.receipts.length) card.appendChild(h('div', { class: 'mut' }, 'Chưa có đợt hàng về.'));
+  d.receipts.slice().reverse().forEach(function (r) {
+    var acts = S.perms.purchases.edit ? h('span', { class: 'rc-acts' },
+      h('button', { type: 'button', class: 'sm', title: 'Sửa số lượng / ngày của đợt này', onclick: function () { receiptModal(pu, d, r); } }, 'Sửa'),
+      h('button', { type: 'button', class: 'sm dng', title: 'Xóa đợt này (ví dụ hàng lỗi trả lại nhà cung cấp) — số đặt giữ nguyên, phần này quay lại "Còn chờ về"', onclick: function () { confirmBox('Xóa đợt hàng về ' + r.code + '? Số lượng của đợt này sẽ quay lại "Còn chờ về", số đặt giữ nguyên.', function () { safe(call('receiptRemove', { id: r.id })).then(function (x) { if (x) { toast('Đã xóa ' + r.code); route(); } }); }, 'Xóa ' + r.code); } }, 'Xóa')) : null;
+    card.appendChild(h('div', { class: 'rc-blk', 'data-id': r.id }, h('div', { class: 'rc-h' }, h('b', null, '🔒 ' + r.code), h('span', null, ' · ngày ' + D(r.date)), r.note ? h('span', { class: 'mut' }, ' · ' + r.note) : null, r.created_by ? h('span', { class: 'mut', style: 'font-size:12px' }, ' · ' + r.created_by) : null, acts),
+      h('table', { class: 't tgrid' }, h('tbody', null, r.items.map(function (x) { return h('tr', null, h('td', null, name[x.purchase_item_id] || '?'), h('td', { class: 'r', style: 'width:140px' }, N(x.qty) + ' ' + (unit[x.purchase_item_id] || ''))); })))));
+  });
   return card;
 }
 function receiptModal(pu, d, rc) {
