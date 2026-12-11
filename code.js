@@ -3,7 +3,7 @@
  * Dữ liệu: Google Sheet (script gắn trực tiếp vào file). Giao diện: Index.html
  * Chạy hàm setup() một lần để tạo các sheet, rồi Deploy > Web app.
  */
-const APP_VERSION = '1.89.0';
+const APP_VERSION = '1.90.0';
 const TZ = 'Asia/Ho_Chi_Minh';
 const PRICE_SHEETS = ['DuLieu_Chung', 'Trang tính1']; // sheet bảng giá (cập nhật trực tiếp trên trang tính)
 const CACHE_TTL = 600;      // giây (10 phút); keepWarm làm mới mỗi 5 phút nên cache luôn nóng
@@ -1156,6 +1156,17 @@ ACTIONS.brandOrigins = function (u) {
   readTable_('QUOTE_ITEMS').forEach(function (r) { add(r.brand, r.origin); });
   readTable_('DOC_ITEMS').forEach(function (r) { add(r.brand, r.origin); });
   return Object.keys(cnt).sort(function (a, b) { return cnt[b] - cnt[a] || a.localeCompare(b); }).slice(0, 500);
+};
+// Bản 103: Thương hiệu, Xuất xứ, ĐVT là 3 cột riêng, mỗi cột có gợi ý khi gõ (Bảng giá + dòng BG/HĐ/PO đã có), dùng nhiều đứng trước.
+ACTIONS.lineSuggest = function (u) {
+  if (!['quotes', 'docs', 'deliveries', 'purchases'].some(function (m) { return can_(u, m, 'view'); })) throw new Error('Bạn không có quyền thực hiện thao tác này (báo giá / HĐ).');
+  var c = { brand: {}, origin: {}, unit: {} };
+  function add(r) { ['brand', 'origin', 'unit'].forEach(function (k) { var v = String(r[k] == null ? '' : r[k]).trim(); if (v) c[k][v] = (c[k][v] || 0) + 1; }); }
+  catalogOpt_('Gợi ý thương hiệu').forEach(add);
+  readTable_('QUOTE_ITEMS').forEach(add);
+  readTable_('DOC_ITEMS').forEach(add);
+  function top(o) { return Object.keys(o).sort(function (a, b) { return o[b] - o[a] || a.localeCompare(b); }).slice(0, 500); }
+  return { brands: top(c.brand), origins: top(c.origin), units: top(c.unit) };
 };
 ACTIONS.catalogSearch = function (u, p) {
   var lim = Math.min(num_(p.limit) || 20, 60), all = catalogFilter_(p.q, p.brand || '', p.group || '');
@@ -4670,7 +4681,7 @@ function lineTable_(rows, withPrice, tot) {
   var mv = (tot.groups || []).length > 1;     // nhiều mức VAT → thêm cột VAT
   var nc = 7 + (mv ? 1 : 0);
   var W = { m: 10.5, b: 13, n: 11 };      // độ rộng cột (%) — Tên hàng (gồm cả Quy cách, bản 84) lấy phần còn lại, rộng nhất
-  var h = '<table class="it" border="1" width="100%" cellspacing="0" cellpadding="4"><tr><th style="width:5%;white-space:nowrap">STT</th><th>Tên hàng hóa</th><th style="width:' + W.m + '%">Model</th><th style="width:' + W.b + '%">Hãng /<br>Xuất xứ</th><th style="width:6.5%;white-space:nowrap">ĐVT</th><th style="width:5.5%">SL</th><th style="width:11.5%">Đơn giá</th>' + (mv ? '<th style="width:5.5%">VAT</th>' : '') + '<th style="width:13%">Thành tiền</th><th style="width:' + W.n + '%;white-space:nowrap">Ghi chú</th></tr>';
+  var h = '<table class="it" border="1" width="100%" cellspacing="0" cellpadding="4"><tr><th style="width:5%;white-space:nowrap">STT</th><th>Tên hàng hóa</th><th style="width:' + W.m + '%">Model</th><th style="width:' + W.b + '%">Thương hiệu /<br>Xuất xứ</th><th style="width:6.5%;white-space:nowrap">ĐVT</th><th style="width:5.5%">SL</th><th style="width:11.5%">Đơn giá</th>' + (mv ? '<th style="width:5.5%">VAT</th>' : '') + '<th style="width:13%">Thành tiền</th><th style="width:' + W.n + '%;white-space:nowrap">Ghi chú</th></tr>';
   rows.forEach(function (r, i) {
     var d = num_(r.disc_pct), net = d ? Math.round(num_(r.price) * (1 - d / 100)) : num_(r.price);     // không in cột CK%: có chiết khấu thì in đơn giá sau chiết khấu
     h += '<tr><td class="c">' + (i + 1) + '</td><td>' + nameHtml_(r) + '</td><td' + TDC_ + '>' + esc_(r.model) + '</td><td' + TDC_ + '>' + boHtml_(r) + '</td><td class="c" style="white-space:nowrap">' + esc_(r.unit) + '</td><td class="c">' + qty_(r.qty) + '</td><td class="r">' + money_(net) + '</td>' + (mv ? '<td class="c">' + qty_(r.vat) + '%</td>' : '') + '<td class="r">' + money_(r.amount) + '</td><td>' + noteHtml_(r) + '</td></tr>';
@@ -4726,7 +4737,7 @@ function hdBody_(dc, items) {
   var bh = ex.wvalue > 0 ? qty_(ex.wvalue) + ' ' + ex.wunit : (num_(dc.warranty_months) > 0 ? qty_(dc.warranty_months) + ' tháng' : '24 tháng');
   var V = { nam: yr, bh: bh };
   var tpl = function (k) { return ex[k] != null && String(ex[k]).trim() !== '' ? ex[k] : HD_TPL[k]; };
-  var tb = '<table><tr><th class="c" style="width:28px">STT</th><th>TÊN HÀNG HÓA</th><th style="width:12%">MODEL</th><th style="width:11%">XUẤT XỨ</th><th class="c" style="width:6%">ĐVT</th><th class="c" style="width:7%">SỐ LƯỢNG</th><th class="c" style="width:11%">ĐƠN GIÁ</th><th class="c" style="width:12%">THÀNH TIỀN</th><th style="width:11%">GHI CHÚ</th></tr>';
+  var tb = '<table><tr><th class="c" style="width:28px">STT</th><th>TÊN HÀNG HÓA</th><th style="width:12%">MODEL</th><th style="width:11%">THƯƠNG HIỆU /<br>XUẤT XỨ</th><th class="c" style="width:6%">ĐVT</th><th class="c" style="width:7%">SỐ LƯỢNG</th><th class="c" style="width:11%">ĐƠN GIÁ</th><th class="c" style="width:12%">THÀNH TIỀN</th><th style="width:11%">GHI CHÚ</th></tr>';
   items.forEach(function (r, i) {
     tb += '<tr><td class="c">' + (i + 1) + '</td><td>' + nameHtml_(r) + '</td><td' + TDC_ + '>' + esc_(r.model) + '</td><td' + TDC_ + '>' + boHtml_(r) + '</td><td class="c">' + esc_(r.unit) + '</td><td class="c">' + qty_(r.qty) + '</td><td class="r">' + money_(r.price) + '</td><td class="r">' + money_(round_(num_(r.qty) * num_(r.price))) + '</td><td>' + noteHtml_(r) + '</td></tr>';
   });
@@ -4918,7 +4929,7 @@ function xlsxQuote_(u, id) {
   var q = readTable_('QUOTES').filter(function (x) { return x.id === id; })[0]; if (!q) throw new Error('Không tìm thấy báo giá.');
   var items = readTable_('QUOTE_ITEMS').filter(function (x) { return x.quote_id === id; }).sort(byLine_), t = quoteTotals_(q, items), pc = projectCtx_(q.project_id, custOfQuote_(q)), qno = quoteNo_(q);
   var mv = (t.groups || []).length > 1;
-  var head = ['STT', 'Tên hàng hóa'].concat(['Model', 'Hãng / Xuất xứ', 'ĐVT', 'SL', 'Đơn giá'], mv ? ['VAT'] : [], ['Thành tiền', 'Ghi chú']);
+  var head = ['STT', 'Tên hàng hóa'].concat(['Model', 'Thương hiệu / Xuất xứ', 'ĐVT', 'SL', 'Đơn giá'], mv ? ['VAT'] : [], ['Thành tiền', 'Ghi chú']);
   var W = [6, 50].concat([16, 18, 8, 9, 15], mv ? [7] : [], [17, 22]), nc = head.length, ai = head.indexOf('Thành tiền'), pi = head.indexOf('Đơn giá');
   var sender = readTable_('USERS').filter(function (x) { return String(x.email).toLowerCase() === String(q.created_by || '').toLowerCase(); })[0] || {};
   var rows = [[xc_(String(cfg_().company_name || '').toUpperCase(), '', 'b')], [xc_('BÁO GIÁ', '', 't')], []];

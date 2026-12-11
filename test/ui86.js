@@ -15,7 +15,7 @@ let ok = 0, bad = 0; const T = (n, c, x) => { if (c) { ok++; console.log('  ✓'
   await E(`MEMO={};location.hash='#/quote/${qq.id}'`); await sleep(2200);
   const LE = `document.querySelector('#view table.le')`;
   const th = await E(`[...${LE}.querySelectorAll('thead th')].map(t=>t.textContent.trim())`);
-  T('9. cột Model ẩn khi mọi dòng trống, có nút "+ Cột Model"', !th.includes('Model') && await E(`!!document.querySelector('#btnShowModel')`), th);
+  T('9 (bản 103). cột Model luôn hiện dù mọi dòng trống, không còn nút "+ Cột Model"', th.includes('Model') && await E(`!document.querySelector('#btnShowModel')`), th);
   T('4. không còn dòng chú thích màu; tiêu đề cột vàng / xám có chú thích khi rê chuột', await E(`!document.querySelector('.le-leg') && /giá mua nội bộ/.test([...${LE}.querySelectorAll('thead th.le-buy')].map(t=>t.title).join()) && /máy tự tính/.test([...${LE}.querySelectorAll('thead th.le-ro')].map(t=>t.title).join())`));
   T('7. chưa giảm giá: chỉ có nút "Giảm giá…", không có 3 ô', await E(`!!document.querySelector('#btnDiscOpen') && !document.querySelector('#discPct')`));
   await E(`document.querySelector('#btnDiscOpen').click()`); await sleep(200);
@@ -27,8 +27,7 @@ let ok = 0, bad = 0; const T = (n, c, x) => { if (c) { ok++; console.log('  ✓'
   T('11. Trạng thái báo giá là ô chọn nhỏ (không còn 3 nút)', await E(`(()=>{const l=${lb('Trạng thái báo giá')};return !!l.querySelector('select') && !l.querySelector('.seg')})()`));
   await pg.shot('/tmp/s86_bao_gia.png');
   await E(`(()=>{const i=${LE}.querySelector('tbody textarea[data-k="name"]');i.focus()})()`);
-  await E(`document.querySelector('#btnShowModel').click()`); await sleep(300);
-  T('9. bấm "+ Cột Model" → cột Model hiện, nút ẩn', await E(`[...${LE}.querySelectorAll('thead th')].some(t=>t.textContent.trim()==='Model') && !!${LE}.querySelector('tbody [data-k="model"]') && !document.querySelector('#btnShowModel')`));
+  T('9 (bản 103). ô Model có sẵn để nhập', await E(`!!${LE}.querySelector('tbody [data-k="model"]')`));
   const q2 = (await A('save', { table: 'quotes', rec: { project_id: pj.id, vat_pct: 10, disc_mode: 'pct', disc_value: 5 }, items: [{ name: 'Van góc', model: 'D50', unit: 'Cái', qty: 1, price: 450000 }] })).data;
   await E(`MEMO={};location.hash='#/quote/${(q2.quote || q2).id}'`); await sleep(2200);
   T('9/7. báo giá có Model và đã giảm giá: cột Model hiện sẵn, 3 ô giảm giá mở sẵn', await E(`[...document.querySelectorAll('#view table.le thead th')].some(t=>t.textContent.trim()==='Model') && !!document.querySelector('#discPct') && !document.querySelector('#btnDiscOpen')`));

@@ -1,0 +1,28 @@
+// Bản 103: Thương hiệu, Xuất xứ, ĐVT tách 3 cột riêng, mỗi cột có gợi ý (lineSuggest); tiêu đề in thống nhất "Thương hiệu / Xuất xứ"
+const vm = require('vm'), path = require('path'); const { makeEnv } = require('./harness2');
+let ok = 0, bad = 0; const T = (n, c, x) => { if (c) { ok++; console.log('  ✓', n); } else { bad++; console.log('  ✗ FAIL:', n, JSON.stringify(x === undefined ? '' : x).slice(0, 600)); } };
+const E = makeEnv(path.join(__dirname, '../src/Code.gs')), F = n => vm.runInContext(n, E.ctx), A = (a, p) => E.X.api(a, p);
+A('taskList', {});
+console.log('— 1. Phiên bản');
+T('APP_VERSION = 1.90.0', F('APP_VERSION') === '1.90.0', F('APP_VERSION'));
+console.log('— 2. Gợi ý Thương hiệu / Xuất xứ / ĐVT');
+const cu = A('save', { table: 'customers', rec: { name: 'Công ty bản 103' } }).data;
+const pj = A('save', { table: 'projects', rec: { name: 'Dự án bản 103', customer_id: cu.id } }).data;
+const it = (b, o, u) => ({ name: 'Bình ABC', brand: b, origin: o, unit: u, qty: 1, price: 100000 });
+A('save', { table: 'quotes', rec: { project_id: pj.id }, items: [it('Tomoken', 'Việt Nam', 'Bình'), it('Tomoken', 'Việt Nam', 'Bình'), it('Ha To', '', 'Cái')] });
+const hd = A('save', { table: 'docs', rec: { type: 'HD', project_id: pj.id, customer_id: cu.id, vat_pct: 8, sign_date: '2026-12-01' }, items: [it('  Tomoken ', 'Nhật Bản', 'Bộ')] }).data.doc;
+const r = A('lineSuggest', {});
+T('chạy được, trả 3 danh sách', r.ok && Array.isArray(r.data.brands) && Array.isArray(r.data.origins) && Array.isArray(r.data.units), r);
+const d = r.data || {};
+T('thương hiệu: dùng nhiều đứng trước, đã bỏ khoảng trắng, không trùng', d.brands[0] === 'Tomoken' && d.brands.includes('Ha To') && d.brands.filter(x => x === 'Tomoken').length === 1, d.brands);
+T('xuất xứ: có Việt Nam (nhiều hơn) trước Nhật Bản, bỏ ô trống', d.origins.indexOf('Việt Nam') >= 0 && d.origins.indexOf('Việt Nam') < d.origins.indexOf('Nhật Bản') && !d.origins.includes(''), d.origins);
+T('ĐVT: Bình đứng đầu, có Cái và Bộ', d.units[0] === 'Bình' && d.units.includes('Cái') && d.units.includes('Bộ'), d.units);
+console.log('— 3. Tiêu đề in thống nhất "Thương hiệu / Xuất xứ"');
+const hh = A('export', { kind: 'hd', id: hd.id, format: 'html' }).data.html;
+T('HĐ: cột THƯƠNG HIỆU /<br>XUẤT XỨ, ô 2 dòng', hh.includes('THƯƠNG HIỆU /<br>XUẤT XỨ') && !/">XUẤT XỨ<\/th>/.test(hh) && hh.includes('Tomoken<br>Nhật Bản'), (hh.match(/<thead>[^]*?<\/thead>/) || [''])[0]);
+const hi = A('get', { table: 'docs', id: hd.id }).data.items;
+const did = A('save', { table: 'deliveries', rec: { project_id: pj.id, date: '2026-12-08', status: 'DA_GIAO' }, items: [{ doc_id: hd.id, doc_item_id: hi[0].id, name: hi[0].name, brand: hi[0].brand, origin: hi[0].origin, unit: 'Bình', qty: 1 }], force: true }).data.delivery.id;
+const bb = A('export', { kind: 'bbgh', id: did, format: 'html' }).data.html;
+T('BBGH: cột Thương hiệu /<br>Xuất xứ (bỏ chữ Hãng)', bb.includes('Thương hiệu /<br>Xuất xứ') && !bb.includes('Hãng /'), (bb.match(/<thead>[^]*?<\/thead>/) || [''])[0]);
+console.log(`\n${ok} đạt, ${bad} lỗi`);
+process.exit(bad ? 1 : 0);
