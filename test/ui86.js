@@ -4,6 +4,7 @@ let ok = 0, bad = 0; const T = (n, c, x) => { if (c) { ok++; console.log('  ✓'
 (async () => {
   const c = await launch(); const pg = await open(c.port, 'http://127.0.0.1:8765/index.html?local=1'); await sleep(4500);
   const E = s => pg.ev(s), A = (a, p) => E(`api(${JSON.stringify(a)},${JSON.stringify(p || {})})`);
+  const SUA = async () => { await pg.ev("(document.getElementById('btnEdit')||{click(){}}).click();1"); await new Promise(r => setTimeout(r, 300)); };      // bản 104: chứng từ đã lưu mở ở chế độ xem → bấm Sửa trước khi chỉnh
   await pg.send('Emulation.setDeviceMetricsOverride', { width: 1400, height: 900, deviceScaleFactor: 1, mobile: false });
   const cu = (await A('save', { table: 'customers', rec: { name: 'Công ty TNHH Gọn 86', tax_code: '0301112223' } })).data;
   const cu2 = (await A('save', { table: 'customers', rec: { name: 'Công ty Ngừng 86', status: 'Ngừng' } })).data;
@@ -12,7 +13,7 @@ let ok = 0, bad = 0; const T = (n, c, x) => { if (c) { ok++; console.log('  ✓'
   const q = (await A('save', { table: 'quotes', rec: { project_id: pj.id, vat_pct: 10 }, items: [{ name: 'Bình ABC 4kg', unit: 'Bình', qty: 10, price: 415000, cost: 315000 }] })).data;
   const qq = q.quote || q;
   console.log('— Báo giá');
-  await E(`MEMO={};location.hash='#/quote/${qq.id}'`); await sleep(2200);
+  await E(`MEMO={};location.hash='#/quote/${qq.id}'`); await sleep(2200); await SUA();
   const LE = `document.querySelector('#view table.le')`;
   const th = await E(`[...${LE}.querySelectorAll('thead th')].map(t=>t.textContent.trim())`);
   T('9 (bản 103). cột Model luôn hiện dù mọi dòng trống, không còn nút "+ Cột Model"', th.includes('Model') && await E(`!document.querySelector('#btnShowModel')`), th);
@@ -29,11 +30,11 @@ let ok = 0, bad = 0; const T = (n, c, x) => { if (c) { ok++; console.log('  ✓'
   await E(`(()=>{const i=${LE}.querySelector('tbody textarea[data-k="name"]');i.focus()})()`);
   T('9 (bản 103). ô Model có sẵn để nhập', await E(`!!${LE}.querySelector('tbody [data-k="model"]')`));
   const q2 = (await A('save', { table: 'quotes', rec: { project_id: pj.id, vat_pct: 10, disc_mode: 'pct', disc_value: 5 }, items: [{ name: 'Van góc', model: 'D50', unit: 'Cái', qty: 1, price: 450000 }] })).data;
-  await E(`MEMO={};location.hash='#/quote/${(q2.quote || q2).id}'`); await sleep(2200);
+  await E(`MEMO={};location.hash='#/quote/${(q2.quote || q2).id}'`); await sleep(2200); await SUA();
   T('9/7. báo giá có Model và đã giảm giá: cột Model hiện sẵn, 3 ô giảm giá mở sẵn', await E(`[...document.querySelectorAll('#view table.le thead th')].some(t=>t.textContent.trim()==='Model') && !!document.querySelector('#discPct') && !document.querySelector('#btnDiscOpen')`));
   console.log('— HĐ / PO');
   const po = (await A('save', { table: 'docs', rec: { type: 'PO', project_id: pj.id, customer_id: cu.id, vat_pct: 10, sign_date: '2026-12-01' }, items: [{ name: 'Bình ABC 4kg', unit: 'Bình', qty: 10, price: 415000 }] })).data.doc;
-  await E(`MEMO={};location.hash='#/doc/${po.id}'`); await sleep(2500);
+  await E(`MEMO={};location.hash='#/doc/${po.id}'`); await sleep(2500); await SUA();
   const bt = await E(`[...document.querySelectorAll('#acts button, #bar button')].map(b=>b.textContent.trim())`);
   T('1. bỏ nút "Về dự án"; vẫn về dự án qua thanh quy trình', !bt.includes('Về dự án') && await E(`!!document.querySelector('.sbm-pj[href*="project/${pj.id}"]')`), bt);
   T('2. dự án chưa có HĐ → ẩn mục "Lấy dòng hàng từ HĐ"', await E(`(()=>{const b=document.querySelector('#view details.pobox');return !b||b.hidden})()`));
@@ -44,7 +45,7 @@ let ok = 0, bad = 0; const T = (n, c, x) => { if (c) { ok++; console.log('  ✓'
   T('3. bấm → mở hộp DS xuất hóa đơn', await E(`/xuất hóa đơn/i.test((document.querySelector('.ov')||{}).textContent||'')`));
   await E(`document.querySelectorAll('#modals .ov').forEach(x=>x.remove())`);
   const hd = (await A('save', { table: 'docs', rec: { type: 'HD', project_id: pj.id, customer_id: cu.id, vat_pct: 10, sign_date: '2026-12-01', terms: [{ name: 'Đợt 1', pct: 100, days: 30 }] }, items: [{ name: 'Bình ABC 4kg', unit: 'Bình', qty: 10, price: 415000 }] })).data.doc;
-  await E(`MEMO={};location.hash='#/doc/${hd.id}'`); await sleep(2500);
+  await E(`MEMO={};location.hash='#/doc/${hd.id}'`); await sleep(2500); await SUA();
   await E(`document.querySelector('#btnDocPrint').click()`); await sleep(300);
   T('3. HĐ: In / Xuất có PDF, Word và DS xuất hóa đơn', await E(`!!document.querySelector('.pop #miHdPdf') && !!document.querySelector('.pop #miHdDoc') && !!document.querySelector('.pop #btnInvList')`));
   await pg.shot('/tmp/s86_hd_inxuat.png');

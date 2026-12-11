@@ -7,6 +7,7 @@ const NOTOAST = pg => pg.ev(`document.querySelectorAll('.toast').forEach(x=>x.re
 (async () => {
   const c = await launch(); const pg = await open(c.port, 'http://127.0.0.1:8765/index.html?local=1'); await sleep(4500);
   const E = s => pg.ev(s), A = (a, p) => E(`api(${JSON.stringify(a)},${JSON.stringify(p || {})})`);
+  const SUA = async () => { await pg.ev("(document.getElementById('btnEdit')||{click(){}}).click();1"); await new Promise(r => setTimeout(r, 300)); };      // bản 104: chứng từ đã lưu mở ở chế độ xem → bấm Sửa trước khi chỉnh
   for (let i = 0; i < 40; i++) { const r0 = await A('list', { table: 'customers' }); if (r0 && r0.ok) break; await sleep(500); }
   await pg.send('Emulation.setDeviceMetricsOverride', { width: 1366, height: 900, deviceScaleFactor: 1, mobile: false });
   const go = async (hs, w) => { await E(`MEMO={};location.hash=${JSON.stringify(hs)}`); await sleep(w || 2200); };
@@ -55,7 +56,7 @@ const NOTOAST = pg => pg.ev(`document.querySelectorAll('.toast').forEach(x=>x.re
 
   console.log('— 4. Màn phiếu giao');
   await E('reloadLookups()'); await sleep(500);
-  await go('#/delivery/' + d0.id, 2800);
+  await go('#/delivery/' + d0.id, 2800); await SUA();
   const f0 = await E(`({eta:!!${FI('Thời gian giao dự kiến')},pd:(${FI('Ngày trên TBGH / biên bản')}||{}).value,det:(()=>{const d=[...document.querySelectorAll('#view details.fmore')].find(x=>/Thông tin in biên bản/.test(x.querySelector('summary').textContent));return d?{open:d.open,s:d.querySelector('summary').textContent,has:/Căn cứ theo/.test(d.textContent)&&/Bên A giữ/.test(d.textContent)}:null})()})`);
   T('có ô "Thời gian giao dự kiến" và "Ngày trên TBGH / biên bản" (mặc định Theo ngày giao)', f0.eta && f0.pd === '', f0);
   T('mục "Thông tin in biên bản (6 mục…)" đóng sẵn, chứa Căn cứ + số bản + ngày in (bản 72)', f0.det && !f0.det.open && f0.det.has && /\(6 mục/.test(f0.det.s), f0.det);
@@ -75,7 +76,7 @@ const NOTOAST = pg => pg.ev(`document.querySelectorAll('.toast').forEach(x=>x.re
   await E(`[...document.querySelectorAll('#acts button')].find(b=>b.textContent==='Lưu').click()`); await sleep(2500);
   const g0 = (await A('get', { table: 'deliveries', id: d0.id })).data.delivery || (await A('get', { table: 'deliveries', id: d0.id })).data;
   T('lưu từ màn hình: ghi eta_text và print_date', g0.eta_text === '1–2 ngày kể từ ngày giao hàng (chuyển phát nhanh)' && g0.print_date === 'TRONG', [g0.eta_text, g0.print_date]);
-  await go('#/delivery/' + d0.id, 2800);
+  await go('#/delivery/' + d0.id, 2800); await SUA();
   await E(`document.querySelector('#btnDlPrint').click()`); await sleep(300);
   await E(`document.querySelector('#miTBGHpdf').click()`); await sleep(2000);
   const fr = await E(`(()=>{const f=document.querySelector('.ov iframe');return f?f.contentDocument.body.textContent.replace(/\\s+/g,' '):''})()`);
@@ -93,7 +94,7 @@ const NOTOAST = pg => pg.ev(`document.querySelectorAll('.toast').forEach(x=>x.re
   const puOld = (await A('purchaseSave', { rec: { supplier_id: ncc.id, order_date: '2026-11-21', vat_pct: 10, status: 'DA_DAT' }, items: [PL(pi[0], 20, 250000, ''), PL(pi[1], 10, 420000, '')] })).data.purchase;
   const vOld = (await A('purchaseList', {})).data.find(x => x.id === puOld.id).value_vat;
   T('đơn cũ dòng VAT trống: tổng có VAT 5.000.000 + 4.200.000 + 10% = 10.120.000', vOld === 10120000, vOld);
-  await go('#/purchase/' + puOld.id, 2500);
+  await go('#/purchase/' + puOld.id, 2500); await SUA();
   const th = await E(`[...document.querySelector('#view table.t').querySelectorAll('thead th')].map(x=>x.textContent).join('|')`);
   T('bảng 12 cột: Giá mua thực | VAT % | Thành tiền liền nhau, bỏ cột Dự kiến / Chênh lệch', th === '#|Dự án / văn bản|Hàng hóa|Mã hàng|ĐVT|SL đặt|Giá mua thực|VAT %|Thành tiền|Đã về|Ghi chú|', th);
   const vs = await E(`[...document.querySelectorAll('#view select.puvat')].map(s=>[s.value,s.options[s.selectedIndex].textContent,[...s.options].map(o=>o.value).join()])`);
@@ -103,7 +104,7 @@ const NOTOAST = pg => pg.ev(`document.querySelectorAll('.toast').forEach(x=>x.re
   await E(`[...document.querySelectorAll('#acts button')].find(b=>b.textContent==='Lưu').click()`); await sleep(2500);
   const vOld2 = (await A('purchaseList', {})).data.find(x => x.id === puOld.id), gOld = (await A('purchaseGet', { id: puOld.id })).data.items;
   T('mở + lưu lại đơn cũ: VAT dòng điền 10 (bằng VAT chung cũ), tổng không đổi 10.120.000', vOld2.value_vat === 10120000 && gOld.every(x => +x.vat_line === 10), [vOld2.value_vat, gOld.map(x => x.vat_line)]);
-  await go('#/purchase/' + puOld.id, 2500);
+  await go('#/purchase/' + puOld.id, 2500); await SUA();
   await E(`(()=>{const s=document.querySelectorAll('#view select.puvat')[1];s.value='8';s.dispatchEvent(new Event('change'))})()`); await sleep(300);
   const ft = await E(`document.querySelector('#view table.t tfoot').textContent`);
   T('đổi dòng 2 sang 8% → chân bảng tách VAT 10%: 500.000 · VAT 8%: 336.000', /VAT 10%: 500\.000/.test(ft) && /VAT 8%: 336\.000/.test(ft) && /10\.036\.000/.test(ft), ft);
@@ -116,7 +117,7 @@ const NOTOAST = pg => pg.ev(`document.querySelectorAll('.toast').forEach(x=>x.re
   T('lưu: dòng VAT 8, tổng 9.936.000', g2.items.every(x => +x.vat_line === 8) && v2 === 9936000, [g2.items.map(x => x.vat_line), g2.purchase.vat_pct, v2]);
 
   const puMix = (await A('purchaseSave', { rec: { supplier_id: ncc.id, order_date: '2026-11-21', vat_pct: 10, status: 'NHAP' }, items: [PL(pi[0], 2, 250000, 10), PL(pi[2], 30, 90000, 7)] })).data.purchase;
-  await go('#/purchase/' + puMix.id, 2500);
+  await go('#/purchase/' + puMix.id, 2500); await SUA();
   const vm = await E(`[...document.querySelectorAll('#view select.puvat')].map(s=>[s.value,[...s.options].map(o=>o.value).join()])`);
   T('VAT lạ 7% (dữ liệu cũ) vẫn hiện đúng trong ô chọn', vm[1][0] === '7' && /,7$/.test(vm[1][1]) && vm[0][0] === '10' && !/^,/.test(vm[0][1]), vm);
   await E(`document.querySelector('#btnPuMsg').click()`); await sleep(500);
@@ -126,7 +127,7 @@ const NOTOAST = pg => pg.ev(`document.querySelectorAll('.toast').forEach(x=>x.re
 
   console.log('— 6. Điện thoại');
   await pg.send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 2, mobile: true });
-  await go('#/delivery/' + d0.id, 2800);
+  await go('#/delivery/' + d0.id, 2800); await SUA();
   T('phiếu giao: không tràn ngang', await E(`document.documentElement.scrollWidth<=392`), await E(`document.documentElement.scrollWidth`));
   await NOTOAST(pg); await pg.shot(SHOT + '/ui68_5_dien_thoai.png');
   await pg.send('Emulation.setDeviceMetricsOverride', { width: 1366, height: 900, deviceScaleFactor: 1, mobile: false });

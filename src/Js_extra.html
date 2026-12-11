@@ -161,6 +161,7 @@ document.addEventListener('keydown', function (e) {
   if (mod && !e.altKey && (k === 's' || k === 'S')) {
     e.preventDefault();   // không mở hộp "Lưu trang" của trình duyệt
     var b = keyTarget('save');
+    if (!b && !topModal() && S.viewLock && S.viewLock.locked) { toast('Chứng từ đang ở chế độ xem: bấm Sửa để chỉnh'); return; }      // bản 104
     if (b) pressKey(b); else if (!topModal() || !topModal().getAttribute('data-nokey')) toast(topModal() ? 'Hộp thoại này không có nút lưu' : 'Trang này không có nút Lưu');
     return;
   }

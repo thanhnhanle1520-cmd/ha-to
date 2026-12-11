@@ -5,6 +5,7 @@ let ok = 0, bad = 0; const T = (n, c, x) => { if (c) { ok++; console.log('  ✓'
 (async () => {
   const c = await launch(); const pg = await open(c.port, 'http://127.0.0.1:8765/index.html?local=1'); await sleep(4500);
   const E = s => pg.ev(s), A = (a, p) => E(`api(${JSON.stringify(a)},${JSON.stringify(p || {})})`);
+  const SUA = async () => { await pg.ev("(document.getElementById('btnEdit')||{click(){}}).click();1"); await new Promise(r => setTimeout(r, 300)); };      // bản 104: chứng từ đã lưu mở ở chế độ xem → bấm Sửa trước khi chỉnh
   await pg.send('Emulation.setDeviceMetricsOverride', { width: 1600, height: 1000, deviceScaleFactor: 1, mobile: false });
   // Hàm gộp / tách Thương hiệu - Xuất xứ (Code.gs)
   const bo = await E(`[boText_('Tyco','Mỹ'),boText_('Tyco',''),boText_('','Mỹ'),boText_('Tyco - Mỹ','Mỹ'),JSON.stringify(boParse_('Tyco - Mỹ')),JSON.stringify(boParse_('Tyco')),JSON.stringify(boParse_('A - B - Ý')),JSON.stringify(boParse_(' - Mỹ'))]`);
@@ -20,7 +21,7 @@ let ok = 0, bad = 0; const T = (n, c, x) => { if (c) { ok++; console.log('  ✓'
   const qq = q.quote || q;
   const bl = (await A('brandOrigins', {})).data;
   T('gợi ý Thương hiệu - Xuất xứ lấy từ dòng đã có', Array.isArray(bl) && bl.includes('Tomoken - Việt Nam') && bl.includes('Ha To'), bl);
-  await E(`MEMO={};location.hash='#/quote/${qq.id}'`); await sleep(2200);
+  await E(`MEMO={};location.hash='#/quote/${qq.id}'`); await sleep(2200); await SUA();
   const LE = `document.querySelector('#view table.le')`;
   const hd = await E(`(()=>{const ths=[...${LE}.querySelectorAll('thead th')];const w=n=>{const t=ths.find(x=>x.textContent.trim()===n);return t?Math.round(t.getBoundingClientRect().width):-1};return {th:ths.map(t=>t.textContent.trim()),name:w('Tên hàng'),spec:w('Quy cách / kích thước'),sl:w('SL'),dvt:w('ĐVT'),hs:w('Hệ số')}})()`);
   T('bản 103: Thương hiệu, Xuất xứ là 2 cột riêng (bỏ cột gộp)', hd.th.includes('Thương hiệu') && hd.th.includes('Xuất xứ') && !hd.th.includes('Thương hiệu - Xuất xứ') && !hd.th.includes('Hãng'), hd.th);
@@ -69,7 +70,7 @@ let ok = 0, bad = 0; const T = (n, c, x) => { if (c) { ok++; console.log('  ✓'
   T('tổng tiền không đổi khi điền VAT dòng cũ', +g.quote.vat_pct === 8, g.quote.vat_pct);
   // HĐ/PO: cột gộp, ẩn ô VAT
   const po = (await A('convertQuote', { quote_id: qq.id, type: 'PO', doc_no: 'PO-83' })).data.doc;
-  await E(`MEMO={};location.hash='#/doc/${po.id}'`); await sleep(2200);
+  await E(`MEMO={};location.hash='#/doc/${po.id}'`); await sleep(2200); await SUA();
   const dth = await E(`[...document.querySelector('#view table.le thead').querySelectorAll('th')].map(t=>t.textContent.trim())`);
   T('bản 103 HĐ/PO: cột Thương hiệu, Xuất xứ riêng (bỏ cột gộp)', dth.includes('Thương hiệu') && dth.includes('Xuất xứ') && !dth.includes('Thương hiệu - Xuất xứ'), dth);
   T('HĐ/PO: ô VAT chung đã ẩn', await E(`(()=>{const l=[...document.querySelectorAll('#view .fg label')].find(x=>/^VAT/.test(x.textContent.trim()));return !l||l.offsetParent===null})()`));
@@ -83,7 +84,7 @@ let ok = 0, bad = 0; const T = (n, c, x) => { if (c) { ok++; console.log('  ✓'
   const ncc = (await A('supplierSave', { rec: { name: 'NCC 83' } })).data;
   const pu = (await A('purchaseSave', { rec: { supplier_id: ncc.id, order_date: '2026-12-01', vat_pct: 8, status: 'DA_DAT' }, items: [{ project_id: pj.id, name: 'Bình', unit: 'Bình', qty: 1, price: 100000 }] })).data;
   const puId = (pu.purchase || pu).id;
-  await E(`MEMO={};location.hash='#/purchase/${puId}'`); await sleep(2800);
+  await E(`MEMO={};location.hash='#/purchase/${puId}'`); await sleep(2800); await SUA();
   const pv = await E(`(()=>{const l=[...document.querySelectorAll('#view .fg label')].find(x=>/VAT mặc định/.test(x.textContent));const s=document.querySelector('#view select.puvat');return {hid:!l||l.offsetParent===null,btn:!!document.getElementById('btnPuVatAll'),v:s&&s.value}})()`);
   T('đơn mua: ẩn "VAT mặc định", bỏ nút áp tất cả, dòng cũ trống hiện 8%', pv.hid && !pv.btn && pv.v === '8', pv);
   // Phiếu giao: cột Tên / Quy cách rộng

@@ -6,6 +6,7 @@ const NOTOAST = pg => pg.ev(`document.querySelectorAll('.toast').forEach(x=>x.re
 (async () => {
   const c = await launch(); const pg = await open(c.port, 'http://127.0.0.1:8765/index.html?local=1'); await sleep(4500);
   const E = s => pg.ev(s), A = (a, p) => E(`api(${JSON.stringify(a)},${JSON.stringify(p || {})})`);
+  const SUA = async () => { await pg.ev("(document.getElementById('btnEdit')||{click(){}}).click();1"); await new Promise(r => setTimeout(r, 300)); };      // bản 104: chứng từ đã lưu mở ở chế độ xem → bấm Sửa trước khi chỉnh
   for (let i = 0; i < 40; i++) { const r0 = await A('list', { table: 'customers' }); if (r0 && r0.ok) break; await sleep(500); }
   await pg.send('Emulation.setDeviceMetricsOverride', { width: 1366, height: 900, deviceScaleFactor: 1, mobile: false });
   const add = n => E(`addD(today(),${n})`), go = async (hs, w) => { await E(`MEMO={};location.hash=${JSON.stringify(hs)}`); await sleep(w || 2200); };
@@ -29,7 +30,7 @@ const NOTOAST = pg => pg.ev(`document.querySelectorAll('.toast').forEach(x=>x.re
   await E(`HatoStore.syncNow()`); await E(`MEMO={};reloadLookups()`); await sleep(800);
 
   console.log('— 1. Nhân bản HĐ / PO');
-  await go('#/doc/' + hd.id);
+  await go('#/doc/' + hd.id); await SUA();
   T('trang HĐ có nút "Nhân bản"', await E(`(()=>{const m=document.getElementById('btnDocMore');if(!m)return false;m.click();const r=!!document.getElementById('miDocCopy');m.click();return r})()`));
   await btn('#btnDocMore'); await sleep(200); await btn('#miDocCopy'); await sleep(400);
   const mc = await E(`(()=>{const o=document.querySelector('#modals .ov:last-child');const s=o.querySelectorAll('select');return {t:o.querySelector('h3,.mh')&&o.textContent.slice(0,40),p:s[0].value,ty:s[1].value,hint:o.querySelector('#copyHint').textContent}})()`);
@@ -57,7 +58,7 @@ const NOTOAST = pg => pg.ev(`document.querySelectorAll('.toast').forEach(x=>x.re
   await E(`S.draftCtl&&S.draftCtl.clear()`);
 
   console.log('— 2. Đơn mua: nhân bản + tin gửi NCC');
-  await go('#/purchase/' + pu.id, 2500);
+  await go('#/purchase/' + pu.id, 2500); await SUA();
   T('trang đơn mua có "Nhân bản" và "Tin gửi NCC"', await E(`!!document.querySelector('#btnPuCopy')&&!!document.querySelector('#btnPuMsg')`));
   await btn('#btnPuMsg'); await sleep(500);
   const pm = await E(`document.querySelector('#msgText').value`);
@@ -70,7 +71,7 @@ const NOTOAST = pg => pg.ev(`document.querySelectorAll('.toast').forEach(x=>x.re
 
   console.log('— 3. Giao hàng: tin Zalo');
   const dv = (await A('save', { table: 'deliveries', rec: { project_id: p1.id, date: await add(2), status: 'NHAP', place: 'Cổng số 2, Trường tiểu học Lạc Hồng', receiver: 'Anh Tùng 0909 000 111', deliverer: 'Tài xế Minh' }, items: [{ doc_id: hd.id, doc_item_id: hdIts[0].id, name: 'Bình chữa cháy bột ABC 4kg', model: 'MFZL4', unit: 'Bình', qty: 6 }], force: true })).data.delivery;
-  await go('#/delivery/' + dv.id, 2500);
+  await go('#/delivery/' + dv.id, 2500); await SUA();
   await btn('#btnDlMsg'); await sleep(500);
   const dm = await E(`document.querySelector('#msgText').value`);
   T('tin giao hàng: tiêu đề, khách, công trình, ngày, địa điểm, người nhận, hàng', /^THÔNG BÁO LỊCH GIAO HÀNG/.test(dm) && /Kính gửi: Công ty TNHH Cơ điện Lạc Hồng/.test(dm) && /Công trình: Trường tiểu học Lạc Hồng/.test(dm) && /Cổng số 2/.test(dm) && /Anh Tùng/.test(dm) && /1\. Bình chữa cháy bột ABC 4kg – MFZL4: 6 Bình/.test(dm), dm);
@@ -79,7 +80,7 @@ const NOTOAST = pg => pg.ev(`document.querySelectorAll('.toast').forEach(x=>x.re
 
   console.log('— 4. Tờ khai: Gắn theo mã');
   await A('save', { table: 'docs', rec: { type: 'PO', project_id: p2.id, doc_no: 'PO-BV-01', sign_date: await add(-2) }, items: [L(Y, 'Đầu báo khói quang', 5, 650000)] });
-  await go('#/import/' + tkId, 2500);
+  await go('#/import/' + tkId, 2500); await SUA();
   T('trang tờ khai có nút "Gắn theo mã"', await E(`!!document.querySelector('#btnTkAuto')`));
   await btn('#btnTkAuto'); await sleep(400); await okBtn(); await sleep(800);
   const ar = await E(`(()=>{const r=document.querySelector('#tkAutoRes');return r?{t:r.textContent,sel:r.querySelectorAll('select').length}:null})()`);

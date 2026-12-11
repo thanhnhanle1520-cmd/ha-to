@@ -5,6 +5,7 @@ const txt = h => String(h || '').replace(/<[^>]+>/g, ' ').replace(/&nbsp;/g, ' '
 (async () => {
   const c = await launch(); const pg = await open(c.port, 'http://127.0.0.1:8765/index.html?local=1'); await sleep(4500);
   const E = s => pg.ev(s), A = (a, p) => E(`api(${JSON.stringify(a)},${JSON.stringify(p || {})})`);
+  const SUA = async () => { await pg.ev("(document.getElementById('btnEdit')||{click(){}}).click();1"); await new Promise(r => setTimeout(r, 300)); };      // bản 104: chứng từ đã lưu mở ở chế độ xem → bấm Sửa trước khi chỉnh
   await pg.send('Emulation.setDeviceMetricsOverride', { width: 1366, height: 1000, deviceScaleFactor: 1, mobile: false });
   const cu = (await A('save', { table: 'customers', rec: { name: 'Công ty Kiểm thử Bản 26' } })).data;
   const pj = (await A('save', { table: 'projects', rec: { name: 'Nhà máy Bản 26', customer_id: cu.id, status: 'Đang chào giá' } })).data;
@@ -47,7 +48,7 @@ const txt = h => String(h || '').replace(/<[^>]+>/g, ' ').replace(/&nbsp;/g, ' '
   await A('purchaseSave', { rec: Object.assign({}, puB, { status: 'DA_DAT' }), items: [Object.assign(PL(L3, 50, 55000), { id: (await A('purchaseGet', { id: puB.id })).data.items[0].id })] });
 
   console.log('— Trang văn bản');
-  await E(`MEMO={};location.hash='#/doc/${hd.id}'`); await sleep(2000);
+  await E(`MEMO={};location.hash='#/doc/${hd.id}'`); await sleep(2000); await SUA();
   const refs = await E(`[...document.querySelectorAll('.buyref')].map(x=>x.textContent)`);
   T('dưới giá chốt: ✓ khớp / ≠ khác giá đơn mua', refs.length === 3 && refs.filter(x => /^✓ đơn mua/.test(x)).length === 2 && refs.some(x => /^≠ đơn mua: 980\.000/.test(x)), refs);
   const bc = await E(`[...document.querySelectorAll('#view table.le td a[href^="#/purchase/"]')].map(a=>[a.textContent,a.getAttribute('href'),a.title])`);

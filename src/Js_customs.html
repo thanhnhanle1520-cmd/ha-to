@@ -346,6 +346,8 @@ PAGES.import = function (p, q) {
     if (!isNew && canEdit) acts.push(h('button', { onclick: function () { updInp.click(); } }, 'Cập nhật từ file'), updInp);
     if (!isNew && S.perms.imports.edit) acts.push(h('button', { class: 'dng', onclick: function () { confirmBox('Xóa tờ khai ' + decl.decl_no + '? Giá vốn đã điền vào HĐ / PO từ tờ khai này sẽ bỏ.', function () { safe(call('importRemove', { id: decl.id })).then(function (x) { if (x) { toast('Đã xóa'); go('imports'); } }); }, 'Xóa tờ khai ' + decl.decl_no); } }, 'Xóa'));
     setTitle((isNew ? 'Xem lại tờ khai ' : 'Tờ khai ') + decl.decl_no, acts);
+    /* bản 104: tờ khai đã lưu → chế độ xem (ghi chú, mã hàng, gắn dự án, chi phí phát sinh); đang cập nhật theo file mới thì sửa được ngay */
+    if (canEdit && !isNew && !upd) { var can0 = canEdit; viewLock({ parts: [].filter.call(v.children, function (e) { return e.classList.contains('card') && !e.classList.contains('tkchk'); }), onToggle: function (lk) { canEdit = can0 && !lk; drawItems(); drawAllocs(); drawEx(); } }); }
     if (S.tkLineOpen && S.tkLineOpen.id === decl.id) {      // bản 76: vừa ghi mã từ bảng "Chi tiết dòng" → mở lại đúng dòng đó
       var reLn = S.tkLineOpen.ln, reI = -1; S.tkLineOpen = null;
       items.forEach(function (x, k) { if (x.line_no === reLn) reI = k; });

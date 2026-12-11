@@ -247,6 +247,8 @@ PAGES.purchase = function (p, q) {
     if (!isNew && S.perms.purchases.create) acts.push(h('button', { id: 'btnPuCopy', title: 'Tạo đơn mua mới (Nháp) chép NCC, dòng hàng, giá mua từ ' + pu.code, onclick: function () { confirmBox('Tạo đơn mua mới (Nháp) chép từ ' + pu.code + '? Không chép đợt hàng về, ngày dự kiến về.', function () { safe(call('copyPurchase', { id: pu.id })).then(function (r) { if (r) { MEMO = {}; toast('Đã tạo ' + r.code + ' (Nháp)'); go('purchase/' + r.id); } }); }, 'Nhân bản'); } }, 'Nhân bản'));
     if (!isNew && S.perms.purchases.edit) acts.push(h('button', { class: 'dng', onclick: function () { confirmBox('Xóa đơn mua ' + pu.code + '?', function () { safe(call('purchaseRemove', { id: pu.id })).then(function (x) { if (x) { toast('Đã xóa'); go('purchases'); } }); }, 'Xóa ' + pu.code); } }, 'Xóa'));
     setTitle(isNew ? 'Tạo đơn mua' : 'Đơn mua ' + pu.code + (pu.supplier_name ? ' · ' + pu.supplier_name : ''), acts);
+    /* bản 104: đơn mua đã lưu → chế độ xem; đợt hàng về vẫn ghi như cũ */
+    if (canEdit && !isNew) { var can0 = canEdit; viewLock({ parts: [head, tblWrap.closest('.card')], onToggle: function (lk) { canEdit = can0 && !lk; draw(); } }); }
   });
 };
 /* bản 34: thêm dòng (đơn mua / chứng từ kho) chưa có mã vào Bảng giá — list: [{name, model, brand, unit, price}], done([{l, code, name}]) */

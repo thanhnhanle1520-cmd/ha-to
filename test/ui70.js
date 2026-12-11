@@ -6,6 +6,7 @@ const SHOT = process.env.SHOT_DIR || '/tmp';
 (async () => {
   const c = await launch(); const pg = await open(c.port, 'http://127.0.0.1:8765/index.html?local=1'); await sleep(4500);
   const E = s => pg.ev(s), A = (a, p) => E(`api(${JSON.stringify(a)},${JSON.stringify(p || {})})`);
+  const SUA = async () => { await pg.ev("(document.getElementById('btnEdit')||{click(){}}).click();1"); await new Promise(r => setTimeout(r, 300)); };      // bản 104: chứng từ đã lưu mở ở chế độ xem → bấm Sửa trước khi chỉnh
   for (let i = 0; i < 40; i++) { const r0 = await A('list', { table: 'customers' }); if (r0 && r0.ok) break; await sleep(500); }
   const go = async (hs, w) => { await E(`MEMO={};location.hash=${JSON.stringify(hs)}`); await sleep(w || 2600); };
   const click = async (txt) => E(`(()=>{const b=[...document.querySelectorAll('button')].filter(b=>b.offsetParent&&b.textContent.trim()===${JSON.stringify(txt)}).pop();if(!b)return false;b.click();return true})()`);
@@ -57,7 +58,7 @@ const SHOT = process.env.SHOT_DIR || '/tmp';
   console.log('— 4. Giao diện HĐ: nút "+ Công ty nhận hồ sơ", gõ chọn, ✕ bỏ');
   await pg.send('Emulation.setDeviceMetricsOverride', { width: 1366, height: 900, deviceScaleFactor: 1, mobile: false });
   await saveHd({ alt_cust: '' }); await E(`MEMO={};reloadLookups()`); await sleep(800);
-  await go('#/doc/' + B.hd.id, 3000);
+  await go('#/doc/' + B.hd.id, 3000); await SUA();
   T('HĐ chưa có B: chỉ hiện nút "+ Công ty nhận hồ sơ" ngay dưới ô Khách hàng', await E(`(()=>{const b=document.querySelector('#btnAltC'),l=[...document.querySelectorAll('#view label')].find(l=>l.querySelector('.fl')&&l.querySelector('.fl').textContent.startsWith('Khách hàng (bên mua)'));return !!b&&!!l&&l.nextElementSibling&&l.nextElementSibling.id==='altCust'})()`));
   await E(`document.querySelector('#btnAltC').click()`); await sleep(300);
   let it = await E(`(()=>{const i=document.querySelector('#altCust .ss-in');i.value='unicon';i.dispatchEvent(new Event('input',{bubbles:true}));return [...document.querySelectorAll('#altCust .cb-it:not(.mut)')].map(x=>x.textContent)})()`);
@@ -69,7 +70,7 @@ const SHOT = process.env.SHOT_DIR || '/tmp';
   await go('#/project/' + B.pj.id + '/docs', 3000);
   T('danh sách văn bản dự án: HĐ có nhãn "Hồ sơ: …UNICONS"', await E(`[...document.querySelectorAll('#view .altbadge')].some(b=>/UNICONS/.test(b.textContent))`));
   console.log('— 5. In phiếu giao: hộp "In cho A / In cho B"');
-  await go('#/delivery/' + dl1.id, 3000);
+  await go('#/delivery/' + dl1.id, 3000); await SUA();
   const pdf = `(()=>{const m=document.querySelector('#btnDlPrint');if(m)m.click();const i=document.querySelector('#miBBGHpdf');if(i){i.click();return true}return false})()`;
   T('phiếu giao có mục In BBGH PDF', await E(pdf));
   await sleep(1200);
@@ -85,7 +86,7 @@ const SHOT = process.env.SHOT_DIR || '/tmp';
   await click('Đóng'); await sleep(500);
   T('bấm Đóng → không mở xem trước', await E(`!document.querySelector('#modals iframe')`));
   console.log('— 6. Bỏ B');
-  await go('#/doc/' + B.hd.id, 3000);
+  await go('#/doc/' + B.hd.id, 3000); await SUA();
   T('HĐ đã có B: ô hiện tên B', /UNICONS/.test(await E(`document.querySelector('#altCust .ss-in').value`)));
   await E(`document.querySelector('#btnAltX').click()`); await sleep(200);
   T('bấm ✕ → về lại nút "+ Công ty nhận hồ sơ"', await E(`!!document.querySelector('#btnAltC')`));

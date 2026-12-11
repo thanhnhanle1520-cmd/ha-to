@@ -6,6 +6,7 @@ const SHOT = process.env.SHOT_DIR || '/tmp';
 (async () => {
   const c = await launch(); const pg = await open(c.port, 'http://127.0.0.1:8765/index.html?local=1'); await sleep(4500);
   const E = s => pg.ev(s), A = (a, p) => E(`api(${JSON.stringify(a)},${JSON.stringify(p || {})})`);
+  const SUA = async () => { await pg.ev("(document.getElementById('btnEdit')||{click(){}}).click();1"); await new Promise(r => setTimeout(r, 300)); };      // bản 104: chứng từ đã lưu mở ở chế độ xem → bấm Sửa trước khi chỉnh
   for (let i = 0; i < 40; i++) { const r0 = await A('list', { table: 'customers' }); if (r0 && r0.ok) break; await sleep(500); }
   await pg.send('Emulation.setDeviceMetricsOverride', { width: 1366, height: 900, deviceScaleFactor: 1, mobile: false });
   const go = async (hs, w) => { await E(`MEMO={};location.hash=${JSON.stringify(hs)}`); await sleep(600);
@@ -27,7 +28,7 @@ const SHOT = process.env.SHOT_DIR || '/tmp';
   const L = (name, qty, cost, coef) => ({ name, unit: 'Cái', qty, cost, coef, price: Math.round(cost * coef / 100) * 100, disc_pct: 0 });
   const q = (await A('save', { table: 'quotes', rec: { project_id: pj.id, vat_pct: 10 }, items: [L('Tủ chữa cháy trong nhà', 10, 2800000, 1.2), L('Tủ chữa cháy ngoài nhà', 4, 3900000, 1.2), L('Kệ để 3 bình', 35, 380000, 1.2), L('Chi phí giao hàng', 1, 2000000, 1.5)] })).data.quote;
   await E(`HatoStore.syncNow()`); await E(`MEMO={};reloadLookups()`); await sleep(800);
-  await go('#/quote/' + q.id, 3000);
+  await go('#/quote/' + q.id, 3000); await SUA();
   const r0 = await rows(), t0 = await total();
   T('báo giá mở với 4 dòng, có tổng', r0.length === 4 && !!t0, { r0, t0 });
 
@@ -108,7 +109,7 @@ const SHOT = process.env.SHOT_DIR || '/tmp';
   T('Ctrl+Y 2 lần → lấy lại cả xóa dòng và SL 12', (await rows()).length === 3 && (await rows())[0].qty === '12', await rows());
 
   console.log('— 7. Tối đa 50 bước');
-  await go('#/quotes', 1200); await go('#/quote/' + q.id, 2500);
+  await go('#/quotes', 1200); await go('#/quote/' + q.id, 2500); await SUA();
   for (let i = 0; i < 55; i++) await E(`[...document.querySelectorAll('#view button')].find(b=>b.textContent.trim()==='+ Dòng trống').click()`);
   T('55 lần thêm dòng → 59 dòng, ngăn xếp giữ 50 bước', (await rows()).length === 59 && (await info()).undo.length === 50, (await info()).undo.length);
   await blur(); for (let i = 0; i < 52; i++) await key('z', 2);
@@ -128,7 +129,7 @@ const SHOT = process.env.SHOT_DIR || '/tmp';
   console.log('— 9. HĐ: xóa dòng / hoàn tác; Phiếu giao: thêm hàng còn lại / hoàn tác');
   const B = await build(A, n => E(`addD(today(),${n})`));
   await E(`HatoStore.syncNow()`); await E(`MEMO={};reloadLookups()`); await sleep(800);
-  await go('#/doc/' + B.hd.id, 3200);
+  await go('#/doc/' + B.hd.id, 3200); await SUA();
   const h0 = await rows(), ht0 = await total();
   await E(`[...document.querySelectorAll('table.le tbody tr')][0].querySelector('button[title="Xóa dòng"]').click()`); await sleep(300);
   T('HĐ: xóa dòng 1 → thông báo Hoàn tác', (await rows()).length === h0.length - 1 && (await toasts()).some(t => /Đã xóa dòng “Bình chữa cháy bột ABC 8kg”/.test(t.msg) && t.act), await toasts());

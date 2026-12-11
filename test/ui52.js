@@ -5,6 +5,7 @@ const SHOT = process.env.SHOT_DIR || '/tmp';
 (async () => {
   const c = await launch(); const pg = await open(c.port, 'http://127.0.0.1:8765/index.html?local=1'); await sleep(4500);
   const E = s => pg.ev(s), NOPOP = () => E(`document.querySelectorAll('#modals .ov,.toast').forEach(x=>x.remove());1`), A = (a, p) => E(`api(${JSON.stringify(a)},${JSON.stringify(p || {})})`);
+  const SUA = async () => { await pg.ev("(document.getElementById('btnEdit')||{click(){}}).click();1"); await new Promise(r => setTimeout(r, 300)); };      // bản 104: chứng từ đã lưu mở ở chế độ xem → bấm Sửa trước khi chỉnh
   for (let i = 0; i < 40; i++) { const r0 = await A('list', { table: 'customers' }); if (r0 && r0.ok) break; await sleep(500); }
   await pg.send('Emulation.setDeviceMetricsOverride', { width: 1366, height: 900, deviceScaleFactor: 1, mobile: false });
   const L = [{ name: 'Bình chữa cháy bột ABC 8kg', unit: 'Bình', qty: 2, price: 300000, cost: 200000, disc_pct: 0 }];
@@ -39,7 +40,7 @@ const SHOT = process.env.SHOT_DIR || '/tmp';
   T('bản in: Công trình = Kho xưởng Bình Dương, không còn "Theo khách –"', /Công trình:<\/td><td[^>]*>Kho xưởng Bình Dương</.test(pv) && !/Theo khách –/.test(pv));
 
   console.log('— 2. Mở lại báo giá theo khách: đổi khách, đổi sang dự án');
-  await E(`location.hash='#/quote/${ql[0].id}'`); await sleep(2200);
+  await E(`location.hash='#/quote/${ql[0].id}'`); await sleep(2200); await SUA();
   T('mở lại: ô Dự án = Theo khách, sửa được', await E(`${inp('Dự án')}.value==='__LE'&&!${inp('Dự án')}.disabled&&!${inp('Khách hàng nhận')}.disabled`));
   await E(`(()=>{const s=${inp('Dự án')};s.value=${JSON.stringify(p2.id)};s.dispatchEvent(new Event('change',{bubbles:true}));return 1})()`); await sleep(500);
   T('chọn dự án: khách tự đổi theo dự án, chú thích in tên dự án', await E(`${inp('Khách hàng nhận')}.value`) === cB.id && /Trường tiểu học An Phú/.test(await E(`${inp('Công trình')}.placeholder`)));
@@ -96,7 +97,7 @@ const SHOT = process.env.SHOT_DIR || '/tmp';
   T('N ở danh sách NCC → mở hộp thêm NCC', /nhà cung cấp/i.test(await E(`(document.querySelector('#modals .ov')||{}).textContent||''`)));
   await NOPOP();
   // Ctrl+S trên báo giá: sửa công trình rồi lưu bằng phím
-  await E(`location.hash='#/quote/${qOld.id}'`); await sleep(2200);
+  await E(`location.hash='#/quote/${qOld.id}'`); await sleep(2200); await SUA();
   await E(`(()=>{const s=${inp('Công trình')};s.focus();s.value='Xưởng nhuộm số 3';s.dispatchEvent(new Event('input',{bubbles:true}));return 1})()`);
   const pv1 = await key('s', { ctrlKey: true }); await sleep(2000);
   T('Ctrl+S trong ô nhập → lưu báo giá (chặn hộp Lưu trang của trình duyệt)', pv1 && (await get(qOld.id)).site === 'Xưởng nhuộm số 3', [pv1, (await get(qOld.id)).site]);

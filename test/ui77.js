@@ -6,6 +6,7 @@ const SHOT = process.env.SHOT_DIR || '/tmp';
 (async () => {
   const c = await launch(); const pg = await open(c.port, 'http://127.0.0.1:8765/index.html?local=1'); await sleep(4500);
   const E = s => pg.ev(s), A = (a, p) => E(`api(${JSON.stringify(a)},${JSON.stringify(p || {})})`);
+  const SUA = async () => { await pg.ev("(document.getElementById('btnEdit')||{click(){}}).click();1"); await new Promise(r => setTimeout(r, 300)); };      // bản 104: chứng từ đã lưu mở ở chế độ xem → bấm Sửa trước khi chỉnh
   for (let i = 0; i < 40; i++) { const r0 = await A('list', { table: 'customers' }); if (r0 && r0.ok) break; await sleep(500); }
   await pg.send('Emulation.setDeviceMetricsOverride', { width: 1366, height: 900, deviceScaleFactor: 1, mobile: false });
   const go = async (hs, w) => { await E(`MEMO={};location.hash=${JSON.stringify(hs)}`); await sleep(600);
@@ -31,7 +32,7 @@ const SHOT = process.env.SHOT_DIR || '/tmp';
   await E(`HatoStore.syncNow()`); await E(`MEMO={};reloadLookups()`); await sleep(800);
 
   console.log('— 1. Báo giá: mở bảng nhỏ, chuyển dòng');
-  await go('#/quote/' + q.id, 3000);
+  await go('#/quote/' + q.id, 3000); await SUA();
   const r0 = await rows(), t0 = await total();
   T('báo giá 3 dòng; số thứ tự dòng là nút "Chi tiết dòng 1" (chữ vẫn là 1)', r0.length === 3 && await E(`(()=>{const b=document.querySelector('table.le tbody tr td button.le-no');return b.getAttribute('aria-label')==='Chi tiết dòng 1'&&b.textContent==='1'})()`), r0);
   await E(`document.querySelector('table.le tbody tr td button.le-no').click()`); await sleep(500);
@@ -91,7 +92,7 @@ const SHOT = process.env.SHOT_DIR || '/tmp';
   console.log('— 4. HĐ: Đơn giá chốt, Giá mua chốt; ô chỉ đọc Đơn giá chào, Giá mua bảng giá, Nguồn');
   const it = (name, model, qty, price) => ({ name, model, unit: 'Cái', qty, price, cost: '', disc_pct: 0 });
   const hd = (await A('save', { table: 'docs', rec: { type: 'HD', project_id: pj.id, doc_no: 'HĐ-MK-01', sign_date: '2026-11-20', terms: [{ name: 'Đợt 1', pct: 100, days: 30 }] }, items: [it('Đầu phun sprinkler', 'TY7126', 500, 600000), it('Lăng phun DN100', 'FFM-1', 1, 12000000)] })).data.doc;
-  await E(`HatoStore.syncNow()`); await go('#/doc/' + hd.id, 3200);
+  await E(`HatoStore.syncNow()`); await go('#/doc/' + hd.id, 3200); await SUA();
   await E(`document.querySelector('table.le tbody tr td button.le-no').click()`); await sleep(500);
   T('HĐ: bảng nhỏ "Dòng 1 / 2", có ô Đơn giá chốt, Giá mua (chốt), Xuất xứ', (await pos()) === 'Dòng 1 / 2' && await E(`['price','cost','origin','vat_line'].every(k=>${md}.querySelector('#leln_'+k))`), await pos());
   T('HĐ: ô chỉ đọc có Thành tiền, Nguồn', await E(`/Thành tiền/.test(${md}.querySelector('.tkln-grid').textContent) && /Nguồn/.test(${md}.querySelector('.tkln-grid').textContent)`));

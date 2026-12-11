@@ -7,6 +7,7 @@ const SHOT = process.env.SHOT_DIR || '/tmp';
 (async () => {
   const c = await launch(); const pg = await open(c.port, 'http://127.0.0.1:8765/index.html?local=1'); await sleep(4500);
   const E = s => pg.ev(s), A = (a, p) => E(`api(${JSON.stringify(a)},${JSON.stringify(p || {})})`);
+  const SUA = async () => { await pg.ev("(document.getElementById('btnEdit')||{click(){}}).click();1"); await new Promise(r => setTimeout(r, 300)); };      // bản 104: chứng từ đã lưu mở ở chế độ xem → bấm Sửa trước khi chỉnh
   for (let i = 0; i < 40; i++) { const r0 = await A('list', { table: 'customers' }); if (r0 && r0.ok) break; await sleep(500); }
   await pg.send('Emulation.setDeviceMetricsOverride', { width: 1366, height: 900, deviceScaleFactor: 1, mobile: false });
   const go = async (hs, w) => { await E(`MEMO={};if(location.hash===${JSON.stringify(hs)})route();else location.hash=${JSON.stringify(hs)}`); await sleep(600);
@@ -25,7 +26,7 @@ const SHOT = process.env.SHOT_DIR || '/tmp';
     items: [{ name: 'Bình chữa cháy ABC 4kg', unit: 'Bình', qty: 10, price: 400000, vat_line: 10 }, { name: 'Tủ chữa cháy 600x900', spec: 'Sơn tĩnh điện đỏ', unit: 'Cái', qty: 2, price: 1500000, vat_line: 8 }] })).data.doc;
 
   console.log('— 1. PO đã lưu: thanh tab, mặc định Thông tin chung');
-  await go('#/doc/' + po.id);
+  await go('#/doc/' + po.id); await SUA();
   let t = await tabs();
   T('PO có 8 tab đúng thứ tự (bản 96: Thu tiền → Điều khoản thanh toán ở vị trí 3, Tệp → Hồ sơ tệp)', t.map(x => x.k).join() === 'info,lines,money,buy,giao,costs,report,files' && t.map(x => x.t).join('|') === 'Thông tin chung|Dòng hàng|Điều khoản thanh toán|Mua hàng|Giao hàng & hồ sơ|Chi phí|Báo cáo|Hồ sơ tệp', t);
   T('thanh tab nằm ngay dưới thanh quy trình nhỏ', await E(`document.getElementById('salesMini').nextElementSibling===document.getElementById('docTabs')`), await E(`[...document.getElementById('view').children].map(x=>x.tagName+'#'+x.id+'.'+x.className).join(' ')`));
@@ -46,10 +47,10 @@ const SHOT = process.env.SHOT_DIR || '/tmp';
   T('ô Tên nhiều dòng đo lại chiều cao khi tab hiện ra (không bẹp)', hTa >= 24, hTa);
   T('đổi tab không bật hỏi "Bỏ thay đổi"', !(await E(`!!document.getElementById('leaveBox')`)));
   await NOTOAST(); await pg.shot(SHOT + '/s87_2_dong_hang.png');
-  await go('#/doc/' + po.id + '/lines');
+  await go('#/doc/' + po.id + '/lines'); await SUA();
   t = await tabs();
   T('mở lại địa chỉ có /lines → vào thẳng tab Dòng hàng', t[1].on && await vis('docLines'), t);
-  await go('#/doc/' + po.id + '/xyz');
+  await go('#/doc/' + po.id + '/xyz'); await SUA();
   T('tên tab sai → về Thông tin chung', (await tabs())[0].on);
 
   console.log('— 3. Bàn phím');
@@ -72,7 +73,7 @@ const SHOT = process.env.SHOT_DIR || '/tmp';
   T('hồ sơ kèm theo, VAT từng dòng, quy cách giữ nguyên (không mất dữ liệu)', g.doc.attached.length === 2 && g.items.map(x => String(x.vat_line)).join() === '10,8' && g.items[1].spec === 'Sơn tĩnh điện đỏ', g);
 
   console.log('— 5. Nhắc thiếu: vàng + chấm đỏ, không chặn');
-  await go('#/doc/' + po.id);
+  await go('#/doc/' + po.id); await SUA();
   await E(`(()=>{const i=document.querySelector('#docHead input[data-k="doc_no"]')||[...document.querySelectorAll('#docHead label')].find(l=>/Số PO/.test(l.textContent)).querySelector('input');i.value='';i.dispatchEvent(new Event('input',{bubbles:true}))})()`); await sleep(250);
   t = await tabs();
   T('xóa Số PO → tab Thông tin chung "cần nhập", gợi ý "số PO"', t[0].st === 'need' && /số PO/.test(t[0].tip), t[0]);
@@ -100,7 +101,7 @@ const SHOT = process.env.SHOT_DIR || '/tmp';
 
   console.log('— 8. HĐ: tab Điều khoản');
   const hd = (await A('save', { table: 'docs', rec: { type: 'HD', project_id: pj.id, customer_id: cu.id, sign_date: '2026-12-01', doc_no: 'HĐ 01/2026', vat_pct: 10, terms: [{ name: 'Tạm ứng', pct: 30, days: 7 }, { name: 'Sau giao hàng', pct: 70, days: 30 }] }, items: [{ name: 'Tủ PCCC', unit: 'Cái', qty: 1, price: 2000000, vat_line: 10 }] })).data.doc;
-  await go('#/doc/' + hd.id + '/terms');
+  await go('#/doc/' + hd.id + '/terms'); await SUA();
   t = await tabs();
   T('HĐ có 8 tab (bản 96: Điều khoản gộp vào Thông tin chung + Điều khoản thanh toán); link cũ /terms mở Điều khoản thanh toán', t.map(x => x.k).join() === 'info,lines,money,buy,giao,costs,report,files' && K(t, 'money').on, t);
   T('nội dung HĐ ở Thông tin chung, đợt thanh toán ở Điều khoản thanh toán', await E(`document.getElementById('pane-info').contains(document.getElementById('hdText'))&&document.getElementById('pane-money').contains(document.getElementById('hubTerms'))`));
@@ -114,7 +115,7 @@ const SHOT = process.env.SHOT_DIR || '/tmp';
 
   console.log('— 9. Điện thoại');
   await pg.send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
-  await go('#/doc/' + hd.id, 3000);
+  await go('#/doc/' + hd.id, 3000); await SUA();
   const ph = await E(`(()=>{const b=document.getElementById('docTabs');const r=[...b.querySelectorAll('.dtab')].map(x=>x.getBoundingClientRect());return {sw:b.scrollWidth,cw:b.clientWidth,ox:getComputedStyle(b).overflowX,oneRow:r.every(x=>Math.abs(x.top-r[0].top)<2),minH:Math.min(...r.map(x=>x.height)),pageW:document.documentElement.scrollWidth}})()`);
   T('điện thoại: tab 1 hàng, vuốt ngang trong thanh, trang không tràn', ph.oneRow && ph.ox === 'auto' && ph.sw > ph.cw && ph.pageW <= 392, ph);
   T('điện thoại: nút tab cao ≥ 36px (dễ chạm)', ph.minH >= 36, ph);

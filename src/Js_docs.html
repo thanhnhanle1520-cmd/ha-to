@@ -243,6 +243,7 @@ PAGES.quote = function (p, q) {
     else S.draftCtl = draftWatch({ id: 'quote/' + (isNew ? 'new:' + (q.project || '') : id), label: 'Báo giá ' + (isNew ? 'mới' : qt.code + ' v' + qt.version), hash: location.hash, root: v,
       get: function () { return { f: pf.get(), lines: lines.map(function (x) { return Object.assign({}, x); }) }; },
       set: function (d) { formSet(pf, d.f); lines.length = 0; (d.lines || []).forEach(function (x) { lines.push(x); }); le.redraw(); } });
+    if (canEdit && !isNew) viewLock({ parts: [v.querySelector('#qtHead'), le], les: [le] });      // bản 104: báo giá đã lưu → chế độ xem, bấm Sửa
   });
 };
 /* Xóa báo giá (bản 23): báo giá đã chốt cũng xóa được sau khi xác nhận; xóa 1 phiên bản hoặc tất cả phiên bản cùng mã */
@@ -524,6 +525,9 @@ PAGES.doc = function (p, q) {
     if (canEdit) S.draftCtl = draftWatch({ id: 'doc/' + (isNew ? 'new:' + (q.type || 'PO') + ':' + (q.project || '') + (q.copy ? ':copy:' + q.copy : '') : id), label: TYPE_LB[doc.type] + ' ' + (isNew ? 'mới' : doc.code), hash: location.hash, root: v,
       get: function () { return { ext: hdc ? hdc.get() : null, f: f.get(), lines: lines.map(function (x) { return Object.assign({}, x); }), terms: terms.map(function (x) { return Object.assign({}, x); }), attached: attached.map(function (x) { return Object.assign({}, x); }) }; },
       set: function (d) { formSet(f, d.f); if (hdc && d.ext) hdc.set(d.ext); [[lines, d.lines], [terms, d.terms], [attached, d.attached]].forEach(function (p) { p[0].length = 0; (p[1] || []).forEach(function (x) { p[0].push(x); }); }); le.redraw(); at.draw(); if (typeof drawT === 'function') drawT(); } });
+    /* bản 104: HĐ / PO / PLHD đã lưu → chế độ xem (thông tin, dòng hàng, nội dung HĐ, chứng từ kèm theo, đợt thanh toán); đợt giao, thu tiền, chi phí vẫn ghi như cũ */
+    if (canEdit && !isNew) viewLock({ parts: [v.querySelector('#docHead'), v.querySelector('#docLines'), hdc ? hdc.el : null, attFold, v.querySelector('#payDocs')], les: [le],
+      onToggle: function (lk) { if (TM) { TM.edit = !lk; drawT(); } } });
   });
 };
 /* ---- Nội dung hợp đồng (Bên A / Bên B / điều khoản) ---- */
@@ -774,7 +778,7 @@ PAGES.delivery = function (p, q) {
         h('div', { class: 'tw' }, h('table', { class: 't tgrid' }, h('thead', null, h('tr', null, ['#', 'Hàng giao', 'Nguồn hàng (mua từ đâu)', 'Tình trạng'].map(function (t) { return h('th', null, t); }))), h('tbody', null, rows))), showAll);
       if (warn) det.open = true;
       supBox.appendChild(det);
-      if (dv.id && dv.status === 'DA_GIAO' && warn && S.perms.purchases && S.perms.purchases.create) det.appendChild(h('div', { class: 'bar2', style: 'margin-top:6px' }, h('button', { type: 'button', class: 'pri', id: 'btnRecvDirect', title: 'NCC giao thẳng công trình: ghi 1 đợt hàng về cho đơn mua, ngày = ngày giao', onclick: function () { recvDirectAsk(dv.id, refreshBasis, true); } }, 'Ghi hàng về (giao thẳng)')));      // bản 100
+      if (dv.id && dv.status === 'DA_GIAO' && warn && S.perms.purchases && S.perms.purchases.create) det.appendChild(h('div', { class: 'bar2', style: 'margin-top:6px' }, h('button', { type: 'button', class: 'pri vl-keep', id: 'btnRecvDirect', title: 'NCC giao thẳng công trình: ghi 1 đợt hàng về cho đơn mua, ngày = ngày giao', onclick: function () { recvDirectAsk(dv.id, refreshBasis, true); } }, 'Ghi hàng về (giao thẳng)')));      // bản 100
     }
     f.inputs.basis_type.addEventListener('change', drawBasis); f.inputs.basis_no.addEventListener('input', drawBasis);
     f.inputs.basis_no.parentNode.appendChild(bHint);
@@ -856,6 +860,7 @@ PAGES.delivery = function (p, q) {
     else S.draftCtl = draftWatch({ id: 'delivery/' + (isNew ? 'new:' + (q.project || '') : id), label: 'Giao hàng ' + (isNew ? 'mới' : dv.code), hash: location.hash, root: v,
       get: function () { return { f: f.get(), lines: lines.map(function (x) { return Object.assign({}, x); }) }; },
       set: function (d) { formSet(f, d.f); lines.length = 0; (d.lines || []).forEach(function (x) { lines.push(x); }); le.redraw(); } });
+    if (canEdit && !isNew) viewLock({ parts: [v.querySelector('#dlHead'), v.querySelector('#dlLines'), v.querySelector('#dlPrint'), attFold], les: [le] });      // bản 104
   });
 };
 

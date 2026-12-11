@@ -6,6 +6,7 @@ let ok = 0, bad = 0; const T = (n, c, x) => { if (c) { ok++; console.log('  ✓'
   const c = await launch(); const pg = await open(c.port, 'http://127.0.0.1:8765/index.html?local=1'); await sleep(4000);
   await pg.send('Emulation.setDeviceMetricsOverride', { width: 1366, height: 860, deviceScaleFactor: 1, mobile: false });
   const E = s => pg.ev(s), A = (a, p) => E(`api(${JSON.stringify(a)},${JSON.stringify(p || {})})`);
+  const SUA = async () => { await pg.ev("(document.getElementById('btnEdit')||{click(){}}).click();1"); await new Promise(r => setTimeout(r, 300)); };      // bản 104: chứng từ đã lưu mở ở chế độ xem → bấm Sửa trước khi chỉnh
   const key = (k) => pg.send('Input.dispatchKeyEvent', { type: 'keyDown', key: k, code: k, windowsVirtualKeyCode: k === 'Escape' ? 27 : 0 }).then(() => pg.send('Input.dispatchKeyEvent', { type: 'keyUp', key: k, code: k, windowsVirtualKeyCode: k === 'Escape' ? 27 : 0 }));
   const cu = (await A('save', { table: 'customers', rec: { name: 'Công ty TNHH Thương mại Dịch vụ Kỹ thuật Phòng cháy Chữa cháy Đặng Thị Ngọc Hân' } })).data;
   const pj = (await A('save', { table: 'projects', rec: { name: 'NHÀ XƯỞNG KCN ĐỒNG AN 2', customer_id: cu.id, status: 'Đang chào giá' } })).data;
@@ -16,7 +17,7 @@ let ok = 0, bad = 0; const T = (n, c, x) => { if (c) { ok++; console.log('  ✓'
   const cell = (row, col) => `(()=>{const H=[...document.querySelectorAll('table.le thead th')].map(x=>x.textContent.trim());const tr=[...document.querySelectorAll('table.le tbody tr')][${row}];return tr.children[H.indexOf('${col}')].querySelector('input')})()`;
 
   console.log('— 1. Ô tiền');
-  await go('#/quote/' + q.id);
+  await go('#/quote/' + q.id); await SUA();
   const v = await E(`[${[0, 1, 2].map(r => `${cell(r, 'Đơn giá')}.value`).join(',')}]`);
   T('đơn giá hiện dấu chấm nghìn: 12.345.678.900 · 2.345.678 · 0', JSON.stringify(v) === JSON.stringify(['12.345.678.900', '2.345.678', '0']), v);
   T('giá mua hiện 9.000.000.000', (await E(`${cell(0, 'Giá mua (nội bộ)')}.value`)) === '9.000.000.000');
@@ -31,7 +32,7 @@ let ok = 0, bad = 0; const T = (n, c, x) => { if (c) { ok++; console.log('  ✓'
   const saved = (await A('get', { table: 'quotes', id: q.id })).data;
   const its = (saved.items || []).map(x => x.price);
   T('lưu đúng số: 12345678900 · 2400000 · 1500000', JSON.stringify(its) === JSON.stringify([12345678900, 2400000, 1500000]), its);
-  await go('#/quote/' + q.id);
+  await go('#/quote/' + q.id); await SUA();
   await E(`(()=>{const t=[...document.querySelectorAll('h3')].find(x=>/Dòng hàng/.test(x.textContent));t&&t.scrollIntoView();return 1})()`); await sleep(300);
   await pg.shot(SHOT + '/s45_1_o_tien.png');
 

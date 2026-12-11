@@ -7,6 +7,7 @@ const iso = d => new Date(d.getTime() - d.getTimezoneOffset() * 6e4).toISOString
 (async () => {
   const c = await launch(); const pg = await open(c.port, 'http://127.0.0.1:8765/index.html?local=1'); await sleep(4500);
   const E = s => pg.ev(s), A = (a, p) => E(`api(${JSON.stringify(a)},${JSON.stringify(p || {})})`);
+  const SUA = async () => { await pg.ev("(document.getElementById('btnEdit')||{click(){}}).click();1"); await new Promise(r => setTimeout(r, 300)); };      // bản 104: chứng từ đã lưu mở ở chế độ xem → bấm Sửa trước khi chỉnh
   for (let i = 0; i < 40; i++) { const r0 = await A('list', { table: 'customers' }); if (r0 && r0.ok) break; await sleep(500); }
   await pg.send('Emulation.setDeviceMetricsOverride', { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false });
   const go = async (hs, w) => { await E(`MEMO={};if(location.hash===${JSON.stringify(hs)})route();else location.hash=${JSON.stringify(hs)}`); await sleep(600);
@@ -36,7 +37,7 @@ const iso = d => new Date(d.getTime() - d.getTimezoneOffset() * 6e4).toISOString
   await up({ name: 'HD_ky.pdf', doc_id: hd.id, kind: 'HD' });
 
   console.log('— 1. HĐ còn 8 tab; Điều khoản gộp vào Thông tin chung');
-  await go('#/doc/' + hd.id);
+  await go('#/doc/' + hd.id); await SUA();
   let t = await tabs();
   T('8 tab: Thông tin chung · Dòng hàng · Điều khoản thanh toán · Mua hàng · Giao hàng & hồ sơ · Chi phí · Báo cáo · Hồ sơ tệp', t.map(x => x.t).join('|') === 'Thông tin chung|Dòng hàng|Điều khoản thanh toán|Mua hàng|Giao hàng & hồ sơ|Chi phí|Báo cáo|Hồ sơ tệp', t.map(x => x.t));
   T('Thông tin chung có nội dung HĐ; Bên A/B và văn bản HĐ là khối gập (đang đóng)', await E(`(()=>{const p=document.getElementById('pane-info');return p.contains(document.getElementById('hdText'))&&!document.getElementById('hdParties').open&&!document.getElementById('hdText2').open&&p.contains(document.getElementById('docHead'))})()`));
@@ -45,7 +46,7 @@ const iso = d => new Date(d.getTime() - d.getTimezoneOffset() * 6e4).toISOString
   await NOTOAST(); await pg.shot(SHOT + '/s96_1_thong_tin_chung.png');
 
   console.log('— 2. Tab Điều khoản thanh toán');
-  await go('#/doc/' + hd.id + '/money');
+  await go('#/doc/' + hd.id + '/money'); await SUA();
   const head = await E(`[...document.querySelectorAll('#hubTerms thead th')].map(x=>x.textContent)`);
   T('cột: Đợt, Nội dung, %, Phải thu, Mốc tính hạn, Số ngày, Hạn thanh toán, Nhắc trước, Đã thu, Còn lại, 📎', head.slice(0, 11).join('|') === 'Đợt|Nội dung|%|Phải thu|Mốc tính hạn|Số ngày|Hạn thanh toán|Nhắc trước|Đã thu|Còn lại|📎', head);
   const H = (await A('docHub', { id: hd.id })).data;
@@ -78,7 +79,7 @@ const iso = d => new Date(d.getTime() - d.getTimezoneOffset() * 6e4).toISOString
   const rows4 = await E(`[...document.querySelectorAll('#hubTerms tr[data-term]')].map(r=>({n:r.cells[1].querySelector('input').value,p:r.cells[2].querySelector('input').value,b:r.cells[4].querySelector('select').value,rm:(r.cells[7].querySelector('input')||{}).value}))`);
   T('chọn mẫu "Tạm ứng 30% — 60% — 10%" → 3 đợt, tạm ứng mốc Ký HĐ nhắc 5 ngày, đợt khác nhắc 7', rows4.length === 3 && rows4[0].b === 'sign' && rows4[0].rm === '5' && rows4[1].b === 'deliv' && rows4[2].b === 'date' && rows4[2].rm === '7', rows4);
   T('đợt mới chưa lưu: nhắc "Lưu HĐ để đính kèm tệp / thêm bảo lãnh"', /Lưu HĐ để đính kèm/.test(await E(`document.querySelector('#hubTerms tfoot').textContent`)));
-  await go('#/doc/' + hd.id + '/money'); await sleep(300);
+  await go('#/doc/' + hd.id + '/money'); await sleep(300); await SUA();
 
   console.log('— 2b. Chứng từ thanh toán: danh sách chọn + số bản');
   T('khối "Chứng từ thanh toán" nằm trong tab Điều khoản thanh toán, ô tên có danh sách gợi ý (Giấy đề nghị thanh toán, Hóa đơn GTGT…)', await E(`(()=>{const c=document.getElementById('payDocs');if(!c||!document.getElementById('pane-money').contains(c))return false;const v=[...c.querySelectorAll('datalist option')].map(o=>o.value);return v.includes('Giấy đề nghị thanh toán')&&v.includes('Hóa đơn GTGT')})()`));
@@ -89,14 +90,14 @@ const iso = d => new Date(d.getTime() - d.getTimezoneOffset() * 6e4).toISOString
   await E(`[...document.querySelectorAll('#acts button')].find(b=>b.textContent.trim()==='Lưu').click()`); await sleep(2800);
   const sv = (await A('get', { table: 'docs', id: hd.id })).data.doc.ext.pay_list || [];
   T('Lưu HĐ → giữ 5 chứng từ thanh toán', sv.length === 5, sv);
-  await go('#/doc/' + hd.id + '/money', 3200);
+  await go('#/doc/' + hd.id + '/money', 3200); await SUA();
   await E(`document.getElementById('payDocs').scrollIntoView()`); await NOTOAST(); await pg.shot(SHOT + '/s96_6_chung_tu_thanh_toan.png');
   console.log('— 3. Giao hàng: 📎 từng đợt + nút thêm đợt');
-  await go('#/doc/' + hd.id + '/giao');
+  await go('#/doc/' + hd.id + '/giao'); await SUA();
   T('đợt giao có 📎 1 (BBGH đã ký) và nút "+ Thêm đợt giao"', await E(`/📎 1/.test(document.querySelector('#docDeliv th.hub-dot').textContent)&&!!document.getElementById('btnDlAdd')`));
 
   console.log('— 4. Hồ sơ tệp');
-  await go('#/doc/' + hd.id + '/files', 3500);
+  await go('#/doc/' + hd.id + '/files', 3500); await SUA();
   const fr = await E(`[...document.querySelectorAll('#docFiles tbody tr')].map(r=>r.textContent)`);
   T('Hồ sơ tệp gom 4 tệp: HĐ ký, bảo lãnh, đề nghị tạm ứng (đợt 1), BBGH của đợt giao', fr.length === 4 && ['HD_ky', 'BL_tam_ung', 'De_nghi_tam_ung', 'BBGH_ky'].every(n => fr.some(x => x.includes(n))), fr);
   T('có cột Loại: Bảo lãnh, Đề nghị TT / hóa đơn, BBGH, Hợp đồng', await E(`(()=>{const v=[...document.querySelectorAll('#docFiles tbody select')].map(s=>s.options[s.selectedIndex].text);return ['Bảo lãnh','Đề nghị TT / hóa đơn','BBGH','Hợp đồng'].every(k=>v.includes(k))})()`));
@@ -114,7 +115,7 @@ const iso = d => new Date(d.getTime() - d.getTimezoneOffset() * 6e4).toISOString
 
   console.log('— 6. Điện thoại');
   await pg.send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
-  await go('#/doc/' + hd.id + '/money', 3200);
+  await go('#/doc/' + hd.id + '/money', 3200); await SUA();
   const ph = await E(`({pageW:document.documentElement.scrollWidth,tw:!!document.querySelector('#hubTerms').closest('.tw')})`);
   T('điện thoại: trang không tràn ngang, bảng cuộn trong khung', ph.pageW <= 392 && ph.tw, ph);
   await NOTOAST(); await pg.shot(SHOT + '/s96_5_dien_thoai.png');

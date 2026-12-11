@@ -5,6 +5,7 @@ let ok = 0, bad = 0; const T = (n, c, x) => { if (c) { ok++; console.log('  ✓'
 (async () => {
   const c = await launch(); const pg = await open(c.port, 'http://127.0.0.1:8765/index.html?local=1'); await sleep(4500);
   const E = s => pg.ev(s), A = (a, p) => E(`api(${JSON.stringify(a)},${JSON.stringify(p || {})})`);
+  const SUA = async () => { await pg.ev("(document.getElementById('btnEdit')||{click(){}}).click();1"); await new Promise(r => setTimeout(r, 300)); };      // bản 104: chứng từ đã lưu mở ở chế độ xem → bấm Sửa trước khi chỉnh
   for (let i = 0; i < 40; i++) { const r0 = await A('list', { table: 'customers' }); if (r0 && r0.ok) break; await sleep(500); }
   await pg.send('Emulation.setDeviceMetricsOverride', { width: 1600, height: 900, deviceScaleFactor: 1, mobile: false });
   const go = async (hs, w) => { await E(`MEMO={};if(location.hash===${JSON.stringify(hs)})route();else location.hash=${JSON.stringify(hs)}`); await sleep(600);
@@ -29,7 +30,7 @@ let ok = 0, bad = 0; const T = (n, c, x) => { if (c) { ok++; console.log('  ✓'
   for (const hs of ['#/deliveries', '#/costs', '#/payments', '#/advances', '#/certs', '#/warranties']) { await go(hs, 1500); T(hs + ' vẫn mở được, menu sáng HĐ/PO', await E(`!!document.querySelector('#view').children.length && (document.querySelector('#nav a.on')||{}).dataset?.k==='docs'`), hs); }
 
   console.log('— 93. Tab ít cột thì hẹp');
-  await go('#/doc/' + po.id + '/giao');
+  await go('#/doc/' + po.id + '/giao'); await SUA();
   const wGiao = await E(`document.getElementById('pane-giao').getBoundingClientRect().width`), wLines = await E(`document.getElementById('pane-lines').style.maxWidth`);
   T('tab Giao hàng & hồ sơ rộng tối đa 1100px (màn 1600px)', wGiao <= 1100 && wGiao > 600, wGiao);
   T('tab Dòng hàng không giới hạn rộng', wLines === '', wLines);
@@ -39,7 +40,7 @@ let ok = 0, bad = 0; const T = (n, c, x) => { if (c) { ok++; console.log('  ✓'
   for (const k of ['costs', 'money']) { await go('#/doc/' + po.id + '/' + k, 2000); const w = await E(`document.getElementById('pane-${k}').getBoundingClientRect().width`); const mx = k === 'money' ? 1280 : 1000; T('tab ' + k + ' rộng tối đa ' + mx + 'px (bản 96: Điều khoản thanh toán 1280)', w <= mx && w > 500, w); }
 
   console.log('— 94. Phiếu giao gọn');
-  await go('#/delivery/' + dl.id, 3500);
+  await go('#/delivery/' + dl.id, 3500); await SUA();
   T('ẩn cột Quy cách khi các dòng trống, có nút "+ Cột Quy cách"', await E(`![...document.querySelectorAll('#dlLines table.le thead th')].some(t=>/Quy cách/.test(t.textContent)) && !!document.getElementById('btnShowSpec')`));
   await E(`document.getElementById('btnShowSpec').click()`); await sleep(300);
   T('bấm "+ Cột Quy cách" → cột hiện lại, nút mất', await E(`[...document.querySelectorAll('#dlLines table.le thead th')].some(t=>/Quy cách/.test(t.textContent)) && !document.getElementById('btnShowSpec')`));
@@ -49,7 +50,7 @@ let ok = 0, bad = 0; const T = (n, c, x) => { if (c) { ok++; console.log('  ✓'
   const pu = (await A('purchaseSave', { rec: { supplier_id: ncc.id, order_date: '2026-12-06', vat_pct: 8, status: 'DA_DAT' }, items: [{ project_id: pj.id, doc_id: po.id, doc_item_id: its[0].id, name: its[0].name, unit: 'Cái', qty: 41, price: 200000 }] })).data;
   const pid = (pu.purchase || pu).id, pit = (await A('purchaseGet', { id: pid })).data.items[0];
   await A('receiptSave', { rec: { purchase_id: pid, date: '2026-12-07' }, items: [{ purchase_item_id: pit.id, qty: 41 }] });
-  await go('#/delivery/' + dl.id, 3500);
+  await go('#/delivery/' + dl.id, 3500); await SUA();
   const s2 = await E(`(()=>{const d=document.querySelector('#dlSupply details');return {open:d.open,h:d.querySelector('summary').textContent,n:[...d.querySelectorAll('tbody tr')].filter(r=>!r.hidden).length}})()`);
   T('1 dòng thiếu: mở, chỉ liệt kê 1 dòng thiếu', s2.open && /1 dòng chưa có nguồn/.test(s2.h) && s2.n === 1, s2);
   await E(`document.getElementById('btnSupAll').click()`); await sleep(200);
@@ -57,7 +58,7 @@ let ok = 0, bad = 0; const T = (n, c, x) => { if (c) { ok++; console.log('  ✓'
   const pu2 = (await A('purchaseSave', { rec: { supplier_id: ncc.id, order_date: '2026-12-06', vat_pct: 8, status: 'DA_DAT' }, items: [{ project_id: pj.id, doc_id: po.id, doc_item_id: its[1].id, name: its[1].name, unit: 'Cái', qty: 41, price: 50000 }] })).data;
   const pid2 = (pu2.purchase || pu2).id, pit2 = (await A('purchaseGet', { id: pid2 })).data.items[0];
   await A('receiptSave', { rec: { purchase_id: pid2, date: '2026-12-07' }, items: [{ purchase_item_id: pit2.id, qty: 41 }] });
-  await go('#/delivery/' + dl.id, 3500);
+  await go('#/delivery/' + dl.id, 3500); await SUA();
   const s3 = await E(`(()=>{const d=document.querySelector('#dlSupply details');return {open:d.open,h:d.querySelector('summary').textContent,n:[...d.querySelectorAll('tbody tr')].filter(r=>!r.hidden).length}})()`);
   T('đủ nguồn: gập thành 1 dòng "✓ 2/2 dòng có nguồn hàng", bấm mở xem đủ 2 dòng', !s3.open && /2\/2 dòng có nguồn hàng/.test(s3.h) && s3.n === 2, s3);
 
@@ -86,7 +87,7 @@ let ok = 0, bad = 0; const T = (n, c, x) => { if (c) { ok++; console.log('  ✓'
   T('Bên B trống → dòng mới lấy theo dòng trên (6)', (await qtys())[3] === '6', await qtys());
 
   console.log('— 94. Chứng từ trong PO: thêm dòng lấy theo dòng trên');
-  await go('#/doc/' + po.id + '/giao'); await E(`document.querySelectorAll('details.fold').forEach(d=>d.open=true)`);
+  await go('#/doc/' + po.id + '/giao'); await E(`document.querySelectorAll('details.fold').forEach(d=>d.open=true)`); await SUA();
   await E(`[...document.querySelectorAll('#pane-giao button')].find(b=>/Thêm dòng/.test(b.textContent)).click()`); await sleep(200);
   const pq = await E(`[...document.querySelectorAll('#pane-giao table.le-fit tbody tr')].map(t=>t.querySelectorAll('input')[1].value)`);
   T('PO có dòng 6 bản → dòng thêm mới = 6', JSON.stringify(pq) === '["6","6"]', pq);

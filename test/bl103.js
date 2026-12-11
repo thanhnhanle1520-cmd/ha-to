@@ -4,7 +4,7 @@ let ok = 0, bad = 0; const T = (n, c, x) => { if (c) { ok++; console.log('  ✓'
 const E = makeEnv(path.join(__dirname, '../src/Code.gs')), F = n => vm.runInContext(n, E.ctx), A = (a, p) => E.X.api(a, p);
 A('taskList', {});
 console.log('— 1. Phiên bản');
-T('APP_VERSION = 1.90.0', F('APP_VERSION') === '1.90.0', F('APP_VERSION'));
+T('APP_VERSION từ 1.90.0 trở lên', F('APP_VERSION').split('.').map(Number).reduce((a, x) => a * 1000 + x, 0) >= 1090000, F('APP_VERSION'));
 console.log('— 2. Gợi ý Thương hiệu / Xuất xứ / ĐVT');
 const cu = A('save', { table: 'customers', rec: { name: 'Công ty bản 103' } }).data;
 const pj = A('save', { table: 'projects', rec: { name: 'Dự án bản 103', customer_id: cu.id } }).data;
