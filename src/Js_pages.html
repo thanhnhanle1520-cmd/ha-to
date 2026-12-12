@@ -225,6 +225,8 @@ function plEditModal(x, done, lists) {
     { k: 'cost', label: 'Giá mua', type: 'number', unit: 'đ', min: 0, req: true }, { k: 'coef_own', label: 'Hệ số riêng (trống = theo hãng / chung)', type: 'number' }, { k: 'status', label: 'Trạng thái', type: 'select', opts: [['Đang bán', 'Đang bán'], ['Ngừng', 'Ngừng bán']] },
     { k: 'qc', label: 'Quy cách / kích thước (hàng gia công — hiện vào báo giá/HĐ/biên bản)', full: true, more: true }, { k: 'note', label: 'Ghi chú', full: true, more: true },
     { k: 'hq_desc', label: 'Mô tả hải quan (theo tờ khai — chỉ dùng nội bộ, DS xuất hóa đơn; không in báo giá / biên bản)', type: 'textarea', full: true, more: !x.hq_desc }], Object.assign({ status: 'Đang bán' }, x));
+  sugListLoad();      // bản 111: nhập Thương hiệu → tự điền Xuất xứ còn trống
+  f.inputs.brand.addEventListener('change', function () { var oi = f.inputs.origin; if (!oi || oi.value.trim()) return; var og = originsOf(f.inputs.brand.value)[0]; if (og) { oi.value = og; originFlash(oi); } });
   var info = x.code ? h('div', { class: 'mut', style: 'margin-top:8px;font-size:12px' }, 'Mã ' + x.code + ' · Hệ số đang áp ' + (x.coef ? N(x.coef) + ' (' + ({ ma: 'riêng của mã', hang: 'theo hãng', chung: 'chung' }[x.coef_src] || 'từ giá bán tham chiếu') + ')' : '—') + ' · Giá bán ' + (x.sale ? M(x.sale) : '—'),
     x.spec ? h('div', null, h('b', null, 'Mô tả kỹ thuật: '), x.spec) : null, x.tech ? h('div', null, h('b', null, 'Thông số: '), x.tech) : null) : null;
   var hist = h('div', { class: 'mut', style: 'margin-top:8px;font-size:12px' });

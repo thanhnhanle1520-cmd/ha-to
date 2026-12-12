@@ -1,0 +1,47 @@
+// Bản 111: nhập Thương hiệu → tự điền Xuất xứ còn trống (không ghi đè), xuất xứ của thương hiệu lên đầu gợi ý; dán cột, hộp Chi tiết dòng, form Bảng giá.
+const { launch, open } = require('./cdp'); const sleep = ms => new Promise(r => setTimeout(r, ms));
+let ok = 0, bad = 0; const T = (n, c, x) => { if (c) { ok++; console.log('  ✓', n); } else { bad++; console.log('  ✗ FAIL:', n, JSON.stringify(x === undefined ? '' : x).slice(0, 700)); } };
+const SHOT = process.env.SHOT_DIR || '/tmp';
+(async () => {
+  const c = await launch(); const pg = await open(c.port, 'http://127.0.0.1:8765/index.html?local=1'); await sleep(4500);
+  const E = s => pg.ev(s), A = (a, p) => E(`api(${JSON.stringify(a)},${JSON.stringify(p || {})})`);
+  for (let i = 0; i < 40; i++) { const r0 = await A('list', { table: 'customers' }); if (r0 && r0.ok) break; await sleep(500); }
+  await pg.send('Emulation.setDeviceMetricsOverride', { width: 1600, height: 900, deviceScaleFactor: 1, mobile: false });
+  const cu = (await A('save', { table: 'customers', rec: { name: 'Khách TH 111' } })).data;
+  const pj = (await A('save', { table: 'projects', rec: { name: 'Nhà máy Tân Uyên', customer_id: cu.id } })).data;
+  await A('save', { table: 'quotes', rec: { project_id: pj.id, vat_pct: 8 }, items: [{ name: 'Đầu báo khói', brand: 'Tomoken', origin: 'Malaysia', unit: 'Cái', qty: 1, price: 1 }, { name: 'Đầu báo nhiệt', brand: 'Tomoken', origin: 'Malaysia', unit: 'Cái', qty: 1, price: 1 }, { name: 'Chuông', brand: 'Tomoken', origin: 'Việt Nam', unit: 'Cái', qty: 1, price: 1 }, { name: 'Bình bột', brand: 'Dragon', origin: 'Trung Quốc', unit: 'Bình', qty: 1, price: 1 }] });
+  await E(`SUG_LOADED=0;MEMO={};location.hash='#/quote/new?project=${pj.id}'`); await sleep(3000);
+  const addRow = () => E(`[...document.querySelectorAll('button')].find(b=>b.textContent==='+ Dòng trống').click();1`);
+  await addRow(); await sleep(200); await addRow(); await sleep(200); await addRow(); await sleep(400);
+  const cell = (i, k) => `document.querySelector('table.le tbody [data-k="${k}"][data-i="${i}"]')`;
+  const type = (i, k, v) => E(`(()=>{const e=${cell(i, k)};e.focus();e.value=${JSON.stringify(v)};e.dispatchEvent(new Event('input',{bubbles:true}));e.dispatchEvent(new Event('change',{bubbles:true}));return 1})()`);
+  await sleep(800);
+  await type(0, 'brand', 'tomoken'); await sleep(300);
+  const o0 = await E(`(()=>{const e=${cell(0, 'origin')};return {v:e.value,fl:e.classList.contains('auto-fill')}})()`);
+  T('gõ "tomoken" → Xuất xứ tự điền Malaysia (dùng nhiều nhất), ô nháy xanh', o0.v === 'Malaysia' && o0.fl, o0);
+  await pg.shot(SHOT + '/s111_1_tu_dien_xuat_xu.png');
+  await type(1, 'origin', 'Hàn Quốc'); await type(1, 'brand', 'Tomoken'); await sleep(300);
+  T('Xuất xứ đã có chữ (Hàn Quốc) → giữ nguyên', (await E(`${cell(1, 'origin')}.value`)) === 'Hàn Quốc');
+  await type(2, 'brand', 'Hãng lạ'); await sleep(300);
+  T('thương hiệu chưa từng nhập → không điền', (await E(`${cell(2, 'origin')}.value`)) === '');
+  await E(`${cell(0, 'origin')}.dispatchEvent(new Event('focus'));1`);
+  const lo = await E(`(()=>{const e=${cell(0, 'origin')};const d=document.getElementById(e.getAttribute('list'));return {id:e.getAttribute('list'),o:d?[...d.options].map(x=>x.value):[]}})()`);
+  T('bấm ô Xuất xứ: xuất xứ của Tomoken (Malaysia, Việt Nam) lên đầu gợi ý', lo.id === 'originListB' && lo.o[0] === 'Malaysia' && lo.o[1] === 'Việt Nam' && lo.o.indexOf('Trung Quốc') > 1, lo);
+  console.log('— Dán cột Thương hiệu từ Excel');
+  await E(`(()=>{const el=${cell(2, 'brand')};el.value='';el.dispatchEvent(new Event('input',{bubbles:true}));const dt=new DataTransfer();dt.setData('text/plain','Dragon\\nTomoken\\n');el.dispatchEvent(new ClipboardEvent('paste',{clipboardData:dt,bubbles:true,cancelable:true}));return 1})()`); await sleep(500);
+  const pr = await E(`[2,3].map(i=>{const b=document.querySelector('table.le tbody [data-k="brand"][data-i="'+i+'"]'),o=document.querySelector('table.le tbody [data-k="origin"][data-i="'+i+'"]');return b&&o?b.value+'|'+o.value:null})`);
+  T('dán 2 thương hiệu → Dragon|Trung Quốc, Tomoken|Malaysia', JSON.stringify(pr) === JSON.stringify(['Dragon|Trung Quốc', 'Tomoken|Malaysia']), pr);
+  console.log('— Hộp Chi tiết dòng');
+  await type(1, 'origin', ''); await type(1, 'brand', ''); await sleep(200);
+  await E(`document.querySelectorAll('table.le tbody .le-no')[1].click();1`); await sleep(500);
+  await E(`(()=>{const e=document.getElementById('leln_brand');e.value='Dragon';e.dispatchEvent(new Event('input',{bubbles:true}));e.dispatchEvent(new Event('change',{bubbles:true}));return 1})()`); await sleep(300);
+  const dd = await E(`({o:document.getElementById('leln_origin').value,l:document.getElementById('leln_brand').getAttribute('list'),main:${cell(1, 'origin')}.value})`);
+  T('Chi tiết dòng: gõ Dragon → Xuất xứ Trung Quốc, bảng chính cập nhật, ô có gợi ý', dd.o === 'Trung Quốc' && dd.main === 'Trung Quốc' && dd.l === 'brandList', dd);
+  await E(`document.querySelector('#modals .ov .mf button:last-child').click();1`); await sleep(300);
+  console.log('— Form Bảng giá');
+  await E(`plEditModal({}, function(){}, {});1`); await sleep(500);
+  await E(`(()=>{const f=[...document.querySelectorAll('#modals label')].find(l=>/^Thương hiệu/.test(l.textContent)).querySelector('input');f.value='Tomoken';f.dispatchEvent(new Event('change',{bubbles:true}));return 1})()`); await sleep(300);
+  const po = await E(`[...document.querySelectorAll('#modals label')].find(l=>/^Xuất xứ/.test(l.textContent)).querySelector('input').value`);
+  T('form Bảng giá: Thương hiệu Tomoken → Xuất xứ Malaysia', po === 'Malaysia', po);
+  console.log(ok + ' đạt, ' + bad + ' lỗi'); c.proc && c.proc.kill(); process.exit(bad ? 1 : 0);
+})().catch(e => { console.log('LỖI', e); process.exit(1); });

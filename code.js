@@ -3,7 +3,7 @@
  * Dữ liệu: Google Sheet (script gắn trực tiếp vào file). Giao diện: Index.html
  * Chạy hàm setup() một lần để tạo các sheet, rồi Deploy > Web app.
  */
-const APP_VERSION = '1.97.0';
+const APP_VERSION = '1.98.0';
 const TZ = 'Asia/Ho_Chi_Minh';
 const PRICE_SHEETS = ['DuLieu_Chung', 'Trang tính1']; // sheet bảng giá (cập nhật trực tiếp trên trang tính)
 const CACHE_TTL = 600;      // giây (10 phút); keepWarm làm mới mỗi 5 phút nên cache luôn nóng
@@ -1199,13 +1199,18 @@ ACTIONS.brandOrigins = function (u) {
 // Bản 103: Thương hiệu, Xuất xứ, ĐVT là 3 cột riêng, mỗi cột có gợi ý khi gõ (Bảng giá + dòng BG/HĐ/PO đã có), dùng nhiều đứng trước.
 ACTIONS.lineSuggest = function (u) {
   if (!['quotes', 'docs', 'deliveries', 'purchases'].some(function (m) { return can_(u, m, 'view'); })) throw new Error('Bạn không có quyền thực hiện thao tác này (báo giá / HĐ).');
-  var c = { brand: {}, origin: {}, unit: {} };
-  function add(r) { ['brand', 'origin', 'unit'].forEach(function (k) { var v = String(r[k] == null ? '' : r[k]).trim(); if (v) c[k][v] = (c[k][v] || 0) + 1; }); }
+  var c = { brand: {}, origin: {}, unit: {} }, bo = {};
+  function add(r) {
+    ['brand', 'origin', 'unit'].forEach(function (k) { var v = String(r[k] == null ? '' : r[k]).trim(); if (v) c[k][v] = (c[k][v] || 0) + 1; });
+    var b = String(r.brand == null ? '' : r.brand).trim().toLowerCase(), o = String(r.origin == null ? '' : r.origin).trim();      // bản 111: cặp thương hiệu → xuất xứ
+    if (b && o) { var m = bo[b] || (bo[b] = {}); m[o] = (m[o] || 0) + 1; }
+  }
   catalogOpt_('Gợi ý thương hiệu').forEach(add);
   readTable_('QUOTE_ITEMS').forEach(add);
   readTable_('DOC_ITEMS').forEach(add);
   function top(o) { return Object.keys(o).sort(function (a, b) { return o[b] - o[a] || a.localeCompare(b); }).slice(0, 500); }
-  return { brands: top(c.brand), origins: top(c.origin), units: top(c.unit) };
+  var bOut = {}; Object.keys(bo).forEach(function (b) { bOut[b] = top(bo[b]).slice(0, 8); });      // xuất xứ dùng nhiều nhất đứng đầu
+  return { brands: top(c.brand), origins: top(c.origin), units: top(c.unit), brand_origins: bOut };
 };
 ACTIONS.catalogSearch = function (u, p) {
   var lim = Math.min(num_(p.limit) || 20, 60), all = catalogFilter_(p.q, p.brand || '', p.group || '');
