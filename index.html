@@ -706,6 +706,76 @@ function dl(name, mime, b64) {
   for (var i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
   saveBlob(name, new Blob([arr], { type: mime }));
 }
+/* ===== Bản 108: xem tệp đính kèm ngay trong app =====
+   PDF, ảnh: đọc thẳng từ Drive (cùng quyền đồng bộ), hiện trong khung xem — ảnh phóng to / thu nhỏ / xoay.
+   Word, Excel…: trang xem trước của Google Drive (trình duyệt cần đăng nhập Google). ◀ ▶ (hoặc phím ← →) chuyển tệp khác cùng danh sách.
+   Không đổi dữ liệu, không lưu thêm bản sao trên Drive (bản đọc về được giữ tạm trong máy để mở lại nhanh). */
+function fileDriveId(url) {
+  var u = String(url || ''), m = u.match(/\/d\/([A-Za-z0-9_-]{10,})/) || u.match(/[?&]id=([A-Za-z0-9_-]{10,})/);
+  if (m) return m[1];
+  m = u.match(/^https:\/\/local\.invalid\/(.+)$/); return m ? decodeURIComponent(m[1]) : '';      // chế độ thử (local)
+}
+function fileKindOf(r) {
+  var n = String(r.name || '').toLowerCase(), mt = String(r.mime || '').toLowerCase();
+  if (/\.pdf$/.test(n) || mt === 'application/pdf') return 'pdf';
+  if (/\.(jpe?g|png|gif|webp|bmp)$/.test(n) || /^image\/(jpe?g|png|gif|webp|bmp)/.test(mt)) return 'img';
+  if (/\.(docx?|xlsx?|pptx?|csv|txt|heic)$/.test(n)) return 'office';
+  return 'other';
+}
+function fileNameCell(r, list) {
+  var open = function (e) { if (e && (e.ctrlKey || e.metaKey || e.shiftKey || e.button === 1)) return; if (e) e.preventDefault(); fileView(list || [r], (list || [r]).indexOf(r)); };
+  return h('span', { class: 'fncell', style: 'display:inline-flex;gap:6px;align-items:center' },
+    h('button', { type: 'button', class: 'mini fview', title: 'Xem tệp ngay trong app', 'aria-label': 'Xem ' + r.name, onclick: open }, '👁'),
+    h('a', { href: r.url || '#', target: '_blank', rel: 'noopener', title: 'Bấm để xem · Ctrl+bấm: mở trên Drive', onclick: open }, r.name));
+}
+function fileView(list, idx) {
+  list = (list || []).filter(Boolean); if (!list.length) return;
+  var i = Math.max(0, Math.min(list.length - 1, idx || 0)), urls = [], z = 1, rot = 0, cur = null;
+  var body = h('div', { id: 'fvBody', style: 'height:72vh;display:flex;align-items:center;justify-content:center;background:var(--mut);border-radius:4px;overflow:auto;position:relative' });
+  var info = h('div', { id: 'fvInfo', class: 'mut', style: 'font-size:12px;margin-bottom:6px' });
+  var tools = h('span', { id: 'fvTools', style: 'display:inline-flex;gap:4px' });
+  var prev = h('button', { type: 'button', id: 'fvPrev', title: 'Tệp trước (←)', onclick: function () { show(i - 1); } }, '◀');
+  var next = h('button', { type: 'button', id: 'fvNext', title: 'Tệp sau (→)', onclick: function () { show(i + 1); } }, '▶');
+  var pos = h('span', { id: 'fvPos', class: 'mut' });
+  var dlBtn = h('button', { type: 'button', id: 'fvDl', onclick: function () { if (cur && cur.blob) saveBlob(list[i].name, cur.blob); else if (list[i].url) window.open(list[i].url, '_blank', 'noopener'); } }, 'Tải về');
+  var drv = h('a', { id: 'fvDrive', target: '_blank', rel: 'noopener', class: 'btn', style: 'padding:4px 10px;border:1px solid var(--line-in);border-radius:4px;text-decoration:none' }, 'Mở trên Drive');
+  function msg(t) { body.innerHTML = ''; body.appendChild(h('div', { style: 'color:#fff;text-align:center;padding:20px;max-width:520px' }, t)); }
+  function imgTf() { var im = body.querySelector('img'); if (im) im.style.transform = 'scale(' + z + ') rotate(' + rot + 'deg)'; }
+  function show(k) {
+    if (k < 0 || k >= list.length) return; i = k; z = 1; rot = 0; cur = null;
+    var r = list[i], id = fileDriveId(r.url), kd = fileKindOf(r);
+    md.querySelector('.mh b').textContent = '👁 ' + r.name;
+    info.textContent = [r.kind_label, fileSize(r.size), r.created_by ? 'Người tải: ' + r.created_by : '', r.created_at ? 'Lúc: ' + r.created_at : ''].filter(Boolean).join(' · ');
+    pos.textContent = (i + 1) + ' / ' + list.length; prev.disabled = i === 0; next.disabled = i === list.length - 1;
+    drv.href = r.url || '#'; drv.style.display = /^https:\/\/(drive|docs)\.google\.com\//.test(r.url || '') ? '' : 'none';
+    tools.innerHTML = '';
+    if (!id) return msg(/^pending-/.test(r.url || '') ? 'Tệp đang được tải lên Drive. Đợi đồng bộ xong (vài giây) rồi mở lại.' : 'Tệp này chưa có trên Drive nên chưa xem được.');
+    if (kd === 'office' || kd === 'other') {
+      if (/^https:\/\/local\.invalid\//.test(r.url)) return msg('Chế độ thử: tệp Word / Excel chỉ xem được khi chạy với Google Drive thật.');
+      if (kd === 'other') return msg('Loại tệp này (' + (String(r.name).split('.').pop() || '?') + ') không xem trước được. Bấm "Tải về" hoặc "Mở trên Drive".');
+      body.innerHTML = ''; body.appendChild(h('iframe', { src: 'https://drive.google.com/file/d/' + id + '/preview', title: r.name, style: 'width:100%;height:100%;border:0;background:#fff', allow: 'autoplay' }));
+      return;
+    }
+    msg('Đang tải tệp…'); var want = i;
+    HatoStore.getFile('dv:' + id, id).then(function (ab) {
+      if (want !== i) return;
+      var blob = new Blob([ab], { type: kd === 'pdf' ? 'application/pdf' : (r.mime || 'image/jpeg') }), u = URL.createObjectURL(blob); urls.push(u); cur = { blob: blob };
+      body.innerHTML = '';
+      if (kd === 'pdf') { body.appendChild(h('iframe', { id: 'fvFrame', src: u, title: r.name, style: 'width:100%;height:100%;border:0;background:#fff' })); return; }
+      body.appendChild(h('img', { id: 'fvImg', src: u, alt: r.name, style: 'max-width:100%;max-height:100%;transition:transform .15s;transform-origin:center' }));
+      [['−', 'Thu nhỏ', function () { z = Math.max(0.25, z / 1.25); imgTf(); }], ['+', 'Phóng to', function () { z = Math.min(6, z * 1.25); imgTf(); }], ['⟳', 'Xoay 90°', function () { rot = (rot + 90) % 360; imgTf(); }], ['1:1', 'Vừa khung', function () { z = 1; rot = 0; imgTf(); }]]
+        .forEach(function (b) { tools.appendChild(h('button', { type: 'button', class: 'mini', title: b[1], 'aria-label': b[1], onclick: b[2] }, b[0])); });
+    }).catch(function (e) { if (want === i) msg('Không đọc được tệp từ Drive: ' + ((e && e.message) || e) + '. Thử "Mở trên Drive".'); });
+  }
+  var md = null;
+  var onKey = function (e) { if (!document.getElementById('fvBody')) return document.removeEventListener('keydown', onKey); if (/^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement || {}).tagName)) return; if (e.key === 'ArrowLeft') { e.preventDefault(); show(i - 1); } else if (e.key === 'ArrowRight') { e.preventDefault(); show(i + 1); } };
+  document.addEventListener('keydown', onKey);
+  var ctl = modal({ title: '👁', wide: true, body: h('div', { id: 'fileView' }, h('div', { class: 'bar2', style: 'margin-bottom:4px' }, prev, pos, next, tools, h('span', { class: 'sp' }), dlBtn, drv), info, body),
+    buttons: [], closeLabel: 'Đóng', onclose: function () { document.removeEventListener('keydown', onKey); urls.forEach(function (u) { try { URL.revokeObjectURL(u); } catch (e) { } }); } });
+  md = document.getElementById('fileView').closest('.md'); md.style.maxWidth = '1100px'; md.style.width = '94vw';
+  show(i);
+  return ctl;
+}
 function saveBlob(name, blob) {
   function fallback() { var a = h('a', { href: URL.createObjectURL(blob), download: name }); document.body.appendChild(a); a.click(); setTimeout(function () { a.remove(); }, 500); }
   if (window.showSaveFilePicker && window.top === window.self) {
@@ -3251,7 +3321,7 @@ function photoBtn(o) {
 function filesTable(rows, showDoc, reload) {
   var refLb = { quote: 'Báo giá', delivery: 'Giao hàng', warranty: 'Bảo hành', purchase: 'Đơn mua', guarantee: 'Bảo lãnh', term: 'Đợt TT' }, refHref = { quote: 'quote/', delivery: 'delivery/' };
   function where(r) { if (r.ref_type === 'guarantee' && r.ref_code) return ['Bảo lãnh', r.ref_code, r.doc_id ? 'doc/' + r.doc_id + '/money' : '']; if (r.ref_type === 'term' && r.doc_code) return ['Đợt thanh toán', r.doc_code + ' · đợt', 'doc/' + r.doc_id + '/money']; if (r.doc_code) return [TYPE_LB[r.doc_type] || 'Văn bản', r.doc_code, 'doc/' + r.doc_id]; if (r.ref_code) return [refLb[r.ref_type] || '', r.ref_code, refHref[r.ref_type] ? refHref[r.ref_type] + r.ref_id : '']; return null; }
-  var cols = [{ k: 'name', label: 'Tên tệp', fmt: function (r) { return h('a', { href: r.url, target: '_blank', rel: 'noopener' }, r.name); } },
+  var cols = [{ k: 'name', label: 'Tên tệp', fmt: function (r) { return fileNameCell(r, rows); } },      // bản 108: bấm tên / 👁 → xem ngay trong app
     { k: 'kind', label: 'Loại', val: function (r) { return r.kind_label || ''; }, fmt: function (r) {
       if (!S.perms.files.edit) return r.kind_label || '';
       var s = sel(FILE_KINDS, r.kind || 'KHAC', function () { safe(call('setFileKind', { id: r.id, kind: s.value })).then(function (x) { if (x) { r.kind = s.value; r.kind_label = (FILE_KINDS.filter(function (k) { return k[0] === s.value; })[0] || [])[1]; toast('Đã đổi loại tệp'); } }); });

@@ -537,7 +537,7 @@ function photoBtn(o) {
 function filesTable(rows, showDoc, reload) {
   var refLb = { quote: 'Báo giá', delivery: 'Giao hàng', warranty: 'Bảo hành', purchase: 'Đơn mua', guarantee: 'Bảo lãnh', term: 'Đợt TT' }, refHref = { quote: 'quote/', delivery: 'delivery/' };
   function where(r) { if (r.ref_type === 'guarantee' && r.ref_code) return ['Bảo lãnh', r.ref_code, r.doc_id ? 'doc/' + r.doc_id + '/money' : '']; if (r.ref_type === 'term' && r.doc_code) return ['Đợt thanh toán', r.doc_code + ' · đợt', 'doc/' + r.doc_id + '/money']; if (r.doc_code) return [TYPE_LB[r.doc_type] || 'Văn bản', r.doc_code, 'doc/' + r.doc_id]; if (r.ref_code) return [refLb[r.ref_type] || '', r.ref_code, refHref[r.ref_type] ? refHref[r.ref_type] + r.ref_id : '']; return null; }
-  var cols = [{ k: 'name', label: 'Tên tệp', fmt: function (r) { return h('a', { href: r.url, target: '_blank', rel: 'noopener' }, r.name); } },
+  var cols = [{ k: 'name', label: 'Tên tệp', fmt: function (r) { return fileNameCell(r, rows); } },      // bản 108: bấm tên / 👁 → xem ngay trong app
     { k: 'kind', label: 'Loại', val: function (r) { return r.kind_label || ''; }, fmt: function (r) {
       if (!S.perms.files.edit) return r.kind_label || '';
       var s = sel(FILE_KINDS, r.kind || 'KHAC', function () { safe(call('setFileKind', { id: r.id, kind: s.value })).then(function (x) { if (x) { r.kind = s.value; r.kind_label = (FILE_KINDS.filter(function (k) { return k[0] === s.value; })[0] || [])[1]; toast('Đã đổi loại tệp'); } }); });
