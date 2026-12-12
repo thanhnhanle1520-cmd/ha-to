@@ -1,0 +1,45 @@
+// Bản 110: thông báo đỏ tự tắt sau 8 giây (rê chuột thì dừng, ✕ đóng ngay); nút 🔔 xem lại 30 thông báo gần nhất, số đỏ = lỗi chưa xem.
+const { launch, open } = require('./cdp'); const sleep = ms => new Promise(r => setTimeout(r, ms));
+let ok = 0, bad = 0; const T = (n, c, x) => { if (c) { ok++; console.log('  ✓', n); } else { bad++; console.log('  ✗ FAIL:', n, JSON.stringify(x === undefined ? '' : x).slice(0, 700)); } };
+const SHOT = process.env.SHOT_DIR || '/tmp';
+(async () => {
+  const c = await launch(); const pg = await open(c.port, 'http://127.0.0.1:8765/index.html?local=1'); await sleep(4500);
+  const E = s => pg.ev(s), A = (a, p) => E(`api(${JSON.stringify(a)},${JSON.stringify(p || {})})`);
+  for (let i = 0; i < 40; i++) { const r0 = await A('list', { table: 'customers' }); if (r0 && r0.ok) break; await sleep(500); }
+  await pg.send('Emulation.setDeviceMetricsOverride', { width: 1440, height: 800, deviceScaleFactor: 1, mobile: false });
+  await E(`localStorage.removeItem('hato_note_log');localStorage.setItem('hato_note_seen',String(Date.now()));document.querySelectorAll('#toasts .toast').forEach(x=>x.remove());location.hash='#/projects';1`); await sleep(1500);
+  const bell = () => E(`(()=>{const b=document.getElementById('btnNotif');if(!b)return null;const r=b.getBoundingClientRect();return {cnt:b.querySelector('.cnt').textContent,title:b.title,vis:r.width>0&&r.top<60}})()`);
+  let b = await bell();
+  T('nút 🔔 Thông báo trên thanh tiêu đề, chưa có số đỏ', b && b.vis && b.cnt === '', b);
+  const cnt = () => E(`[...document.querySelectorAll('#toasts .toast')].filter(t=>!t._out).map(t=>(t.classList.contains('err')?'E:':'I:')+t.querySelector('.tm').textContent)`);
+  await E(`toast('Không ghi được đơn mua: Drive đang lỗi tạm thời.', true); toast('Không ghi được đơn mua: Drive đang lỗi tạm thời.', true); toast('Đã lưu báo giá'); 1`); await sleep(500);
+  b = await bell();
+  T('lỗi gộp ×2, số đỏ 🔔 = 1 lỗi chưa xem', b.cnt === '1' && /1 lỗi chưa xem/.test(b.title), b);
+  await sleep(4000);
+  T('sau 4,5 giây: thông báo thường tắt, lỗi còn', JSON.stringify(await cnt()) === JSON.stringify(['E:Không ghi được đơn mua: Drive đang lỗi tạm thời.']), await cnt());
+  await sleep(4300);
+  T('sau 8,8 giây: lỗi tự tắt', (await cnt()).length === 0, await cnt());
+  console.log('— Rê chuột giữ lỗi');
+  await E(`toast('Lỗi giữ khi rê chuột', true); 1`); await sleep(300);
+  const r = await E(`(()=>{const b=document.querySelector('#toasts .toast').getBoundingClientRect();return {x:b.x+b.width/2,y:b.y+b.height/2}})()`);
+  await pg.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: r.x, y: r.y }); await sleep(9000);
+  T('rê chuột 9 giây: lỗi vẫn còn để đọc', (await cnt()).length === 1, await cnt());
+  await pg.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: 5, y: 700 });
+  await E(`document.querySelector('#toasts .toast .tx').click();1`); await sleep(400);
+  T('bấm ✕ đóng ngay', (await cnt()).length === 0);
+  console.log('— Xem lại ở 🔔');
+  await E(`document.getElementById('btnNotif').click();1`); await sleep(500);
+  const L = await E(`[...document.querySelectorAll('#noteList .note-row')].map(r=>({m:r.querySelector('.note-m').textContent,err:r.classList.contains('err'),t:r.querySelector('.note-t').textContent}))`);
+  T('danh sách: mới nhất trên cùng, 3 thông báo', L.length === 3 && /Lỗi giữ khi rê chuột/.test(L[0].m), L);
+  T('lỗi tô đỏ, có ⚠ và (×2), thông báo thường không đỏ', L[2].err && /⚠ Không ghi được đơn mua.*\(×2\)/.test(L[2].m) && !L[1].err && /Đã lưu báo giá/.test(L[1].m), L);
+  T('có giờ hh:mm', L.every(x => /^\d\d:\d\d/.test(x.t)), L);
+  await pg.shot(SHOT + '/s110_1_xem_lai_thong_bao.png');
+  b = await bell(); T('mở xem → hết số đỏ', b.cnt === '', b);
+  await E(`document.getElementById('btnNoteClear').click();1`); await sleep(300);
+  T('Xóa danh sách → trống', (await E(`JSON.parse(localStorage.getItem('hato_note_log')||'[]').length`)) === 0);
+  for (let i = 0; i < 35; i++) await E(`noteLog('tb ${i}', false);1`);
+  T('chỉ giữ 30 thông báo gần nhất', (await E(`noteList().length`)) === 30 && (await E(`noteList()[29].m`)) === 'tb 34');
+  await E(`location.hash='#/tasks';1`); await sleep(1200);
+  T('đổi trang vẫn còn nút 🔔', !!(await bell()));
+  console.log(ok + ' đạt, ' + bad + ' lỗi'); c.proc && c.proc.kill(); process.exit(bad ? 1 : 0);
+})().catch(e => { console.log('LỖI', e); process.exit(1); });
