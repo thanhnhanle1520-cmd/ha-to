@@ -1,0 +1,50 @@
+// Bản 113: form PO có ô "PO này là" (Đợt gọi hàng của HĐ / PO riêng); lưu PO gọi hàng có dòng chưa khớp → hỏi nối ngay; Tài chính ghi "Khung HĐ – tính theo PO gọi hàng".
+const { launch, open } = require('./cdp'); const sleep = ms => new Promise(r => setTimeout(r, ms));
+let ok = 0, bad = 0; const T = (n, c, x) => { if (c) { ok++; console.log('  ✓', n); } else { bad++; console.log('  ✗ FAIL:', n, JSON.stringify(x === undefined ? '' : x).slice(0, 700)); } };
+const SHOT = process.env.SHOT_DIR || '/tmp';
+(async () => {
+  const c = await launch(); const pg = await open(c.port, 'http://127.0.0.1:8765/index.html?local=1'); await sleep(4500);
+  const E = s => pg.ev(s), A = (a, p) => E(`api(${JSON.stringify(a)},${JSON.stringify(p || {})})`);
+  for (let i = 0; i < 40; i++) { const r0 = await A('list', { table: 'customers' }); if (r0 && r0.ok) break; await sleep(500); }
+  await pg.send('Emulation.setDeviceMetricsOverride', { width: 1600, height: 950, deviceScaleFactor: 1, mobile: false });
+  const NOTOAST = () => E(`document.querySelectorAll('.toast').forEach(x=>x.remove());1`);
+  const FI = l => `([...document.querySelectorAll('#view label')].find(x=>x.querySelector('.fl')&&x.querySelector('.fl').textContent.trim()===${JSON.stringify(l)})||{querySelector:()=>({})}).querySelector('input,select,textarea')`;
+  const cu = (await A('save', { table: 'customers', rec: { name: 'Searefico' } })).data;
+  const pj = (await A('save', { table: 'projects', rec: { name: 'Khu du lịch Sonasea', customer_id: cu.id, status: 'Đang thực hiện' } })).data;
+  await E(`MEMO={};reloadLookups()`); await sleep(500);
+  const hd = (await A('save', { table: 'docs', rec: { type: 'HD', project_id: pj.id, customer_id: cu.id, sign_date: '2026-06-01', vat_pct: 10 }, items: [{ code: 'T1', name: 'Tủ chữa cháy 600x400', unit: 'Cái', qty: 10, price: 1000000 }] })).data.doc;
+  const newPo = async (kind, name, no) => {
+    await E(`MEMO={};location.hash='#/doc/new?project=${pj.id}&type=PO'`); await sleep(3000);
+    const seg = await E(`(()=>{const w=[...document.querySelectorAll('#view .flab')].find(l=>/PO này là/.test(l.textContent));return w?{vis:w.offsetParent!==null,opts:[...w.querySelectorAll('.seg button')].map(b=>b.textContent+(b.classList.contains('on')?'*':''))}:null})()`);
+    if (kind === 'own') await E(`[...document.querySelectorAll('#view .seg button')].find(b=>/PO riêng/.test(b.textContent)).click();1`);
+    await E(`[...document.querySelectorAll('button')].find(b=>b.textContent==='+ Dòng trống').click();1`); await sleep(300);
+    await E(`(()=>{const s=(k,v)=>{const e=document.querySelector('table.le tbody [data-k="'+k+'"][data-i="0"]');e.value=v;e.dispatchEvent(new Event('input',{bubbles:true}));e.dispatchEvent(new Event('change',{bubbles:true}))};s('name',${JSON.stringify(name)});s('qty','2');s('price','500000');return 1})()`);
+    await E(`(()=>{const i=${FI('Số PO')};i.value=${JSON.stringify(no)};i.dispatchEvent(new Event('input',{bubbles:true}))})()`);
+    await NOTOAST(); await E(`[...document.querySelectorAll('#acts button')].find(b=>b.textContent.trim()==='Lưu').click()`); await sleep(2500);
+    return seg;
+  };
+  console.log('— 1. PO riêng');
+  const seg = await newPo('own', 'Kệ bình 400x500', 'PO-RIENG');
+  T('form PO: ô "PO này là" 2 lựa chọn, mặc định Đợt gọi hàng của HĐ', seg && seg.vis && JSON.stringify(seg.opts) === JSON.stringify(['Đợt gọi hàng của HĐ*', 'PO riêng (không thuộc HĐ)']), seg);
+  let docs = (await A('list', { table: 'docs', project_id: pj.id })).data, own = docs.find(d => d.doc_no === 'PO-RIENG');
+  T('lưu PO riêng: ext.po_kind = own, không thuộc HĐ', own && own.ext && own.ext.po_kind === 'own' && !own.parent_id, own);
+  T('không hỏi nối', !(await E(`!!document.getElementById('poLooseAsk')`)));
+  console.log('— 2. PO gọi hàng có dòng chưa khớp → hỏi nối');
+  await newPo('call', 'Tủ đựng phương tiện 1300x800', 'PO-186');
+  const ask = await E(`(()=>{const b=document.getElementById('poLooseAsk');if(!b)return null;const s=b.querySelector('select');return {txt:b.textContent,opts:[...s.options].map(o=>o.textContent)}})()`);
+  T('hiện hộp "Nối dòng PO với hạng mục HĐ" với dòng Tủ đựng phương tiện', ask && /Tủ đựng phương tiện 1300x800/.test(ask.txt) && new RegExp(hd.code).test(ask.txt), ask);
+  T('lựa chọn có hạng mục HĐ và "Hàng phát sinh ngoài HĐ"', ask && ask.opts.some(o => /Tủ chữa cháy 600x400/.test(o)) && ask.opts.includes('Hàng phát sinh ngoài HĐ'), ask && ask.opts);
+  await pg.shot(SHOT + '/s113_2_hoi_noi_po.png');
+  await E(`(()=>{const s=document.querySelector('#poLooseAsk select');s.value='-';s.dispatchEvent(new Event('change',{bubbles:true}));document.getElementById('btnPoLooseOk').click();return 1})()`); await sleep(2500);
+  docs = (await A('list', { table: 'docs', project_id: pj.id })).data; const call = docs.find(d => d.doc_no === 'PO-186');
+  const its = (await A('get', { table: 'docs', id: call.id })).data.items;
+  T('chọn "Hàng phát sinh ngoài HĐ" → ghi vào dòng PO, hộp đóng', its[0].ref_item_id === '-' && !(await E(`!!document.getElementById('poLooseAsk')`)), its[0].ref_item_id);
+  console.log('— 3. Tài chính');
+  await E(`MEMO={};location.hash='#/project/${pj.id}/profit'`); await sleep(3000);
+  const tags = await E(`[...document.querySelectorAll('.profitbox tr.pdoc')].map(t=>t.textContent)`);
+  T('HĐ ghi "Khung HĐ – tính theo PO gọi hàng"; PO riêng tính', tags.some(t => t.indexOf(hd.code) >= 0 && /Khung HĐ – tính theo PO gọi hàng/.test(t)) && tags.some(t => /PO-RIENG/.test(t) && !/Không tính/.test(t)), tags);
+  await pg.shot(SHOT + '/s113_3_tai_chinh.png');
+  await E(`MEMO={};location.hash='#/doc/new?project=${pj.id}&type=PO'`); await sleep(2800);
+  await E(`window.scrollTo(0,0);1`); await pg.shot(SHOT + '/s113_1_form_po.png');
+  console.log(ok + ' đạt, ' + bad + ' lỗi'); c.proc && c.proc.kill(); process.exit(bad ? 1 : 0);
+})().catch(e => { console.log('LỖI', e); process.exit(1); });
