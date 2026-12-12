@@ -1,0 +1,35 @@
+// Bản 112: dòng HĐ được phụ lục điều chỉnh → tên / quy cách / model / thương hiệu / xuất xứ / ĐVT theo phụ lục ở mọi nơi dùng dòng hàng (phiếu giao, báo cáo giao, nhập nhanh).
+// Phiếu giao NHÁP có dòng đó tự lấy tên mới khi phụ lục được lưu (ký); phiếu Đã giao giữ nguyên. HĐ gốc không đổi. Không đổi cấu trúc dữ liệu.
+const vm = require('vm'), path = require('path'); const { makeEnv } = require('./harness2');
+let ok = 0, bad = 0; const T = (n, c, x) => { if (c) { ok++; console.log('  ✓', n); } else { bad++; console.log('  ✗ FAIL:', n, JSON.stringify(x === undefined ? '' : x).slice(0, 600)); } };
+const E = makeEnv(path.join(__dirname, '../src/Code.gs'), { now: new Date('2026-12-12T10:00:00+07:00') }), F = s => vm.runInContext(s, E.ctx), X = (a, p) => E.X.api(a, p), A = (a, p) => { const r = X(a, p); if (!r.ok) throw new Error(a + ': ' + r.error); return r.data; };
+A('taskList', {});
+const cu = A('save', { table: 'customers', rec: { name: 'Khách PL 112' } });
+const pj = A('save', { table: 'projects', rec: { name: 'Khu du lịch Sonasea', customer_id: cu.id, status: 'Đang thực hiện' } });
+const hd = A('save', { table: 'docs', rec: { type: 'HD', project_id: pj.id, customer_id: cu.id, sign_date: '2026-06-01', vat_pct: 10 }, items: [{ name: 'Tủ trong nhà 1200*1200*400 mm', model: 'T1200', brand: 'Ha To', origin: 'Việt Nam', unit: 'Cái', qty: 13, price: 2000000 }, { name: 'Bình ABC 8kg', unit: 'Bình', qty: 10, price: 300000 }] }).doc;
+const [i1, i2] = A('get', { table: 'docs', id: hd.id }).items;
+const dOld = A('save', { table: 'deliveries', force: true, rec: { project_id: pj.id, date: '2026-07-01', status: 'DA_GIAO' }, items: [{ doc_id: hd.id, doc_item_id: i2.id, name: i2.name, unit: 'Bình', qty: 2 }] }).delivery;
+const dDraft = A('save', { table: 'deliveries', force: true, rec: { project_id: pj.id, date: '2026-12-12', status: 'NHAP' }, items: [{ doc_id: hd.id, doc_item_id: i1.id, name: i1.name, model: 'T1200', unit: 'Cái', qty: 13 }] }).delivery;
+const r = X('save', { table: 'docs', rec: { type: 'PLHD', project_id: pj.id, customer_id: cu.id, parent_id: hd.id, sign_date: '2026-11-26', vat_pct: 10, status: 'DA_KY' }, items: [{ ref_item_id: i1.id, name: 'Tủ trong nhà 1000x500x200 mm', model: '', spec: 'Tole 1.2 ly', brand: '', origin: 'Malaysia', unit: 'Bộ', qty: 13, price: 1800000 }] });
+T('lưu phụ lục đã ký', r.ok, r.error);
+const pl = r.data.doc;
+F('RT={}'); const c = F(`calcProject_(${JSON.stringify(pj.id)})`), l1 = c.lines.find(l => l.id === i1.id);
+T('dòng HĐ theo phụ lục: tên, quy cách, xuất xứ, ĐVT mới; SL/giá mới', l1.name === 'Tủ trong nhà 1000x500x200 mm' && l1.spec === 'Tole 1.2 ly' && l1.origin === 'Malaysia' && l1.unit === 'Bộ' && l1.price === 1800000, l1);
+T('ô phụ lục để trống (model, thương hiệu) → giữ theo HĐ', l1.model === 'T1200' && l1.brand === 'Ha To', [l1.model, l1.brand]);
+T('ghi phụ lục điều chỉnh (pl_code)', l1.pl_code === pl.code && l1.doc_code === hd.code, [l1.pl_code, l1.doc_code]);
+const dv = A('deliverable', { project_id: pj.id }).find(x => x.doc_item_id === i1.id);
+T('hàng còn lại để giao: tên mới, ghi theo phụ lục', dv.name === 'Tủ trong nhà 1000x500x200 mm' && dv.pl_code === pl.code && dv.doc_id === hd.id, dv);
+const st = A('deliveryStats', { project_id: pj.id }).docs.find(d => d.id === hd.id).rows.find(x => x.id === i1.id);
+T('báo cáo giao hàng: tên mới', st.name === 'Tủ trong nhà 1000x500x200 mm', st);
+const hub = A('docHub', { id: hd.id }); const q = (hub.deliv || hub.data && hub.data.deliv || {}).lines || [];
+T('nhập nhanh đợt giao (tab Giao hàng): tên mới', q.some(x => x.doc_item_id === i1.id && x.name === 'Tủ trong nhà 1000x500x200 mm'), q.map(x => x.name));
+const g = A('get', { table: 'deliveries', id: dDraft.id });
+T('phiếu NHÁP: tên / ĐVT tự theo phụ lục, model giữ, SL giữ', g.items[0].name === 'Tủ trong nhà 1000x500x200 mm' && g.items[0].unit === 'Bộ' && g.items[0].model === 'T1200' && Number(g.items[0].qty) === 13, g.items[0]);
+T('có thông báo đã cập nhật phiếu nháp', (r.notes || []).some(n => /phiếu giao nháp/.test(n)), r.notes);
+const g2 = A('get', { table: 'deliveries', id: dOld.id });
+T('phiếu Đã giao giữ nguyên', g2.items[0].name === 'Bình ABC 8kg');
+const h2 = A('get', { table: 'docs', id: hd.id }).items.find(x => x.id === i1.id);
+T('văn bản HĐ gốc không đổi', h2.name === 'Tủ trong nhà 1200*1200*400 mm' && Number(h2.qty) === 13 && Number(h2.price) === 2000000, h2);
+const html = A('export', { kind: 'bbgh', id: dDraft.id, format: 'html' }).html;
+T('in BBGH phiếu nháp: tên mới', /1000x500x200/.test(html) && !/1200\*1200\*400/.test(html));
+console.log(ok + ' đạt, ' + bad + ' lỗi'); process.exit(bad ? 1 : 0);

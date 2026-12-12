@@ -4471,6 +4471,7 @@ PAGES.delivery = function (p, q) {
     if (filesBox) v.appendChild(filesBox);
     safe(call('deliverable', { project_id: dv.project_id, exclude_delivery_id: dv.id || null })).then(function (rows) {
       pick.lastChild.remove(); if (!rows) return;
+      var dcode = function (r) { return r.doc_code + (r.pl_code ? ' · theo ' + r.pl_code : ''); };      // bản 112: dòng HĐ đã được phụ lục điều chỉnh
       var docsMap = {}, nC = {}; rows.forEach(function (r) { nC[r.customer_id] = 1; }); rows.forEach(function (r) { docsMap[r.doc_id] = r.doc_code + (Object.keys(nC).length > 1 ? ' · ' + r.customer_name : ''); });
       var s = sel(Object.keys(docsMap).map(function (k) { return [k, docsMap[k]]; }), '', function () { drawRows(); }, '— chọn văn bản —'), host = h('div');
       function drawRows() {
@@ -4480,19 +4481,27 @@ PAGES.delivery = function (p, q) {
           h('tbody', null, rs.map(function (r) {
             var inp = h('input', { type: 'number', step: 'any', value: Math.max(0, r.remaining), style: 'width:90px' });
             return h('tr', null, h('td', null, r.name), h('td', null, r.model), h('td', null, r.unit), h('td', { class: 'r' }, N(r.qty)), h('td', { class: 'r' }, N(r.delivered)), h('td', { class: 'r' }, h('b', { class: r.remaining <= 0 ? 'neg' : '' }, N(r.remaining))), h('td', { class: 'r' }, inp),
-              h('td', null, h('button', { onclick: function () { var qv = num(inp.value); if (qv <= 0) return; var ex = lines.filter(function (l) { return l.doc_item_id === r.doc_item_id; })[0]; le.step('Đã thêm “' + r.name + '” vào phiếu', function () { if (ex) ex.qty = num(ex.qty) + qv; else lines.push({ id: '', doc_id: r.doc_id, doc_item_id: r.doc_item_id, doc_code: r.doc_code, code: r.code, name: r.name, model: r.model, unit: r.unit, qty: qv, note: '' }); }); } }, 'Thêm')));
+              h('td', null, h('button', { onclick: function () { var qv = num(inp.value); if (qv <= 0) return; var ex = lines.filter(function (l) { return l.doc_item_id === r.doc_item_id; })[0]; le.step('Đã thêm “' + r.name + '” vào phiếu', function () { if (ex) ex.qty = num(ex.qty) + qv; else lines.push({ id: '', doc_id: r.doc_id, doc_item_id: r.doc_item_id, doc_code: dcode(r), code: r.code, name: r.name, model: r.model, unit: r.unit, qty: qv, note: '' }); }); } }, 'Thêm')));
           })))));
-        host.appendChild(h('div', { class: 'bar2', style: 'margin-top:6px' }, h('button', { onclick: function () { var n0 = lines.length; le.step(function () { return 'Đã thêm ' + (lines.length - n0) + ' dòng hàng còn lại'; }, function () { rs.forEach(function (r) { if (r.remaining > 0 && !lines.some(function (l) { return l.doc_item_id === r.doc_item_id; })) lines.push({ id: '', doc_id: r.doc_id, doc_item_id: r.doc_item_id, doc_code: r.doc_code, code: r.code, name: r.name, model: r.model, unit: r.unit, qty: r.remaining, note: '' }); }); }); } }, 'Thêm tất cả hàng còn lại')));
+        host.appendChild(h('div', { class: 'bar2', style: 'margin-top:6px' }, h('button', { onclick: function () { var n0 = lines.length; le.step(function () { return 'Đã thêm ' + (lines.length - n0) + ' dòng hàng còn lại'; }, function () { rs.forEach(function (r) { if (r.remaining > 0 && !lines.some(function (l) { return l.doc_item_id === r.doc_item_id; })) lines.push({ id: '', doc_id: r.doc_id, doc_item_id: r.doc_item_id, doc_code: dcode(r), code: r.code, name: r.name, model: r.model, unit: r.unit, qty: r.remaining, note: '' }); }); }); } }, 'Thêm tất cả hàng còn lại')));
       }
       pick.append(h('div', { class: 'pickbar' }, h('span', { class: 'pk-l' }, 'Lấy hàng còn lại từ'), s, h('span', { class: 'mut' }, 'chọn HĐ / PO / Phụ lục HĐ, hiện khối lượng còn lại')), host);
       if (!rows.length) pick.appendChild(h('div', { class: 'mut' }, 'Dự án chưa có HĐ / PO / Phụ lục HĐ. Chuyển báo giá thành văn bản trước, hoặc nhập hàng ngoài văn bản bên dưới.'));
       if (isNew && q.doc && docsMap[q.doc] && !lines.length) {       // mở từ nút "Tạo phiếu giao" của PO / HĐ: điền sẵn hàng còn lại
         s.value = q.doc; drawRows();
-        rows.forEach(function (r) { if (r.doc_id === q.doc && r.remaining > 0) lines.push({ id: '', doc_id: r.doc_id, doc_item_id: r.doc_item_id, doc_code: r.doc_code, code: r.code, name: r.name, model: r.model, unit: r.unit, qty: r.remaining, note: '' }); });
+        rows.forEach(function (r) { if (r.doc_id === q.doc && r.remaining > 0) lines.push({ id: '', doc_id: r.doc_id, doc_item_id: r.doc_item_id, doc_code: dcode(r), code: r.code, name: r.name, model: r.model, unit: r.unit, qty: r.remaining, note: '' }); });
         if (!lines.length) toast('Văn bản này đã giao hết hàng.', true);
       }
       lines.forEach(function (l) { if (!l.doc_code && l.doc_id && docsMap[l.doc_id]) l.doc_code = docsMap[l.doc_id]; }); le.redraw();
       if (S.draftCtl && S.draftCtl.rebase) S.draftCtl.rebase();     // bản 59: hàng điền sẵn (kể cả từ nút Tạo phiếu giao) không tính là sửa
+      if (dv.id && dv.status === 'NHAP') {      // bản 112: phiếu nháp cũ — tên / model / ĐVT theo phụ lục đã ký (tính là sửa, bấm Lưu để giữ)
+        var rBy = {}, nUp = 0, pls = {}; rows.forEach(function (r) { rBy[r.doc_id + '|' + r.doc_item_id] = r; });
+        lines.forEach(function (l) { var r = rBy[l.doc_id + '|' + l.doc_item_id]; if (!r || !r.pl_code) return; var ch = false;
+          ['code', 'name', 'model', 'unit'].forEach(function (k) { if (r[k] && String(l[k] || '') !== String(r[k])) { l[k] = r[k]; ch = true; } });
+          l.doc_code = dcode(r); if (ch) { nUp++; pls[r.pl_code] = 1; } });
+        le.redraw();
+        if (nUp) toast('Đã cập nhật tên ' + nUp + ' dòng theo ' + Object.keys(pls).join(', ') + (S.viewLock && S.viewLock.locked ? ' — bấm Sửa rồi Lưu để giữ' : ' — bấm Lưu để giữ'), false, { ms: 8000 });
+      }
     });
     if (!canEdit) v.querySelectorAll('input,select,textarea').forEach(function (e) { e.disabled = true; });
     else S.draftCtl = draftWatch({ id: 'delivery/' + (isNew ? 'new:' + (q.project || '') : id), label: 'Giao hàng ' + (isNew ? 'mới' : dv.code), hash: location.hash, root: v,

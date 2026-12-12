@@ -3,7 +3,7 @@
  * Dữ liệu: Google Sheet (script gắn trực tiếp vào file). Giao diện: Index.html
  * Chạy hàm setup() một lần để tạo các sheet, rồi Deploy > Web app.
  */
-const APP_VERSION = '1.98.0';
+const APP_VERSION = '1.99.0';
 const TZ = 'Asia/Ho_Chi_Minh';
 const PRICE_SHEETS = ['DuLieu_Chung', 'Trang tính1']; // sheet bảng giá (cập nhật trực tiếp trên trang tính)
 const CACHE_TTL = 600;      // giây (10 phút); keepWarm làm mới mỗi 5 phút nên cache luôn nóng
@@ -661,6 +661,23 @@ function index_() {
 // Phụ lục HĐ: chỉ "Đã ký" mới tính vào giá trị HĐ hiện hành (bản 21). Phụ lục cũ chưa có trạng thái = Đã ký (giữ nguyên số liệu cũ).
 var PLHD_ST = { NHAP: 'Nháp', DA_KY: 'Đã ký', HUY: 'Hủy' };
 function plhdOn_(d) { return !d.status || d.status === 'DA_KY'; }
+/* Bản 112: phụ lục đã ký đổi tên / model / ĐVT dòng HĐ → phiếu giao NHÁP đang có dòng đó lấy theo phụ lục (phiếu Đã giao giữ nguyên vì đã in, ký) */
+function plSyncDraftDel_(pid) {
+  var idx = index_(), c = calcProject_(pid), lineOf = {}, n = 0;
+  c.lines.forEach(function (l) { if (l.pl_code) lineOf[l.doc_id + '|' + l.id] = l; });
+  (idx.delByProject[pid] || []).forEach(function (dl) {
+    if (dl.status !== 'NHAP') return;
+    var its = idx.delItems[dl.id] || [], ch = false;
+    var recs = its.map(function (it) {
+      var l = lineOf[it.doc_id + '|' + it.doc_item_id], o = Object.assign({}, it);
+      if (l) ['code', 'name', 'model', 'unit'].forEach(function (k) { if (String(l[k] || '') && String(o[k] || '') !== String(l[k])) { o[k] = l[k]; ch = true; } });
+      return o;
+    });
+    if (ch) { replaceChildren_('DELIVERY_ITEMS', 'delivery_id', dl.id, recs); n++; }
+  });
+  if (n) RT.notes = (RT.notes || []).concat('Đã cập nhật tên hàng theo phụ lục cho ' + n + ' phiếu giao nháp');
+  return n;
+}
 // Kiểm tra dữ liệu đầu vào tập trung (bản 21)
 function chk_(ok, msg) { if (!ok) throw new Error(msg); }
 function D_(v) { var x = String(v || '').slice(0, 10).split('-'); return x.length === 3 ? x[2] + '/' + x[1] + '/' + x[0] : String(v || ''); }
@@ -719,6 +736,8 @@ function calcProject_(pid) {
         cdelta += num_(it.qty) * newCost - s.qty * s.cost;
         gdelta += lineGross_(it.qty, it.price, newVat) - lineGross_(s.qty, s.price, s.vat);
         s.qty = num_(it.qty); s.price = num_(it.price); s.cost = newCost; s.vat = newVat; if (costEff_(it) > 0) s.cost_plan = it.cost_src && num_(it.cost_list) > 0 ? num_(it.cost_list) : newCost;
+        ['code', 'name', 'spec', 'model', 'brand', 'origin', 'unit'].forEach(function (k) { var v = String(it[k] == null ? '' : it[k]).trim(); if (v) s[k] = it[k]; });      // bản 112: tên, quy cách… theo phụ lục (ô trống giữ HĐ)
+        s.pl_id = pl.id; s.pl_code = pl.code;
       } else {
         var l = mk(pl, it); nl.push(l); delta += l.qty * l.price; cdelta += l.qty * l.cost; gdelta += lineGross_(l.qty, l.price, l.vat);
       }
@@ -1354,7 +1373,7 @@ ACTIONS.deliverable = function (u, p) {
   var c = calcProject_(p.project_id), ex = p.exclude_delivery_id || null, dm = deliveredMap_(p.project_id, ex);
   return c.lines.map(function (l) {
     var d = dm[l.doc_id + '|' + l.id] || 0;
-    return { doc_id: l.doc_id, doc_code: l.doc_code, doc_type: l.doc_type, doc_item_id: l.id, code: l.code, name: l.name, model: l.model, unit: l.unit, qty: l.qty, delivered: d, skip: lSkip_(l), remaining: l.qty - d - lSkip_(l), customer_id: l.customer_id, customer_name: customerName_(l.customer_id) };
+    return { doc_id: l.doc_id, doc_code: l.doc_code, pl_code: l.pl_code || '', doc_type: l.doc_type, doc_item_id: l.id, code: l.code, name: l.name, model: l.model, unit: l.unit, qty: l.qty, delivered: d, skip: lSkip_(l), remaining: l.qty - d - lSkip_(l), customer_id: l.customer_id, customer_name: customerName_(l.customer_id) };
   });
 };
 
@@ -2021,6 +2040,7 @@ function saveDoc_(u, p) {
   }
   if (out.type === 'PO') poOverWarn_(out);     // bản 63: cảnh báo tổng PO vượt SL HĐ (bump_ đã xóa bộ nhớ đọc nên tính trên dữ liệu mới)
   audit_(u, isNew ? 'Tạo' : 'Sửa', 'DOCS', out.id, out.project_id, out.code + ' ' + (out.doc_no || '') + (out.status ? ' ' + out.status : ''));
+  if (out.type === 'PLHD' && plhdOn_(out)) plSyncDraftDel_(out.project_id);
   pjAutoStatus_(u, out.project_id);
   return { doc: out };
 }
