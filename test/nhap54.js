@@ -6,6 +6,7 @@ const SHOT = process.env.SHOT_DIR || '/tmp', PART1 = process.env.PART1 === '1';
 (async () => {
   const c = await launch(); const pg = await open(c.port, 'http://127.0.0.1:8765/index.html?local=1'); await sleep(4500);
   const E = s => pg.ev(s), A = (a, p) => E(`api(${JSON.stringify(a)},${JSON.stringify(p || {})})`), NOPOP = () => E(`document.querySelectorAll('#modals .ov,.toast').forEach(x=>x.remove());1`);
+  await pg.ev(`(()=>{const v=viewLock;viewLock=function(o){const c=v(o);if(c&&c.locked)c.unlock();return c};return 1})()`);      // bản 104: bài này kiểm chức năng sửa → chứng từ đã lưu mở sẵn chế độ sửa (như bấm Sửa)
   for (let i = 0; i < 40; i++) { const r0 = await A('list', { table: 'customers' }); if (r0 && r0.ok) break; await sleep(500); }
   await pg.send('Emulation.setDeviceMetricsOverride', { width: 1366, height: 900, deviceScaleFactor: 1, mobile: false });
   // Bảng giá thử: SP0004/SP0005 cùng model MFZ4 (khác size), SP0006 cùng model AB-8 nhưng ngừng bán, SP0007 + SP0008 trùng tên

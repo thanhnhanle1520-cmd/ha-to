@@ -39,7 +39,7 @@ const txt = h => String(h || '').replace(/<[^>]+>/g, ' ').replace(/&nbsp;/g, ' '
   const pdf = await pg.send('Page.printToPDF', { preferCSSPageSize: true, displayHeaderFooter: true, printBackground: false });
   fs.writeFileSync('/tmp/s27.pdf', Buffer.from(pdf.result.data, 'base64'));
   const pt = execSync('pdftotext -layout /tmp/s27.pdf -').toString(), pages = pt.split('\f').filter(x => x.trim()).length;
-  T('2 trang A4', pages === 2, pages);
+  T('nhiều trang A4 (bản 105: chữ 13pt theo NĐ 30 → 3 trang)', pages >= 2, pages);
   T('không in ngày giờ / tên file / đường dẫn', !/https?:|about:blank|\d{1,2}\/\d{1,2}\/\d{2,4},? \d{1,2}:\d{2}|Biên bản giao nhận hàng GH-/.test(pt), pt.slice(0, 200));
   const sz = execSync('pdfinfo /tmp/s27.pdf').toString().match(/Page size:\s+([\d.]+) x ([\d.]+)/);
   T('khổ giấy A4 đứng 595 × 842 pt', Math.abs(+sz[1] - 595.3) < 2 && Math.abs(+sz[2] - 841.9) < 2, sz[0]);

@@ -58,22 +58,22 @@ const has = c => { try { cp.execSync('which ' + c, { stdio: 'ignore' }); return 
 
   console.log('— 1, 4. Mẫu in báo giá');
   const x = (await A('export', { kind: 'quote', id: q.id, format: 'html' })).data.html;
-  T('lề: trái 15 · phải 12 · trên 12 · dưới 12 mm', /padding:0 12mm 0 15mm/.test(x) && /@page\{size:A4;margin:0\}/.test(x) && /thead>tr>td\{height:12mm\}/.test(x), (x.match(/@page\{[^@]{0,80}/) || [''])[0]);
-  T('giãn dòng 1,15; bảng hàng 11pt, đệm ô 3pt, căn giữa dọc', /line-height:1\.15/.test(x) && /table\.it td\{font-size:11pt;line-height:1\.15;padding:3pt;vertical-align:middle/.test(x));
+  T('lề (bản 105): trái 25 · phải 15 · trên 20 · dưới 20 mm', /padding:0 15mm 0 25mm/.test(x) && /@page\{size:A4;margin:0\}/.test(x) && /thead>tr>td\{height:20mm\}/.test(x), (x.match(/@page\{[^@]{0,80}/) || [''])[0]);
+  T('giãn dòng 1,2; bảng hàng 11,5pt (bản 105), đệm ô 3pt, căn giữa dọc', /line-height:1\.2/.test(x) && /table\.it td\{font-size:11\.5pt;line-height:1\.2;padding:3pt;vertical-align:middle/.test(x));
   T('chân trang PDF: mã báo giá trong vùng lề dưới (lặp mỗi trang), không dùng lề của hộp thoại In', /<tfoot><tr><td><div class="pgft">BG\d{4}-001<\/div>/.test(x) && !/@bottom-right/.test(x));
   T('thông tin khách 2 cột: Khách hàng / Công trình bên trái, Số báo giá / Ngày / Người gửi bên phải', /Khách hàng:<\/td>.*Số báo giá:<\/td>/.test(x) && /Công trình:/.test(x) && /Ngày:<\/td>/.test(x));
   T('Hãng / Xuất xứ 2 dòng (bản 95 bỏ dấu "/"): "Sông Hồng-Thái Dương<br>Việt Nam"', /Sông Hồng-Thái Dương<br>Việt Nam/.test(x));
-  T('chia lại cột: STT 5%, Hãng / Xuất xứ 13%, Ghi chú 11%', /width:5%;white-space:nowrap">STT/.test(x) && /width:13%">Hãng \/<br>Xuất xứ/.test(x) && /width:11%;white-space:nowrap">Ghi chú/.test(x));
+  T('chia lại cột: STT 5%, Hãng / Xuất xứ 13%, Ghi chú 11%', /width:5%;white-space:nowrap">STT/.test(x) && /width:13%">Thương hiệu \/<br>Xuất xứ/.test(x) && /width:11%;white-space:nowrap">Ghi chú/.test(x));
   T('đầu trang: logo + thông tin 1 hàng, kẻ mảnh', /<table class="hd lh"/.test(x) && /hr\.lh\{border:none;border-top:0\.75pt solid/.test(x));
   fs.writeFileSync(PREV, x);
   const pv = await open(c.port, 'http://127.0.0.1:8765/__xem_bao_gia36.html'); await sleep(1200);
   const pdf = await pv.send('Page.printToPDF', { preferCSSPageSize: true });
   const pdfBuf = Buffer.from(pdf.result.data, 'base64'), nPages = (pdfBuf.toString('latin1').match(/\/Type\s*\/Page[^s]/g) || []).length;
-  T('báo giá 6 dòng hàng in vừa 1 trang A4', nPages === 1, nPages);
+  T('báo giá 6 dòng hàng in tối đa 2 trang A4 (bản 105: chữ 13pt theo NĐ 30)', nPages >= 1 && nPages <= 2, nPages);
   // in như hộp thoại Chrome chọn Lề "Không có" (bản 37: lề vẫn đúng vì tạo trong nội dung)
   const pdf0 = await pv.send('Page.printToPDF', { preferCSSPageSize: false, paperWidth: 8.27, paperHeight: 11.69, marginTop: 0, marginBottom: 0, marginLeft: 0, marginRight: 0 });
   const p0 = Buffer.from(pdf0.result.data, 'base64');
-  T('in với Lề "Không có": vẫn 1 trang', (p0.toString('latin1').match(/\/Type\s*\/Page[^s]/g) || []).length === 1);
+  T('in với Lề "Không có": vẫn như lề mặc định (≤ 2 trang)', (p0.toString('latin1').match(/\/Type\s*\/Page[^s]/g) || []).length <= 2);
   if (has('pdftoppm')) { const d0 = fs.mkdtempSync('/tmp/pdf37-'); fs.writeFileSync(d0 + '/a.pdf', p0); cp.execFileSync('pdftoppm', ['-r', '80', '-png', '-singlefile', d0 + '/a.pdf', d0 + '/a']); fs.copyFileSync(d0 + '/a.png', SHOT + '/s37_1_pdf_le_khong_co.png'); }
   await pv.send('Emulation.setDeviceMetricsOverride', { width: 900, height: 1200, deviceScaleFactor: 1, mobile: false });
   await sleep(300); await pv.shot(SHOT + '/s36_2_mau_bao_gia.png'); pv.close();
@@ -86,7 +86,7 @@ const has = c => { try { cp.execSync('which ' + c, { stdio: 'ignore' }); return 
   T('logo nằm TRONG file (word/media), không còn thư mục "_files" bên ngoài', names.some(n => /^word\/media\/image1\.(png|jpeg)$/.test(n)) && !names.some(n => /_files|filelist|themedata/.test(n)), names);
   const dxml = z['word/document.xml'].toString('utf8');
   T('nội dung đầy đủ: tiêu đề, khách, dòng hàng, tổng tiền, chữ ký', /BÁO GIÁ/.test(dxml) && /Grand Mercure/.test(dxml) && /Bình chữa cháy khí CO2/.test(dxml) && /34\.628\.688/.test(dxml) && /XÁC NHẬN BÁO GIÁ/.test(dxml));
-  T('lề trang Word đúng 12/12/12/15 mm', /<w:pgMar w:top="680" w:right="680" w:bottom="680" w:left="850"/.test(dxml), (dxml.match(/<w:pgMar[^>]*>/) || [''])[0]);
+  T('lề trang Word đúng 20/15/20/25 mm (bản 105)', /<w:pgMar w:top="1134" w:right="850" w:bottom="1134" w:left="1417"/.test(dxml), (dxml.match(/<w:pgMar[^>]*>/) || [''])[0]);
   T('bảng hàng là bảng Word thật (có viền, ô nền tiêu đề, gộp ô dòng tổng)', /<w:tbl>/.test(dxml) && /w:fill="EEF1F5"/.test(dxml) && /<w:gridSpan w:val="7"\/>/.test(dxml) && /<w:tblHeader\/>/.test(dxml));
   const ft = (z['word/footer1.xml'] || '').toString('utf8');
   T('chân trang Word: mã + Trang PAGE/NUMPAGES', /BG\d{4}-001 · Trang /.test(ft) && /NUMPAGES/.test(ft));
@@ -100,7 +100,7 @@ const has = c => { try { cp.execSync('which ' + c, { stdio: 'ignore' }); return 
     try {
       cp.execSync(`cd ${dir} && soffice --headless --convert-to pdf bg.docx >/dev/null 2>&1 && pdftoppm -r 80 -png -singlefile bg.pdf bg`, { timeout: 90000 });
       const pages = +(cp.execSync(`pdfinfo ${dir}/bg.pdf | grep Pages | awk '{print $2}'`).toString().trim());
-      T('file Word mở bằng LibreOffice: 1 trang, đúng bố cục', pages === 1, pages);
+      T('file Word mở bằng LibreOffice: ≤ 2 trang như bản in (bản 105)', pages >= 1 && pages <= 2, pages);
       fs.copyFileSync(dir + '/bg.png', SHOT + '/s36_3_file_word.png');
     } catch (e) { T('mở file Word bằng LibreOffice', false, String(e.message).slice(0, 200)); }
   } else console.log('  – bỏ qua mở thử file Word (máy không có LibreOffice)');

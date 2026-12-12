@@ -14,15 +14,15 @@ const SHOT = process.env.SHOT_DIR || '/tmp';
   const items = [li('Bình chữa cháy bột ABC 4kg', 'SH.AP4', 4, 453000, 300000), li('Bình chữa cháy khí CO2 5kg', 'SH.C5', 4, 782000, 580000)];
   const q = (await A('save', { table: 'quotes', rec: { project_id: pj.id, customer_id: cu.id, vat_pct: 8 }, items })).data.quote;
   await E(`reloadLookups()`); await sleep(400);
-  const go = async id => { await E(`location.hash='#/'`); await sleep(500); await E(`MEMO={};location.hash='#/quote/${id}'`); await sleep(1800); };
-  const outside = () => E(`[...document.querySelectorAll('#acts > button')].map(b=>(b.getAttribute('aria-label')||b.textContent).replace('▾','').trim())`);
+  const go = async id => { await E(`location.hash='#/'`); await sleep(500); await E(`MEMO={};location.hash='#/quote/${id}'`); await sleep(1800); await E(`(()=>{const b=document.getElementById('btnEdit');if(b&&!b.hidden)b.click();return 1})()`); await sleep(300); };      // bản 104: mở ở chế độ xem → bấm Sửa
+  const outside = () => E(`[...document.querySelectorAll('#acts > button:not([hidden])')].map(b=>(b.getAttribute('aria-label')||b.textContent).replace('▾','').trim())`);
   const pop = () => E(`[...document.querySelectorAll('.pop button')].map(b=>b.textContent.trim())`);
 
   console.log('— Báo giá nháp: thanh nút gọn');
   await go(q.id);
   let o = await outside();
   T('ra ngoài chỉ còn 5 nút: Tạo từ báo giá · Thêm · Gửi báo giá · In / PDF · Lưu', JSON.stringify(o) === JSON.stringify(['Tạo từ báo giá', 'Thêm thao tác', 'Gửi báo giá', 'In / PDF', 'Lưu']), o);
-  T('Lưu màu đỏ, đứng cuối bên phải', await E(`(()=>{const b=[...document.querySelectorAll('#acts > button')].pop();return b.classList.contains('pri')&&b.textContent.trim()==='Lưu'})()`));
+  T('Lưu màu đỏ, đứng cuối bên phải', await E(`(()=>{const b=[...document.querySelectorAll('#acts > button:not([hidden])')].pop();return b.classList.contains('pri')&&b.textContent.trim()==='Lưu'})()`));
   T('thanh không bị tràn, tiêu đề (số báo giá) vẫn hiện', await E(`(()=>{const a=document.querySelector('#acts'),b=document.querySelector('#bar'),t=document.querySelector('#title');return b.scrollWidth<=b.clientWidth+1&&t.getBoundingClientRect().width>60&&a.getBoundingClientRect().right<=innerWidth})()`), await E(`[document.querySelector('#bar').scrollWidth,document.querySelector('#bar').clientWidth,document.querySelector('#title').getBoundingClientRect().width]`));
   T('báo giá nháp: chưa hiện "Chuyển thành HĐ" ra ngoài', !(await E(`!!document.querySelector('#btnConvert')`)));
   await E(`document.querySelector('#btnQNew').click()`); await sleep(300);
@@ -70,7 +70,7 @@ const SHOT = process.env.SHOT_DIR || '/tmp';
 
   console.log('— Màn hẹp (điện thoại)');
   await W(390, 800); await sleep(500);
-  T('màn 390px: không tràn ngang, nút Lưu vẫn thấy', await E(`(()=>{const b=document.querySelector('#bar');const s=[...document.querySelectorAll('#acts > button')].pop().getBoundingClientRect();return b.scrollWidth<=innerWidth+1&&s.right<=innerWidth&&s.width>0})()`), await E(`[document.querySelector('#bar').scrollWidth,innerWidth]`));
+  T('màn 390px: không tràn ngang, nút Lưu vẫn thấy', await E(`(()=>{const b=document.querySelector('#bar');const s=[...document.querySelectorAll('#acts > button:not([hidden])')].pop().getBoundingClientRect();return b.scrollWidth<=innerWidth+1&&s.right<=innerWidth&&s.width>0})()`), await E(`[document.querySelector('#bar').scrollWidth,innerWidth]`));
   await E(`document.querySelector('#btnQMore').click()`); await sleep(300);
   T('màn hẹp: menu nằm gọn trong màn hình', await E(`(()=>{const r=document.querySelector('.pop').getBoundingClientRect();return r.left>=0&&r.right<=innerWidth})()`));
   await pg.shot(SHOT + '/s42_4_man_hep.png');

@@ -9,6 +9,7 @@ let PGL = null;
   const c = await launch(); const pg = await open(c.port, 'http://127.0.0.1:8765/index.html?local=1'); await sleep(4500);
   PGL = pg;
   const E = s => pg.ev(s), A = (a, p) => E(`api(${JSON.stringify(a)},${JSON.stringify(p || {})})`);
+  await pg.ev(`(()=>{const v=viewLock;viewLock=function(o){const c=v(o);if(c&&c.locked)c.unlock();return c};return 1})()`);      // bản 104: bài này kiểm chức năng sửa → chứng từ đã lưu mở sẵn chế độ sửa (như bấm Sửa)
   for (let i = 0; i < 40; i++) { const r0 = await A('list', { table: 'customers' }); if (r0 && r0.ok) break; await sleep(500); }
   const size = (w, hgt, mobile) => pg.send('Emulation.setDeviceMetricsOverride', { width: w, height: hgt, deviceScaleFactor: 1, mobile: !!mobile });
   await size(1440, 900);

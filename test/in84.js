@@ -20,7 +20,7 @@ const bq = A('export', { kind: 'quote', id: q.id, format: 'html' }).data.html;
 T('không còn cột Quy cách', !/<th[^>]*>Quy cách<\/th>/.test(bq));
 T('ô Tên: tên 2 dòng + quy cách dòng 3', bq.includes('<td>Bảng nội quy PCCC<br>- In UV trên Alu<br>Kích thước 600x400mm</td>'), (bq.match(/<td>Bảng nội quy[^]*?<\/td>/) || [])[0]);
 T('ô Ghi chú: "- Màu đỏ<br>- Có lỗ bắt vít"; ghi chú 1 dòng giữ nguyên', bq.includes('<td>- Màu đỏ<br>- Có lỗ bắt vít</td>') && bq.includes('<td>Hàng có sẵn</td>'));
-T('dòng tổng: colspan khớp số cột (7)', /<td class="tot" colspan="7"/.test(bq));
+T('dòng tổng: colspan khớp số cột (6 — bản 105: không dòng nào có Model → tự ẩn cột Model)', /<td class="tot" colspan="6"/.test(bq));
 const bw = A('export', { kind: 'quote', id: q.id, format: 'doc' });
 T('xuất Word vẫn chạy', bw.ok && bw.data.docx && /Kích thước 600x400mm/.test(bw.data.docx.html), bw.error);
 console.log('— 3. Excel báo giá');
@@ -34,7 +34,7 @@ const hd = A('save', { table: 'docs', rec: { type: 'HD', project_id: pj.id, cust
 const bh = A('export', { kind: 'hd', id: hd.id, format: 'html' });
 const hh = bh.ok ? bh.data.html : '';
 T('HĐ: không còn cột QUY CÁCH, tên + quy cách cùng ô', bh.ok && !/QUY CÁCH/.test(hh) && hh.includes('Bảng nội quy PCCC<br>- In UV trên Alu<br>Kích thước 600x400mm'), bh.error);
-T('HĐ: ghi chú nhiều dòng có "- ", dòng tổng colspan 7', hh.includes('- Màu đỏ<br>- Có lỗ bắt vít') && /colspan="7" style="text-align:right"><b>TỔNG CỘNG/.test(hh));
+T('HĐ: ghi chú nhiều dòng có "- ", dòng tổng colspan 6 (không cột Model)', hh.includes('- Màu đỏ<br>- Có lỗ bắt vít') && /colspan="6" style="text-align:right"><b>TỔNG CỘNG/.test(hh));
 console.log('— 5. Biên bản giao hàng / Thông báo giao hàng');
 const hi2 = A('get', { table: 'docs', id: hd.id }).data.items;
 const d = A('save', { table: 'deliveries', rec: { project_id: pj.id, date: '2026-12-05', status: 'NHAP' }, items: [{ doc_id: hd.id, doc_item_id: hi2[0].id, name: hi2[0].name, unit: 'Cái', qty: 2, note: 'Giao tầng 1\nKý nhận' }], force: true });

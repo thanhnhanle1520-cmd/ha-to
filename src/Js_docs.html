@@ -429,7 +429,7 @@ PAGES.doc = function (p, q) {
     if (!isNew) acts.push(menuBtn('In / Xuất', function () {
       return (doc.type === 'HD' ? [{ head: 'Hợp đồng' }, { label: 'PDF', id: 'miHdPdf', fn: function () { doExport('hd', doc.id, 'pdf'); } }, { label: 'Word', id: 'miHdDoc', fn: function () { doExport('hd', doc.id, 'doc'); } }, { sep: true }] : [])
         .concat([{ label: 'DS xuất hóa đơn', id: 'btnInvList', title: 'Tên hàng theo tờ khai nhập khẩu + SL + đơn giá, để xuất hóa đơn', fn: function () { invoiceListModal(doc, lines); } },
-          { sep: true }, { label: 'In hàng loạt…', id: 'miBulk', title: 'Chọn đợt giao, tick mẫu (TBGH, BBGH, BBGNCT, xuất xưởng, bảo hành' + (doc.type === 'HD' ? ', HĐ' : '') + '), xuất 1 lần', fn: function () { bulkPrintModal(doc); } }]);      // bản 90
+          { sep: true }, { label: 'In hàng loạt…', id: 'miBulk', title: 'Chọn đợt giao, tick mẫu (TBGH, BBGH, BBGNCT, xuất xưởng, bảo hành' + (doc.type === 'HD' ? ', HĐ' : '') + '), xuất 1 lần', fn: function () { bulkPrintModal(doc); } }, { sep: true }, printModelItem()]);      // bản 90; bản 105: cột Model khi in
     }, { id: 'btnDocPrint', title: 'In hợp đồng, danh sách xuất hóa đơn, in hàng loạt' }));
     /* bản 101: thanh trên chỉ còn Lưu, In / Xuất, ⋯ — Tạo đơn mua / phiếu giao / PO đã có trong tab Mua hàng, Giao hàng; Nhân bản, Xóa vào ⋯ (tránh bấm nhầm) */
     var canBuyHere = !isNew && S.perms.purchases && S.perms.purchases.create && (doc.type !== 'PLHD' || doc.status === 'DA_KY');
@@ -732,10 +732,11 @@ PAGES.delivery = function (p, q) {
     if (!isNew) v.appendChild(salesMini(dv.project_id, 'delivery'));     // bản 79
     /* bản 68: thời gian giao dự kiến ghi tay; ngày trên TBGH / biên bản để trống được; thông tin in biên bản gom vào 1 mục đóng sẵn */
     var MB = 'Thông tin in biên bản';
+    if (!dv.receiver_phone && dv.receiver) { var rs5 = rcvSplit_(dv.receiver); if (rs5.phone) { dv.receiver = rs5.name; dv.receiver_phone = rs5.phone; } }      // bản 105: phiếu cũ ghi tên + số chung 1 ô → tách hiển thị
     /* bản 72: nhóm Đợt giao / Người và nơi giao; Trạng thái là hàng nút; ngày in TBGH chuyển vào mục in biên bản */
     var f = form([{ k: 'project_id', group: 'Đợt giao', w: 'm', label: 'Dự án', req: true, type: 'select', opts: projOpts(dv.project_id), blank: '— chọn —', disabled: true }, { k: 'date', w: 'xs', label: 'Ngày giao', type: 'date' }, { k: 'status', w: 's', label: 'Trạng thái', type: 'seg', opts: [['NHAP', 'Nháp'], ['DA_GIAO', 'Đã giao'], ['HUY', 'Hủy']] },
       { k: 'eta_text', w: 's', label: 'Thời gian giao dự kiến', list: ETA_HINTS, ph: 'Trống = in chỗ chấm' },
-      { k: 'deliverer', group: 'Người và nơi giao', w: 's', label: 'Người giao', ph: 'Tên, số điện thoại' }, { k: 'receiver', w: 's', label: 'Người nhận', ph: 'Tên, số điện thoại bên nhận' }, { k: 'place', w: 'l', label: 'Địa điểm giao', ph: 'Địa chỉ công trình / kho khách' },
+      { k: 'deliverer', group: 'Người và nơi giao', w: 's', label: 'Người giao', ph: 'Tên, số điện thoại' }, { k: 'receiver', w: 's', label: 'Người nhận', ph: 'Tên người nhận (in ở Đại diện bên B)' }, { k: 'receiver_phone', w: 's', label: 'SĐT người nhận', ph: 'In ở Điện thoại bên B' }, { k: 'place', w: 'l', label: 'Địa điểm giao', ph: 'Địa chỉ công trình / kho khách' },
       { k: 'print_date', w: 'm', label: 'Ngày trên TBGH / biên bản', type: 'select', opts: [['', 'Theo ngày giao'], ['TRONG', 'Để trống (ghi tay)']], more: MB },
       { k: 'basis_type', w: 'm', label: 'Căn cứ theo', type: 'select', opts: [['PO', 'PO'], ['HD', 'HĐ'], ['PLHD', 'PLHD'], ['HD_PLHD', 'HĐ + PLHD']], blank: '— tự động theo văn bản —', more: MB }, { k: 'basis_no', w: 'm', label: 'Số PO / HĐ / PLHD (gõ tay, in trên biên bản)', more: MB },
       { k: 'copies', w: 'xs', label: 'Biên bản lập thành', type: 'number', unit: 'bản', min: 0, more: MB }, { k: 'copies_a', w: 'xs', label: 'Bên A giữ (bản)', type: 'number', more: MB }, { k: 'copies_b', w: 'xs', label: 'Bên B giữ (bản)', type: 'number', more: MB }, { k: 'note', label: 'Ghi chú', type: 'textarea', full: true, grow: true }], dv);
@@ -805,6 +806,7 @@ PAGES.delivery = function (p, q) {
         if (i) out.push({ sep: true });
         out.push({ head: x[2] + ' (' + x[1] + ')' }, { label: 'Word', id: 'mi' + x[1] + 'doc', fn: function () { doExport(x[0], dv.id, 'doc'); } }, { label: 'PDF', id: 'mi' + x[1] + 'pdf', fn: function () { doExport(x[0], dv.id, 'pdf'); } });
       });
+      out.push({ sep: true }, printModelItem());      // bản 105
       return out;
     }, { id: 'btnDlPrint', title: 'In thông báo giao hàng, biên bản giao hàng, biên bản chứng từ: Word hoặc PDF' }));
     if (!isNew && S.perms.files.create) acts.push(photoBtn({ id: 'btnPhotoTop', label: 'Chụp BBGH', kind: 'BBGH', code: dv.code, where: function () { return { project_id: dv.project_id, ref_type: 'delivery', ref_id: dv.id, kind: 'BBGH' }; }, after: function () { if (filesBox && filesBox._load) filesBox._load(); } }));
@@ -1322,6 +1324,8 @@ function quickDeliv(doc, g, reload) {
 }
 /* ---- Bản 90: In hàng loạt — chọn đợt giao + tick mẫu (HĐ, TBGH, BBGH, BBGNCT, xuất xưởng, bảo hành), xuất 1 lần:
    PDF gộp (1 trang xem trước, In 1 lần) hoặc Word (mỗi chứng từ 1 file, gói .zip). Chỉ đọc, không đổi dữ liệu. ---- */
+/* bản 105: chứng nhận xuất xưởng in hàng loạt — mỗi dòng hàng 1 file (r.n_items dòng) */
+function cnxxJobs(kind, r, lb) { var n = kind === 'cnxx' ? num(r.n_items) : 0; if (n <= 1) return [{ kind: kind, id: kind === 'cnxx' && n === 1 ? r.id + '#1' : r.id, label: lb + ' ' + (r.code || '') }]; var o = []; for (var k = 1; k <= n; k++) o.push({ kind: kind, id: r.id + '#' + k, label: lb + ' ' + (r.code || '') + ' dòng ' + k }); return o; }
 var BULK_FORMS = [['tbgh', 'TBGH'], ['bbgh', 'BBGH'], ['bbct', 'BBGNCT'], ['cnxx', 'Xuất xưởng'], ['bh', 'Bảo hành']];
 function bulkPrintJobs(doc, H, pickDl, pickForm, withHd) {      // thứ tự in: HĐ → từng đợt (TBGH, BBGH, BBGNCT, xuất xưởng, bảo hành) → phiếu không theo đợt
   var jobs = [], g = H.deliv;
@@ -1331,12 +1335,12 @@ function bulkPrintJobs(doc, H, pickDl, pickForm, withHd) {      // thứ tự in
     if (!pickDl[dl.id]) return;
     BULK_FORMS.forEach(function (f) {
       if (!pickForm[f[0]]) return;
-      if (f[0] === 'cnxx' || f[0] === 'bh') refs(dl)[f[0]].forEach(function (r) { jobs.push({ kind: f[0], id: r.id, label: f[1] + ' ' + (r.code || '') }); });
+      if (f[0] === 'cnxx' || f[0] === 'bh') refs(dl)[f[0]].forEach(function (r) { cnxxJobs(f[0], r, f[1]).forEach(function (j) { jobs.push(j); }); });
       else jobs.push({ kind: f[0], id: dl.id, label: f[1] + ' ' + dl.code });
     });
   });
   if (pickDl._loose) {
-    if (pickForm.cnxx) g.certs.forEach(function (r) { jobs.push({ kind: 'cnxx', id: r.id, label: 'Xuất xưởng ' + (r.code || '') }); });
+    if (pickForm.cnxx) g.certs.forEach(function (r) { cnxxJobs('cnxx', r, 'Xuất xưởng').forEach(function (j) { jobs.push(j); }); });
     if (pickForm.bh) g.warranties.forEach(function (r) { jobs.push({ kind: 'bh', id: r.id, label: 'Bảo hành ' + (r.code || '') }); });
   }
   return jobs;

@@ -19,6 +19,7 @@ const SHOT = process.env.SHOT_DIR || '/tmp';
   const q = (await A('save', { table: 'quotes', rec: { project_id: pj.id, customer_id: cu.id, vat_pct: 8 }, items: [{ name: LONG, spec: 'Kích thước 600x400mm', unit: 'Cái', qty: 41, cost: 220000, price: 265000 }, { name: 'Bảng tiêu lệnh PCCC', spec: 'Kích thước 400x850mm', model: 'TL-01', unit: 'Cái', qty: 41, cost: 60000, price: 65000 }] })).data.quote;
   await E(`HatoStore.syncNow()`); await E(`MEMO={};reloadLookups()`); await sleep(800);
   await go('#/quote/' + q.id, 3000);
+  await E(`(()=>{const b=document.getElementById('btnEdit');if(b&&!b.hidden)b.click();return 1})()`); await sleep(400);      // bản 104: chứng từ đã lưu mở ở chế độ xem → bấm Sửa
 
   console.log('— 1. Ô Tên hàng (bản 83): ô nhiều dòng hiện đủ chữ, tự cao — không mở khung nổi');
   await E(`${cell(0, 'Tên hàng')}.scrollIntoView({block:'center'})`); await sleep(200);
@@ -75,6 +76,7 @@ const SHOT = process.env.SHOT_DIR || '/tmp';
   await pg.send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 2, mobile: true });
   await pg.send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 1 });
   await go('#/quote/' + q.id, 3000);
+  await E(`(()=>{const b=document.getElementById('btnEdit');if(b&&!b.hidden)b.click();return 1})()`); await sleep(400);      // bản 104: chứng từ đã lưu mở ở chế độ xem → bấm Sửa
   await E(`${cell(0, 'Tên hàng')}.focus()`); await sleep(250);
   T('điện thoại: không mở khung nổi', !(await act()).grow);
   const errs = pg.logs.filter(x => !/ERR_TUNNEL|net::|favicon/.test(x));

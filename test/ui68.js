@@ -70,7 +70,7 @@ const NOTOAST = pg => pg.ev(`document.querySelectorAll('.toast').forEach(x=>x.re
   T('chỉ còn 1 nút "In / Xuất" thay cho TBGH / BBGH / BBCT', await E(`!!document.querySelector('#btnDlPrint') && !document.querySelector('#btnTBGH') && !document.querySelector('#btnBBGH')`));
   await E(`document.querySelector('#btnDlPrint').click()`); await sleep(300);
   const mi = await E(`({h:[...document.querySelectorAll('.pop .phead')].map(x=>x.textContent),b:[...document.querySelectorAll('.pop button')].map(x=>x.id+':'+x.textContent)})`);
-  T('menu: 3 nhóm, mỗi nhóm Word + PDF', mi.h.length === 3 && /Thông báo giao hàng/.test(mi.h[0]) && /Biên bản giao hàng/.test(mi.h[1]) && /chứng từ/.test(mi.h[2]) && mi.b.join() === 'miTBGHdoc:Word,miTBGHpdf:PDF,miBBGHdoc:Word,miBBGHpdf:PDF,miBBCTdoc:Word,miBBCTpdf:PDF', mi);
+  T('menu: 3 nhóm, mỗi nhóm Word + PDF', mi.h.length === 3 && /Thông báo giao hàng/.test(mi.h[0]) && /Biên bản giao hàng/.test(mi.h[1]) && /chứng từ/.test(mi.h[2]) && mi.b.filter(x => !/^miPrintModel/.test(x)).join() === 'miTBGHdoc:Word,miTBGHpdf:PDF,miBBGHdoc:Word,miBBGHpdf:PDF,miBBCTdoc:Word,miBBCTpdf:PDF', mi);
   await pg.shot(SHOT + '/ui68_2_menu_in.png');
   await E(`document.body.click()`); await sleep(200);
   await E(`[...document.querySelectorAll('#acts button')].find(b=>b.textContent==='Lưu').click()`); await sleep(2500);
