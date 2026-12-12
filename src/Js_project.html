@@ -18,6 +18,13 @@ PAGES.projects = function (p, q) {
   var kind = q.kind || 'DA';
   setTitle(kind === 'LE' ? 'Bán theo khách hàng (không có dự án)' : 'Dự án', [S.perms.projects.create ? h('button', { onclick: function () { importProjects(route); } }, 'Nhập file') : null, S.perms.projects.create ? h('button', { class: 'pri', onclick: function () { projectModal(null, function (r) { go('project/' + r.id); }); } }, '+ Dự án') : null]);
   return call('list', { table: 'projects', customer_id: q.customer || '', archived: q.arch ? 1 : 0 }).then(function (rows) {
+    /* bản 109: dự án đã giao đủ 100% mà còn "Đang thực hiện" (dữ liệu trước bản 109) → máy chủ tự chuyển Hoàn thành, có thông báo */
+    var full = rows.filter(function (r) { return (r.kind || 'DA') !== 'LE' && r.status === 'Đang thực hiện' && r.status_auto !== 'tay' && r.archived !== '1' && num(r.delivered_pct) >= 0.99999; });
+    if (!full.length || !S.perms.projects.edit) return rows;
+    return call('projectAutoStatus', { ids: full.map(function (r) { return r.id; }) }).then(function (m) {
+      rows.forEach(function (r) { if (m && m[r.id]) { r.status = m[r.id]; r.status_auto = '1'; } }); return rows;
+    }, function () { return rows; });      // lỗi đã báo bằng toast trong call(); danh sách vẫn hiện
+  }).then(function (rows) {
     if (kind !== 'ALL') rows = rows.filter(function (r) { return (r.kind || 'DA') === kind; });
     var cost = S.perms.canCost, v = $('#view'); v.innerHTML = '';
     var red = function (x) { return h('span', { class: x < 0 ? 'neg' : '' }, M(x)); };

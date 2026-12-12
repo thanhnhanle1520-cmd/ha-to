@@ -36,6 +36,8 @@ const OLD = {"all":{"kpi":{"quote_total":30000000,"converted_value":12379678900,
   const p5 = await PJ('Sân bay Long Thành gói PCCC');
   const h5 = await DOC({ type: 'HD', project_id: p5.id, sign_date: '2026-11-15' }, [L('Hệ thống chữa cháy tổng thể', 'Gói', 1, 12345678900, 10000000000)]);
   await DEL(p5.id, '2026-11-16', [[h5, 0, 1]]);
+  // bản 109: giao đủ 100% → tự Hoàn thành; số chụp bản 49 tính P5 là đang thực hiện → giả lập anh chọn tay lại "Đang thực hiện" (giữ nguyên số so sánh)
+  await A('save', { table: 'projects', rec: Object.assign({}, p5, { status: 'Đang thực hiện' }) });
   // Báo giá: 11/2026 gửi, 10/2026 gửi, 11/2026 nháp
   const Q = async (date, st) => (await A('save', { table: 'quotes', rec: { project_id: p4.id, vat_pct: 8, status: st, date, valid_days: 30 }, items: [L('Bình ABC 4kg', 'Bình', 10, 1000000, 600000)] })).data.quote;
   await Q('2026-11-02', 'Đã gửi'); await Q('2026-10-05', 'Đã gửi'); await Q('2026-11-12', 'Nháp');

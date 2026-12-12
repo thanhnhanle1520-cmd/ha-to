@@ -3,7 +3,7 @@
  * Dữ liệu: Google Sheet (script gắn trực tiếp vào file). Giao diện: Index.html
  * Chạy hàm setup() một lần để tạo các sheet, rồi Deploy > Web app.
  */
-const APP_VERSION = '1.95.0';
+const APP_VERSION = '1.96.0';
 const TZ = 'Asia/Ho_Chi_Minh';
 const PRICE_SHEETS = ['DuLieu_Chung', 'Trang tính1']; // sheet bảng giá (cập nhật trực tiếp trên trang tính)
 const CACHE_TTL = 600;      // giây (10 phút); keepWarm làm mới mỗi 5 phút nên cache luôn nóng
@@ -42,7 +42,7 @@ const DEFAULT_IMG = { logo: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAggAA
 const TABLES = {
   USERS: ['email', 'name', 'role', 'active', 'phone'],
   CUSTOMERS: ['id', 'code', 'name', 'tax_code', 'address', 'contact', 'phone', 'email', 'status', 'created_at', 'updated_at', 'short_name', 'rep_name', 'rep_title', 'bank_account', 'terms_pref', 'rfq_maps'],
-  PROJECTS: ['id', 'code', 'name', 'customer_id', 'owner_email', 'start_date', 'end_date', 'status', 'rep_name', 'rep_phone', 'receiver', 'note', 'created_by', 'created_at', 'updated_at', 'kind', 'archived'],
+  PROJECTS: ['id', 'code', 'name', 'customer_id', 'owner_email', 'start_date', 'end_date', 'status', 'rep_name', 'rep_phone', 'receiver', 'note', 'created_by', 'created_at', 'updated_at', 'kind', 'archived', 'status_auto'],
   QUOTES: ['id', 'code', 'project_id', 'version', 'date', 'vat_pct', 'note', 'converted_to', 'created_by', 'created_at', 'updated_at', 'valid_days', 'valid_text', 'contact_name', 'contact_phone', 'contact_email', 'warranty_text', 'deliver_place', 'deliver_time', 'pay_method', 'coef', 'status', 'rfq_id', 'customer_id', 'disc_mode', 'disc_value', 'site'],
   QUOTE_ITEMS: ['id', 'quote_id', 'line_no', 'code', 'name', 'model', 'brand', 'origin', 'unit', 'qty', 'price', 'cost', 'disc_pct', 'note', 'spec', 'coef', 'updated_at', 'src_rows', 'vat_line'],
   DOCS: ['id', 'code', 'type', 'project_id', 'parent_id', 'doc_no', 'sign_date', 'delivery_date', 'pay_method', 'currency', 'vat_pct', 'terms', 'warranty_months', 'late_penalty', 'pay_docs', 'attached', 'source_quote_id', 'note', 'created_by', 'created_at', 'updated_at', 'ext', 'status', 'snap', 'customer_id'],
@@ -1668,6 +1668,7 @@ ACTIONS.docItemSkip = function (u, p) {
     if (why === 'Khác' && note) why = 'Khác: ' + note;
     var rec = Object.assign({}, it, { skip_qty: sk > 0 ? sk : '', skip_reason: sk > 0 ? why : '', updated_at: now_() });
     upsert_('DOC_ITEMS', rec);
+    pjAutoStatus_(u, d.project_id);
     audit_(u, sk > 0 ? 'Không giao' : 'Bỏ không giao', 'DOC_ITEMS', it.id, d.project_id, d.code + ' · ' + it.name + (sk > 0 ? ' · ' + fmtQty_(sk) + ' ' + (it.unit || '') + ' · ' + why : ''));
     return { id: it.id, skip_qty: sk > 0 ? sk : 0, skip_reason: rec.skip_reason };
   });
@@ -1795,9 +1796,13 @@ function saveProject_(u, p) {
   if (!String(r.name || '').trim()) throw new Error('Thiếu tên công trình.');
   if (!r.customer_id) throw new Error('Chưa chọn khách hàng.');
   var rec = all.filter(function (c) { return c.id === r.id; })[0], isNew = !rec;
-  var out = keepSystemCols_(Object.assign({}, rec || {}, r), rec, ['id', 'code', 'created_by', 'created_at']);
+  var out = keepSystemCols_(Object.assign({}, rec || {}, r), rec, ['id', 'code', 'created_by', 'created_at', 'status_auto']);
   if (['Đang chào giá', 'Đang thực hiện', 'Hoàn thành', 'Hủy'].indexOf(out.status) < 0) out.status = 'Đang chào giá';
   out.kind = out.kind === 'LE' ? 'LE' : 'DA';
+  if (rec && out.status !== rec.status) {      // bản 109: anh đổi trạng thái tay ngược với giao hàng → giữ ý anh, hệ thống không tự đổi lại
+    var full = pjFull_(calcProject_(rec.id));
+    out.status_auto = (out.status === 'Đang thực hiện' && full) || (out.status === 'Hoàn thành' && !full) ? 'tay' : '';
+  }
   out.updated_at = now_();
   if (isNew) { out.id = newId_('P'); out.code = nextCode_(out.kind === 'LE' ? 'BL' : 'DA', true); out.created_by = u.email; out.created_at = now_(); out.owner_email = out.owner_email || u.email; }
   upsert_('PROJECTS', out);
@@ -2011,6 +2016,7 @@ function saveDoc_(u, p) {
   }
   if (out.type === 'PO') poOverWarn_(out);     // bản 63: cảnh báo tổng PO vượt SL HĐ (bump_ đã xóa bộ nhớ đọc nên tính trên dữ liệu mới)
   audit_(u, isNew ? 'Tạo' : 'Sửa', 'DOCS', out.id, out.project_id, out.code + ' ' + (out.doc_no || '') + (out.status ? ' ' + out.status : ''));
+  pjAutoStatus_(u, out.project_id);
   return { doc: out };
 }
 var ATT_FORMS_ = ['Bản gốc', 'Sao đơn vị nhập khẩu', 'Sao y công chứng', 'Sao y công ty'];
@@ -2077,6 +2083,7 @@ function saveDelivery_(u, p) {
   upsert_('DELIVERIES', out);
   replaceChildren_('DELIVERY_ITEMS', 'delivery_id', out.id, recs);
   audit_(u, isNew ? 'Tạo' : 'Sửa', 'DELIVERIES', out.id, out.project_id, out.code + ' ' + out.status);
+  pjAutoStatus_(u, out.project_id); if (rec && rec.project_id && rec.project_id !== out.project_id) pjAutoStatus_(u, rec.project_id);
   return { delivery: out };
 }
 // Chi phí, tạm ứng, thanh toán, bảo hành, xuất xưởng: bản ghi đơn giản
@@ -2353,6 +2360,30 @@ ACTIONS.syncDocFromQuote = function (u, p) {    // Cập nhật PO / HĐ / PL đ
     return { doc: res.doc };
   });
 };
+/* ---- Bản 109: dự án tự Hoàn thành khi giao đủ 100% giá trị thực hiện (đã trừ dòng Không giao); giao chưa đủ lại → về Đang thực hiện.
+   PROJECTS.status_auto: '1' = hệ thống tự chuyển Hoàn thành; 'tay' = anh đổi tay ngược với giao hàng → không tự đổi nữa; '' = bình thường. ---- */
+function pjFull_(c) { return !!c && num_(c.value_exec) > 0 && num_(c.delivered_value) >= num_(c.value_exec) - 0.5; }
+function pjAutoStatus_(u, pid) {
+  var pr = readTable_('PROJECTS').filter(function (x) { return x.id === pid; })[0];
+  if (!pr || pr.kind === 'LE' || pr.archived || pr.status_auto === 'tay') return '';
+  var full = pjFull_(calcProject_(pid)), to = '';
+  if (full && pr.status === 'Đang thực hiện') to = 'Hoàn thành';
+  else if (!full && pr.status === 'Hoàn thành' && pr.status_auto === '1') to = 'Đang thực hiện';
+  if (!to) return '';
+  upsert_('PROJECTS', Object.assign({}, pr, { status: to, status_auto: to === 'Hoàn thành' ? '1' : '', updated_at: now_() }));
+  audit_(u, 'Tự đổi trạng thái', 'PROJECTS', pr.id, pr.id, pr.code + ' → ' + to + (full ? ' (đã giao đủ 100%)' : ' (giao chưa đủ)'));
+  RT.notes = (RT.notes || []).concat('Dự án ' + pr.code + ' → ' + to + (full ? ' (đã giao đủ 100%)' : ' (giao chưa còn đủ 100%)'));
+  return to;
+}
+ACTIONS.projectAutoStatus = function (u, p) {      // danh sách dự án gọi khi thấy dự án giao đủ mà còn Đang thực hiện (dữ liệu cũ)
+  need_(u, 'projects', 'edit');
+  return withLock_(function () {
+    RT = { user: RT.user, ss: RT.ss };
+    var out = {};
+    (p.ids || []).slice(0, 200).forEach(function (id) { var to = pjAutoStatus_(u, String(id)); if (to) out[id] = to; });
+    return out;
+  });
+};
 ACTIONS.remove = function (u, p) {
   var key = p.table;
   need_(u, key, 'edit');
@@ -2392,6 +2423,7 @@ ACTIONS.remove = function (u, p) {
     }
     removeByKey_(table, id);
     audit_(u, 'Xóa', table, id, pid, rec.code || rec.name || '');
+    if ((key === 'docs' || key === 'deliveries') && pid) pjAutoStatus_(u, pid);
     return true;
   });
 };
