@@ -110,9 +110,21 @@ function raw(action, payload, quiet) {
     if (!quiet) busy(1);
     var t0 = Date.now();
     google.script.run
-      .withSuccessHandler(function (r) { if (!quiet) { busy(-1); perfNote(action, Date.now() - t0, r && r.ms, r && r.ms0); } if (r && r.ok) { if (r.warns) r.warns.forEach(function (w) { toast(w, true); }); res(r.data); } else { var m = (r && r.error) || 'Lỗi không xác định', er = new Error(m); if (!quiet) toast(m, true); er.shown = !quiet; rej(er); } })
+      .withSuccessHandler(function (r) { if (!quiet) { busy(-1); perfNote(action, Date.now() - t0, r && r.ms, r && r.ms0); } if (r && r.ok) { if (r.notes) r.notes.forEach(function (w) { toast(w); }); if (r.warns) r.warns.forEach(function (w) { toast(w, true); }); res(r.data); } else { var m = (r && r.error) || 'Lỗi không xác định', er = new Error(m); if (!quiet) toast(m, true); er.shown = !quiet; rej(er); } })
       .withFailureHandler(function (e) { if (!quiet) busy(-1); var m = (e && e.message) || 'Mất kết nối máy chủ', er = new Error(m); if (!quiet) toast(m, true); er.shown = !quiet; rej(er); })
       .api(action, payload || {});
+  });
+}
+/* bản 106: ngày chứng từ sang tháng khác → hỏi đổi số theo tháng mới. Đổi số / Giữ số cũ gửi lại đúng lệnh lưu đó; Hủy = không lưu. */
+function recodeAsk(action, payload, a) {
+  return new Promise(function (res, rej) {
+    var done = false, again = function (v) { done = true; raw(action, Object.assign({}, payload, { recode: v })).then(res, rej); };
+    modal({ title: 'Đổi số chứng từ theo tháng mới?', noKey: true,
+      body: h('div', { id: 'recodeAsk' }, h('p', null, 'Ngày chứng từ đã chuyển từ tháng ' + a.from + ' sang tháng ' + a.month + '.'),
+        h('p', null, 'Đổi số ', h('b', null, a.old), ' → ', h('b', null, a.prefix + a.month.slice(5) + a.month.slice(0, 2) + '-…'), ' (số kế tiếp của tháng ' + a.month + ')?'),
+        h('p', { class: 'mut' }, 'Nếu chứng từ đã gửi cho khách / đối tác với số cũ, chọn "Giữ số cũ". Số cũ sẽ để trống, không cấp lại cho chứng từ khác.')),
+      buttons: [{ label: 'Đổi số', cls: 'pri', id: 'btnRecodeYes', fn: function (c) { done = true; c(); again('yes'); } }, { label: 'Giữ số cũ', id: 'btnRecodeNo', fn: function (c) { done = true; c(); again('no'); } }],
+      closeLabel: 'Hủy', onclose: function () { if (done) return; var e = new Error('Chưa lưu (đã hủy).'); e.shown = true; rej(e); } });
   });
 }
 function clone(x) { return x === undefined ? x : JSON.parse(JSON.stringify(x)); }
@@ -132,7 +144,7 @@ function refreshIfPageChanged() {
   });
 }
 function call(action, payload) {
-  if (!READS[action]) return raw(action, payload).then(function (r) { if (/^(save|purchaseSave|stockVoucherSave|importSave)$/.test(action) && !(r && r.needConfirm)) { S.vlOpen = null; S.vlSaved = location.hash; }      /* bản 105: lưu xong → mở lại là chế độ xem */
+  if (!READS[action]) return raw(action, payload).then(function (r) { return r && r.askRecode ? recodeAsk(action, payload, r.askRecode) : r; }).then(function (r) { if (/^(save|purchaseSave|stockVoucherSave|importSave)$/.test(action) && !(r && r.needConfirm)) { S.vlOpen = null; S.vlSaved = location.hash; }      /* bản 105: lưu xong → mở lại là chế độ xem */
     if (WRITES[action]) { MEMO = {}; S.ver = null; try { localStorage.removeItem(CACHE_KEY); } catch (e) { } } return r; });
   var key = memoKey(action, payload), m = MEMO[key], age = m ? Date.now() - m.t : 0;
   if (S.pageKeys) S.pageKeys[key] = [action, payload || {}];

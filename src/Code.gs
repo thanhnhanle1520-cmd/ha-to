@@ -3,7 +3,7 @@
  * Dữ liệu: Google Sheet (script gắn trực tiếp vào file). Giao diện: Index.html
  * Chạy hàm setup() một lần để tạo các sheet, rồi Deploy > Web app.
  */
-const APP_VERSION = '1.92.0';
+const APP_VERSION = '1.93.0';
 const TZ = 'Asia/Ho_Chi_Minh';
 const PRICE_SHEETS = ['DuLieu_Chung', 'Trang tính1']; // sheet bảng giá (cập nhật trực tiếp trên trang tính)
 const CACHE_TTL = 600;      // giây (10 phút); keepWarm làm mới mỗi 5 phút nên cache luôn nóng
@@ -155,6 +155,7 @@ function api(action, p) {
     var t1 = Date.now();
     var data = fn(u, p || {});
     var out = { ok: true, data: data, ms: Date.now() - t0, ms0: t1 - t0 };
+    if (RT.notes && RT.notes.length) out.notes = RT.notes;     // bản 106: thông báo thường (vd đã đổi số chứng từ)
     if (RT.warns && RT.warns.length) out.warns = RT.warns;     // bản 43: việc chính đã xong nhưng có việc phụ lỗi → giao diện báo
     return out;
   } catch (e) {
@@ -395,8 +396,10 @@ function usedCodes_(pre) {        // mã chứng từ đang dùng (mọi bảng 
 /* Mã chứng từ (bản 36): Loại + Năm Tháng + số thứ tự, vd BG2611-003 (năm 26, tháng 11, số 003). Số chạy lại mỗi tháng.
    Mã không theo năm (KH-001, NCC-001) giữ kiểu cũ. Mã cũ (BG-2026-002) giữ nguyên, chỉ chứng từ mới dùng kiểu này. */
 function yymm_() { var d = today_(); return d.slice(2, 4) + d.slice(5, 7); }
-function nextCode_(prefix, withYear) {
-  var key = withYear ? prefix + yymm_() : prefix;
+/* bản 106: tháng trong số lấy theo NGÀY CỦA CHỨNG TỪ (trước: ngày bấm Lưu). Ngày trống / sai → hôm nay. */
+function yymmOf_(d) { var s = String(d || '').trim(); return /^\d{4}-\d{2}-\d{2}$/.test(s) ? s.slice(2, 4) + s.slice(5, 7) : yymm_(); }
+function nextCode_(prefix, withYear, date) {
+  var key = withYear ? prefix + (date ? yymmOf_(date) : yymm_()) : prefix;
   var t = ss_().getSheetByName('COUNTERS'), last = t.getLastRow(), rowNo = 0, cur = 0;
   if (last >= 2) {
     var vals = t.getRange(2, 1, last - 1, 2).getValues();
@@ -407,6 +410,34 @@ function nextCode_(prefix, withYear) {
   while (used[fmt(cur)]) cur++;           // bỏ qua mã đã có (dữ liệu cũ quay lại, bộ đếm bị đặt lại…) → không cấp trùng
   if (rowNo) t.getRange(rowNo, 2).setValue(cur); else { ensureRows_(t, last + 1); t.getRange(last + 1, 1, 1, 2).setValues([[key, cur]]); }
   return fmt(cur);
+}
+/* bản 106: sửa NGÀY chứng từ sang tháng khác → đổi số theo tháng mới (hỏi trước: p.recode 'yes' đổi / 'no' giữ số cũ).
+   Chỉ khi lần lưu này đổi tháng (ngày cũ và ngày mới khác tháng) — đã chọn "Giữ số cũ" thì lần sau không hỏi lại.
+   Mã cũ kiểu BG-2026-002, mã không theo tháng, mã khác tiền tố: giữ nguyên. Số cũ bỏ trống, không cấp lại (bộ đếm chỉ tăng).
+   Trả về { askRecode } để giao diện hỏi; null = lưu tiếp (out.code có thể đã đổi). */
+function recode_(rec, out, dateKey, p, prefix) {
+  if (!rec || !out[dateKey]) return null;
+  var m = /^([A-Z]+)(\d{4})-(\d+)$/.exec(String(rec.code || '')); if (!m || (prefix && m[1] !== prefix)) return null;
+  var to = yymmOf_(out[dateKey]), from = rec[dateKey] ? yymmOf_(rec[dateKey]) : m[2];
+  if (to === m[2] || to === from) return null;
+  if (p.recode === 'no') return null;
+  var mon = to.slice(2) + '/20' + to.slice(0, 2);
+  if (p.recode !== 'yes') return { askRecode: { old: rec.code, prefix: m[1], month: mon, from: m[2].slice(2) + '/20' + m[2].slice(0, 2) } };
+  out.code = nextCode_(m[1], true, out[dateKey]);
+  RT.notes = (RT.notes || []).concat('Đã đổi số ' + rec.code + ' → ' + out.code + ' (theo ngày tháng ' + mon + ')');
+  RT.recoded = { old: rec.code, code: out.code };
+  return null;
+}
+/* bản 106: phiếu giao đổi số → phiếu chứng nhận xuất xưởng của phiếu đó đổi theo (XX + số BBGH), số lô cũng theo nếu trùng mã */
+function certRecode_(dlId, rc) {
+  var o = 'XX' + String(rc.old).replace(/^[A-Za-z]+/, ''), n = 'XX' + String(rc.code).replace(/^[A-Za-z]+/, ''), all = readTable_('CERTS'), taken = {};
+  all.forEach(function (x) { taken[x.code] = 1; });
+  all.filter(function (x) { return x.delivery_id === dlId && (x.code === o || String(x.code).indexOf(o + '-') === 0); }).forEach(function (x) {
+    var c = n + String(x.code).slice(o.length), k = 1, base = c; while (taken[c]) c = base + '-' + (++k);
+    taken[c] = 1; var y = Object.assign({}, x, { code: c, lot: x.lot === x.code ? c : x.lot, updated_at: now_() });
+    upsert_('CERTS', y); RT.notes = (RT.notes || []).concat('Chứng nhận xuất xưởng ' + x.code + ' → ' + c);
+  });
+  bump_('CERTS');
 }
 /* Số báo giá in ra: mã mới thêm đuôi sửa đổi .R1, .R2 (bản 1 không có đuôi); mã cũ giữ kiểu cũ "V2" */
 function quoteNo_(q) {
@@ -1801,7 +1832,8 @@ function saveQuote_(u, p) {
   if (out.customer_id && !readTable_('CUSTOMERS').some(function (x) { return x.id === out.customer_id; })) throw new Error('Không tìm thấy khách hàng của báo giá.');
   if (out.customer_id === pjCust_(out.project_id)) out.customer_id = '';      // khách chính của dự án: để trống
   out.date = today0_(out.date); out.updated_at = now_();
-  if (isNew) { out.id = newId_('Q'); out.code = nextCode_('BG', true); out.version = 1; out.created_by = u.email; out.created_at = now_(); out.converted_to = ''; }
+  if (!isNew && !(num_(rec.version) > 1) && !readTable_('QUOTES').some(function (x) { return x.code === rec.code && x.id !== rec.id; })) { var aq = recode_(rec, out, 'date', p); if (aq) return aq; }     // bản 106: báo giá đã có bản sửa (.R1…) giữ số
+  if (isNew) { out.id = newId_('Q'); out.code = nextCode_('BG', true, out.date); out.version = 1; out.created_by = u.email; out.created_at = now_(); out.converted_to = ''; }
   var recs = items.map(function (it, i) {
     var o = normItem_(it, i, { price: function (x) { return num_(x.price); }, cost: function (x) { return num_(x.cost); }, disc_pct: function (x) { return num_(x.disc_pct); }, coef: function (x) { return Math.max(0, num_(x.coef)); } });
     o.id = it.id || newId_('QI'); o.quote_id = out.id; return o;
@@ -1924,7 +1956,8 @@ function saveDoc_(u, p) {
     else if (!readTable_('CUSTOMERS').some(function (c) { return c.id === out.ext.alt_cust; })) throw new Error('Công ty nhận hồ sơ không có trong danh mục khách hàng. Chọn lại hoặc bỏ trống.');
   }
   if (out.type === 'HD' && out.ext.wvalue > 0) out.warranty_months = Math.round((out.ext.wunit === 'tháng' ? out.ext.wvalue : out.ext.wunit === 'tuần' ? out.ext.wvalue * 7 / 30 : out.ext.wvalue / 30) * 100) / 100;
-  if (isNew) { out.id = newId_('D'); out.code = nextCode_(out.type === 'HD' ? 'HD' : out.type === 'PO' ? 'PO' : 'PL', true); out.created_by = u.email; out.created_at = now_(); }
+  if (!isNew) { var ad = recode_(rec, out, 'sign_date', p); if (ad) return ad; }     // bản 106
+  if (isNew) { out.id = newId_('D'); out.code = nextCode_(out.type === 'HD' ? 'HD' : out.type === 'PO' ? 'PO' : 'PL', true, out.sign_date); out.created_by = u.email; out.created_at = now_(); }
   var oldById = {}; if (!isNew) (idx.itemsByDoc[out.id] || []).forEach(function (x) { oldById[x.id] = x; });
   var recs = items.map(function (it, i) {
     var o = normItem_(it, i, {
@@ -2039,7 +2072,8 @@ function saveDelivery_(u, p) {
     });
     if (warn.length) return { needConfirm: true, warnings: warn };
   }
-  if (isNew) out.code = nextCode_('GH', true);
+  if (!isNew) { var ag = recode_(rec, out, 'date', p, 'GH'); if (ag) return ag; if (RT.recoded) certRecode_(out.id, RT.recoded); }     // bản 106
+  if (isNew) out.code = nextCode_('GH', true, out.date);
   upsert_('DELIVERIES', out);
   replaceChildren_('DELIVERY_ITEMS', 'delivery_id', out.id, recs);
   audit_(u, isNew ? 'Tạo' : 'Sửa', 'DELIVERIES', out.id, out.project_id, out.code + ' ' + out.status);
@@ -2077,7 +2111,8 @@ function saveSimple_(u, key, p) {
     var cand = base, n = 1; while (taken[cand]) cand = base + '-' + (++n);
     out.id = newId_('XX'); out.code = cand; out.lot = cand; out.created_by = u.email; out.created_at = now_();
   } else
-  if (isNew) { out.id = newId_(def.prefix || 'CP'); if (def.prefix) out.code = nextCode_(def.prefix, true); out.created_by = u.email; out.created_at = now_(); }
+  if (!isNew && def.prefix && def.date && key !== 'certs') { var as = recode_(rec, out, def.date, p, def.prefix); if (as) return as; }     // bản 106
+  if (isNew) { out.id = newId_(def.prefix || 'CP'); if (def.prefix) out.code = nextCode_(def.prefix, true, def.date ? out[def.date] : ''); out.created_by = u.email; out.created_at = now_(); }
   upsert_(table, out);
   audit_(u, isNew ? 'Tạo' : 'Sửa', table, out.id, out.project_id, (out.code || out.type || '') + ' ' + (out.amount || ''));
   return out;
@@ -3569,7 +3604,8 @@ ACTIONS.purchaseSave = function (u, p) {
     });
     if (!isNew && out.status !== 'DA_DAT' && readTable_('RECEIPTS').some(function (x) { return x.purchase_id === out.id; }))
       throw new Error('Đơn mua đã có hàng về — không chuyển sang "' + PUR_ST[out.status] + '" được (giá mua đã phát sinh vẫn tính vào giá vốn). Muốn hủy: xóa các đợt hàng về trước.');
-    if (isNew) out.code = nextCode_('DM', true);
+    if (!isNew) { var ap = recode_(rec, out, 'order_date', p, 'DM'); if (ap) return ap; }     // bản 106
+    if (isNew) out.code = nextCode_('DM', true, out.order_date);
     upsert_('PURCHASES', out);
     replaceChildren_('PURCHASE_ITEMS', 'purchase_id', out.id, recs);
     audit_(u, isNew ? 'Tạo' : 'Sửa', 'PURCHASES', out.id, '', out.code + ' ' + out.status);
@@ -3688,7 +3724,8 @@ ACTIONS.receiptSave = function (u, p) {
       var warn = []; recs.forEach(function (x) { var it = pit[x.purchase_item_id], t = (other[x.purchase_item_id] || 0) + x.qty; if (t > num_(it.qty) + 1e-9) warn.push(it.name + ': tổng về ' + t + ' > đặt ' + num_(it.qty)); });
       if (warn.length) return { needConfirm: true, warnings: warn };
     }
-    if (isNew) out.code = nextCode_('NH', true);
+    if (!isNew) { var ar = recode_(rec, out, 'date', p, 'NH'); if (ar) return ar; }     // bản 106
+    if (isNew) out.code = nextCode_('NH', true, out.date);
     upsert_('RECEIPTS', out); replaceChildren_('RECEIPT_ITEMS', 'receipt_id', out.id, recs);
     audit_(u, isNew ? 'Tạo' : 'Sửa', 'RECEIPTS', out.id, '', pu.code + ' · ' + out.code);
     return { receipt: out };
@@ -3932,7 +3969,8 @@ ACTIONS.importSave = function (u, p) {
       sumA[a.decl_item_id] = (sumA[a.decl_item_id] || 0) + a.qty;
     });
     recs.forEach(function (it) { if ((sumA[it.id] || 0) > it.qty + 1e-9) throw new Error('Dòng ' + it.line_no + ' (' + (it.model || it.description.slice(0, 30)) + '): đã gắn ' + sumA[it.id] + ' cho dự án, vượt số lượng tờ khai ' + it.qty + '.'); });
-    if (isNew) out.code = nextCode_('TK', true);
+    if (!isNew) { var at = recode_(rec, out, 'reg_date', p, 'TK'); if (at) return at; }     // bản 106
+    if (isNew) out.code = nextCode_('TK', true, out.reg_date);
     upsert_('IMPORT_DECLS', out);
     replaceChildren_('IMPORT_DECL_ITEMS', 'decl_id', out.id, recs);
     replaceChildren_('IMPORT_ALLOCS', 'decl_id', out.id, allocs);
@@ -4294,7 +4332,8 @@ ACTIONS.stockVoucherSave = function (u, p) {
       return { id: x.id || newId_('PKI'), voucher_id: out.id, line_no: i + 1, item_code: c, name: k.name, unit: k.unit, qty: num_(x.qty), cost: STK_IN[out.kind] || out.kind === 'KIEM_KE' ? num_(x.cost) : 0, book_qty: out.kind === 'KIEM_KE' ? num_(x.book_qty) : 0, lot_key: '', note: String(x.note || '') };
     });
     if (!recs.length) throw new Error('Phiếu chưa có dòng hàng.');
-    if (isNew) out.code = nextCode_(STK_IN[out.kind] ? 'PN' : out.kind === 'KIEM_KE' ? 'KK' : 'PX', true);
+    if (!isNew) { var ak = recode_(rec, out, 'date', p); if (ak) return ak; }     // bản 106
+    if (isNew) out.code = nextCode_(STK_IN[out.kind] ? 'PN' : out.kind === 'KIEM_KE' ? 'KK' : 'PX', true, out.date);
     upsert_('STOCK_VOUCHERS', out);
     replaceChildren_('STOCK_VOUCHER_ITEMS', 'voucher_id', out.id, recs);
     audit_(u, isNew ? 'Tạo' : 'Sửa', 'STOCK_VOUCHERS', out.id, '', out.code + ' · ' + STK_KIND[out.kind] + ' · ' + recs.length + ' dòng');
