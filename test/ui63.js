@@ -24,7 +24,7 @@ const SHOT = process.env.SHOT_DIR || '/tmp';
   T('dòng Bình: HĐ 100 · đã ra PO 70 · chưa ra 30 · đã giao 50 · còn 20 / 50 · PO 30, 40 · giao 20, 30 · ghi "tự khớp"', rowB && rowB.slice(2, 8).join() === '100,70,30,50,20,50' && rowB[8] === '30' && rowB[9] === '40' && rowB[11] === '20' && rowB[12] === '30' && /tự khớp/.test(rowB[0]), rowB);
   const rowD = await E(`[...document.querySelectorAll('.hdit-t tbody tr')].map(t=>[...t.children].map(x=>x.textContent)).find(r=>/dự phòng/.test(r[0]))`);
   T('hạng mục chưa có PO: ô "Còn lại so với PO" ghi "chưa có PO"', rowD && rowD[6] === 'chưa có PO' && rowD[7] === '2', rowD);
-  T('khung "2 dòng PO chưa nối được" có ô chọn cho từng dòng', await E(`(()=>{const b=document.querySelector('.hdit .loose');return !!b&&/2 dòng PO chưa nối/.test(b.textContent)&&b.querySelectorAll('select').length===2})()`));
+  T('khung "2 dòng PO thuộc HĐ chưa khớp hạng mục" có ô chọn cho từng dòng', await E(`(()=>{const b=document.querySelector('.hdit .loose');return !!b&&/2 dòng PO thuộc HĐ chưa khớp hạng mục/.test(b.textContent)&&b.querySelectorAll('select').length===2})()`));
   T('bảng cũ từng HĐ / PO nằm trong mục thu gọn', await E(`!!document.querySelector('details.olddocs') && !document.querySelector('details.olddocs').open && document.querySelectorAll('details.olddocs table').length===5`));
   T('có nút Xuất Excel và "+ PO từ HĐ này"', await E(`!!document.querySelector('.btnHdXls') && !!document.querySelector('.btnPoNew')`));
   await NOTOAST(); await E(`document.querySelector('.hdit').scrollIntoView({block:'center'})`); await sleep(300);

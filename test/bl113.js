@@ -36,4 +36,20 @@ c = C(); T('PO không ghi loại: thuộc HĐ, HĐ thành khung (2tr + 1,5tr + 6
 const ed = A('get', { table: 'docs', id: own.data.doc.id });
 const r5 = X('save', { table: 'docs', rec: Object.assign({}, ed.doc, { note: 'sửa', ext: undefined }), items: ed.items });
 T('sửa PO riêng mà máy khách không gửi ext → giữ PO riêng', r5.ok && r5.data.doc.ext.po_kind === 'own', r5.data && r5.data.doc.ext);
+console.log('— 5. Như DA2612-003: HĐ + PLHĐ + 3 PO phát sinh, phiếu giao theo dòng HĐ');
+{
+  const pj2 = A('save', { table: 'projects', rec: { name: 'Sonasea 2', customer_id: cu.id, status: 'Đang thực hiện' } });
+  const C2 = () => { F('RT={}'); return F(`calcProject_(${JSON.stringify(pj2.id)})`); };
+  const h = A('save', { table: 'docs', rec: { type: 'HD', project_id: pj2.id, customer_id: cu.id, sign_date: '2026-06-01', vat_pct: 10 }, items: [{ name: 'Tủ 1200x1200', unit: 'Cái', qty: 13, price: 2000000 }, { name: 'Bình ABC 8kg', unit: 'Bình', qty: 10, price: 300000 }] }).doc;
+  const [j1, j2] = A('get', { table: 'docs', id: h.id }).items;
+  A('save', { table: 'docs', rec: { type: 'PLHD', project_id: pj2.id, customer_id: cu.id, parent_id: h.id, sign_date: '2026-11-26', vat_pct: 10, status: 'DA_KY' }, items: [{ ref_item_id: j1.id, name: 'Tủ 1000x500', unit: 'Cái', qty: 13, price: 1800000 }] });
+  const pos = [500000, 700000, 900000].map((p, i) => A('save', { table: 'docs', rec: { type: 'PO', project_id: pj2.id, customer_id: cu.id, doc_no: 'PO-PS' + i, sign_date: '2026-12-0' + (i + 1), vat_pct: 10, ext: { po_kind: 'own' } }, items: [{ name: 'Hàng phát sinh ' + i, unit: 'Cái', qty: 2, price: p }] }).doc);
+  let k = C2();
+  T('HĐ theo PL (13×1,8tr + 10×0,3tr = 26,4tr) + 3 PO phát sinh (4,2tr) = 30,6tr', k.basis === 'MIX' && k.value === 30600000 && k.lines.every(l => l.in_basis), [k.basis, k.value]);
+  const pf = A('projectProfit', { id: pj2.id }).docs;
+  T('Tài chính: HĐ được tính, PLHĐ gộp vào dòng HĐ (parent_id → nhãn "Đã tính trong HĐ") (không còn "Không tính (đã có PO)"), 3 PO tính', pf.find(d => d.id === h.id).in_basis && pf.filter(d => d.type === 'PLHD').every(d => !d.in_basis && d.parent_id === h.id) && pf.filter(d => d.type === 'PO').length === 3 && pf.filter(d => d.type === 'PO').every(d => d.in_basis), pf.map(d => [d.code, d.in_basis]));
+  A('save', { table: 'deliveries', force: true, rec: { project_id: pj2.id, date: '2026-12-10', status: 'DA_GIAO' }, items: [{ doc_id: h.id, doc_item_id: j1.id, name: 'Tủ 1000x500', unit: 'Cái', qty: 5 }, { doc_id: pos[0].id, doc_item_id: A('get', { table: 'docs', id: pos[0].id }).items[0].id, name: 'Hàng phát sinh 0', unit: 'Cái', qty: 2 }] });
+  k = C2();
+  T('phiếu giao theo dòng HĐ: doanh thu = 5 × 1,8tr (giá PL) + PO 1tr = 10tr, không tính trùng', k.delivered_value === 10000000, [k.delivered_value]);
+}
 console.log(ok + ' đạt, ' + bad + ' lỗi'); process.exit(bad ? 1 : 0);

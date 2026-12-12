@@ -469,6 +469,13 @@ function tableXlsx(name, cols, rows) {
   XlsxWrite.download(name + '.xlsx', [{ name: 'Danh sach', rows: [head].concat(data), widths: cs.map(function (c) { return /name|title|project|customer|address/.test(c.k) ? 36 : 15; }), boldRows: [0], freeze: 1 }]);
   toast('Đã xuất ' + rows.length + ' dòng ra Excel');
 }
+/* Bản 114: ô Tên hàng trong bảng chọn hàng (lấy hàng còn lại, nhập nhanh đợt giao, nguồn hàng, lấy dòng từ HĐ, tạo đơn mua, báo cáo giao):
+   tự xuống dòng tối đa 2 dòng, dài hơn thì "…" (rê chuột xem đủ, bấm để mở / thu); sub = dòng nhỏ bên dưới (model, mã VB…) */
+function nmCell(name, sub) {
+  name = String(name == null ? '' : name);
+  var t = h('div', { class: 'nm2', title: name, onclick: function () { t.classList.toggle('open'); } }, name);
+  return h('td', { class: 'nm' }, t, sub ? h('div', { class: 'mut nm-sub' }, sub) : null);
+}
 function setTitle(t, acts) { $('#title').textContent = t; var a = $('#acts'); a.innerHTML = ''; (acts || []).forEach(function (x) { if (x) a.appendChild(x); }); document.title = t + ' - HA TO'; }
 function opt(list, labelFn, valFn) { return list.map(function (x) { return [valFn ? valFn(x) : x.id, labelFn ? labelFn(x) : x.name]; }); }
 function sel(options, value, onchange, blank, name) {   // name: tên cho trình đọc màn hình khi không có dòng trống (bản 53)

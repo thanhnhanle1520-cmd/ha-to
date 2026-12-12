@@ -3,7 +3,7 @@
  * Dữ liệu: Google Sheet (script gắn trực tiếp vào file). Giao diện: Index.html
  * Chạy hàm setup() một lần để tạo các sheet, rồi Deploy > Web app.
  */
-const APP_VERSION = '1.100.0';
+const APP_VERSION = '1.101.0';
 const TZ = 'Asia/Ho_Chi_Minh';
 const PRICE_SHEETS = ['DuLieu_Chung', 'Trang tính1']; // sheet bảng giá (cập nhật trực tiếp trên trang tính)
 const CACHE_TTL = 600;      // giây (10 phút); keepWarm làm mới mỗi 5 phút nên cache luôn nóng
@@ -831,7 +831,7 @@ function profitByDoc_(pid) {
   var docs = {}, order = [];
   Object.keys(c.docs).forEach(function (id) {
     var e = c.docs[id], d = e.doc;
-    docs[id] = { id: id, code: d.code, type: d.type, doc_no: d.doc_no || '', sign_date: String(d.sign_date || '').slice(0, 10), in_basis: false, value: 0, cost_goods: 0, value_exec: 0, cost_exec: 0, costs: [], revenue: 0, cogs_raw: 0, cogs: 0, nk: 0, cost_hato: 0, n_missing: 0, lines: [] };
+    docs[id] = { id: id, code: d.code, type: d.type, parent_id: d.parent_id || '', doc_no: d.doc_no || '', sign_date: String(d.sign_date || '').slice(0, 10), in_basis: false, value: 0, cost_goods: 0, value_exec: 0, cost_exec: 0, costs: [], revenue: 0, cogs_raw: 0, cogs: 0, nk: 0, cost_hato: 0, n_missing: 0, lines: [] };
     order.push(id);
   });
   c.lines.forEach(function (l) {

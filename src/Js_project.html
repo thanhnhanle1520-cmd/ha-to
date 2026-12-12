@@ -251,7 +251,7 @@ TABS.profit = function (host, b) {
     var body = h('tbody');
     r.docs.forEach(function (D) {
       var off = !D.in_basis, det = h('tr', { class: 'pdet', hidden: true }, h('td', { colspan: hd.length }, profitLines(D)));
-      var tag = off ? h('span', { class: 'badge b-mut', style: 'margin-left:6px' }, (D.type === 'PO' ? 'Không tính' : 'Khung HĐ – tính theo PO gọi hàng')) : D.n_missing ? h('span', { class: 'badge b-warn', style: 'margin-left:6px' }, D.n_missing + ' dòng thiếu giá vốn') : null;
+      var tag = off ? h('span', { class: 'badge b-mut', style: 'margin-left:6px' }, (D.type === 'PO' ? 'Không tính' : D.type === 'PLHD' && r.docs.some(function (x) { return x.id === D.parent_id && x.in_basis; }) ? 'Đã tính trong HĐ (điều chỉnh dòng HĐ)' : 'Khung HĐ – tính theo PO thuộc HĐ')) : D.n_missing ? h('span', { class: 'badge b-warn', style: 'margin-left:6px' }, D.n_missing + ' dòng thiếu giá vốn') : null;
       var btn = h('button', { class: 'mini pbtn', 'aria-expanded': 'false', title: 'Xem lãi từng dòng hàng', onclick: function (e) { e.stopPropagation(); var on = det.hidden; det.hidden = !on; btn.setAttribute('aria-expanded', on ? 'true' : 'false'); btn.textContent = on ? '▾' : '▸'; } }, '▸');
       body.append(h('tr', { class: 'pdoc' + (off ? ' qold-row' : ''), 'data-id': D.id, onclick: function () { btn.click(); } },
         h('td', null, btn, ' ', h('a', { href: '#/doc/' + D.id, onclick: function (e) { e.stopPropagation(); } }, D.code), D.doc_no ? h('small', { class: 'mut' }, ' · ' + D.doc_no) : null, tag),
@@ -417,7 +417,7 @@ function hdItemTable(g, st, b) {
 function poNewUrl(pid, hdId) { return 'doc/new?project=' + pid + '&type=PO&parent=' + hdId; }
 /* dòng PO cũ chưa tự khớp được (không có mã / trùng nhiều hạng mục): chọn tay, lưu vào dòng PO */
 function poLooseBox(g) {
-  var box = h('div', { class: 'loose' }, h('div', { class: 'loose-h' }, h('b', null, g.loose.length + ' dòng PO gọi hàng chưa khớp hạng mục HĐ'), h('span', { class: 'mut' }, ' — chưa tính vào bảng trên. Chọn hạng mục rồi bấm Nối.')));
+  var box = h('div', { class: 'loose' }, h('div', { class: 'loose-h' }, h('b', null, g.loose.length + ' dòng PO thuộc HĐ chưa khớp hạng mục'), h('span', { class: 'mut' }, ' — chưa tính vào bảng trên. Chọn hạng mục rồi bấm Nối.')));
   var rows = g.loose.map(function (x) {
     var opts = (x.cands.length ? x.cands : g.targets).map(function (t) { return [t.id, t.label]; });
     if (x.cands.length && x.cands.length < g.targets.length) opts = opts.concat(g.targets.filter(function (t) { return !x.cands.some(function (c) { return c.id === t.id; }); }).map(function (t) { return [t.id, t.label]; }));

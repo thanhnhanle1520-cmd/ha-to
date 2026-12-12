@@ -1,4 +1,4 @@
-// Bản 113: form PO có ô "PO này là" (Đợt gọi hàng của HĐ / PO riêng); lưu PO gọi hàng có dòng chưa khớp → hỏi nối ngay; Tài chính ghi "Khung HĐ – tính theo PO gọi hàng".
+// Bản 113: form PO có ô "Loại PO" (Đợt gọi hàng của HĐ / PO riêng); lưu PO gọi hàng có dòng chưa khớp → hỏi nối ngay; Tài chính ghi "Khung HĐ – tính theo PO thuộc HĐ".
 const { launch, open } = require('./cdp'); const sleep = ms => new Promise(r => setTimeout(r, ms));
 let ok = 0, bad = 0; const T = (n, c, x) => { if (c) { ok++; console.log('  ✓', n); } else { bad++; console.log('  ✗ FAIL:', n, JSON.stringify(x === undefined ? '' : x).slice(0, 700)); } };
 const SHOT = process.env.SHOT_DIR || '/tmp';
@@ -15,8 +15,8 @@ const SHOT = process.env.SHOT_DIR || '/tmp';
   const hd = (await A('save', { table: 'docs', rec: { type: 'HD', project_id: pj.id, customer_id: cu.id, sign_date: '2026-06-01', vat_pct: 10 }, items: [{ code: 'T1', name: 'Tủ chữa cháy 600x400', unit: 'Cái', qty: 10, price: 1000000 }] })).data.doc;
   const newPo = async (kind, name, no) => {
     await E(`MEMO={};location.hash='#/doc/new?project=${pj.id}&type=PO'`); await sleep(3000);
-    const seg = await E(`(()=>{const w=[...document.querySelectorAll('#view .flab')].find(l=>/PO này là/.test(l.textContent));return w?{vis:w.offsetParent!==null,opts:[...w.querySelectorAll('.seg button')].map(b=>b.textContent+(b.classList.contains('on')?'*':''))}:null})()`);
-    if (kind === 'own') await E(`[...document.querySelectorAll('#view .seg button')].find(b=>/PO riêng/.test(b.textContent)).click();1`);
+    const seg = await E(`(()=>{const w=[...document.querySelectorAll('#view .flab')].find(l=>/Loại PO/.test(l.textContent));return w?{vis:w.offsetParent!==null,opts:[...w.querySelectorAll('.seg button')].map(b=>b.textContent+(b.classList.contains('on')?'*':''))}:null})()`);
+    if (kind === 'own') await E(`[...document.querySelectorAll('#view .seg button')].find(b=>/PO phát sinh/.test(b.textContent)).click();1`);
     await E(`[...document.querySelectorAll('button')].find(b=>b.textContent==='+ Dòng trống').click();1`); await sleep(300);
     await E(`(()=>{const s=(k,v)=>{const e=document.querySelector('table.le tbody [data-k="'+k+'"][data-i="0"]');e.value=v;e.dispatchEvent(new Event('input',{bubbles:true}));e.dispatchEvent(new Event('change',{bubbles:true}))};s('name',${JSON.stringify(name)});s('qty','2');s('price','500000');return 1})()`);
     await E(`(()=>{const i=${FI('Số PO')};i.value=${JSON.stringify(no)};i.dispatchEvent(new Event('input',{bubbles:true}))})()`);
@@ -25,7 +25,7 @@ const SHOT = process.env.SHOT_DIR || '/tmp';
   };
   console.log('— 1. PO riêng');
   const seg = await newPo('own', 'Kệ bình 400x500', 'PO-RIENG');
-  T('form PO: ô "PO này là" 2 lựa chọn, mặc định Đợt gọi hàng của HĐ', seg && seg.vis && JSON.stringify(seg.opts) === JSON.stringify(['Đợt gọi hàng của HĐ*', 'PO riêng (không thuộc HĐ)']), seg);
+  T('form PO: ô "Loại PO" 2 lựa chọn, mặc định Đợt gọi hàng của HĐ', seg && seg.vis && JSON.stringify(seg.opts) === JSON.stringify(['PO thuộc hợp đồng*', 'PO phát sinh (ngoài HĐ)']), seg);
   let docs = (await A('list', { table: 'docs', project_id: pj.id })).data, own = docs.find(d => d.doc_no === 'PO-RIENG');
   T('lưu PO riêng: ext.po_kind = own, không thuộc HĐ', own && own.ext && own.ext.po_kind === 'own' && !own.parent_id, own);
   T('không hỏi nối', !(await E(`!!document.getElementById('poLooseAsk')`)));
@@ -42,7 +42,7 @@ const SHOT = process.env.SHOT_DIR || '/tmp';
   console.log('— 3. Tài chính');
   await E(`MEMO={};location.hash='#/project/${pj.id}/profit'`); await sleep(3000);
   const tags = await E(`[...document.querySelectorAll('.profitbox tr.pdoc')].map(t=>t.textContent)`);
-  T('HĐ ghi "Khung HĐ – tính theo PO gọi hàng"; PO riêng tính', tags.some(t => t.indexOf(hd.code) >= 0 && /Khung HĐ – tính theo PO gọi hàng/.test(t)) && tags.some(t => /PO-RIENG/.test(t) && !/Không tính/.test(t)), tags);
+  T('HĐ ghi "Khung HĐ – tính theo PO thuộc HĐ"; PO riêng tính', tags.some(t => t.indexOf(hd.code) >= 0 && /Khung HĐ – tính theo PO thuộc HĐ/.test(t)) && tags.some(t => /PO-RIENG/.test(t) && !/Không tính/.test(t)), tags);
   await pg.shot(SHOT + '/s113_3_tai_chinh.png');
   await E(`MEMO={};location.hash='#/doc/new?project=${pj.id}&type=PO'`); await sleep(2800);
   await E(`window.scrollTo(0,0);1`); await pg.shot(SHOT + '/s113_1_form_po.png');
