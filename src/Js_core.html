@@ -1722,7 +1722,8 @@ function buildNav() {
   nav.appendChild(tg); setTg();
   var canHover = window.matchMedia && matchMedia('(hover: hover) and (pointer: fine)').matches;   // điện thoại: không tự mở rộng khi chạm
   if (canHover) { nav.addEventListener('mouseenter', function () { nav.classList.add('hover'); }); nav.addEventListener('mouseleave', function () { nav.classList.remove('hover'); }); }
-  nav.addEventListener('click', function (e) { var a = e.target.closest('a[data-k]'); if (a) { var hs = a.getAttribute('href'); Object.keys(TSTATE).forEach(function (k) { if (k.indexOf(hs + '|') === 0) delete TSTATE[k]; }); if (a.getAttribute('data-k') === 'pricelist') PL_ST = null; } });
+  nav.addEventListener('click', function (e) { var a = e.target.closest('a[data-k]'); if (window.REM) REM.focus = !!(a && a.getAttribute('data-k') === 'tasks' && a.querySelector('.cnt'));      // bản 107: bấm Công việc khi có số đỏ → mở sẵn lọc 🔔 Đang nhắc
+    if (a) { var hs = a.getAttribute('href'); Object.keys(TSTATE).forEach(function (k) { if (k.indexOf(hs + '|') === 0) delete TSTATE[k]; }); if (a.getAttribute('data-k') === 'pricelist') PL_ST = null; } });
   nav.addEventListener('click', function (e) { if (!canHover && e.target.closest('a') && nav.classList.contains('open') && innerWidth < 760) { nav.classList.remove('open'); try { localStorage.setItem('navOpen', '0'); } catch (x) { } setTg(); } });
 }
 function parseHash() { var s = location.hash.replace(/^#\/?/, ''), a = s.split('?'), q = {}; (a[1] || '').split('&').forEach(function (kv) { if (kv) { var p = kv.split('='); q[p[0]] = decodeURIComponent(p[1] || ''); } }); return { path: a[0].split('/').filter(Boolean), q: q }; }

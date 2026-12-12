@@ -268,13 +268,15 @@ function taskModal(t, pid, done) {
   } }] });
 }
 function taskPanel(o) {
-  var pid = o.project_id || '', st = { f: pid ? 'all' : 'open', type: '', proj: '' }, box = h('div', { class: 'card taskbox' }), data = [], td = today();
+  var pid = o.project_id || '', st = { f: pid ? 'all' : (REM.focus ? 'rem' : 'open'), type: '', proj: '' }, box = h('div', { class: 'card taskbox' }), data = [], td = today();
+  if (!pid) REM.focus = false;
   function pr(t) { return t.priority === 'Cao' ? 3 : t.priority === 'Thấp' ? 1 : 2; }
   function flt(t) {
     var e = t.end_date || t.start_date, open = taskIsOpen(t);
     if (st.type && t.type !== st.type) return false; if (st.proj && t.project_id !== st.proj) return false;
     switch (st.f) {
       case 'open': return open;
+      case 'rem': return !!remState(t, td);      // bản 107: việc đã tới lúc nhắc (= số đỏ ở menu)
       case 'today': return open && ((e && e <= td && (!t.start_date || t.start_date <= td)) || (t.start_date && t.start_date <= td && (!t.end_date || t.end_date >= td)));
       case 'week': return open && (!e || e <= addD(td, 7));
       case 'late': return open && e && e < td;
@@ -293,16 +295,16 @@ function taskPanel(o) {
   function table(list) {
     var hd = ['', 'Công việc', 'Loại'].concat(pid ? [] : ['Dự án'], ['Bắt đầu', 'Kết thúc', 'Còn lại', 'Tình trạng', 'Nhắc / Lặp', 'Ghi chú', '']);
     return h('div', { class: 'tw' }, h('table', { class: 't' }, h('thead', null, h('tr', null, hd.map(function (x) { return h('th', null, x); }))), h('tbody', null, list.map(function (t) {
-      var e = t.end_date || t.start_date, late = taskIsOpen(t) && e && e < td;
+      var e = t.end_date || t.start_date, late = taskIsOpen(t) && e && e < td, rs = remState(t, td);
       var dot = h('span', { title: 'Ưu tiên ' + t.priority, style: 'color:' + (t.priority === 'Cao' ? 'var(--bad)' : t.priority === 'Thấp' ? 'var(--mut)' : 'var(--warn)') + ';margin-right:4px' }, '●');
       var chk = h('input', { type: 'checkbox', checked: !taskIsOpen(t), title: taskIsOpen(t) ? 'Đánh dấu xong' : 'Mở lại việc', onchange: function (ev) { setStatus(t, ev.target.checked ? 'Xong' : 'Chưa làm'); } });
       var stSel = sel(TASK_STS.map(function (x) { return [x, x]; }), t.status, function (ev) { setStatus(t, ev.target.value); }); stSel.setAttribute('aria-label', 'Tình trạng: ' + t.title);
       var meta = [t.remind !== '' && t.remind != null ? '🔔 ' + remLabel(t.remind) : '', t.repeat ? '🔁 ' + REP_LB[t.repeat] : ''].filter(Boolean).join(' · ');
       return (function () {
-        var tr = h('tr', { style: late ? 'background:var(--bad-bg)' : '' });
+        var tr = h('tr', { class: rs ? 'rem-on' : '', style: late ? 'background:var(--bad-bg)' : rs ? 'background:var(--warn-bg)' : '' });      // bản 107: việc đang nhắc tô vàng
         tr.append(h('td', null, chk), h('td', { class: 'tasktt', style: (!taskIsOpen(t) ? 'text-decoration:line-through;color:var(--mut)' : '') }, dot, t.title), h('td', null, h('span', { class: 'badge' }, t.type || 'Khác')));
         if (!pid) tr.append(clipCell(t.project || '', { class: 'ell clipc mut', style: 'cursor:' + (t.project_id ? 'pointer' : 'default'), onclick: function () { if (t.project_id) go('project/' + t.project_id); } }));      // bản 69: tên dự án 1 dòng, rê chuột xem đủ
-        tr.append(h('td', null, D(t.start_date)), h('td', null, D(t.end_date)), h('td', null, taskLeft(t, td)), h('td', null, stSel), h('td', { class: 'mut', style: 'font-size:12px' }, meta), h('td', { class: 'mut', style: 'max-width:200px;font-size:12px' }, t.note || ''),
+        tr.append(h('td', null, D(t.start_date)), h('td', null, D(t.end_date)), h('td', null, taskLeft(t, td)), h('td', null, stSel), h('td', { class: 'mut', style: 'font-size:12px' }, rs ? h('b', { style: 'color:var(--warn)', title: 'Đã tới lúc nhắc — được đếm ở số đỏ trên menu' }, '🔔 Đang nhắc') : null, rs && meta ? h('br') : null, meta), h('td', { class: 'mut', style: 'max-width:200px;font-size:12px' }, t.note || ''),
           h('td', { style: 'white-space:nowrap' }, h('button', { onclick: function () { taskModal(t, pid, reload); } }, '✎ Sửa'), taskIsOpen(t) ? sel([['1', '+1 ngày'], ['3', '+3 ngày'], ['7', '+1 tuần']], '', function (ev) { var n = Number(ev.target.value); if (!n) return; safe(call('taskSave', { rec: Object.assign({}, t, { end_date: addD(t.end_date || today(), n) }) })).then(function (r) { if (r) { toast('Đã dời hạn'); reload(); } }); }, 'Dời hạn') : null, h('button', { title: 'Nhân bản', onclick: function () { taskModal(Object.assign({}, t, { id: '', status: 'Chưa làm', done_at: '' }), pid, reload); } }, '⧉'),
             h('button', { class: 'dng', onclick: function () { confirmBox('Xóa công việc “' + t.title + '”? Không khôi phục được.', function () { safe(call('taskRemove', { id: t.id })).then(function () { toast('Đã xóa'); reload(); }); }, 'Xóa công việc'); } }, '🗑 Xóa')));
         return tr;
@@ -328,7 +330,7 @@ function taskPanel(o) {
     }
     // có việc: dòng 1 = tiêu đề + thêm nhanh + nút; dòng 2 = bộ lọc (1 hàng)
     box.appendChild(h('div', { class: 'bar2' }, title, quick, h('span', { class: 'sp' }), notif, addBtn));
-    var chips = [['open', 'Đang mở'], ['today', 'Hôm nay'], ['week', 'Trong tuần'], ['late', 'Quá hạn'], ['wait', 'Chờ phản hồi'], ['done', 'Đã xong'], ['all', 'Tất cả']];
+    var chips = [['open', 'Đang mở'], ['rem', '🔔 Đang nhắc'], ['today', 'Hôm nay'], ['week', 'Trong tuần'], ['late', 'Quá hạn'], ['wait', 'Chờ phản hồi'], ['done', 'Đã xong'], ['all', 'Tất cả']];
     var seg = h('div', { class: 'seg' }, chips.map(function (c) { var n = data.filter(function (t) { var o = st.f; st.f = c[0]; var r = flt(t); st.f = o; return r; }).length; return h('button', { class: st.f === c[0] ? 'on' : '', onclick: function () { st.f = c[0]; draw(); } }, c[1], n && c[0] !== 'all' ? h('small', null, ' ' + n) : null); }));
     var fb = h('div', { class: 'bar2' }, seg, sel(TASK_TYPES.map(function (x) { return [x, x]; }), st.type, function (e) { st.type = e.target.value; draw(); }, 'Mọi loại'));
     if (!pid) fb.appendChild(sel(S.projects.map(function (x) { return [x.id, projLabel(x)]; }), st.proj, function (e) { st.proj = e.target.value; draw(); }, 'Mọi dự án'));
@@ -387,7 +389,8 @@ function paintReminders() {
   if (!bar) { bar = h('div', { id: 'remind', style: 'display:none;background:var(--warn-bg);color:var(--warn);padding:6px 14px;border-bottom:1px solid var(--warn-line);cursor:pointer;font-size:13px' }); var vw = document.getElementById('view'); vw.parentNode.insertBefore(bar, vw); bar.addEventListener('click', function (e) { if (e.target.tagName === 'B' && e.target.title) { REM.hide = true; bar.style.display = 'none'; } else go('tasks'); }); }
   bar.innerHTML = ''; bar.append('🔔 ', [c.late ? c.late + ' việc trễ hạn' : '', c.today ? c.today + ' việc đến hạn hôm nay' : '', c.soon ? c.soon + ' việc sắp đến hạn' : ''].filter(Boolean).join(' · '), ' — bấm để xem ', h('b', { title: 'Ẩn', style: 'float:right;cursor:pointer' }, '✕'));
   bar.style.display = n && !REM.hide ? 'block' : 'none';
-  var a = document.querySelector('#nav a[data-k="tasks"]'); if (a) { var b = a.querySelector('.cnt'); if (b) b.remove(); if (n) a.append(h('span', { class: 'cnt', style: 'background:var(--bad);color:#fff;border-radius:9px;padding:0 6px;font-size:11px;margin-left:6px' }, n)); }
+  var a = document.querySelector('#nav a[data-k="tasks"]'); if (a) { var b = a.querySelector('.cnt'); if (b) b.remove(); a.title = n ? 'Công việc hằng ngày — ' + [c.late ? c.late + ' trễ hạn' : '', c.today ? c.today + ' đến hạn hôm nay' : '', c.soon ? c.soon + ' sắp đến hạn (đã tới lúc nhắc)' : ''].filter(Boolean).join(', ') + '. Bấm để xem.' : 'Công việc hằng ngày';
+    if (n) a.append(h('span', { class: 'cnt', 'aria-label': n + ' việc đang nhắc' }, n)); }      /* bản 107: kiểu ở Css .cnt — luôn hiện đủ, menu thu gọn thì ở góc biểu tượng */
 }
 function remPopup() {
   var td = REM.td, items = REM.tasks.map(function (t) { return { t: t, s: remState(t, td) }; }).filter(function (x) { return x.s; });

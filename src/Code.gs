@@ -3,7 +3,7 @@
  * Dữ liệu: Google Sheet (script gắn trực tiếp vào file). Giao diện: Index.html
  * Chạy hàm setup() một lần để tạo các sheet, rồi Deploy > Web app.
  */
-const APP_VERSION = '1.93.0';
+const APP_VERSION = '1.94.0';
 const TZ = 'Asia/Ho_Chi_Minh';
 const PRICE_SHEETS = ['DuLieu_Chung', 'Trang tính1']; // sheet bảng giá (cập nhật trực tiếp trên trang tính)
 const CACHE_TTL = 600;      // giây (10 phút); keepWarm làm mới mỗi 5 phút nên cache luôn nóng
@@ -4659,7 +4659,8 @@ function letterhead_(big) {     // big (báo giá bản 36): logo + thông tin c
     return '<table class="hd lh" width="100%" cellspacing="0" cellpadding="0"><tr>' + (img ? '<td width="21%" valign="middle" style="vertical-align:middle"><img src="' + img + '" width="124" height="45" alt=""></td>' : '') +
       '<td valign="middle" style="vertical-align:middle">' + tb + '</td></tr></table><hr class="lh">';
   }
-  var txt = '<div style="font-size:14pt;font-weight:bold;color:' + col + ';margin-bottom:5px">' + esc_(String(c.company_name || '').toUpperCase()) + '</div>' +
+  var cnm = String(c.company_name || ''), cfs = cnm.length > 48 ? 11 : cnm.length > 42 ? 12 : 12.5;      // bản 107: tên công ty luôn 1 dòng (tên dài thì chữ nhỏ lại)
+  var txt = '<div style="font-size:' + cfs + 'pt;font-weight:bold;white-space:nowrap;color:' + col + ';margin-bottom:5px">' + esc_(String(c.company_name || '').toUpperCase()) + '</div>' +
     '<div style="font-size:10.5pt;line-height:1.5">' + (c.address ? esc_(c.address) + '<br>' : '') + l2 + (c.email ? '<br>Email: ' + esc_(c.email) : '') + '</div>';
   return '<table class="hd" width="100%" cellspacing="0" cellpadding="2"><tr>' + (img ? '<td width="22%" valign="middle"><img src="' + img + '" width="130" height="47" alt=""></td>' : '') + '<td valign="middle" align="center" style="text-align:center">' + txt + '</td></tr></table><hr style="border:1px solid ' + col + ';margin:2px 0 8px">';
 }
@@ -4916,7 +4917,7 @@ function buildExport_(u, p) {
     var dtype = dd.type === 'HD' ? 'Hợp đồng' : dd.type === 'PLHD' ? 'Phụ lục hợp đồng' : 'PO', vv = isTU ? 'tạm ứng' : 'thanh toán', ind = 'text-indent:30px;text-align:justify;margin:4px 0';
     var cmpName = cf.company_name, bkc = [cf.bank1, cf.bank2].filter(Boolean);
     var dlv = !isTU && rec.delivery_id ? readTable_('DELIVERIES').filter(function (x) { return x.id === rec.delivery_id; })[0] : null;
-    var rowsP = [['Tổng trị giá của ' + dtype.toLowerCase() + ' (bao gồm VAT)', totV, 0], ['Trị giá đã tạm ứng', adv, 0]];
+    var rowsP = [['Tổng trị giá của ' + (dd.type === 'PO' ? 'PO' : dtype.toLowerCase()) + ' (bao gồm VAT)'      /* bản 107: PO viết hoa */, totV, 0], ['Trị giá đã tạm ứng', adv, 0]];
     if (!isTU && paid > 0) rowsP.push(['Trị giá đã thanh toán', paid, 0]);
     rowsP.push(['Trị giá đề nghị ' + vv, num_(rec.amount), 1]);
     var pt = '<table><tr><th class="c" style="width:65%">NỘI DUNG</th><th class="c">THÀNH TIỀN</th></tr>' + rowsP.map(function (x) { return '<tr><td>' + (x[2] ? '<b>' + esc_(x[0]) + '</b>' : esc_(x[0])) + '</td><td class="c">' + (x[2] ? '<b>' + money_(x[1]) + '</b>' : money_(x[1])) + '</td></tr>'; }).join('') + '</table>';
