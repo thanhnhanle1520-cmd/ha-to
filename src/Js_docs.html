@@ -862,17 +862,23 @@ PAGES.delivery = function (p, q) {
       pick.lastChild.remove(); if (!rows) return;
       var dcode = function (r) { return r.doc_code + (r.pl_code ? ' · theo ' + r.pl_code : ''); };      // bản 112: dòng HĐ đã được phụ lục điều chỉnh
       var docsMap = {}, nC = {}; rows.forEach(function (r) { nC[r.customer_id] = 1; }); rows.forEach(function (r) { docsMap[r.doc_id] = r.doc_code + (Object.keys(nC).length > 1 ? ' · ' + r.customer_name : ''); });
-      var s = sel(Object.keys(docsMap).map(function (k) { return [k, docsMap[k]]; }), '', function () { drawRows(); }, '— chọn văn bản —'), host = h('div');
+      /* bản 115: văn bản đã giao đủ xuống cuối, ghi "✓ đã giao đủ"; bảng ẩn dòng còn lại 0 (bấm để hiện lại) */
+      var left = {}; rows.forEach(function (r) { if (r.remaining > 0) left[r.doc_id] = 1; });
+      var dIds = Object.keys(docsMap).filter(function (k) { return left[k]; }).concat(Object.keys(docsMap).filter(function (k) { return !left[k]; }));
+      var s = sel(dIds.map(function (k) { return [k, docsMap[k] + (left[k] ? '' : ' ✓ đã giao đủ')]; }), '', function () { showDone = false; drawRows(); }, '— chọn văn bản —'), host = h('div'), showDone = false;
       function drawRows() {
         host.innerHTML = ''; var did = s.value; if (!did) return;
-        var rs = rows.filter(function (r) { return r.doc_id === did; }), qtys = {};
+        var all = rows.filter(function (r) { return r.doc_id === did; }), nDone = all.filter(function (r) { return r.remaining <= 0; }).length;
+        var rs = showDone ? all : all.filter(function (r) { return r.remaining > 0; }), qtys = {};
+        var tog = nDone ? h('button', { type: 'button', class: 'linkbtn', id: 'btnDlDone', onclick: function () { showDone = !showDone; drawRows(); } }, showDone ? 'Ẩn ' + nDone + ' dòng đã giao đủ' : 'Hiện ' + nDone + ' dòng đã giao đủ') : null;
+        if (!rs.length) { host.appendChild(h('div', { class: 'mut dl-done', role: 'status' }, 'Văn bản này đã giao đủ, không còn hàng để giao. ', tog)); return; }
         host.appendChild(h('div', { class: 'tw' }, h('table', { class: 't' }, h('thead', null, h('tr', null, ['Tên hàng', 'Model', 'ĐVT'].map(function (x) { return h('th', null, x); }), ['Hợp đồng', 'Đã giao', 'Còn lại', 'Giao đợt này'].map(function (x) { return h('th', { class: 'r' }, x); }), h('th'))),
           h('tbody', null, rs.map(function (r) {
             var inp = h('input', { type: 'number', step: 'any', value: Math.max(0, r.remaining), style: 'width:90px' });
-            return h('tr', null, nmCell(r.name), h('td', { class: 'cn' }, r.model), h('td', { class: 'cn' }, r.unit), h('td', { class: 'r' }, N(r.qty)), h('td', { class: 'r' }, N(r.delivered)), h('td', { class: 'r' }, h('b', { class: r.remaining <= 0 ? 'neg' : '' }, N(r.remaining))), h('td', { class: 'r' }, inp),
+            return h('tr', { class: r.remaining <= 0 ? 'mut' : '' }, nmCell(r.name), h('td', { class: 'cn' }, r.model), h('td', { class: 'cn' }, r.unit), h('td', { class: 'r' }, N(r.qty)), h('td', { class: 'r' }, N(r.delivered)), h('td', { class: 'r' }, h('b', { class: r.remaining <= 0 ? 'neg' : '' }, N(r.remaining))), h('td', { class: 'r' }, inp),
               h('td', null, h('button', { onclick: function () { var qv = num(inp.value); if (qv <= 0) return; var ex = lines.filter(function (l) { return l.doc_item_id === r.doc_item_id; })[0]; le.step('Đã thêm “' + r.name + '” vào phiếu', function () { if (ex) ex.qty = num(ex.qty) + qv; else lines.push({ id: '', doc_id: r.doc_id, doc_item_id: r.doc_item_id, doc_code: dcode(r), code: r.code, name: r.name, model: r.model, unit: r.unit, qty: qv, note: '' }); }); } }, 'Thêm')));
           })))));
-        host.appendChild(h('div', { class: 'bar2', style: 'margin-top:6px' }, h('button', { onclick: function () { var n0 = lines.length; le.step(function () { return 'Đã thêm ' + (lines.length - n0) + ' dòng hàng còn lại'; }, function () { rs.forEach(function (r) { if (r.remaining > 0 && !lines.some(function (l) { return l.doc_item_id === r.doc_item_id; })) lines.push({ id: '', doc_id: r.doc_id, doc_item_id: r.doc_item_id, doc_code: dcode(r), code: r.code, name: r.name, model: r.model, unit: r.unit, qty: r.remaining, note: '' }); }); }); } }, 'Thêm tất cả hàng còn lại')));
+        host.appendChild(h('div', { class: 'bar2', style: 'margin-top:6px' }, h('button', { onclick: function () { var n0 = lines.length; le.step(function () { return 'Đã thêm ' + (lines.length - n0) + ' dòng hàng còn lại'; }, function () { rs.forEach(function (r) { if (r.remaining > 0 && !lines.some(function (l) { return l.doc_item_id === r.doc_item_id; })) lines.push({ id: '', doc_id: r.doc_id, doc_item_id: r.doc_item_id, doc_code: dcode(r), code: r.code, name: r.name, model: r.model, unit: r.unit, qty: r.remaining, note: '' }); }); }); } }, 'Thêm tất cả hàng còn lại'), tog));
       }
       pick.append(h('div', { class: 'pickbar' }, h('span', { class: 'pk-l' }, 'Lấy hàng còn lại từ'), s, h('span', { class: 'mut' }, 'chọn HĐ / PO / Phụ lục HĐ, hiện khối lượng còn lại')), host);
       if (!rows.length) pick.appendChild(h('div', { class: 'mut' }, 'Dự án chưa có HĐ / PO / Phụ lục HĐ. Chuyển báo giá thành văn bản trước, hoặc nhập hàng ngoài văn bản bên dưới.'));
@@ -880,7 +886,7 @@ PAGES.delivery = function (p, q) {
         s.value = q.doc; drawRows();
         rows.forEach(function (r) { if (r.doc_id === q.doc && r.remaining > 0) lines.push({ id: '', doc_id: r.doc_id, doc_item_id: r.doc_item_id, doc_code: dcode(r), code: r.code, name: r.name, model: r.model, unit: r.unit, qty: r.remaining, note: '' }); });
         if (!lines.length) toast('Văn bản này đã giao hết hàng.', true);
-      }
+      } else if (isNew && !lines.length && dIds.length && left[dIds[0]]) { s.value = dIds[0]; drawRows(); }      // bản 115: tự chọn văn bản đầu tiên còn hàng
       lines.forEach(function (l) { if (!l.doc_code && l.doc_id && docsMap[l.doc_id]) l.doc_code = docsMap[l.doc_id]; }); le.redraw();
       if (S.draftCtl && S.draftCtl.rebase) S.draftCtl.rebase();     // bản 59: hàng điền sẵn (kể cả từ nút Tạo phiếu giao) không tính là sửa
       if (dv.id && dv.status === 'NHAP') {      // bản 112: phiếu nháp cũ — tên / model / ĐVT theo phụ lục đã ký (tính là sửa, bấm Lưu để giữ)
@@ -1330,7 +1336,7 @@ function quickDeliv(doc, g, reload) {
   var di = dateInput(today()), st = sel([['NHAP', 'Nháp (chưa giao)'], ['DA_GIAO', 'Đã giao']], 'NHAP', null, null, 'Trạng thái đợt giao');
   var pl = h('input', { type: 'text', value: g.def.place || '', placeholder: 'Nơi giao', 'aria-label': 'Nơi giao' }), rc = h('input', { type: 'text', value: g.def.receiver || '', placeholder: 'Người nhận (tên, SĐT)', 'aria-label': 'Người nhận' });
   di.setAttribute('aria-label', 'Ngày giao');
-  var tb = h('tbody'), rows = g.lines.filter(function (l) { return l.remaining > 0; });
+  var tb = h('tbody'), rows = g.lines.filter(function (l) { return l.remaining > 0; }), nDone = g.lines.length - rows.length;
   rows.forEach(function (l) {
     qty[l.doc_item_id] = l.remaining;
     var inp = h('input', { type: 'number', step: 'any', min: 0, value: l.remaining, class: 'qd-q', 'data-id': l.doc_item_id, 'aria-label': 'SL giao đợt này: ' + l.name, oninput: function (e) { qty[l.doc_item_id] = num(e.target.value); } });
@@ -1353,6 +1359,7 @@ function quickDeliv(doc, g, reload) {
     h('div', { class: 'tw' }, h('table', { class: 't tgrid', id: 'qdLines' }, h('thead', null, h('tr', null, ['#', 'Hàng', 'ĐVT', 'SL đặt', 'Đã giao', 'Đợt nháp', 'Còn lại', 'SL giao đợt này'].map(function (x, i) { return h('th', { class: i >= 3 ? 'r' : '' }, x); }))), tb)),
     h('div', { class: 'bar2', style: 'margin-top:6px' }, h('button', { type: 'button', class: 'pri', id: 'btnQdSave', onclick: function () { save(false); } }, 'Lưu đợt giao'),
       h('button', { type: 'button', onclick: function () { [].forEach.call(box.querySelectorAll('.qd-q'), function (x) { x.value = 0; qty[x.getAttribute('data-id')] = 0; }); } }, 'Xóa hết SL'),
+      nDone ? h('span', { class: 'mut qd-done', style: 'font-size:12px' }, 'Đã ẩn ' + nDone + ' dòng đã giao đủ.') : null,
       h('span', { class: 'mut', style: 'font-size:12px' }, 'Để 0 = không giao dòng đó đợt này. Thông tin in biên bản, số bản… sửa ở phiếu giao (bấm số GH).')));
   return box;
 }
