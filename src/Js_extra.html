@@ -538,12 +538,12 @@ function tkAutoAlloc(decl) {
       if (!r) return; MEMO = {};
       var body = h('div', { id: 'tkAutoRes' }), rows = [];
       body.appendChild(h('p', null, r.done.length ? h('b', { class: 'pos' }, '✓ Đã gắn ' + r.done.length + ' dòng' + (r.cost_filled ? ' · điền giá vốn ' + r.cost_filled + ' dòng HĐ / PO' : '')) : h('span', { class: 'mut' }, 'Không có dòng nào gắn tự động.')));
-      if (r.done.length) body.appendChild(h('ul', { class: 'tkdone' }, r.done.map(function (x) { return h('li', null, 'Dòng ' + x.line_no + ' (' + x.code + ') → ' + x.doc_code + ' · ' + x.project_code + ': ' + N(x.qty) + ' ' + (x.unit || '')); })));
+      if (r.done.length) body.appendChild(h('ul', { class: 'tkdone' }, r.done.map(function (x) { return h('li', null, 'Dòng ' + x.line_no + ' (' + x.code + ') → ' + dref(x.doc_code, x.doc_no) + ' · ' + x.project_code + ': ' + N(x.qty) + ' ' + (x.unit || '')); })));
       if (r.choose.length) {
         body.appendChild(h('h4', null, 'Cần anh chọn (' + r.choose.length + ' dòng có nhiều HĐ / PO cùng chờ)'));
         var tb = h('tbody');
         r.choose.forEach(function (x) {
-          var s = sel(x.cands.map(function (l) { return [l.doc_item_id, l.doc_code + ' · ' + l.project_code + ' ' + l.project_name + ' · chờ ' + N(l.need) + ' ' + l.unit]; }), '', null, '— không gắn —', 'Gắn dòng ' + x.line_no + ' vào');
+          var s = sel(x.cands.map(function (l) { return [l.doc_item_id, dref(l.doc_code, l.doc_no) + ' · ' + l.project_code + ' ' + l.project_name + ' · chờ ' + N(l.need) + ' ' + l.unit]; }), '', null, '— không gắn —', 'Gắn dòng ' + x.line_no + ' vào');
           s.style.width = '320px'; s.style.maxWidth = '100%';
           var qi = h('input', { type: 'number', step: 'any', min: 0, style: 'width:80px', 'aria-label': 'SL gắn dòng ' + x.line_no });
           s.addEventListener('change', function () { var l = x.cands.filter(function (c) { return c.doc_item_id === s.value; })[0]; qi.value = l ? Math.min(x.remain, l.need) : ''; });

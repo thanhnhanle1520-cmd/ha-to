@@ -3,7 +3,7 @@
  * Dữ liệu: Google Sheet (script gắn trực tiếp vào file). Giao diện: Index.html
  * Chạy hàm setup() một lần để tạo các sheet, rồi Deploy > Web app.
  */
-const APP_VERSION = '1.103.0';
+const APP_VERSION = '1.104.0';
 const TZ = 'Asia/Ho_Chi_Minh';
 const PRICE_SHEETS = ['DuLieu_Chung', 'Trang tính1']; // sheet bảng giá (cập nhật trực tiếp trên trang tính)
 const CACHE_TTL = 600;      // giây (10 phút); keepWarm làm mới mỗi 5 phút nên cache luôn nóng
@@ -713,7 +713,7 @@ function calcProject_(pid) {
   var idx = index_(), docs = (idx.docsByProject[pid] || []).slice();
   var res = { docs: {}, lines: [], value: 0, cost_goods: 0, delivered_value: 0, delivered_pct: 0, cost_hato: 0, cost_customer: 0 };
   function mk(d, it) {
-    return { vat: lineVat_(it, d), id: it.id, doc_id: d.id, doc_code: d.code, doc_type: d.type, code: it.code, name: it.name, model: it.model, brand: it.brand, origin: it.origin, unit: it.unit, qty: num_(it.qty), price: num_(it.price), cost: costEff_(it), cost_set: num_(it.cost), cost_plan: it.cost_src && num_(it.cost_list) > 0 ? num_(it.cost_list) : costEff_(it), source: it.source, line_no: num_(it.line_no), spec: it.spec || '', cost_list: it.cost_list, ref_item_id: it.ref_item_id || '', skip: num_(it.skip_qty), skip_reason: String(it.skip_reason || '') };
+    return { vat: lineVat_(it, d), id: it.id, doc_id: d.id, doc_code: d.code, doc_no: d.doc_no || '', doc_type: d.type, code: it.code, name: it.name, model: it.model, brand: it.brand, origin: it.origin, unit: it.unit, qty: num_(it.qty), price: num_(it.price), cost: costEff_(it), cost_set: num_(it.cost), cost_plan: it.cost_src && num_(it.cost_list) > 0 ? num_(it.cost_list) : costEff_(it), source: it.source, line_no: num_(it.line_no), spec: it.spec || '', cost_list: it.cost_list, ref_item_id: it.ref_item_id || '', skip: num_(it.skip_qty), skip_reason: String(it.skip_reason || '') };
   }
   function sumLines(ls) { var v = 0, c = 0, g = 0; ls.forEach(function (l) { v += l.qty * l.price; c += l.qty * l.cost; g += lineGross_(l.qty, l.price, l.vat); }); return { v: v, c: c, g: g }; }
   var hds = docs.filter(function (d) { return d.type === 'HD'; }), hd = hds[0];     // hồ sơ "theo khách" có thể có nhiều HĐ, dự án thường chỉ 1
@@ -737,7 +737,7 @@ function calcProject_(pid) {
         gdelta += lineGross_(it.qty, it.price, newVat) - lineGross_(s.qty, s.price, s.vat);
         s.qty = num_(it.qty); s.price = num_(it.price); s.cost = newCost; s.vat = newVat; if (costEff_(it) > 0) s.cost_plan = it.cost_src && num_(it.cost_list) > 0 ? num_(it.cost_list) : newCost;
         ['code', 'name', 'spec', 'model', 'brand', 'origin', 'unit'].forEach(function (k) { var v = String(it[k] == null ? '' : it[k]).trim(); if (v) s[k] = it[k]; });      // bản 112: tên, quy cách… theo phụ lục (ô trống giữ HĐ)
-        s.pl_id = pl.id; s.pl_code = pl.code;
+        s.pl_id = pl.id; s.pl_code = pl.code; s.pl_no = pl.doc_no || '';
       } else {
         var l = mk(pl, it); nl.push(l); delta += l.qty * l.price; cdelta += l.qty * l.cost; gdelta += lineGross_(l.qty, l.price, l.vat);
       }
@@ -1375,7 +1375,7 @@ ACTIONS.deliverable = function (u, p) {
   var c = calcProject_(p.project_id), ex = p.exclude_delivery_id || null, dm = deliveredMap_(p.project_id, ex);
   return c.lines.map(function (l) {
     var d = dm[l.doc_id + '|' + l.id] || 0;
-    return { doc_id: l.doc_id, doc_code: l.doc_code, pl_code: l.pl_code || '', doc_type: l.doc_type, doc_item_id: l.id, code: l.code, name: l.name, model: l.model, unit: l.unit, qty: l.qty, delivered: d, skip: lSkip_(l), remaining: l.qty - d - lSkip_(l), customer_id: l.customer_id, customer_name: customerName_(l.customer_id) };
+    return { doc_id: l.doc_id, doc_code: l.doc_code, doc_no: l.doc_no || '', pl_code: l.pl_code || '', pl_no: l.pl_no || '', doc_type: l.doc_type, doc_item_id: l.id, code: l.code, name: l.name, model: l.model, unit: l.unit, qty: l.qty, delivered: d, skip: lSkip_(l), remaining: l.qty - d - lSkip_(l), customer_id: l.customer_id, customer_name: customerName_(l.customer_id) };
   });
 };
 
@@ -1790,7 +1790,7 @@ ACTIONS.projectBundle = function (u, p) {
   flow.quotes.forEach(function (q) { var x = qsP.filter(function (y) { return y.id === q.id; })[0]; q.customer_id = custOfQuote_(x); q.customer_name = customerName_(q.customer_id); });
   docsOut.forEach(function (d) { d.customer_id = custOfDoc_(d); d.customer_name = customerName_(d.customer_id); });
   var dis = {}; c.lines.forEach(function (l) { dis[l.id] = l; });
-  var imports = impAllocs_().filter(function (a) { return a.project_id === pr.id; }).map(function (a) { var l = dis[a.doc_item_id] || {}; return { decl_id: a.decl_id, decl_no: a.decl_no, exporter: a.exporter, line_no: a.line_no, doc_code: l.doc_code || '', name: l.name || '', model: l.model || '', unit: l.unit || '', qty: a.qty, base: cost ? a.base : null, tax: cost ? a.tax : null, cost: cost ? a.cost : null }; });
+  var imports = impAllocs_().filter(function (a) { return a.project_id === pr.id; }).map(function (a) { var l = dis[a.doc_item_id] || {}; return { decl_id: a.decl_id, decl_no: a.decl_no, exporter: a.exporter, line_no: a.line_no, doc_code: l.doc_code || '', doc_no: l.doc_no || '', name: l.name || '', model: l.model || '', unit: l.unit || '', qty: a.qty, base: cost ? a.base : null, tax: cost ? a.tax : null, cost: cost ? a.cost : null }; });
   var lk = poLinks_(pr.id), lkOf = {};     // bản 63: dòng PO → hạng mục HĐ (nối sẵn hoặc tự khớp) cho ô "Lấy dòng hàng từ HĐ"
   Object.keys(lk).forEach(function (k) { lk[k].links.forEach(function (x) { lkOf[x.it.id] = x.m.to; }); });
   c.lines.forEach(function (l) { if (l.doc_type === 'PO') l.ref_link = lkOf[l.id] || ''; });
@@ -2798,7 +2798,7 @@ function tkPending_() {
     (calcProject_(pr.id).basis_lines || []).forEach(function (l) {
       var c = String(l.code || '').trim().toUpperCase(), need = num_(l.qty) - num_(l.ordered);
       if (!c || !(need > 1e-9)) return;
-      (out[c] = out[c] || []).push({ project_id: pr.id, project_code: pr.code, project_name: pr.name, customer_name: (cus[pr.customer_id] || {}).name || '', doc_id: l.doc_id, doc_code: l.doc_code, doc_item_id: l.id, name: l.name, unit: l.unit || '', qty: num_(l.qty), need: need });
+      (out[c] = out[c] || []).push({ project_id: pr.id, project_code: pr.code, project_name: pr.name, customer_name: (cus[pr.customer_id] || {}).name || '', doc_id: l.doc_id, doc_code: l.doc_code, doc_no: l.doc_no || '', doc_item_id: l.id, name: l.name, unit: l.unit || '', qty: num_(l.qty), need: need });
     });
   });
   return out;
@@ -2824,7 +2824,7 @@ ACTIONS.importAutoAlloc = function (u, p) {
       var cur = all.filter(function (a) { return a.decl_item_id === it.id && a.doc_item_id === l.doc_item_id; })[0];
       if (cur) cur.qty = num_(cur.qty) + q;
       else all.push({ id: newId_('TA'), decl_id: d.id, decl_item_id: it.id, project_id: l.project_id, doc_id: l.doc_id, doc_item_id: l.doc_item_id, qty: q });
-      done.push({ line_no: it.line_no, code: c, qty: q, unit: it.unit, doc_code: l.doc_code, project_code: l.project_code, name: l.name });
+      done.push({ line_no: it.line_no, code: c, qty: q, unit: it.unit, doc_code: l.doc_code, doc_no: l.doc_no || '', project_code: l.project_code, name: l.name });
     });
     var filled = 0;
     if (done.length) {
@@ -3385,7 +3385,7 @@ ACTIONS.reconcile = function (u, p) {
   });
   var rows = c.basis_lines.map(function (l) {
     var e = byKey[l.doc_id + '|' + l.id], tot = 0; Object.keys(e.by).forEach(function (k) { tot += e.by[k]; });
-    var o = { name: l.name, code: l.code, model: l.model, brand: l.brand, unit: l.unit, qty: l.qty, price: l.price, by: e.by, delivered: tot, skip: lSkip_(l), remaining: l.qty - tot - lSkip_(l), doc_code: l.doc_code };
+    var o = { name: l.name, code: l.code, model: l.model, brand: l.brand, unit: l.unit, qty: l.qty, price: l.price, by: e.by, delivered: tot, skip: lSkip_(l), remaining: l.qty - tot - lSkip_(l), doc_code: l.doc_code, doc_no: l.doc_no || '' };
     if (cost) o.cost = l.cost;
     return o;
   });
@@ -3635,7 +3635,7 @@ ACTIONS.purchaseGet = function (u, p) {
   var raw = readTable_('PURCHASE_ITEMS').filter(function (x) { return x.purchase_id === pu.id; }).sort(byLine_), plan = {}, seenP = {};
   raw.forEach(function (it) { if (it.project_id && !seenP[it.project_id] && pjs[it.project_id]) { seenP[it.project_id] = 1; calcProject_(it.project_id).lines.forEach(function (l) { plan[l.id] = l.cost_plan != null ? l.cost_plan : l.cost; /* giá dự kiến: bảng giá nếu giá chốt do đơn mua điền */ }); } });
   var its = raw.map(function (it) {
-    var pr = pjs[it.project_id] || {}; return Object.assign({}, it, { project_code: pr.code || '', project_name: pr.name || '', doc_code: (docs[it.doc_id] || {}).code || '', received: rq[it.id] || 0, cost: it.doc_item_id && plan[it.doc_item_id] != null ? plan[it.doc_item_id] : null });
+    var pr = pjs[it.project_id] || {}; return Object.assign({}, it, { project_code: pr.code || '', project_name: pr.name || '', doc_code: (docs[it.doc_id] || {}).code || '', doc_no: (docs[it.doc_id] || {}).doc_no || '', received: rq[it.id] || 0, cost: it.doc_item_id && plan[it.doc_item_id] != null ? plan[it.doc_item_id] : null });
   });
   /* bản 34: tên mã trong Bảng giá + gợi ý cho dòng chưa có mã (ưu tiên mã của dòng HĐ / PO, rồi mã đã nhớ / model + hãng) */
   var cat = {}; catalogOpt_('Chưa gợi ý được mã hàng từ Bảng giá').forEach(function (x) { cat[x.code] = x; });
@@ -3738,7 +3738,7 @@ ACTIONS.buyableLines = function (u, p) {
     var c = calcProject_(pr.id);
     (c.basis_lines || []).forEach(function (l) {
       if (!(l.qty > 0)) return;
-      out.push({ project_id: pr.id, project_code: pr.code, project_name: pr.name, project_status: pr.status || '', customer_name: (cus[pr.customer_id] || {}).name || '', doc_id: l.doc_id, doc_code: l.doc_code, doc_type: l.doc_type, doc_item_id: l.id,
+      out.push({ project_id: pr.id, project_code: pr.code, project_name: pr.name, project_status: pr.status || '', customer_name: (cus[pr.customer_id] || {}).name || '', doc_id: l.doc_id, doc_code: l.doc_code, doc_no: l.doc_no || '', doc_type: l.doc_type, doc_item_id: l.id,
         code: l.code || '', name: l.name, model: l.model || '', brand: l.brand || '', unit: l.unit || '', spec: l.spec || '', qty: l.qty, ordered: l.ordered || 0, received: l.received || 0, need: Math.max(0, l.qty - (l.ordered || 0)), cost: l.cost_plan != null ? l.cost_plan : l.cost, vat: l.vat });      // bản 80: vat = VAT của dòng HĐ/PO (lineVat_)
     });
   });
@@ -3962,7 +3962,7 @@ ACTIONS.importGet = function (u, p) {
   var pjs = mapBy_(readTable_('PROJECTS'), 'id'), docs = index_().docById, dis = {}; readTable_('DOC_ITEMS').forEach(function (x) { dis[x.id] = x; });
   var al = readTable_('IMPORT_ALLOCS').filter(function (a) { return a.decl_id === d.id; }).map(function (a) {
     var di = dis[a.doc_item_id] || {}, pr = pjs[a.project_id] || {}, dc = docs[a.doc_id] || {};
-    return Object.assign({}, a, { project_code: pr.code || '', project_name: pr.name || '', doc_code: dc.code || '', doc_type: dc.type || '', line_name: di.name || '(dòng đã xóa)', line_qty: num_(di.qty), line_unit: di.unit || '', missing: !dis[a.doc_item_id] });
+    return Object.assign({}, a, { project_code: pr.code || '', project_name: pr.name || '', doc_code: dc.code || '', doc_no: dc.doc_no || '', doc_type: dc.type || '', line_name: di.name || '(dòng đã xóa)', line_qty: num_(di.qty), line_unit: di.unit || '', missing: !dis[a.doc_item_id] });
   });
   var sup = d.supplier_id ? (readTable_('SUPPLIERS').filter(function (x) { return x.id === d.supplier_id; })[0] || null) : null;
   var nc = its.filter(function (it) { return !it.item_code; }), sg = {}; impSuggest_(nc).forEach(function (s, i) { if (s && s.code) sg[nc[i].id] = s; });   // bản 33: dòng chưa có mã → gợi ý theo Bảng giá hiện tại

@@ -235,7 +235,7 @@ PAGES.import = function (p, q) {
           tb2.innerHTML = ''; var t = strip(q0.value), n = 0;
           rows.forEach(function (r) { var l = r.l; if (t && strip([l.name, l.model, l.brand, l.code, l.project_code, l.project_name, l.doc_code].join(' ')).indexOf(t) < 0 && !(r.score && !t)) return; if (n++ > 80) return;
             if (!r.qi.value) r.qi.value = Math.max(0, Math.min(remain, l.need > 0 ? l.need : l.qty));
-            tb2.appendChild(h('tr', { class: used[l.doc_item_id] ? 'mut' : '' }, h('td', { class: 'c' }, r.ck), h('td', null, h('span', { class: 'code' }, l.project_code), h('div', { class: 'mut', style: 'font-size:12px' }, l.doc_code)), h('td', null, l.name + (l.model ? ' · ' + l.model : ''), r.score ? h('span', { class: 'badge b-ok', style: 'margin-left:4px;font-size:10px' }, r.score >= 2 ? 'cùng mã' : 'cùng model') : null),
+            tb2.appendChild(h('tr', { class: used[l.doc_item_id] ? 'mut' : '' }, h('td', { class: 'c' }, r.ck), h('td', null, h('span', { class: 'code' }, l.project_code), h('div', { class: 'mut', style: 'font-size:12px' }, drefEl(l.doc_code, l.doc_no))), h('td', null, l.name + (l.model ? ' · ' + l.model : ''), r.score ? h('span', { class: 'badge b-ok', style: 'margin-left:4px;font-size:10px' }, r.score >= 2 ? 'cùng mã' : 'cùng model') : null),
               h('td', { class: 'c' }, l.unit), h('td', { class: 'r' }, N(l.qty)), h('td', { class: 'r' }, l.ordered ? N(l.ordered) : ''), h('td', { class: 'r' }, r.qi))); });
           if (!n) tb2.appendChild(h('tr', null, h('td', { colspan: 7, class: 'mut' }, 'Không thấy dòng HĐ/PO phù hợp. Xóa ô tìm để xem tất cả.')));
         }
@@ -247,7 +247,7 @@ PAGES.import = function (p, q) {
             var add = rows.filter(function (r) { return r.ck.checked && num(r.qi.value) > 0; }); if (!add.length) return toast('Chưa chọn dòng nào', true);
             var tot = add.reduce(function (s, r) { return s + num(r.qi.value); }, 0); if (tot > remain + 1e-9) return toast('Tổng SL gắn ' + N(tot) + ' vượt số còn lại ' + N(remain), true);
             add.forEach(function (r) { var l = r.l, ex = allocs.filter(function (a) { return a.decl_item_id === it.id && a.doc_item_id === l.doc_item_id; })[0];
-              if (ex) ex.qty = num(ex.qty) + num(r.qi.value); else allocs.push({ decl_item_id: it.id, project_id: l.project_id, project_code: l.project_code, project_name: l.project_name, doc_id: l.doc_id, doc_code: l.doc_code, doc_item_id: l.doc_item_id, line_name: l.name, line_qty: l.qty, line_unit: l.unit, qty: num(r.qi.value) }); });
+              if (ex) ex.qty = num(ex.qty) + num(r.qi.value); else allocs.push({ decl_item_id: it.id, project_id: l.project_id, project_code: l.project_code, project_name: l.project_name, doc_id: l.doc_id, doc_code: l.doc_code, doc_no: l.doc_no || '', doc_item_id: l.doc_item_id, line_name: l.name, line_qty: l.qty, line_unit: l.unit, qty: num(r.qi.value) }); });
             close(); drawAllocs(); drawItems(); if (after) after(); toast('Đã gắn ' + add.length + ' dòng — bấm "Lưu tờ khai" để ghi');
           } }] });
       });
@@ -295,7 +295,7 @@ PAGES.import = function (p, q) {
         var aBox = h('div', { class: 'tkln-sec' }, h('div', { class: 'bar2' }, h('h4', { style: 'margin:0' }, 'Gắn cho dự án'), h('span', { class: 'sp' }),
           canEdit && H.status !== 'HUY' ? h('button', { type: 'button', id: 'tklnAlloc', onclick: function () { allocModal(it, draw); } }, 'Gắn dự án') : null),
           mine.length ? h('div', { class: 'tw' }, h('table', { class: 't' }, h('tbody', null, mine.map(function (a) {
-            return h('tr', null, h('td', null, h('span', { class: 'code' }, a.project_code), ' ', h('span', { class: 'mut' }, a.project_name || '')), h('td', null, a.doc_code || ''), h('td', null, a.line_name || ''), h('td', { class: 'r' }, N(a.qty)),
+            return h('tr', null, h('td', null, h('span', { class: 'code' }, a.project_code), ' ', h('span', { class: 'mut' }, a.project_name || '')), h('td', null, drefEl(a.doc_code, a.doc_no)), h('td', null, a.line_name || ''), h('td', { class: 'r' }, N(a.qty)),
               h('td', null, canEdit ? h('button', { type: 'button', class: 'dng mini', 'aria-label': 'Bỏ gắn ' + (a.doc_code || ''), onclick: function () { allocs.splice(allocs.indexOf(a), 1); drawAllocs(); drawItems(); draw(); } }, '✕') : null)); }))))
             : h('div', { class: 'mut', style: 'font-size:13px' }, 'Chưa gắn dự án nào. Còn ' + N(num(it.qty) - alloc) + ' ' + (it.unit || '') + ' chưa gắn.'));
         body.appendChild(nav);
@@ -455,7 +455,7 @@ function projectImportsCard(b) {
   var card = h('div', { class: 'card' }, h('h3', null, 'Hàng nhập khẩu (theo tờ khai)'));
   if (b.imp_warn) card.appendChild(h('div', { class: 'tkchk warn', style: 'margin-bottom:8px' }, '⚠ Dễ tính trùng thuế nhập khẩu: giá vốn từ tờ khai đã gồm thuế NK ' + M(b.imp_warn.tk_tax) + ' đ, trong khi Chi phí dự án vẫn có khoản "Hải quan / thuế nhập khẩu" ' + M(b.imp_warn.cost_tax) + ' đ. Kiểm tra lại khoản chi phí đó.'));
   rows.forEach(function (r, i) { r.id = r.decl_id + ':' + r.line_no + ':' + i; });
-  var cols = [{ k: 'decl_no', label: 'Tờ khai', fmt: function (r) { return h('span', { class: 'code' }, r.decl_no); } }, { k: 'line_no', label: 'Dòng', cls: 'r' }, { k: 'doc_code', label: 'Văn bản' }, { k: 'name', label: 'Hàng hóa', fmt: function (r) { return r.name + (r.model ? ' · ' + r.model : ''); } }, { k: 'qty', label: 'SL', cls: 'r', fmt: function (r) { return N(r.qty) + ' ' + r.unit; } }];
+  var cols = [{ k: 'decl_no', label: 'Tờ khai', fmt: function (r) { return h('span', { class: 'code' }, r.decl_no); } }, { k: 'line_no', label: 'Dòng', cls: 'r' }, { k: 'doc_code', label: 'Văn bản', fmt: function (r) { return drefEl(r.doc_code, r.doc_no); } }, { k: 'name', label: 'Hàng hóa', fmt: function (r) { return r.name + (r.model ? ' · ' + r.model : ''); } }, { k: 'qty', label: 'SL', cls: 'r', fmt: function (r) { return N(r.qty) + ' ' + r.unit; } }];
   if (rows.length && rows[0].cost != null) cols.push({ k: 'base', label: 'Đơn giá tính thuế', cls: 'r', fmt: function (r) { return M(r.base); } }, { k: 'tax', label: 'Thuế NK/đvt', cls: 'r', fmt: function (r) { return M(r.tax); } }, { k: 'cost', label: 'Giá vốn/đvt', cls: 'r', fmt: function (r) { return h('b', null, M(r.cost)); } });
   if (rows.length) card.appendChild(table({ rows: rows, cols: cols, onRow: function (r) { go('import/' + r.decl_id); } }));
   return card;

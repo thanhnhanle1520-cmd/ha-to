@@ -74,7 +74,7 @@ function quickBuyModal(doc, docIds, after) {
     function draw() {
       tb.innerHTML = ''; var n = 0;
       rows.forEach(function (r) { var l = r.l; if (onlyNeed.checked && l.need <= 0) return; n++;
-        tb.appendChild(h('tr', null, h('td', { class: 'c' }, r.ck), nmCell(l.name, [l.model, l.doc_code, l.brand].filter(Boolean).join(' · ')), h('td', { class: 'c' }, l.unit),
+        tb.appendChild(h('tr', null, h('td', { class: 'c' }, r.ck), nmCell(l.name, [l.model, dref(l.doc_code, l.doc_no), l.brand].filter(Boolean).join(' · ')), h('td', { class: 'c' }, l.unit),
           h('td', { class: 'r' }, N(l.qty)), h('td', { class: 'r' }, l.ordered ? N(l.ordered) : ''), h('td', { class: 'r' }, h('b', null, N(l.need))), h('td', { class: 'r' }, r.qi), h('td', { class: 'r' }, r.pi), h('td', { class: 'c' }, r.vi), r.at)); });
       if (!n) tb.appendChild(h('tr', null, h('td', { colspan: 10, class: 'mut' }, 'Các dòng đã đặt mua đủ. Bỏ tick "Chỉ hiện dòng còn cần mua" để đặt thêm.')));
       sum();
@@ -112,7 +112,7 @@ function buyPicker(curLines, onAdd, pid0) {
         if (fp.value && l.project_id !== fp.value) return; if (onlyNeed.checked && rem <= 0) return;
         if (t && strip([l.name, l.model, l.brand, l.project_code, l.project_name, l.doc_code].join(' ')).indexOf(t) < 0) return;
         n++;
-        tb.appendChild(h('tr', null, h('td', { class: 'c' }, r.ck), h('td', null, h('span', { class: 'code' }, l.project_code), h('div', { class: 'mut', style: 'font-size:12px' }, l.doc_code)), h('td', null, l.name + (l.model ? ' · ' + l.model : '')), h('td', { class: 'c' }, l.unit),
+        tb.appendChild(h('tr', null, h('td', { class: 'c' }, r.ck), h('td', null, h('span', { class: 'code' }, l.project_code), h('div', { class: 'mut', style: 'font-size:12px' }, drefEl(l.doc_code, l.doc_no))), h('td', null, l.name + (l.model ? ' · ' + l.model : '')), h('td', { class: 'c' }, l.unit),
           h('td', { class: 'r' }, N(l.qty)), h('td', { class: 'r' }, l.ordered ? N(l.ordered) : ''), h('td', { class: 'r' }, mine[l.doc_item_id] ? N(mine[l.doc_item_id]) : ''), h('td', { class: 'r' }, h('b', null, rem > 0 ? N(rem) : 'Đủ')), h('td', { class: 'r' }, r.qi), h('td', { class: 'r' }, M(l.cost))));
       });
       if (!n) tb.appendChild(h('tr', null, h('td', { colspan: 10, class: 'mut' }, onlyNeed.checked ? 'Không còn dòng nào cần mua. Bỏ tick "Chỉ hiện dòng còn cần mua" để xem tất cả.' : 'Không có dòng hàng.')));
@@ -166,7 +166,7 @@ PAGES.purchase = function (p, q) {
         function diff() { var c = num(l.cost); dif.innerHTML = ''; if (c > 0 && num(l.price) > 0 && Math.round(num(l.price)) !== Math.round(c)) dif.appendChild(h('span', { class: num(l.price) > c ? 'neg' : 'pos', title: 'So với giá mua dự kiến ' + M(c) }, (num(l.price) > c ? '+' : '') + M(num(l.price) - c) + ' so dự kiến')); }
         diff();
         var full = num(l.received) > 0 && num(l.received) >= num(l.qty) - 1e-9;      // bản 100: dòng đã về đủ tô xám, ghi ✓
-        tb.appendChild(h('tr', { class: full ? 'pu-done' : '' }, h('td', { class: 'c mut' }, i + 1), h('td', null, h('span', { class: 'code' }, l.project_code || ''), h('div', { class: 'mut', style: 'font-size:12px' }, l.doc_code || '')), h('td', null, l.name + (l.model ? ' · ' + l.model : ''), l.brand ? h('div', { class: 'mut', style: 'font-size:12px' }, l.brand) : null), codeCell(l, i), h('td', { class: 'c' }, l.unit || ''),
+        tb.appendChild(h('tr', { class: full ? 'pu-done' : '' }, h('td', { class: 'c mut' }, i + 1), h('td', null, h('span', { class: 'code' }, l.project_code || ''), h('div', { class: 'mut', style: 'font-size:12px' }, drefEl(l.doc_code, l.doc_no))), h('td', null, l.name + (l.model ? ' · ' + l.model : ''), l.brand ? h('div', { class: 'mut', style: 'font-size:12px' }, l.brand) : null), codeCell(l, i), h('td', { class: 'c' }, l.unit || ''),
           h('td', { class: 'r' }, qi), h('td', { class: 'r' }, pi, dif), h('td', { class: 'r' }, vi), at, h('td', { class: 'r', title: full ? 'Đã về đủ — sửa / xóa ở mục Hàng về bên dưới' : '' }, l.received ? (full ? '✓ ' : '') + N(l.received) : ''), h('td', null, ni),
           h('td', null, num(l.received) > 0 ? null : h('button', { class: 'dng', type: 'button', title: 'Bỏ dòng', onclick: function () { lines.splice(i, 1); draw(); } }, '✕'))));
       });
