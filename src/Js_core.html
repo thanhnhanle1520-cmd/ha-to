@@ -29,7 +29,7 @@ function numVN(v) {
   if (!/^[\d.,]+$/.test(s) || !/\d/.test(s)) return NaN;
   var lc = s.lastIndexOf(','), ld = s.lastIndexOf('.'), nc = s.split(',').length - 1, nd = s.split('.').length - 1;
   if (lc > -1 && ld > -1) s = lc > ld ? s.replace(/\./g, '').replace(',', '.') : s.replace(/,/g, '');      // 1.234,5 (VN) | 1,234.5 (Excel)
-  else if (nc) s = nc > 1 ? s.replace(/,/g, '') : s.replace(',', '.');                                         // 1,234,567 | 16,5
+  else if (nc) s = nc > 1 || /^\d{1,3},\d{3}$/.test(s) ? s.replace(/,/g, '') : s.replace(',', '.');             // 1,234,567 / 500,000 (Excel, bản 116) | 16,5
   else if (nd) s = nd > 1 || /^\d{1,3}\.\d{3}$/.test(s) ? s.replace(/\./g, '') : s;                         // 1.250.000 / 1.100 | 16.5
   var n = Number(s); if (!isFinite(n)) return NaN;
   return neg ? -n : n;
