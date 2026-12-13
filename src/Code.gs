@@ -3,7 +3,7 @@
  * Dữ liệu: Google Sheet (script gắn trực tiếp vào file). Giao diện: Index.html
  * Chạy hàm setup() một lần để tạo các sheet, rồi Deploy > Web app.
  */
-const APP_VERSION = '1.104.0';
+const APP_VERSION = '1.105.0';
 const TZ = 'Asia/Ho_Chi_Minh';
 const PRICE_SHEETS = ['DuLieu_Chung', 'Trang tính1']; // sheet bảng giá (cập nhật trực tiếp trên trang tính)
 const CACHE_TTL = 600;      // giây (10 phút); keepWarm làm mới mỗi 5 phút nên cache luôn nóng
@@ -1794,7 +1794,7 @@ ACTIONS.projectBundle = function (u, p) {
   var lk = poLinks_(pr.id), lkOf = {};     // bản 63: dòng PO → hạng mục HĐ (nối sẵn hoặc tự khớp) cho ô "Lấy dòng hàng từ HĐ"
   Object.keys(lk).forEach(function (k) { lk[k].links.forEach(function (x) { lkOf[x.it.id] = x.m.to; }); });
   c.lines.forEach(function (l) { if (l.doc_type === 'PO') l.ref_link = lkOf[l.id] || ''; });
-  return { project: pr, customer: cust, summary: maskProjectCalc_(u, c), lines: c.lines, docs: docsOut, breakdown: breakdown, money: mon, steps: steps, flow: flow, sales: salesSteps_(pr), customers: custs, imports: imports, imp_warn: cost ? impTaxDupWarn_(pr.id) : null };
+  return { project: pr, customer: cust, summary: maskProjectCalc_(u, c), lines: c.lines, lines_merged: linesMerge_(c.lines.filter(function (l) { return l.in_basis !== false; }), ['qty', 'ordered', 'received', 'delivered', 'skip', 'remaining']), docs: docsOut, breakdown: breakdown, money: mon, steps: steps, flow: flow, sales: salesSteps_(pr), customers: custs, imports: imports, imp_warn: cost ? impTaxDupWarn_(pr.id) : null };
 };
 
 // ---------- Lưu ----------
@@ -3025,8 +3025,9 @@ function projectReportDetail_(u, pid, c, dls) {
     (hb.guarantees || []).forEach(function (g) { guars.push({ doc: d.code, kind: g.kind_label, no: g.no || '', bank: g.bank || '', amount: num_(g.amount), end_date: g.end_date || '', state: g.state_label, warn: g.state === 'HET' ? 2 : g.state === 'SAP' ? 1 : 0 }); });
   });
   var lines = (c.basis_lines || []).filter(function (l) { return num_(l.qty) > 0 && !isCostLine_(l); }).map(function (l) {
-    var sk = lSkip_(l), dv = Math.min(num_(l.delivered), num_(l.qty)); return { name: l.name, unit: l.unit || '', qty: num_(l.qty), delivered: dv, skip: sk, skip_reason: sk ? String(l.skip_reason || '') : '', left: Math.max(0, num_(l.qty) - dv - sk) };
+    var sk = lSkip_(l), dv = Math.min(num_(l.delivered), num_(l.qty)); return { name: l.name, code: l.code || '', spec: l.spec || '', model: l.model || '', unit: l.unit || '', doc_code: l.doc_code, doc_no: l.doc_no || '', qty: num_(l.qty), delivered: dv, skip: sk, skip_reason: sk ? String(l.skip_reason || '') : '', left: Math.max(0, num_(l.qty) - dv - sk) };
   });
+  lines = linesMerge_(lines, ['qty', 'delivered', 'skip', 'left']);      // bản 118: hàng giống nhau của nhiều PO gộp 1 dòng
   var dlv = (dls || []).slice().sort(function (a, b) { return String(a.date).localeCompare(String(b.date)) || String(a.code).localeCompare(String(b.code)); })
     .map(function (x) { var dt = String(x.date || '').slice(0, 10); return { code: x.code, date: dt, status: x.status === 'DA_GIAO' ? 'Đã giao' : dt && dt < td ? 'Trễ hẹn' : 'Chờ giao', warn: x.status !== 'DA_GIAO' && dt && dt < td ? 2 : 0 }; });
   var tasks = readTable_('TASKS').filter(function (t) { return t.kind === 'TASK' && t.project_id === pid && t.status !== 'Xong' && !t.done; })
@@ -3099,7 +3100,7 @@ function projectReportOneA4_(r, hide) {
   if (x.lines.length) {
     var anySkip = x.lines.some(function (l) { return l.skip > 0; });
     out += '<p><b>Giao hàng theo dòng</b></p><table><tr><th class="c">STT</th><th>Tên hàng</th><th class="c">ĐVT</th><th class="c">SL ký</th><th class="c">Đã giao</th>' + (anySkip ? '<th class="c">Không giao</th>' : '') + '<th class="c">Còn lại</th></tr>' +
-      x.lines.map(function (l, i) { return '<tr' + (l.left > 0 ? '' : ' class="w0"') + '><td class="c">' + (i + 1) + '</td><td>' + e(l.name) + '</td><td class="c">' + e(l.unit) + '</td><td class="c">' + Q(l.qty) + '</td><td class="c">' + Q(l.delivered) + '</td>' + (anySkip ? '<td class="c">' + (l.skip ? Q(l.skip) + (l.skip_reason ? '<br><span class="mut">' + e(l.skip_reason) + '</span>' : '') : '') + '</td>' : '') + '<td class="c">' + (l.left > 0 ? '<b>' + Q(l.left) + '</b>' : '0') + '</td></tr>'; }).join('') + '</table>';
+      x.lines.map(function (l, i) { return '<tr' + (l.left > 0 ? '' : ' class="w0"') + '><td class="c">' + (i + 1) + '</td><td>' + e(l.name) + (l.n > 1 ? '<br><span class="mut">Theo ' + e(l.doc_code) + '</span>' : '') + '</td><td class="c">' + e(l.unit) + '</td><td class="c">' + Q(l.qty) + '</td><td class="c">' + Q(l.delivered) + '</td>' + (anySkip ? '<td class="c">' + (l.skip ? Q(l.skip) + (l.skip_reason ? '<br><span class="mut">' + e(l.skip_reason) + '</span>' : '') : '') + '</td>' : '') + '<td class="c">' + (l.left > 0 ? '<b>' + Q(l.left) + '</b>' : '0') + '</td></tr>'; }).join('') + '</table>';
   }
   // 3. Thanh toán & bảo lãnh
   out += '<h2 class="sec">3. Thanh toán &amp; bảo lãnh</h2>';
@@ -3386,12 +3387,35 @@ ACTIONS.reconcile = function (u, p) {
   var rows = c.basis_lines.map(function (l) {
     var e = byKey[l.doc_id + '|' + l.id], tot = 0; Object.keys(e.by).forEach(function (k) { tot += e.by[k]; });
     var o = { name: l.name, code: l.code, model: l.model, brand: l.brand, unit: l.unit, qty: l.qty, price: l.price, by: e.by, delivered: tot, skip: lSkip_(l), remaining: l.qty - tot - lSkip_(l), doc_code: l.doc_code, doc_no: l.doc_no || '' };
-    if (cost) o.cost = l.cost;
+    o.spec = l.spec || ''; o.val = Math.round(l.qty * l.price);
+    if (cost) { o.cost = l.cost; o.profit = Math.round(l.qty * (l.price - l.cost)); }
     return o;
   });
   var ds = Object.keys(dates).sort();
-  return { project: { id: pr.id, code: pr.code, name: pr.name }, customer: { name: cu.name || '', address: cu.address || '' }, basis: c.basis, dates: ds.map(function (d) { return { date: d, codes: Object.keys(delCodes[d]).join(', ') }; }), rows: rows, can_cost: cost };
+  var merged = linesMerge_(rows, ['qty', 'delivered', 'skip', 'remaining', 'val'].concat(cost ? ['profit'] : []));
+  return { project: { id: pr.id, code: pr.code, name: pr.name }, customer: { name: cu.name || '', address: cu.address || '' }, basis: c.basis, dates: ds.map(function (d) { return { date: d, codes: Object.keys(delCodes[d]).join(', ') }; }), rows: rows, rows_merged: merged, can_cost: cost };
 };
+
+/* Bản 118: gộp hàng giống nhau của nhiều PO / HĐ thành 1 dòng — cùng mã hàng (+ ĐVT), hoặc cùng tên + quy cách + model + ĐVT
+   (không phân biệt hoa thường, khoảng trắng). Cộng các cột số (sums) và từng ngày giao (by); giá / giá mua chung nếu các dòng bằng nhau,
+   khác → null + prices[]; docs = số các PO / HĐ (số anh nhập, chưa có thì mã app). Dùng cho Gói đối chiếu, Tóm tắt 1 trang, tab Khối lượng, báo cáo A4. */
+function linesMerge_(rows, sums) {
+  var nz = function (x) { return String(x == null ? '' : x).toLowerCase().replace(/\s+/g, ' ').trim(); };
+  var out = [], at = {};
+  rows.forEach(function (r) {
+    var k = r.code ? 'c|' + nz(r.code) + '|' + nz(r.unit) : 'n|' + [r.name, r.spec, r.model, r.unit].map(nz).join('|');
+    var g = at[k];
+    if (!g) { g = at[k] = Object.assign({}, r, { by: r.by ? {} : undefined, prices: [], docs: [], skip_reason: '', n: 0 }); sums.forEach(function (f) { g[f] = 0; }); out.push(g); }
+    g.n++; sums.forEach(function (f) { g[f] += num_(r[f]); });
+    if (r.by) Object.keys(r.by).forEach(function (d) { g.by[d] = (g.by[d] || 0) + r.by[d]; });
+    if (r.price != null) { if (g.prices.indexOf(r.price) < 0) g.prices.push(r.price); if (g.price !== r.price) g.price = null; }
+    if (r.cost !== undefined && g.cost !== r.cost) g.cost = null;
+    if (r.skip_reason && g.skip_reason.indexOf(r.skip_reason) < 0) g.skip_reason += (g.skip_reason ? '; ' : '') + r.skip_reason;
+    var dn = r.doc_no || r.doc_code; if (dn && g.docs.indexOf(dn) < 0) g.docs.push(dn);
+  });
+  out.forEach(function (g) { g.doc_code = g.docs.join(', '); g.doc_no = ''; g.id = g.n > 1 ? '' : g.id; });
+  return out;
+}
 
 // ---------- Cấu hình, người dùng, sao lưu ----------
 ACTIONS.getConfig = function (u) { need_(u, 'config', 'view'); var c = Object.assign({}, cfg_()); c.cost_types = costTypes_(); return { cfg: c, users: readTable_('USERS'), roles: ROLES, version: APP_VERSION }; };
