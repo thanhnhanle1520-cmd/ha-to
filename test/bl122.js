@@ -21,7 +21,7 @@ console.log('— 2. Dữ liệu mẫu A');
 let P = A('settlePrint', { id: sid }).data;
 T('2 phần I tờ khai, II dự án; STT chạy liên tục 1–4', P.sections.length === 2 && P.sections[0].roman === 'I' && P.sections[1].roman === 'II' && P.sections[1].groups[0].rows.map(r => r.stt).join() === '3,4', P.sections);
 T('dòng TK: loại + diễn giải trong ngoặc; thông tin TK đọc từ tờ khai', P.sections[0].groups[0].rows[1].text === 'Vận chuyển cảng / sân bay về kho (xe tải)' && P.sections[0].groups[0].decl.bill_no === 'AMIGL260503402A' && P.sections[0].groups[0].decl.channel === 'XANH');
-T('dòng dự án: diễn giải + tên dự án', P.sections[1].groups[0].rows[0].text === 'In màu hồ sơ đệ trình' && P.sections[1].groups[0].rows[0].project === 'Lake Side');
+T('dòng dự án: loại chi phí (diễn giải) + tên dự án (bản 124)', P.sections[1].groups[0].rows[0].text === 'In hồ sơ đệ trình (In màu hồ sơ đệ trình)' && P.sections[1].groups[0].rows[0].project === 'Lake Side');
 T('tổng chi 2.180.000, ứng 2.000.000 (05/12), còn lại 180.000 + bằng chữ', P.totals.total === 2180000 && P.adv_label === 'Đã tạm ứng (05/12)' && P.remain_label === 'Còn lại công ty thanh toán' && P.remain_abs === 180000 && /^Một trăm tám mươi nghìn đồng/i.test(P.words), [P.totals, P.words]);
 T('ngày ký dài + tên công ty in hoa + tên file', /Tp\. Hồ Chí Minh, ngày \d\d tháng 12 năm 2026/.test(P.date_long) && /HA TO/.test(P.company) && /^Quyet_toan_QT2612-001$/.test(P.file), [P.date_long, P.file]);
 T('xem trước không khóa', A('settleGet', { id: sid }).data.settle.status === 'NHAP');

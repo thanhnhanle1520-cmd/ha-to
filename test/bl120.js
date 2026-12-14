@@ -31,7 +31,7 @@ const sid = c1.settle_id;
 console.log('— 3. Nhập ở quyết toán → dự án tự có (2 chiều)');
 const c3 = A('save', { table: 'costs', settle_id: sid, rec: { project_id: p2.id, date: '2026-12-10', type: 'Chi phí khác', amount: 572400, payer: 'HATO', note: 'Bình mẫu + VAT' } }).data;
 T('chi phí nhập từ quyết toán nằm trong dự án', A('list', { table: 'costs', project_id: p2.id }).data.some(x => x.id === c3.id && x.settle_code === 'QT2612-001' && x.settle_status === 'NHAP'));
-T('chi phí Ha To của dự án (báo cáo lãi) gồm chi phí nhập từ QT: 500.000 + 572.400', F(`RT={user:RT.user,ss:RT.ss}; calcProject_('${p2.id}').cost_hato`) === 1072400, F(`calcProject_('${p2.id}').cost_hato`));
+T('bản 125: chi phí nhập từ QT chưa gửi = chờ, chưa cộng vào lãi dự án (chỉ 500.000)', F(`RT={user:RT.user,ss:RT.ss}; calcProject_('${p2.id}').cost_hato`) === 500000, F(`calcProject_('${p2.id}').cost_hato`));
 console.log('— 4. Tạm ứng + tổng');
 let r = A('settleLineSave', { line: { settle_id: sid, kind: 'UNG', date: '2026-12-05', note: 'Ứng tiền mặt', amount: 2000000 } });
 T('thêm tạm ứng', r.ok && r.data.kind === 'UNG' && r.data.amount === 2000000, r);

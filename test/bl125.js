@@ -1,0 +1,46 @@
+// Bản 125: chi phí nhập ở quyết toán = "chờ gửi QT" (COSTS.settle_draft='1'): hiện ở dự án nhưng chưa cộng chi phí/lãi; gửi QT → chính thức.
+// ĐỔI CẤU TRÚC: COSTS thêm cột settle_draft (cuối bảng; dữ liệu cũ trống = chính thức).
+const vm = require('vm'), path = require('path'); const { makeEnv } = require('./harness2');
+let ok = 0, bad = 0; const T = (n, c, x) => { if (c) { ok++; console.log('  ✓', n); } else { bad++; console.log('  ✗ FAIL:', n, JSON.stringify(x === undefined ? '' : x).slice(0, 600)); } };
+const E = makeEnv(path.join(__dirname, '../src/Code.gs'), { now: new Date('2026-12-14T10:00:00+07:00') }), F = n => vm.runInContext(n, E.ctx), A = (a, p) => E.X.api(a, p);
+A('taskList', {});
+const cu = A('save', { table: 'customers', rec: { name: 'Công ty QT 125' } }).data;
+const p1 = A('save', { table: 'projects', rec: { name: 'Lake Side', customer_id: cu.id, status: 'Đang thực hiện' } }).data;
+const hato = () => F(`RT={user:RT.user,ss:RT.ss}; calcProject_('${p1.id}').cost_hato`);
+console.log('— 1. Dữ liệu cũ + nhập ở dự án: chính thức ngay');
+F(`RT={user:RT.user,ss:RT.ss}; upsert_('COSTS', { id: 'CPold', project_id: '${p1.id}', date: '2026-11-01', type: 'Khác', amount: 100000, payer: 'HATO' })`);
+const cP = A('save', { table: 'costs', rec: { project_id: p1.id, date: '2026-12-08', type: 'Vận chuyển', amount: 300000, payer: 'HATO' } }).data;
+T('chi phí cũ + nhập ở dự án: tính ngay 400.000, không phải chờ', hato() === 400000 && cP.settle_draft === '' && cP.settle_id);
+const sid = cP.settle_id;
+console.log('— 2. Nhập ở quyết toán: chờ gửi QT');
+const cQ = A('save', { table: 'costs', settle_id: sid, rec: { project_id: p1.id, date: '2026-12-10', type: 'Bốc xếp', amount: 200000, payer: 'HATO', settle_draft: '' } }).data;
+T('nhập ở QT: settle_draft=1, chưa cộng vào lãi dự án', cQ.settle_draft === '1' && hato() === 400000, [cQ.settle_draft, hato()]);
+let L = A('list', { table: 'costs', project_id: p1.id }).data;
+T('tab chi phí dự án vẫn thấy dòng chờ (draft=true)', L.some(x => x.id === cQ.id && x.draft === true) && L.filter(x => x.draft).length === 1);
+T('QT tính cả chi phí chờ: tổng 500.000', A('settleGet', { id: sid }).data.settle.totals.total === 500000);
+T('người dùng không tự đặt cờ chờ khi nhập ở dự án', A('save', { table: 'costs', rec: { project_id: p1.id, type: 'Khác', amount: 1, payer: 'HATO', settle_draft: '1' } }).data.settle_draft === '');
+const c1 = L.find(x => x.id === cP.id);
+const ed = A('save', { table: 'costs', rec: Object.assign({}, L.find(x => x.id === cQ.id), { amount: 250000 }) }).data;
+T('sửa chi phí chờ: vẫn chờ', ed.settle_draft === '1' && hato() === 400001);
+console.log('— 3. Bỏ / xóa');
+const cQ2 = A('save', { table: 'costs', settle_id: sid, rec: { project_id: p1.id, type: 'Khác', amount: 70000, payer: 'HATO' } }).data;
+const un = A('settleCostUnlink', { id: cQ2.id }).data;
+T('✕ chi phí chờ ở QT → xóa luôn (chưa vào dự án)', un.removed && !A('list', { table: 'costs', project_id: p1.id }).data.some(x => x.id === cQ2.id));
+const cQ3 = A('save', { table: 'costs', settle_id: sid, rec: { project_id: p1.id, type: 'Khác', amount: 80000, payer: 'HATO' } }).data;
+const off = A('save', { table: 'costs', to_settle: '0', rec: Object.assign({}, cQ3) }).data;
+T('chi phí chờ chọn "Không đưa vào QT" → thành chi phí dự án bình thường', off.settle_id === '' && off.settle_draft === '' && hato() === 480001);
+console.log('— 4. Gửi QT → chính thức');
+const r = A('settleSend', { id: sid, via: 'PNG' }).data;
+T('gửi: 1 chi phí chờ chính thức, lãi dự án cộng 250.000', r.n_official === 1 && hato() === 730001 && !A('list', { table: 'costs', project_id: p1.id }).data.some(x => x.draft), [r.n_official, hato()]);
+A('settleReopen', { id: sid, reason: 'bổ sung' });
+const cR = A('save', { table: 'costs', settle_id: sid, rec: { project_id: p1.id, type: 'Khác', amount: 90000, payer: 'HATO' } }).data;
+T('đang sửa: chi phí mới cũng chờ; chi phí đã chính thức giữ nguyên', cR.settle_draft === '1' && hato() === 730001);
+const r2 = A('settleSend', { id: sid, via: 'XLSX' }).data;
+T('gửi lại sau sửa: chi phí mới chính thức', r2.n_official === 1 && hato() === 820001);
+console.log('— 5. Xóa QT có chi phí chờ');
+const cN = A('save', { table: 'costs', rec: { project_id: p1.id, type: 'Khác', amount: 5000, payer: 'HATO' } }).data;      // chính thức, vào QT mới
+const cD = A('save', { table: 'costs', settle_id: cN.settle_id, rec: { project_id: p1.id, type: 'Khác', amount: 6000, payer: 'HATO' } }).data;
+const rm = A('settleRemove', { id: cN.settle_id }).data;
+L = A('list', { table: 'costs', project_id: p1.id }).data;
+T('xóa QT: chi phí chờ xóa theo, chi phí chính thức giữ (bỏ liên kết)', rm.n_draft === 1 && rm.n_costs === 1 && !L.some(x => x.id === cD.id) && L.some(x => x.id === cN.id && !x.settle_id), rm);
+console.log(`\nbl125: ${ok} đạt, ${bad} lỗi`); process.exit(bad ? 1 : 0);

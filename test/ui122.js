@@ -27,7 +27,7 @@ const SHOT = process.env.SHOT_DIR || '/tmp';
   console.log('— xem trước: không khóa');
   await E(`document.querySelector('#miStPreview').click();1`); await sleep(1500);
   const pv = await E(`(()=>{const f=document.querySelector('#stPreview iframe');const d=f&&f.contentDocument;return d?d.body.innerText:''})()`);
-  T('xem trước: mẫu A đủ phần (tiêu đề, I tờ khai, II dự án, tổng, bằng chữ, ký tên)', /PHIẾU TẠM ỨNG \+ QUYẾT TOÁN/.test(pv) && /CHI PHÍ THEO TỜ KHAI/.test(pv) && /Số TK: 108751492620 \| Ngày ĐK: 24\/10\/2026 \| Bill: AMIGL260503402A \| Kiện: 1 PK \| Kg: 200 \| Luồng: Xanh \| NCC: Justin/.test(pv) && /CHI PHÍ DỰ ÁN/.test(pv) && /Còn lại công ty thanh toán\s*180\.000/.test(pv) && /Bằng chữ: Một trăm tám mươi nghìn đồng/.test(pv) && /Người đề nghị/.test(pv), pv);
+  T('xem trước: mẫu A đủ phần (tiêu đề, I tờ khai, II dự án, tổng, bằng chữ, ký tên)', /PHIẾU TẠM ỨNG \+ QUYẾT TOÁN/.test(pv) && /CHI PHÍ THEO TỜ KHAI/.test(pv) && /Số TK: 108751492620 \| Ngày ĐK: 24\/10\/2026 \| Bill: AMIGL260503402A \| Kiện: 1 PK \| Kg: 200 \| Luồng: Xanh \| NCC: Justin/.test(pv) && /CHI PHÍ DỰ ÁN/.test(pv) && /Còn lại công ty thanh toán\s*180\.000/.test(pv) && /Bằng chữ: Một trăm tám mươi nghìn đồng/.test(pv) && /Người đề nghị/.test(pv) && /Vận chuyển \(Cước giao kính tủ \+ kệ mẫu\) – Noxh Đoàn Nhất/.test(pv), pv);
   T('xem trước không có nút In (tránh in chưa khóa), QT vẫn Chưa gửi', !(await E(`[...document.querySelectorAll('#modals .mf button')].some(b=>/In/.test(b.textContent))`)) && (await A('settleGet', { id: sid })).data.settle.status === 'NHAP');
   await E(`document.querySelector('#modals .ov')._close();1`); await sleep(300);
   console.log('— ảnh mẫu A (PNG) để duyệt');
