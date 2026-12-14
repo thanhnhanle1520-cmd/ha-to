@@ -53,7 +53,7 @@ const SHOT = process.env.SHOT_DIR || '/tmp';
   console.log('— xóa quyết toán');
   await E(`document.querySelector('#btnSettleDel').click();1`); await sleep(500);
   const cf = await E(`(document.querySelector('#modals .ov .md')||{}).textContent||''`);
-  T('hộp xác nhận xóa: nói rõ chi phí dự án vẫn giữ', /Xóa quyết toán QT\d{4}-\d{3}\?/.test(cf) && /2 chi phí dự án vẫn giữ ở dự án/.test(cf), cf);
+  T('hộp xác nhận xóa: nói rõ chi phí dự án vẫn giữ', /Xóa quyết toán QT\d{4}-\d{3}\?/.test(cf) && /1 chi phí dự án vẫn giữ ở dự án/.test(cf) && /Xóa 1 chi phí chờ gửi QT/.test(cf), cf);
   await pg.shot(SHOT + '/s124_4_xoa_quyet_toan.png');
   await E(`[...document.querySelectorAll('#modals .mf button')].find(b=>/Xóa quyết toán/.test(b.textContent)).click();1`); await sleep(2000);
   T('đã xóa: về danh sách, chi phí còn ở dự án (bỏ liên kết)', /#\/settles/.test(await E('location.hash')) && (await A('settleList', {})).data.length === 0 && (await A('list', { table: 'costs', project_id: pL.id })).data.every(x => !x.settle_id));

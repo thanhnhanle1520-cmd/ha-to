@@ -10,7 +10,13 @@ function settleBadge(st) { st = st || 'NHAP'; return h('span', { class: 'badge '
 /* ô "Quyết toán" trong bảng chi phí dự án / chi phí của văn bản */
 function settleCell(r) {
   if (!r.settle_id) return h('span', { class: 'mut' }, r.payer === 'KHACH' ? '— (khách trả)' : '—');
+  if (r.draft) return h('a', { href: '#/settle/' + r.settle_id, class: 'badge b-warn st-draft', title: 'Nhập ở quyết toán ' + (r.settle_code || '') + ', chưa gửi: chưa cộng vào chi phí / lãi dự án. Gửi quyết toán thì chính thức.', onclick: function (e) { e.stopPropagation(); } }, '⏳ Chờ gửi QT · ' + (r.settle_code || ''));      // bản 125
   return h('a', { href: '#/settle/' + r.settle_id, class: 'badge ' + (SETTLE_CLS[r.settle_status] || 'b-warn'), title: SETTLE_ST[r.settle_status] || '', onclick: function (e) { e.stopPropagation(); } }, (settleLk(r.settle_status) ? '🔒 ' : '') + (r.settle_code || 'Quyết toán'));
+}
+/* bản 125: nút Lưu — lưu thông tin chung; chi phí đã nhập vẫn nằm trong quyết toán (chờ gửi) */
+function settleSaveNow(s, nDraft) {
+  var rec = Object.assign({ id: s.id }, s._form ? s._form.get() : {});
+  safe(call('settleSave', { rec: rec })).then(function (r) { if (r) toast('Đã lưu ' + r.code + (nDraft ? ' (' + nDraft + ' chi phí chờ: chưa vào dự án, Gửi quyết toán thì chính thức)' : '')); });
 }
 /* ô ngày (flatpickr) đặt trong ô bảng: ô hiển thị dd/mm/yyyy chỉ được chèn khi ô gốc đã có chỗ — chèn tay như form() */
 function settleDateTd(el, label) {
@@ -167,7 +173,7 @@ function settleOutput(via, pr) {
 function settleSendGo(s, via, reload) {
   function run() {
     var pr = call('settleSend', { id: s.id, via: via });
-    return settleOutput(via, pr).then(function () { return pr; }).then(function (r) { if (r && r.first) toast('Đã gửi và khóa quyết toán ' + r.settle.code); reload(); }).catch(function (e) { toast('Lỗi: ' + ((e && e.message) || e), true); reload(); });
+    return settleOutput(via, pr).then(function () { return pr; }).then(function (r) { if (r && r.first) toast('Đã gửi và khóa quyết toán ' + r.settle.code + (r.n_official ? '. ' + r.n_official + ' chi phí chờ đã vào dự án' : '')); reload(); }).catch(function (e) { toast('Lỗi: ' + ((e && e.message) || e), true); reload(); });
   }
   if (settleLk(s.status)) return run();      // đã gửi: gửi lại không hỏi (vẫn khóa)
   var t = s.totals, neg = t.remain < 0;
@@ -208,14 +214,17 @@ PAGES.settle = function (p) {
   return call('settleGet', { id: id }).then(function (d) {
     var s = d.settle, v = $('#view'), lock = s.locked || !d.can_edit;
     var reload = function () { MEMO = {}; route(); };
+    var nDraft = d.costs.filter(function (c) { return c.settle_draft === '1'; }).length, tDraft = d.costs.reduce(function (a, c) { return a + (c.settle_draft === '1' ? num(c.amount) : 0); }, 0);      // bản 125: chi phí chờ gửi QT
     var acts = [h('button', { onclick: function () { go('settles'); } }, '⟵ Danh sách')];
     if (d.can_edit && s.status === 'DA_GUI') acts.push(h('button', { id: 'btnSettlePaid', onclick: function () { safe(call('settlePaid', { id: s.id, paid: true })).then(function (r) { if (r) { toast('Đã đánh dấu đã thanh toán'); reload(); } }); } }, '✓ Đã thanh toán'),
       h('button', { id: 'btnSettleEdit', title: 'Mở lại để sửa (hỏi lý do, mã thêm .R)', onclick: function () { settleReopenAsk(s, reload); } }, '✎ Sửa'));
     if (d.can_edit && s.status === 'DA_TT') acts.push(h('button', { id: 'btnSettleUnpaid', onclick: function () { confirmBox('Bỏ đánh dấu đã thanh toán của ' + s.code + '?', function () { safe(call('settlePaid', { id: s.id, paid: false })).then(function (r) { if (r) reload(); }); }, 'Bỏ đánh dấu'); } }, 'Bỏ đánh dấu đã thanh toán'));
+    if (d.can_edit && !settleLk(s.status)) acts.push(h('button', { id: 'btnSettleSave', title: 'Lưu thông tin quyết toán. Chi phí nhập ở đây chỉ vào dự án khi Gửi quyết toán.', onclick: function () { settleSaveNow(s, nDraft); } }, '💾 Lưu'));      // bản 125
     if (d.can_edit && !settleLk(s.status)) acts.push(h('button', { id: 'btnSettleDel', class: 'dng', title: 'Xóa quyết toán (chi phí dự án vẫn giữ ở dự án)', onclick: function () {
       confirmBox(h('div', null, h('p', null, 'Xóa quyết toán ', h('b', null, s.code), '?'), h('ul', { style: 'margin:4px 0 0 18px;padding:0' },
         h('li', null, 'Xóa ' + d.adv.length + ' dòng tạm ứng và ' + d.tk.length + ' dòng chi phí tờ khai của quyết toán này.'),
-        h('li', null, d.costs.length ? d.costs.length + ' chi phí dự án vẫn giữ ở dự án, chỉ bỏ liên kết với quyết toán (cột Quyết toán để trống).' : 'Không có chi phí dự án.'))),
+        nDraft ? h('li', null, 'Xóa ' + nDraft + ' chi phí chờ gửi QT (nhập ở quyết toán này, chưa vào dự án).') : null,
+        h('li', null, d.costs.length - nDraft ? (d.costs.length - nDraft) + ' chi phí dự án vẫn giữ ở dự án, chỉ bỏ liên kết với quyết toán (cột Quyết toán để trống).' : 'Không có chi phí dự án chính thức.'))),
         function () { safe(call('settleRemove', { id: s.id })).then(function (r) { if (r) { toast('Đã xóa quyết toán ' + r.code); MEMO = {}; go('settles'); } }); }, 'Xóa quyết toán');
     } }, '🗑 Xóa'));
     var preview = { label: '👁 Xem trước (không khóa)', id: 'miStPreview', fn: function () { safe(call('settlePrint', { id: s.id })).then(function (P) { if (P) settlePreview('Xem trước ' + P.code, P, 'Xem trước, chưa gửi và chưa khóa. Chọn một cách gửi ở nút "Gửi quyết toán".'); }); } };
@@ -230,12 +239,13 @@ PAGES.settle = function (p) {
     var info = s.status === 'NHAP' ? 'Đang gom chi phí mới: chi phí Ha To trả nhập ở dự án tự vào đây.'
       : s.status === 'SUA' ? 'Đang sửa sau khi gửi' + (s.edit_reason ? ' (lý do: ' + s.edit_reason + ')' : '') + '. Chi phí mới không vào đây. Sửa xong bấm Gửi để khóa lại.'
       : (s.status === 'DA_TT' ? 'Đã thanh toán' + (s.paid_at ? ' ngày ' + D(s.paid_at) : '') + '. ' : '') + 'Đã gửi lúc ' + settleDT(s.sent_at) + (s.send_via ? ' bằng ' + SETTLE_VIA[s.send_via] : '') + (Number(s.send_count) > 1 ? ' · gửi ' + s.send_count + ' lần' : '') + '. ' + (s.status === 'DA_GUI' ? 'Muốn sửa bấm "Sửa".' : '');
-    v.appendChild(h('div', { class: 'bar2', id: 'stInfo', style: 'margin-bottom:8px' }, settleBadge(s.status), h('span', { class: 'mut' }, info)));
+    v.appendChild(h('div', { class: 'bar2', id: 'stInfo', style: 'margin-bottom:8px' }, settleBadge(s.status), h('span', { class: 'mut' }, info),
+      nDraft ? h('span', { class: 'badge b-warn st-draft', id: 'stDraftN', title: 'Chi phí nhập ở quyết toán này: hiện mờ ở dự án, chưa cộng chi phí / lãi. Gửi quyết toán thì chính thức vào dự án.' }, '⏳ ' + nDraft + ' chi phí chờ gửi (' + M(tDraft) + ')') : null));
     /* ---- thông tin chung: sửa xong tự lưu ---- */
     var f = form([{ k: 'to_person', label: 'Kính gửi' }, { k: 'requester', label: 'Người đề nghị' }, { k: 'date', label: 'Ngày lập', type: 'date' }, { k: 'note', label: 'Ghi chú / nội dung' }], s);
     if (lock) {      // đã khóa: hiện chữ (không hiện ô nhập bị mờ)
       v.appendChild(h('div', { class: 'card', id: 'stHead' }, h('div', { class: 'cuinfo' }, [['Kính gửi', s.to_person], ['Người đề nghị', s.requester], ['Ngày lập', D(s.date)], ['Ghi chú / nội dung', s.note]].map(function (x) { return h('div', { class: 'kv' }, h('span', null, x[0]), h('span', null, x[1] || '—')); }))));
-    } else f.el.addEventListener('change', function () { safe(call('settleSave', { rec: Object.assign({ id: s.id }, f.get()) })).then(function (r) { if (r) toast('Đã lưu ' + r.code); }); });
+    } else { s._form = f; f.el.addEventListener('change', function () { safe(call('settleSave', { rec: Object.assign({ id: s.id }, f.get()) })).then(function (r) { if (r) toast('Đã lưu ' + r.code); }); }); }
     if (!lock) v.appendChild(h('div', { class: 'card', id: 'stHead' }, f.el));
 
     var card = h('div', { class: 'card' }), letter = 0;
@@ -312,19 +322,21 @@ PAGES.settle = function (p) {
     function addCost() {
       if (!cPj.value) return toast('Chọn dự án', true);
       if (!(num(cAmt.value) > 0)) { cAmt.focus(); return toast('Nhập số tiền chi phí', true); }
-      safe(call('save', { table: 'costs', settle_id: s.id, rec: { project_id: cPj.value, date: cDate.value || today(), type: cType.value, payer: 'HATO', amount: num(cAmt.value), note: cNote.value.trim() } })).then(function (r) { if (r) { toast('Đã thêm chi phí vào dự án và quyết toán'); reload(); } });
+      safe(call('save', { table: 'costs', settle_id: s.id, rec: { project_id: cPj.value, date: cDate.value || today(), type: cType.value, payer: 'HATO', amount: num(cAmt.value), note: cNote.value.trim() } })).then(function (r) { if (r) { toast('Đã lưu chi phí vào quyết toán. Gửi quyết toán thì chi phí mới vào dự án.'); reload(); } });
     }
     [cNote, cAmt].forEach(function (e) { e.onkeydown = function (ev) { if (ev.key === 'Enter') { ev.preventDefault(); addCost(); } }; });
     var tbC = h('tbody');
     d.costs.forEach(function (c) {
-      tbC.appendChild(h('tr', { class: !lock && S.perms.costs.edit ? 'rw' : '', title: !lock && S.perms.costs.edit ? 'Bấm để sửa / xóa chi phí (sửa ở đây là sửa luôn ở dự án)' : '', onclick: !lock && S.perms.costs.edit ? function () { entityModal('costs', c.project_id, c, reload); } : null },
-        h('td', null, D(c.date)), h('td', { class: 'st-pj' }, h('a', { href: '#/project/' + c.project_id + '/costs', onclick: function (e) { e.stopPropagation(); } }, c.project_code), h('div', { class: 'mut st-pjn', title: c.project_name }, c.project_name)), h('td', null, c.type), h('td', { class: 'wr' }, c.note || ''), h('td', { class: 'r' }, M(c.amount)),
-        h('td', { class: 'c' }, S.perms.costs.edit ? delBtn('Bỏ khỏi quyết toán (chi phí vẫn ở dự án)', function () { confirmBox('Bỏ chi phí ' + M(c.amount) + ' (' + c.project_code + ') khỏi quyết toán? Chi phí vẫn giữ ở dự án.', function () { safe(call('settleCostUnlink', { id: c.id })).then(function (r) { if (r) reload(); }); }, 'Bỏ khỏi quyết toán'); }) : null)));
+      var dr = c.settle_draft === '1';
+      tbC.appendChild(h('tr', { class: (!lock && S.perms.costs.edit ? 'rw' : '') + (dr ? ' st-drow' : ''), title: !lock && S.perms.costs.edit ? 'Bấm để sửa / xóa chi phí (sửa ở đây là sửa luôn ở dự án)' : '', onclick: !lock && S.perms.costs.edit ? function () { entityModal('costs', c.project_id, c, reload); } : null },
+        h('td', null, D(c.date)), h('td', { class: 'st-pj' }, h('a', { href: '#/project/' + c.project_id + '/costs', onclick: function (e) { e.stopPropagation(); } }, c.project_code), h('div', { class: 'mut st-pjn', title: c.project_name }, c.project_name)), h('td', null, c.type), h('td', { class: 'wr' }, c.note || '', dr ? h('div', { class: 'st-dnote' }, '⏳ Chờ gửi QT: chưa vào chi phí dự án') : null), h('td', { class: 'r' }, M(c.amount)),
+        h('td', { class: 'c' }, S.perms.costs.edit && !lock ? (dr ? delBtn('Xóa chi phí chờ (chưa vào dự án)', function () { confirmBox('Xóa chi phí chờ ' + M(c.amount) + ' (' + c.project_code + ')? Chi phí này chưa vào dự án nên xóa hẳn.', function () { safe(call('settleCostUnlink', { id: c.id })).then(function (r) { if (r) { toast('Đã xóa chi phí chờ'); reload(); } }); }, 'Xóa chi phí chờ'); })
+          : delBtn('Bỏ khỏi quyết toán (chi phí vẫn ở dự án)', function () { confirmBox('Bỏ chi phí ' + M(c.amount) + ' (' + c.project_code + ') khỏi quyết toán? Chi phí vẫn giữ ở dự án.', function () { safe(call('settleCostUnlink', { id: c.id })).then(function (r) { if (r) reload(); }); }, 'Bỏ khỏi quyết toán'); })) : null)));
     });
     if (!d.costs.length) tbC.appendChild(h('tr', null, h('td', { colspan: 6, class: 'mut' }, 'Chưa có chi phí dự án.')));
     var tfC = h('tfoot', null, d.costs.length ? h('tr', null, h('td', { colspan: 4, class: 'r' }, h('b', null, 'Cộng chi phí dự án')), h('td', { class: 'r' }, h('b', null, M(s.totals.pj))), h('td')) : null);
     if (!lock && d.can_cost) tfC.appendChild(h('tr', { class: 'st-addrow' }, settleDateTd(cDate, 'Ngày chi phí'), h('td', { class: 'st-pj' }, cPj._combo || cPj), h('td', null, cType), h('td', null, cNote), h('td', { class: 'r' }, cAmt), h('td', null, h('button', { class: 'pri', id: 'btnCostAddSt', onclick: addCost }, 'Thêm'))));
-    card.appendChild(grp('Chi phí dự án', '2 chiều: nhập ở đây thì dự án tự có; nhập ở dự án thì tự về đây', d.can_cost ? addBtn('+ Thêm chi phí dự án', 'btnCostFocus', function () { return cAmt; }) : null));
+    card.appendChild(grp('Chi phí dự án', 'Nhập ở đây: lưu trong quyết toán, Gửi quyết toán mới vào dự án. Nhập ở dự án: tự về đây', d.can_cost ? addBtn('+ Thêm chi phí dự án', 'btnCostFocus', function () { return cAmt; }) : null));
     if (!d.can_cost && !lock) card.appendChild(h('div', { class: 'mut', style: 'font-size:12px;margin-bottom:6px' }, 'Chỉ Quản trị / Giám đốc nhập chi phí dự án.'));
     card.appendChild(h('div', { class: 'tw' }, h('table', { class: 't', id: 'stCosts' }, h('thead', null, h('tr', null, h('th', { style: 'width:110px' }, 'Ngày'), h('th', { style: 'width:260px' }, 'Dự án'), h('th', { style: 'width:190px' }, 'Loại chi phí'), h('th', null, 'Diễn giải'), h('th', { class: 'r', style: 'width:160px' }, 'Số tiền'), h('th', { style: 'width:70px' }))), tbC, tfC)));
     v.appendChild(card);
