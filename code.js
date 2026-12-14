@@ -3,7 +3,7 @@
  * Dữ liệu: Google Sheet (script gắn trực tiếp vào file). Giao diện: Index.html
  * Chạy hàm setup() một lần để tạo các sheet, rồi Deploy > Web app.
  */
-const APP_VERSION = '1.105.0';
+const APP_VERSION = '1.106.0';
 const TZ = 'Asia/Ho_Chi_Minh';
 const PRICE_SHEETS = ['DuLieu_Chung', 'Trang tính1']; // sheet bảng giá (cập nhật trực tiếp trên trang tính)
 const CACHE_TTL = 600;      // giây (10 phút); keepWarm làm mới mỗi 5 phút nên cache luôn nóng
@@ -1218,20 +1218,36 @@ ACTIONS.brandOrigins = function (u) {
   return Object.keys(cnt).sort(function (a, b) { return cnt[b] - cnt[a] || a.localeCompare(b); }).slice(0, 500);
 };
 // Bản 103: Thương hiệu, Xuất xứ, ĐVT là 3 cột riêng, mỗi cột có gợi ý khi gõ (Bảng giá + dòng BG/HĐ/PO đã có), dùng nhiều đứng trước.
+// Bản 119: gợi ý gọn — dòng cũ ghi "Hãng - Nước" trong ô Thương hiệu (trước bản 103) được tách khi phần sau là xuất xứ đã biết
+// và ô Xuất xứ trống hoặc trùng; cách viết chỉ khác hoa/thường gộp 1, giữ cách viết dùng nhiều nhất. Dữ liệu không đổi.
+function sugBrand_(brand, origin, known) {
+  var b = String(brand == null ? '' : brand).trim(), o = String(origin == null ? '' : origin).trim();
+  if (b.indexOf(' - ') > 0) {
+    var bp = boParse_(b), k = strip_(bp.origin);
+    if (bp.brand && k && known[k] && (!o || strip_(o) === k)) return { brand: bp.brand, origin: o || bp.origin };
+  }
+  return { brand: b, origin: o };
+}
 ACTIONS.lineSuggest = function (u) {
   if (!['quotes', 'docs', 'deliveries', 'purchases'].some(function (m) { return can_(u, m, 'view'); })) throw new Error('Bạn không có quyền thực hiện thao tác này (báo giá / HĐ).');
+  var rows = catalogOpt_('Gợi ý thương hiệu').concat(readTable_('QUOTE_ITEMS'), readTable_('DOC_ITEMS'));
+  var known = {}; rows.forEach(function (r) { var k = strip_(String(r.origin == null ? '' : r.origin).trim()); if (k) known[k] = 1; });
   var c = { brand: {}, origin: {}, unit: {} }, bo = {};
-  function add(r) {
-    ['brand', 'origin', 'unit'].forEach(function (k) { var v = String(r[k] == null ? '' : r[k]).trim(); if (v) c[k][v] = (c[k][v] || 0) + 1; });
-    var b = String(r.brand == null ? '' : r.brand).trim().toLowerCase(), o = String(r.origin == null ? '' : r.origin).trim();      // bản 111: cặp thương hiệu → xuất xứ
-    if (b && o) { var m = bo[b] || (bo[b] = {}); m[o] = (m[o] || 0) + 1; }
+  function cnt(m, v) {      // gộp theo chữ thường; đếm từng cách viết để chọn cách dùng nhiều nhất
+    var k = v.toLowerCase().replace(/\s+/g, ' '), e = m[k] || (m[k] = { n: 0, sp: {} }); e.n++; e.sp[v] = (e.sp[v] || 0) + 1;
   }
-  catalogOpt_('Gợi ý thương hiệu').forEach(add);
-  readTable_('QUOTE_ITEMS').forEach(add);
-  readTable_('DOC_ITEMS').forEach(add);
+  rows.forEach(function (r) {
+    var s = sugBrand_(r.brand, r.origin, known), x = { brand: s.brand, origin: s.origin, unit: r.unit };
+    ['brand', 'origin', 'unit'].forEach(function (k) { var v = String(x[k] == null ? '' : x[k]).trim(); if (v) cnt(c[k], v); });
+    var b = s.brand.toLowerCase(), o = s.origin;      // bản 111: cặp thương hiệu → xuất xứ
+    if (b && o) { var m = bo[b] || (bo[b] = {}); m[o] = (m[o] || 0) + 1; }
+  });
   function top(o) { return Object.keys(o).sort(function (a, b) { return o[b] - o[a] || a.localeCompare(b); }).slice(0, 500); }
+  function topM(m) {
+    var o = {}; Object.keys(m).forEach(function (k) { var sp = m[k].sp; o[top(sp)[0]] = m[k].n; }); return top(o);
+  }
   var bOut = {}; Object.keys(bo).forEach(function (b) { bOut[b] = top(bo[b]).slice(0, 8); });      // xuất xứ dùng nhiều nhất đứng đầu
-  return { brands: top(c.brand), origins: top(c.origin), units: top(c.unit), brand_origins: bOut };
+  return { brands: topM(c.brand), origins: topM(c.origin), units: topM(c.unit), brand_origins: bOut };
 };
 ACTIONS.catalogSearch = function (u, p) {
   var lim = Math.min(num_(p.limit) || 20, 60), all = catalogFilter_(p.q, p.brand || '', p.group || '');
