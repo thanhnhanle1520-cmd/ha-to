@@ -15,9 +15,11 @@ let ok = 0, bad = 0; const T = (n, c, x) => { if (c) { ok++; console.log('  ✓'
     await E(`MEMO={};location.hash='#/${page}'`); await sleep(1800);
     const r = await E(`(()=>{const th=[...document.querySelectorAll('#view table.t th')].map(t=>t.textContent.trim());const td=[...document.querySelectorAll('#view td.pjw')].find(t=>t.textContent.includes(${JSON.stringify(PN)}));
       if(!td) return {th}; const p=td.querySelector('.pjc-p'),k=td.querySelector('.pjc-k');
-      return {th, p:p&&p.textContent, k:k&&k.textContent, ell:!!td.closest('td.ell')||!!td.querySelector('.ellx'), cut:p.scrollWidth>p.clientWidth+1||k.scrollWidth>k.clientWidth+1, w:td.querySelector('.pjc').offsetWidth}})()`);
+      return {th, p:p&&p.textContent, k:k&&k.textContent, ell:!!td.closest('td.ell')||!!td.querySelector('.ellx'), cut:p.scrollWidth>p.clientWidth+1||k.scrollWidth>k.clientWidth+1, w:td.querySelector('.pjc').offsetWidth,title:td.querySelector('.pjc').title}})()`);
     T(nm + ': cột "Dự án / Khách hàng", không còn 2 cột riêng', r.th.includes('Dự án / Khách hàng') && !r.th.includes('Khách hàng') && !r.th.includes('Dự án'), r.th);
-    T(nm + ': hiện đủ tên dự án (dòng trên) và khách hàng (dòng dưới), không cắt "…"', r.p && r.p.endsWith(PN) && r.k === CN && !r.ell && !r.cut, r);
+    // bản 126: riêng danh sách HĐ/PO gọn 1 dòng dự án + 1 dòng khách (cắt "…", rê chuột thấy đủ); trang khác giữ như bản 81
+    if (page === 'docs') T(nm + ': dự án (dòng trên) + khách (dòng dưới), mỗi dòng 1 hàng, rê chuột thấy đủ', r.p && r.p.endsWith(PN) && r.k === CN && !r.ell && r.title && r.title.indexOf(PN) >= 0 && r.title.indexOf(CN) >= 0, r);
+    else T(nm + ': hiện đủ tên dự án (dòng trên) và khách hàng (dòng dưới), không cắt "…"', r.p && r.p.endsWith(PN) && r.k === CN && !r.ell && !r.cut, r);
     T(nm + ': chữ không giãn quá 440px', r.w <= 442, r.w);
   };
   await chk('docs', 'HĐ/PO'); await pg.shot('/tmp/s81_docs.png');
@@ -33,7 +35,7 @@ let ok = 0, bad = 0; const T = (n, c, x) => { if (c) { ok++; console.log('  ✓'
   // Điện thoại
   await pg.send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 2, mobile: true });
   await E(`MEMO={};location.hash='#/docs'`); await sleep(1800);
-  T('điện thoại: vẫn hiện đủ 2 dòng', await E(`(()=>{const k=[...document.querySelectorAll('#view .pjc-k')].find(x=>x.textContent===${JSON.stringify(CN)});return !!k&&k.offsetHeight>0})()`));
+  T('điện thoại: vẫn hiện 2 dòng dự án + khách', await E(`(()=>{const k=[...document.querySelectorAll('#view .pjc-k')].find(x=>x.textContent===${JSON.stringify(CN)});return !!k&&k.offsetHeight>0})()`));
   await pg.shot('/tmp/s81_phone.png');
   const errs = await E('window.__errs || []');
   T('không lỗi console', !errs.length, errs);

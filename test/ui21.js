@@ -89,6 +89,7 @@ let ok = 0, bad = 0; const T = (n, c, x) => { if (c) { ok++; console.log('  ✓'
   await pg.shot('/tmp/s21_plhd.png');
   await A('save', { table: 'docs', rec: { type: 'PLHD', project_id: pj.id, sign_date: '2026-11-20' }, items: [ref(TU, 12, 1000000, 650000)] });
   await E(`MEMO={};location.hash='#/project/${pj.id}/docs'`); await sleep(1500);
+  await E(`(document.querySelector('#view button.dtog')||{click(){}}).click();1`); await sleep(300);      // bản 126: phụ lục gom dưới HĐ → xổ ra
   T('danh sách văn bản: phụ lục nháp có nhãn "Nháp – chưa tính"', /Nháp – chưa tính/.test(await E(`document.querySelector('#view').textContent`)));
   await pg.shot('/tmp/s21_docs.png');
   console.log('Lỗi console:', JSON.stringify(pg.logs)); console.log(ok + ' đạt, ' + bad + ' lỗi'); c.proc.kill(); process.exit(0);
