@@ -129,7 +129,7 @@ PAGES.dashboard = function (p, q) {
       bar.append(h('label', { class: 'dlab' }, 'Từ ', fi), h('label', { class: 'dlab' }, 'đến ', ti), h('button', { class: 'pri mini', id: 'dGo', onclick: function () { if (!fi.value || !ti.value) return toast('Chọn đủ từ ngày và đến ngày.', true); if (fi.value > ti.value) return toast('"Từ ngày" phải trước "đến ngày".', true); f.from = fi.value; f.to = ti.value; load(); } }, 'Xem'));
     }
     bar.append(sel(opt(S.customers), f.customer_id, function (e) { f.customer_id = e.target.value; f.project_id = ''; load(); }, 'Tất cả khách hàng'),
-      sel(S.projects.filter(function (x) { return !f.customer_id || x.customer_id === f.customer_id; }).map(function (x) { return [x.id, projLabel(x)]; }), f.project_id, function (e) { f.project_id = e.target.value; load(); }, 'Tất cả dự án'));
+      projSel(sel(S.projects.filter(function (x) { return !f.customer_id || x.customer_id === f.customer_id; }).map(function (x) { return [x.id, projLabel(x)]; }), f.project_id, function (e) { f.project_id = e.target.value; load(); }, 'Tất cả dự án'))._combo);
     view.appendChild(bar);
     if (f.period === 'custom' && !(f.from && f.to)) { view.appendChild(h('div', { class: 'card mut' }, 'Chọn từ ngày, đến ngày rồi bấm Xem.')); return; }
     var k = d.kpi, pe = d.period || { cur: {}, prev: null }, cu = pe.cur, pv = pe.prev, what = DASH_WHAT[f.period] || 'kỳ trước', cost = cu.profit !== undefined;

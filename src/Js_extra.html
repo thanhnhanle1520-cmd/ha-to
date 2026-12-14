@@ -335,7 +335,7 @@ function taskPanel(o) {
     var chips = [['open', 'Đang mở'], ['rem', '🔔 Đang nhắc'], ['today', 'Hôm nay'], ['week', 'Trong tuần'], ['late', 'Quá hạn'], ['wait', 'Chờ phản hồi'], ['done', 'Đã xong'], ['all', 'Tất cả']];
     var seg = h('div', { class: 'seg' }, chips.map(function (c) { var n = data.filter(function (t) { var o = st.f; st.f = c[0]; var r = flt(t); st.f = o; return r; }).length; return h('button', { class: st.f === c[0] ? 'on' : '', onclick: function () { st.f = c[0]; draw(); } }, c[1], n && c[0] !== 'all' ? h('small', null, ' ' + n) : null); }));
     var fb = h('div', { class: 'bar2' }, seg, sel(TASK_TYPES.map(function (x) { return [x, x]; }), st.type, function (e) { st.type = e.target.value; draw(); }, 'Mọi loại'));
-    if (!pid) fb.appendChild(sel(S.projects.map(function (x) { return [x.id, projLabel(x)]; }), st.proj, function (e) { st.proj = e.target.value; draw(); }, 'Mọi dự án'));
+    if (!pid) fb.appendChild(projSel(sel(S.projects.map(function (x) { return [x.id, projLabel(x)]; }), st.proj, function (e) { st.proj = e.target.value; draw(); }, 'Mọi dự án'))._combo);     // bản 127
     box.appendChild(fb);
     var list = data.filter(flt).sort(sortT);
     if (!list.length) box.appendChild(h('div', { class: 'mut', style: 'padding:8px 0' }, 'Không có việc nào theo bộ lọc này.'));
@@ -526,11 +526,11 @@ function dupCodesModal() {
 /* Nhân bản HĐ / PO: chọn dự án + loại → mở màn tạo mới điền sẵn (chưa lưu; mã mới cấp khi bấm Lưu) */
 function docCopyModal(doc, sibs) {
   var hasHD = function (pid) { var pj = by(S.projects, 'id')[pid] || {}; return pj.kind !== 'LE' && pid === doc.project_id && (sibs || []).some(function (x) { return x.type === 'HD'; }); };
-  var ps = sel(projOpts(doc.project_id), doc.project_id, null, null, 'Dự án nhận bản sao'), ts = sel([['HD', 'Hợp đồng'], ['PO', 'PO']], doc.type === 'HD' && hasHD(doc.project_id) ? 'PO' : doc.type, null, null, 'Loại văn bản');
+  var ps = projSel(sel(projOpts(doc.project_id), doc.project_id, null, null, 'Dự án nhận bản sao')), ts = sel([['HD', 'Hợp đồng'], ['PO', 'PO']], doc.type === 'HD' && hasHD(doc.project_id) ? 'PO' : doc.type, null, null, 'Loại văn bản');
   var note = h('div', { class: 'mut fnote', id: 'copyHint' });
   function hint() { note.textContent = ts.value === 'HD' && hasHD(ps.value) ? 'Dự án này đã có Hợp đồng của khách: chọn PO hoặc dự án khác.' : 'Chép dòng hàng, giá bán, VAT' + (ts.value === 'HD' ? ', điều khoản' : '') + '. Không chép số văn bản, ngày ký, giá mua từ đơn mua / tờ khai.'; }
   ps.addEventListener('change', hint); ts.addEventListener('change', hint); hint();
-  modal({ title: 'Nhân bản ' + doc.code, body: h('div', { class: 'fg' }, h('label', null, 'Dự án', ps), h('label', null, 'Loại', ts), note),
+  modal({ title: 'Nhân bản ' + doc.code, body: h('div', { class: 'fg' }, h('label', null, 'Dự án', ps._combo), h('label', null, 'Loại', ts), note),
     buttons: [{ label: 'Mở bản sao', cls: 'pri', fn: function (close) { close(); go('doc/new?project=' + ps.value + '&type=' + ts.value + '&copy=' + doc.id); } }], closeLabel: 'Hủy' });
 }
 /* Gắn tờ khai theo mã (ghi ngay): đúng 1 dòng HĐ / PO chờ → máy chủ gắn luôn; nhiều dòng → anh chọn ở đây */
