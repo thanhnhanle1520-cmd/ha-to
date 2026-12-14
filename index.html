@@ -135,7 +135,8 @@ input.flatpickr-input.form-control,.flatpickr-input[readonly],input.flatpickr-al
 .dup-list{display:flex;flex-direction:column;gap:6px;margin:8px 0;max-height:50vh;overflow:auto}.dup-it{display:flex;align-items:center;gap:10px;padding:8px 10px;border:1px solid var(--line);border-radius:6px}.dup-tx{flex:1;min-width:0;display:flex;flex-direction:column}
 .cliptip{display:none;position:fixed;z-index:300;max-width:min(520px,calc(100vw - 16px));background:var(--navy);color:#fff;padding:6px 10px;border-radius:6px;font-size:13px;line-height:1.4;box-shadow:0 6px 18px rgba(0,0,0,.18);pointer-events:none;white-space:normal}
 .cb.ss>select.ss-sel{position:absolute;left:0;bottom:0;width:1px;height:1px;min-height:0;opacity:0;pointer-events:none}.ss-sub{display:block;font-size:12px;font-weight:400}.cb.ss .cb-list{min-width:min(380px,calc(100vw - 40px))}
-.cb-it{padding:7px 10px;cursor:pointer}.cb-it.hi{background:var(--soft)}@media(hover:hover) and (pointer:fine){.cb-it:hover{background:var(--soft)}}.cb-it.on{font-weight:600}.cb-new{color:var(--blue);border-top:1px solid var(--line)}
+.cb-it{padding:7px 10px;cursor:pointer}.tw .cb-list{white-space:normal;overflow-x:hidden}.tw .cb-it{overflow-wrap:anywhere}     /* bản 124: danh sách trong bảng (ô bảng không xuống dòng) → tên dài xuống dòng, không cuộn ngang */
+.cb-it.hi{background:var(--soft)}@media(hover:hover) and (pointer:fine){.cb-it:hover{background:var(--soft)}}.cb-it.on{font-weight:600}.cb-new{color:var(--blue);border-top:1px solid var(--line)}
 /* nút thu / mở menu trái */
 .navtg{margin:6px;border:1px solid rgba(255,255,255,.18);background:transparent;color:var(--line);font-size:16px;line-height:1;padding:7px 0;border-radius:6px}@media(hover:hover) and (pointer:fine){.navtg:hover{background:rgba(255,255,255,.08)}}
 @media(max-width:760px){#nav{width:44px}#nav a{padding:10px 12px;gap:10px}#nav .logo{padding:0 10px}#nav.open{width:190px}}
@@ -513,7 +514,7 @@ tr.st-addrow td{background:var(--soft)}
 @media(max-width:640px){.st-sum{grid-template-columns:1fr}}
 .st-tk{border:1px solid var(--line);border-radius:8px;margin:0 0 10px;overflow:hidden}.st-tk .tw{border:0;border-radius:0}.st-tk.st-pend{border-style:dashed;border-color:var(--blue)}     /* bản 121 */
 .st-tkh{display:flex;flex-wrap:wrap;align-items:center;gap:4px 0;padding:7px 10px;background:var(--soft);border-bottom:1px solid var(--line);font-size:13px}.st-kv{white-space:nowrap}.st-kv+.st-kv::before{content:'|';color:var(--line-in);margin:0 9px}.st-kv.st-ncc{white-space:normal;overflow-wrap:anywhere}.st-tkh .st-pj{margin-left:auto;padding-left:12px;font-size:12px}.st-tkh select.mini{min-height:22px;padding:0 4px}
-.st-tktot{display:flex;justify-content:flex-end;gap:12px;padding:2px 10px 4px;font-size:13.5px}.st-empty{padding:8px 2px 10px}@media(max-width:640px){.st-tk table.t{min-width:600px}.st-tk table.t th:first-child{width:170px!important}.st-tk .st-addrow select{max-width:170px}.st-tk td.wr,.st-tk .st-addrow input[type=text]{min-width:170px}}tr.st-had td{color:var(--mut);background:var(--soft)}
+.st-tktot{display:flex;justify-content:flex-end;gap:12px;padding:2px 10px 4px;font-size:13.5px}.st-empty{padding:8px 2px 10px}@media(max-width:640px){.st-tk table.t{min-width:600px}.st-tk table.t th:first-child{width:170px!important}.st-tk .st-addrow select{max-width:170px}.st-tk td.wr,.st-tk .st-addrow input[type=text]{min-width:170px}}tr.st-had td{color:var(--mut);background:var(--soft)}#stCosts td.st-pj{max-width:260px;min-width:200px}#stCosts .st-pjn{font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#stCosts td.wr{min-width:200px}     /* bản 124: tên dự án 1 dòng (rê chuột xem đủ), Diễn giải rộng hơn */
 </style>
 
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr@4.6.13/dist/flatpickr.min.css">
@@ -668,7 +669,7 @@ var busyN = 0;
 function busy(d) { busyN += d; var l = $('#loading'); l.style.transform = busyN > 0 ? 'scaleX(.7)' : 'scaleX(1)'; if (busyN <= 0) { busyN = 0; setTimeout(function () { l.style.transform = 'scaleX(0)'; }, 250); } /* bản 47: chạy bằng transform, không đổi width */ }
 /* ---- Gọi máy chủ + bộ nhớ đệm phía trình duyệt (mở trang tức thì, tự cập nhật ngầm) ---- */
 var MEMO = {}, READS = { certItems: 1, deliveryRecvGap: 1, docDelivReport: 1, quotePriceHistory: 1, quoteAnalysis: 1, projectReport: 1, docCopyDraft: 1, projectTimeline: 1, quoteMatchLines: 1, quoteSites: 1, catalogUsage: 1, catalogDupes: 1, stockImportCheck: 1, stockList: 1, stockCard: 1, stockReport: 1, stockNocode: 1, stockVoucherList: 1, stockVoucherGet: 1, stockAt: 1, stockCloses: 1, stockForDoc: 1, dataRows: 1, deletePreview: 1, dupCodes: 1, deliveryBasis: 1, list: 1, get: 1, projectBundle: 1, projectProfit: 1, deliveryStats: 1, deliverable: 1, dashboard: 1, catalogList: 1, catalogSearch: 1, coefGet: 1, hdDefaults: 1, getConfig: 1, history: 1, todayList: 1, taskList: 1, taskHistory: 1, reconcile: 1, catalogHistory: 1, lastPrices: 1, customerBundle: 1, supplierList: 1, purchaseList: 1, purchaseGet: 1, buyableLines: 1, importList: 1, importGet: 1, importPrepare: 1, importLinesFor: 1, importReport: 1, invoiceNames: 1 };
-var WRITES = { settleSend: 1, settleReopen: 1, settlePaid: 1, settleDeclChannel: 1, settleOpen: 1, settleSave: 1, settleLineSave: 1, settleLineRemove: 1, settleCostUnlink: 1, projectAutoStatus: 1, docItemSkip: 1, poLinkSet: 1, quoteApplyDisc: 1, copyPurchase: 1, importAutoAlloc: 1, quoteAliasSave: 1, costBalanceQuote: 1, importSetCodes: 1, purchaseSetCodes: 1, stockNocodeSet: 1, catalogRemove: 1, catalogMerge: 1, catalogAddMany: 1, stockVoucherSave: 1, stockVoucherRemove: 1, stockPickSet: 1, stockLock: 1, deleteRecords: 1, renumberCode: 1, syncDocFromQuote: 1, projectArchive: 1, saveImage: 1, ensureRetail: 1, save: 1, remove: 1, reviseQuote: 1, convertQuote: 1, saveConfig: 1, saveUser: 1, uploadFile: 1, catalogSave: 1, catalogImport: 1, coefSave: 1, copyQuote: 1, copyProject: 1, taskSave: 1, taskDone: 1, taskRemove: 1, setFileKind: 1, supplierSave: 1, supplierRemove: 1, purchaseSave: 1, purchaseRemove: 1, receiptSave: 1, receiptRemove: 1, importSave: 1, importRemove: 1, importAllocSet: 1, endBidding: 1, resetData: 1 };
+var WRITES = { settleRemove: 1, settleSend: 1, settleReopen: 1, settlePaid: 1, settleDeclChannel: 1, settleOpen: 1, settleSave: 1, settleLineSave: 1, settleLineRemove: 1, settleCostUnlink: 1, projectAutoStatus: 1, docItemSkip: 1, poLinkSet: 1, quoteApplyDisc: 1, copyPurchase: 1, importAutoAlloc: 1, quoteAliasSave: 1, costBalanceQuote: 1, importSetCodes: 1, purchaseSetCodes: 1, stockNocodeSet: 1, catalogRemove: 1, catalogMerge: 1, catalogAddMany: 1, stockVoucherSave: 1, stockVoucherRemove: 1, stockPickSet: 1, stockLock: 1, deleteRecords: 1, renumberCode: 1, syncDocFromQuote: 1, projectArchive: 1, saveImage: 1, ensureRetail: 1, save: 1, remove: 1, reviseQuote: 1, convertQuote: 1, saveConfig: 1, saveUser: 1, uploadFile: 1, catalogSave: 1, catalogImport: 1, coefSave: 1, copyQuote: 1, copyProject: 1, taskSave: 1, taskDone: 1, taskRemove: 1, setFileKind: 1, supplierSave: 1, supplierRemove: 1, purchaseSave: 1, purchaseRemove: 1, receiptSave: 1, receiptRemove: 1, importSave: 1, importRemove: 1, importAllocSet: 1, endBidding: 1, resetData: 1 };
 var MEMO_TTL = 300000, REVAL_AFTER = 15000;
 function raw(action, payload, quiet) {
   if (action === 'export' && payload && payload.model == null) payload = Object.assign({}, payload, { model: printModel() });      // bản 105: cột Model khi in theo lựa chọn
@@ -1189,7 +1190,19 @@ function dateInput(v) {
         parseDate: dateTyped,      // bản 51: gõ "1/12" hiểu là năm nay, "01/12/26" là 2026
         onReady: function (sd, ds, fp) { fp.calendarContainer.appendChild(h('div', { class: 'fp-today' }, h('button', { type: 'button', class: 'mini', onclick: function () { fp.setDate(new Date(), true); fp.close(); } }, 'Hôm nay'))); } });
     }
-  } catch (e) { }
+    /* bản 124: flatpickr chỉ chèn ô hiển thị dd/mm/yyyy (altInput) khi ô gốc đã nằm trong trang. Ô tạo trước rồi mới gắn vào bảng/hàng
+       (hàng thêm chi phí HĐ, lọc ngày, nhập nhanh đợt giao…) thì ô hiển thị không có → tự chèn ngay khi ô gốc được gắn vào trang. */
+    var fp = el._flatpickr;
+    if (fp && fp.altInput && !fp.altInput.parentNode && window.MutationObserver) {
+      var mo = new MutationObserver(function () {
+        if (!el.parentNode) return;
+        if (!fp.altInput.parentNode) el.parentNode.insertBefore(fp.altInput, el.nextSibling);
+        if (!fp.altInput.getAttribute('aria-label') && el.getAttribute('aria-label')) fp.altInput.setAttribute('aria-label', el.getAttribute('aria-label'));
+        mo.disconnect(); clearTimeout(tm);
+      }), tm = setTimeout(function () { mo.disconnect(); }, 60000);      // ô không bao giờ được gắn vào trang: thôi theo dõi
+      mo.observe(document.documentElement, { childList: true, subtree: true });
+    }
+  } catch (e) { console.warn('[HATO] dateInput', e); }
   return el;
 }
 function setVal(e, v) { v = v == null ? '' : v; if (e._flatpickr) e._flatpickr.setDate(v || null, false); else e.value = v; }
@@ -1245,10 +1258,20 @@ function selSearch(s, subs) {
     });
     if (typed && shown.length) cur = 0;
     if (!shown.length) box.appendChild(h('div', { class: 'cb-it mut' }, 'Không có ' + (blank().replace(/^[\s—–-]*(chọn\s*)?|[\s—–-]+$/gi, '') || 'mục') + ' nào khớp "' + inp.value.trim() + '"'));
-    hi(); box.style.display = 'block'; inp.setAttribute('aria-expanded', 'true');
+    hi(); box.style.display = 'block'; inp.setAttribute('aria-expanded', 'true'); place();
   }
+  /* bản 124: ô nằm trong bảng cuộn (.tw, vd hàng thêm cuối bảng) thì danh sách bị bảng cắt mất → đặt danh sách nổi theo màn hình, thiếu chỗ bên dưới thì mở lên trên */
+  function place() {
+    var st = box.style;
+    if (!wrap.closest('.tw')) { st.position = st.top = st.bottom = st.left = st.width = st.right = ''; return; }
+    var r = inp.getBoundingClientRect(), below = innerHeight - r.bottom, w = Math.max(r.width + 30, Math.min(380, innerWidth - 40));
+    st.position = 'fixed'; st.right = 'auto'; st.width = w + 'px'; st.left = Math.max(8, Math.min(r.left, innerWidth - w - 8)) + 'px';
+    window.addEventListener('scroll', onScr, true);
+    if (below < 240 && r.top > below) { st.top = 'auto'; st.bottom = (innerHeight - r.top + 2) + 'px'; } else { st.bottom = 'auto'; st.top = (r.bottom + 2) + 'px'; }
+  }
+  function onScr(e) { if (e.target !== box && !box.contains(e.target)) { close(); sync(); } }      // trang cuộn khi danh sách nổi đang mở → đóng (khỏi lệch chỗ)
   function hi() { var k = box.querySelectorAll('.cb-it:not(.mut)'); k.forEach(function (e, i) { e.classList.toggle('hi', i === cur); }); if (k[cur]) k[cur].scrollIntoView({ block: 'nearest' }); }
-  function close() { box.style.display = 'none'; inp.setAttribute('aria-expanded', 'false'); typed = false; }
+  function close() { box.style.display = 'none'; inp.setAttribute('aria-expanded', 'false'); typed = false; window.removeEventListener('scroll', onScr, true); }
   function pick(v) { var ch = s.value !== v; s.value = v; close(); sync(); if (ch) s.dispatchEvent(new Event('change', { bubbles: true })); }
   inp.addEventListener('focus', function () { typed = false; open(); try { inp.select(); } catch (e) { } });
   inp.addEventListener('input', function () { typed = true; open(); });
@@ -6847,13 +6870,13 @@ function docCostCard(doc) {
       var tf = h('tfoot', null, rows.length ? h('tr', null, h('td', { colspan: 2, class: 'r' }, 'Cộng'), h('td', { class: 'r' }, h('b', null, M(t + k))), h('td', { colspan: 3, class: 'mut' }, 'Ha To TT ' + M(t) + (k ? ' · Khách TT ' + M(k) : ''))) : null);
       if (canAdd) {
         var di = dateInput(today()), ty = sel(types.map(function (x) { return [x, x]; }), types[0]), py = sel(COST_PAYER, 'HATO'),
-          am = h('input', { type: 'number', step: 'any', placeholder: 'Số tiền', style: 'width:130px', 'aria-label': 'Số tiền' }), qt = h('input', { type: 'checkbox', checked: true, id: 'costToSettle' }), nt = h('input', { type: 'text', placeholder: 'Diễn giải', 'aria-label': 'Diễn giải', style: 'width:100%' });
+          am = h('input', { type: 'number', step: 'any', placeholder: 'Số tiền', style: 'width:130px', 'aria-label': 'Số tiền' }), qt = h('input', { type: 'checkbox', checked: true, id: 'costToSettle' }), nt = h('input', { type: 'text', placeholder: 'Diễn giải', 'aria-label': 'Diễn giải', style: 'width:100%;min-width:160px' });
         ty.setAttribute('aria-label', 'Loại chi phí'); py.setAttribute('aria-label', 'Bên thanh toán');
         var add = function () { if (!(num(am.value) > 0)) { am.focus(); return toast('Nhập số tiền chi phí', true); }
           safe(call('save', { table: 'costs', rec: { project_id: doc.project_id, doc_id: doc.id, date: di.value || today(), type: ty.value, payer: py.value, amount: num(am.value), note: nt.value.trim() }, to_settle: qt.checked })).then(function (r) { if (r) { MEMO = {}; toast('Đã thêm chi phí'); load(); } }); };
         nt.onkeydown = am.onkeydown = function (e) { if (e.key === 'Enter') { e.preventDefault(); add(); } };
         di.setAttribute('aria-label', 'Ngày chi phí');
-        tf.appendChild(h('tr', { class: 'costadd' }, h('td', { style: 'min-width:130px' }, di), h('td', null, ty), h('td', { class: 'r' }, am), h('td', null, py), h('td', null, h('div', { style: 'display:flex;gap:6px' }, nt, h('button', { type: 'button', class: 'pri', id: 'btnCostAdd', onclick: add }, 'Thêm'))), h('td', null, h('label', { style: 'display:flex;gap:4px;align-items:center;white-space:nowrap', title: 'Chi phí Ha To trả: tự vào quyết toán đang "Chưa gửi"' }, qt, 'Đưa vào QT chưa gửi'))));
+        tf.appendChild(h('tr', { class: 'costadd' }, h('td', { style: 'width:140px;min-width:130px' }, di), h('td', null, ty), h('td', { class: 'r' }, am), h('td', null, py), h('td', null, h('div', { style: 'display:flex;gap:6px' }, nt, h('button', { type: 'button', class: 'pri', id: 'btnCostAdd', onclick: add }, 'Thêm'))), h('td', null, h('label', { style: 'display:flex;gap:4px;align-items:center;white-space:nowrap', title: 'Chi phí Ha To trả: tự vào quyết toán đang "Chưa gửi"' }, qt, 'Đưa vào QT chưa gửi'))));
       }
       card.appendChild(h('div', { class: 'tw' }, h('table', { class: 't' }, h('thead', null, h('tr', null, h('th', null, 'Ngày'), h('th', null, 'Loại'), h('th', { class: 'r' }, 'Số tiền'), h('th', null, 'Bên thanh toán'), h('th', null, 'Diễn giải'), h('th', null, 'Quyết toán'))), tb, tf)));
     });
@@ -7088,6 +7111,12 @@ PAGES.settle = function (p) {
     if (d.can_edit && s.status === 'DA_GUI') acts.push(h('button', { id: 'btnSettlePaid', onclick: function () { safe(call('settlePaid', { id: s.id, paid: true })).then(function (r) { if (r) { toast('Đã đánh dấu đã thanh toán'); reload(); } }); } }, '✓ Đã thanh toán'),
       h('button', { id: 'btnSettleEdit', title: 'Mở lại để sửa (hỏi lý do, mã thêm .R)', onclick: function () { settleReopenAsk(s, reload); } }, '✎ Sửa'));
     if (d.can_edit && s.status === 'DA_TT') acts.push(h('button', { id: 'btnSettleUnpaid', onclick: function () { confirmBox('Bỏ đánh dấu đã thanh toán của ' + s.code + '?', function () { safe(call('settlePaid', { id: s.id, paid: false })).then(function (r) { if (r) reload(); }); }, 'Bỏ đánh dấu'); } }, 'Bỏ đánh dấu đã thanh toán'));
+    if (d.can_edit && !settleLk(s.status)) acts.push(h('button', { id: 'btnSettleDel', class: 'dng', title: 'Xóa quyết toán (chi phí dự án vẫn giữ ở dự án)', onclick: function () {
+      confirmBox(h('div', null, h('p', null, 'Xóa quyết toán ', h('b', null, s.code), '?'), h('ul', { style: 'margin:4px 0 0 18px;padding:0' },
+        h('li', null, 'Xóa ' + d.adv.length + ' dòng tạm ứng và ' + d.tk.length + ' dòng chi phí tờ khai của quyết toán này.'),
+        h('li', null, d.costs.length ? d.costs.length + ' chi phí dự án vẫn giữ ở dự án, chỉ bỏ liên kết với quyết toán (cột Quyết toán để trống).' : 'Không có chi phí dự án.'))),
+        function () { safe(call('settleRemove', { id: s.id })).then(function (r) { if (r) { toast('Đã xóa quyết toán ' + r.code); MEMO = {}; go('settles'); } }); }, 'Xóa quyết toán');
+    } }, '🗑 Xóa'));
     var preview = { label: '👁 Xem trước (không khóa)', id: 'miStPreview', fn: function () { safe(call('settlePrint', { id: s.id })).then(function (P) { if (P) settlePreview('Xem trước ' + P.code, P, 'Xem trước, chưa gửi và chưa khóa. Chọn một cách gửi ở nút "Gửi quyết toán".'); }); } };
     if (d.can_edit) acts.push(menuBtn(settleLk(s.status) ? 'Gửi lại' : 'Gửi quyết toán', [
       { label: '📷 Gửi bằng ảnh (chép để dán Zalo)', id: 'miStZalo', fn: function () { settleSendGo(s, 'ZALO', reload); } },
@@ -7178,7 +7207,7 @@ PAGES.settle = function (p) {
     /* ---- C. Chi phí dự án (2 chiều với tab Chi phí của dự án) ---- */
     var pjs = S.projects.filter(function (x) { return !x.archived && x.status !== 'Hủy'; });
     var cDate = dateInput(today()), cPj = selSearch(sel(pjs.map(function (x) { return [x.id, projLabel(x)]; }), '', null, '— chọn dự án —')), cType = sel(d.cost_types.map(function (x) { return [x, x]; }), d.cost_types[0], null, null, 'Loại chi phí'),
-      cNote = h('input', { type: 'text', placeholder: 'Diễn giải', 'aria-label': 'Diễn giải chi phí', style: 'width:100%' }), cAmt = h('input', { type: 'number', placeholder: 'Số tiền', 'aria-label': 'Số tiền chi phí', min: 0, style: 'width:140px' });
+      cNote = h('input', { type: 'text', placeholder: 'Diễn giải', 'aria-label': 'Diễn giải chi phí', style: 'width:100%;min-width:200px' }), cAmt = h('input', { type: 'number', placeholder: 'Số tiền', 'aria-label': 'Số tiền chi phí', min: 0, style: 'width:140px' });
     function addCost() {
       if (!cPj.value) return toast('Chọn dự án', true);
       if (!(num(cAmt.value) > 0)) { cAmt.focus(); return toast('Nhập số tiền chi phí', true); }
@@ -7188,15 +7217,15 @@ PAGES.settle = function (p) {
     var tbC = h('tbody');
     d.costs.forEach(function (c) {
       tbC.appendChild(h('tr', { class: !lock && S.perms.costs.edit ? 'rw' : '', title: !lock && S.perms.costs.edit ? 'Bấm để sửa / xóa chi phí (sửa ở đây là sửa luôn ở dự án)' : '', onclick: !lock && S.perms.costs.edit ? function () { entityModal('costs', c.project_id, c, reload); } : null },
-        h('td', null, D(c.date)), h('td', null, h('a', { href: '#/project/' + c.project_id + '/costs', onclick: function (e) { e.stopPropagation(); } }, c.project_code), h('div', { class: 'mut', style: 'font-size:12px' }, c.project_name)), h('td', null, c.type), h('td', { class: 'wr' }, c.note || ''), h('td', { class: 'r' }, M(c.amount)),
+        h('td', null, D(c.date)), h('td', { class: 'st-pj' }, h('a', { href: '#/project/' + c.project_id + '/costs', onclick: function (e) { e.stopPropagation(); } }, c.project_code), h('div', { class: 'mut st-pjn', title: c.project_name }, c.project_name)), h('td', null, c.type), h('td', { class: 'wr' }, c.note || ''), h('td', { class: 'r' }, M(c.amount)),
         h('td', { class: 'c' }, S.perms.costs.edit ? delBtn('Bỏ khỏi quyết toán (chi phí vẫn ở dự án)', function () { confirmBox('Bỏ chi phí ' + M(c.amount) + ' (' + c.project_code + ') khỏi quyết toán? Chi phí vẫn giữ ở dự án.', function () { safe(call('settleCostUnlink', { id: c.id })).then(function (r) { if (r) reload(); }); }, 'Bỏ khỏi quyết toán'); }) : null)));
     });
     if (!d.costs.length) tbC.appendChild(h('tr', null, h('td', { colspan: 6, class: 'mut' }, 'Chưa có chi phí dự án.')));
     var tfC = h('tfoot', null, d.costs.length ? h('tr', null, h('td', { colspan: 4, class: 'r' }, h('b', null, 'Cộng chi phí dự án')), h('td', { class: 'r' }, h('b', null, M(s.totals.pj))), h('td')) : null);
-    if (!lock && d.can_cost) tfC.appendChild(h('tr', { class: 'st-addrow' }, settleDateTd(cDate, 'Ngày chi phí'), h('td', { style: 'min-width:220px' }, cPj._combo || cPj), h('td', null, cType), h('td', null, cNote), h('td', { class: 'r' }, cAmt), h('td', null, h('button', { class: 'pri', id: 'btnCostAddSt', onclick: addCost }, 'Thêm'))));
+    if (!lock && d.can_cost) tfC.appendChild(h('tr', { class: 'st-addrow' }, settleDateTd(cDate, 'Ngày chi phí'), h('td', { class: 'st-pj' }, cPj._combo || cPj), h('td', null, cType), h('td', null, cNote), h('td', { class: 'r' }, cAmt), h('td', null, h('button', { class: 'pri', id: 'btnCostAddSt', onclick: addCost }, 'Thêm'))));
     card.appendChild(grp('Chi phí dự án', '2 chiều: nhập ở đây thì dự án tự có; nhập ở dự án thì tự về đây', d.can_cost ? addBtn('+ Thêm chi phí dự án', 'btnCostFocus', function () { return cAmt; }) : null));
     if (!d.can_cost && !lock) card.appendChild(h('div', { class: 'mut', style: 'font-size:12px;margin-bottom:6px' }, 'Chỉ Quản trị / Giám đốc nhập chi phí dự án.'));
-    card.appendChild(h('div', { class: 'tw' }, h('table', { class: 't', id: 'stCosts' }, h('thead', null, h('tr', null, h('th', { style: 'width:110px' }, 'Ngày'), h('th', null, 'Dự án'), h('th', null, 'Loại chi phí'), h('th', null, 'Diễn giải'), h('th', { class: 'r', style: 'width:160px' }, 'Số tiền'), h('th', { style: 'width:70px' }))), tbC, tfC)));
+    card.appendChild(h('div', { class: 'tw' }, h('table', { class: 't', id: 'stCosts' }, h('thead', null, h('tr', null, h('th', { style: 'width:110px' }, 'Ngày'), h('th', { style: 'width:260px' }, 'Dự án'), h('th', { style: 'width:190px' }, 'Loại chi phí'), h('th', null, 'Diễn giải'), h('th', { class: 'r', style: 'width:160px' }, 'Số tiền'), h('th', { style: 'width:70px' }))), tbC, tfC)));
     v.appendChild(card);
 
     /* ---- 3 ô tổng (Code.gs settleTotals_) ---- */

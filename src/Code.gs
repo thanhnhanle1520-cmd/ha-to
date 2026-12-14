@@ -3,7 +3,7 @@
  * Dữ liệu: Google Sheet (script gắn trực tiếp vào file). Giao diện: Index.html
  * Chạy hàm setup() một lần để tạo các sheet, rồi Deploy > Web app.
  */
-const APP_VERSION = '1.110.0';
+const APP_VERSION = '1.111.0';
 const TZ = 'Asia/Ho_Chi_Minh';
 const PRICE_SHEETS = ['DuLieu_Chung', 'Trang tính1']; // sheet bảng giá (cập nhật trực tiếp trên trang tính)
 const CACHE_TTL = 600;      // giây (10 phút); keepWarm làm mới mỗi 5 phút nên cache luôn nóng
@@ -2296,7 +2296,7 @@ function settlePrint_(s) {
   }) });
   if (L.costs.length) secs.push({ title: 'CHI PHÍ DỰ ÁN', groups: [{ rows: L.costs.map(function (x) {
     var pr = L.pjs[x.project_id] || {};
-    return { stt: ++n, text: x.note || x.type || '', type: x.type || '', project: pr.name || pr.code || '', amount: round_(x.amount) };
+    return { stt: ++n, text: (x.type || '') + (x.note ? (x.type ? ' (' + x.note + ')' : x.note) : ''), type: x.type || '', project: pr.name || pr.code || '', amount: round_(x.amount) };      // bản 124: in đủ Loại chi phí (diễn giải) như dòng tờ khai
   }) }] });
   secs.forEach(function (x, i) { x.roman = R[i]; });
   var advDates = adv.map(function (l) { return String(l.date || '').slice(8, 10) + '/' + String(l.date || '').slice(5, 7); }).filter(function (x) { return x !== '/'; });
@@ -2336,6 +2336,20 @@ ACTIONS.settleReopen = function (u, p) {
     var out = Object.assign({}, s, { status: 'SUA', rev: rev, code: code, edit_reason: why, updated_at: now_() });
     upsert_('SETTLEMENTS', out); audit_(u, 'Sửa sau gửi', 'SETTLEMENTS', out.id, '', s.code + ' → ' + code + ': ' + why);
     return out;
+  });
+};
+/* bản 124: xóa quyết toán chưa gửi / đang sửa. Dòng tạm ứng + chi phí tờ khai xóa theo; chi phí dự án giữ ở dự án, chỉ bỏ liên kết. */
+ACTIONS.settleRemove = function (u, p) {
+  need_(u, 'settles', 'edit');
+  return withLock_(function () {
+    RT = { user: RT.user, ss: RT.ss };
+    var s = settleById_(p.id); chk_(s, 'Không tìm thấy quyết toán.');
+    chk_(!settleLocked_(s.status), s.status === 'DA_TT' ? 'Quyết toán ' + s.code + ' đã thanh toán, không xóa được.' : 'Quyết toán ' + s.code + ' đã gửi nên đang khóa. Bấm "Sửa" trước khi xóa.');
+    var costs = readTable_('COSTS').filter(function (c) { return c.settle_id === s.id; }), nl = readTable_('SETTLEMENT_LINES').filter(function (l) { return l.settle_id === s.id; }).length;
+    costs.forEach(function (c) { upsert_('COSTS', Object.assign({}, c, { settle_id: '' })); });
+    replaceChildren_('SETTLEMENT_LINES', 'settle_id', s.id, []); removeByKey_('SETTLEMENTS', s.id);
+    audit_(u, 'Xóa', 'SETTLEMENTS', s.id, '', s.code + ' · ' + nl + ' dòng ứng/tờ khai · bỏ liên kết ' + costs.length + ' chi phí dự án');
+    return { code: s.code, n_lines: nl, n_costs: costs.length };
   });
 };
 ACTIONS.settlePaid = function (u, p) {

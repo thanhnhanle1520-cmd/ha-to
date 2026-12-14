@@ -158,7 +158,7 @@ const SHOT = process.env.SHOT_DIR || '/tmp';
   console.log('— 5. Trang HĐ: chi phí nhập tại chỗ + tình trạng kho');
   await E(`MEMO={};location.hash='#/doc/${hd.id}'`); await sleep(2200);
   T('HĐ có thẻ "Chi phí của văn bản này" với dòng nhập nhanh', await E(`!!document.querySelector('#docCosts') && !!document.querySelector('#btnCostAdd')`));
-  await E(`(()=>{const tr=document.querySelector('#docCosts tr.costadd');tr.querySelector('input[data-num]').value='1500000';tr.querySelector('input[type=text]:not([data-num])').value='Xe tải giao đợt 1';document.querySelector('#btnCostAdd').click()})()`); await sleep(1800);
+  await E(`(()=>{const tr=document.querySelector('#docCosts tr.costadd');tr.querySelector('input[data-num]').value='1500000';tr.querySelector('input[aria-label="Diễn giải"]').value='Xe tải giao đợt 1';document.querySelector('#btnCostAdd').click()})()`); await sleep(1800);
   T('thêm chi phí → hiện trong bảng, gắn đúng HĐ', await E(`/Xe tải giao đợt 1/.test(document.querySelector('#docCosts').textContent) && /1\\.500\\.000/.test(document.querySelector('#docCosts').textContent)`));
   const costs = (await A('list', { table: 'costs', project_id: pj.id })).data;
   T('chi phí lưu vào sổ chi phí dự án với doc_id = HĐ', costs.length === 1 && costs[0].doc_id === hd.id && costs[0].amount === 1500000, costs);
