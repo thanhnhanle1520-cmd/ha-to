@@ -3,7 +3,7 @@
  * Dữ liệu: Google Sheet (script gắn trực tiếp vào file). Giao diện: Index.html
  * Chạy hàm setup() một lần để tạo các sheet, rồi Deploy > Web app.
  */
-const APP_VERSION = '1.108.0';
+const APP_VERSION = '1.109.0';
 const TZ = 'Asia/Ho_Chi_Minh';
 const PRICE_SHEETS = ['DuLieu_Chung', 'Trang tính1']; // sheet bảng giá (cập nhật trực tiếp trên trang tính)
 const CACHE_TTL = 600;      // giây (10 phút); keepWarm làm mới mỗi 5 phút nên cache luôn nóng
@@ -81,7 +81,7 @@ const TABLES = {
   RFQS: ['id', 'code', 'project_id', 'customer_id', 'file_name', 'file_id', 'file_url', 'sheet', 'header_row', 'header_last', 'map', 'opts', 'rows', 'groups', 'quote_id', 'n_rows', 'n_lines', 'created_by', 'created_at', 'updated_at'],
   // Bản 120: Quyết toán. Chi phí dự án KHÔNG chép sang đây: dòng nhóm C chính là COSTS có settle_id (1 nguồn, 2 chiều).
   // status: NHAP (Chưa gửi, chỉ 1 phiếu gom chi phí mới) / DA_GUI (khóa) / DA_TT (đã thanh toán). LINES: kind UNG (tạm ứng đã nhận) / TK (chi phí theo tờ khai, bản 121)
-  SETTLEMENTS: ['id', 'code', 'date', 'to_person', 'requester', 'note', 'status', 'sent_at', 'sent_by', 'send_count', 'paid_at', 'created_by', 'created_at', 'updated_at'],
+  SETTLEMENTS: ['id', 'code', 'date', 'to_person', 'requester', 'note', 'status', 'sent_at', 'sent_by', 'send_count', 'paid_at', 'created_by', 'created_at', 'updated_at', 'send_via', 'rev', 'edit_reason'],
   SETTLEMENT_LINES: ['id', 'settle_id', 'kind', 'decl_id', 'type', 'amount', 'date', 'note', 'line_no', 'updated_at'],
   IMAGES: ['key', 'value'],
   CONFIG: ['key', 'value'],
@@ -2161,7 +2161,7 @@ function saveDelivery_(u, p) {
    - Chi phí dự án chỉ lưu ở COSTS (settle_id) → nhập ở dự án tự hiện ở QT, nhập ở QT tự có ở dự án.
    - QT đã gửi / đã thanh toán = khóa: không sửa/xóa chi phí, dòng ứng của nó (mở lại bằng "Sửa" ở bản 122).
    - Tổng chi / tổng ứng / còn lại chỉ tính ở settleTotals_. */
-var SETTLE_ST = { NHAP: 'Chưa gửi', DA_GUI: 'Đã gửi', DA_TT: 'Đã thanh toán' };
+var SETTLE_ST = { NHAP: 'Chưa gửi', SUA: 'Đang sửa', DA_GUI: 'Đã gửi', DA_TT: 'Đã thanh toán' };
 function settleLocked_(st) { return st === 'DA_GUI' || st === 'DA_TT'; }
 function settleById_(id) { return readTable_('SETTLEMENTS').filter(function (x) { return x.id === id; })[0] || null; }
 function settleOpen_(u) {       // QT "Chưa gửi" đang gom; không có thì tạo (gọi trong withLock_)
@@ -2207,7 +2207,7 @@ ACTIONS.settleList = function (u) {
   need_(u, 'settles', 'view');
   var L = groupBy_(readTable_('SETTLEMENT_LINES'), 'settle_id'), C = groupBy_(readTable_('COSTS').filter(function (c) { return c.settle_id; }), 'settle_id'), pjs = mapBy_(readTable_('PROJECTS'), 'id');
   return readTable_('SETTLEMENTS').map(function (s) { return settleOut_(s, L[s.id] || [], C[s.id] || [], pjs); })
-    .sort(function (a, b) { return (a.status === 'NHAP' ? 0 : 1) - (b.status === 'NHAP' ? 0 : 1) || String(b.date).localeCompare(String(a.date)) || String(b.code).localeCompare(String(a.code)); });
+    .sort(function (a, b) { return (settleLocked_(a.status) ? 1 : 0) - (settleLocked_(b.status) ? 1 : 0) || String(b.date).localeCompare(String(a.date)) || String(b.code).localeCompare(String(a.code)); });
 };
 ACTIONS.settleGet = function (u, p) {
   need_(u, 'settles', 'view');
@@ -2274,6 +2274,80 @@ ACTIONS.settleCostUnlink = function (u, p) {
     if (c.settle_id) settleNotLocked_(settleById_(c.settle_id));
     upsert_('COSTS', Object.assign({}, c, { settle_id: '' })); audit_(u, 'Sửa', 'COSTS', c.id, c.project_id, 'Bỏ khỏi quyết toán');
     return true;
+  });
+};
+
+/* ===== Bản 122: gửi quyết toán (mẫu A: ảnh Zalo / PNG / Excel / In) =====
+   Chọn bất kỳ cách gửi nào = gửi + khóa (DA_GUI). Gửi lại khi đã khóa chỉ đếm lần gửi.
+   Sửa sau gửi: hỏi lý do, mở lại (SUA, không nhận chi phí mới), mã thêm .R1, .R2…; gửi lại thì khóa.
+   Số liệu mẫu in (STT, tổng, bằng chữ) chỉ tính ở settlePrint_. */
+var SETTLE_VIA = { ZALO: 'Ảnh Zalo', PNG: 'Ảnh PNG', XLSX: 'Excel', PRINT: 'In / PDF' };
+function settleLoad_(s) {
+  var pjs = mapBy_(readTable_('PROJECTS'), 'id');
+  var lines = readTable_('SETTLEMENT_LINES').filter(function (l) { return l.settle_id === s.id; }).sort(function (a, b) { return String(a.date).localeCompare(String(b.date)) || num_(a.line_no) - num_(b.line_no); });
+  var costs = readTable_('COSTS').filter(function (c) { return c.settle_id === s.id; }).sort(function (a, b) { return String(a.date).localeCompare(String(b.date)) || String(a.created_at).localeCompare(String(b.created_at)); });
+  return { pjs: pjs, lines: lines, costs: costs };
+}
+function settlePrint_(s) {
+  var L = settleLoad_(s), c = cfg_(), t = settleTotals_(L.lines, L.costs), n = 0, secs = [], R = ['I', 'II', 'III'];
+  var tk = L.lines.filter(function (l) { return l.kind === 'TK'; }), adv = L.lines.filter(function (l) { return l.kind === 'UNG'; });
+  if (tk.length) secs.push({ title: 'CHI PHÍ THEO TỜ KHAI', groups: settleDeclGroups_(tk).map(function (g) {
+    return { decl: g.decl, sub: g.sub, rows: g.lines.map(function (l) { return { stt: ++n, text: l.type + (l.note ? ' (' + l.note + ')' : ''), amount: round_(l.amount) }; }) };
+  }) });
+  if (L.costs.length) secs.push({ title: 'CHI PHÍ DỰ ÁN', groups: [{ rows: L.costs.map(function (x) {
+    var pr = L.pjs[x.project_id] || {};
+    return { stt: ++n, text: x.note || x.type || '', type: x.type || '', project: pr.name || pr.code || '', amount: round_(x.amount) };
+  }) }] });
+  secs.forEach(function (x, i) { x.roman = R[i]; });
+  var advDates = adv.map(function (l) { return String(l.date || '').slice(8, 10) + '/' + String(l.date || '').slice(5, 7); }).filter(function (x) { return x !== '/'; });
+  return { code: s.code, date: s.date, date_long: 'Tp. Hồ Chí Minh, ' + viDateLong_(s.date), to_person: s.to_person || '', requester: s.requester || '', note: s.note || '',
+    company: String(c.company_name || '').toUpperCase(), status: s.status || 'NHAP', status_label: SETTLE_ST[s.status || 'NHAP'],
+    sections: secs, totals: t, adv_label: 'Đã tạm ứng' + (advDates.length ? ' (' + advDates.join(', ') + ')' : ''),
+    remain_label: t.remain < 0 ? 'Ứng dư, trả lại công ty' : 'Còn lại công ty thanh toán', remain_abs: Math.abs(t.remain),
+    words: moneyWords_(Math.abs(t.remain)), file: 'Quyet_toan_' + String(s.code).replace(/[^A-Za-z0-9.-]+/g, '_') };
+}
+ACTIONS.settlePrint = function (u, p) {
+  need_(u, 'settles', 'view');
+  var s = settleById_(p.id); chk_(s, 'Không tìm thấy quyết toán.');
+  return settlePrint_(s);
+};
+ACTIONS.settleSend = function (u, p) {
+  need_(u, 'settles', 'edit');
+  return withLock_(function () {
+    RT = { user: RT.user, ss: RT.ss };
+    var s = settleById_(p.id); chk_(s, 'Không tìm thấy quyết toán.'); chk_(SETTLE_VIA[p.via], 'Cách gửi không hợp lệ.');
+    var first = !settleLocked_(s.status), L = settleLoad_(s), t = settleTotals_(L.lines, L.costs);
+    if (first) chk_(L.lines.length || L.costs.length, 'Quyết toán ' + s.code + ' chưa có khoản nào để gửi.');
+    var out = Object.assign({}, s, { send_count: num_(s.send_count) + 1, send_via: p.via, updated_at: now_() });
+    if (first) Object.assign(out, { status: 'DA_GUI', sent_at: now_(), sent_by: u.name || u.email });
+    upsert_('SETTLEMENTS', out);
+    audit_(u, first ? 'Gửi' : 'Gửi lại', 'SETTLEMENTS', out.id, '', out.code + ' · ' + SETTLE_VIA[p.via] + ' · tổng chi ' + t.total + (first ? ' · khóa' : ''));
+    return { first: first, settle: settleOut_(out, L.lines, L.costs, L.pjs), print: settlePrint_(out) };
+  });
+};
+ACTIONS.settleReopen = function (u, p) {
+  need_(u, 'settles', 'edit');
+  return withLock_(function () {
+    RT = { user: RT.user, ss: RT.ss };
+    var s = settleById_(p.id); chk_(s, 'Không tìm thấy quyết toán.');
+    chk_(s.status === 'DA_GUI', s.status === 'DA_TT' ? 'Quyết toán đã thanh toán: bỏ đánh dấu "Đã thanh toán" trước khi sửa.' : 'Quyết toán chưa gửi, sửa trực tiếp được.');
+    var why = String(p.reason || '').trim(); chk_(why, 'Nhập lý do sửa.');
+    var rev = num_(s.rev) + 1, code = String(s.code).replace(/\.R\d+$/, '') + '.R' + rev;
+    var out = Object.assign({}, s, { status: 'SUA', rev: rev, code: code, edit_reason: why, updated_at: now_() });
+    upsert_('SETTLEMENTS', out); audit_(u, 'Sửa sau gửi', 'SETTLEMENTS', out.id, '', s.code + ' → ' + code + ': ' + why);
+    return out;
+  });
+};
+ACTIONS.settlePaid = function (u, p) {
+  need_(u, 'settles', 'edit');
+  return withLock_(function () {
+    RT = { user: RT.user, ss: RT.ss };
+    var s = settleById_(p.id); chk_(s, 'Không tìm thấy quyết toán.');
+    var on = !(p.paid === false || p.paid === 0 || p.paid === '0');
+    chk_(on ? s.status === 'DA_GUI' : s.status === 'DA_TT', on ? 'Chỉ đánh dấu đã thanh toán khi quyết toán đã gửi.' : 'Quyết toán chưa đánh dấu đã thanh toán.');
+    var out = Object.assign({}, s, { status: on ? 'DA_TT' : 'DA_GUI', paid_at: on ? today0_(p.date) : '', updated_at: now_() });
+    upsert_('SETTLEMENTS', out); audit_(u, 'Sửa', 'SETTLEMENTS', out.id, '', out.code + (on ? ' đã thanh toán' : ' bỏ đánh dấu đã thanh toán'));
+    return out;
   });
 };
 
