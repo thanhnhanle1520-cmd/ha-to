@@ -1317,6 +1317,7 @@ ACTIONS.list = function (u, p) {
       o.n_files = nFiles[d.id] || 0;
       return o;
     });
+    docGroupMark_(rows);
   } else if (key === 'files') {
     var refs = {}; Object.keys(FILE_REF_).forEach(function (k) { readTable_(FILE_REF_[k]).forEach(function (x) { refs[x.id] = x.code || ''; }); });
     rows = rows.map(function (r) { var o = Object.assign({}, r); pj(o); o.doc_code = r.doc_id ? ((docs[r.doc_id] || {}).code || '') : ''; o.doc_type = r.doc_id ? ((docs[r.doc_id] || {}).type || '') : ''; o.kind = fileKind_(r); o.kind_label = FILE_KINDS_[o.kind]; o.ref_code = r.ref_id ? (refs[r.ref_id] || '') : ''; return o; });
@@ -1436,6 +1437,28 @@ ACTIONS.deliveryStats = function (u, p) {
 // PO cũ chưa nối: tự khớp khi đọc (mã hàng → model → tên), đúng 1 hạng mục mới nhận; 0 hoặc nhiều → để người dùng chọn. Không tự ghi.
 var PO_NONE_ = '-';
 /* Bản 113: PO riêng (DOCS.ext.po_kind = 'own') — không thuộc HĐ, không nối hạng mục; doanh thu tính cả HĐ và PO riêng. PO cũ / không ghi = đợt gọi hàng của HĐ. */
+/* bản 126: danh sách HĐ/PO gom theo HĐ — loại phụ lục + tổng khối lượng nhóm của HĐ (giao diện chỉ hiện) */
+function plhdKind_(pl) {      // ADD = có dòng hàng mới (không thay dòng của HĐ gốc) → "Bổ sung hàng"; EDIT = chỉ sửa dòng HĐ / điều khoản → "Sửa đổi"
+  var idx = index_(), own = {}; (idx.itemsByDoc[pl.parent_id] || []).forEach(function (it) { own[it.id] = 1; });
+  return (idx.itemsByDoc[pl.id] || []).some(function (it) { return !(it.ref_item_id && own[it.ref_item_id]); }) ? 'ADD' : 'EDIT';
+}
+function docGroupMark_(rows) {      // rows: dòng danh sách văn bản đã có qty/delivered_qty/remaining_qty (nếu có)
+  var kids = {};
+  rows.forEach(function (r) { if (r.type === 'PLHD') r.pl_kind = plhdKind_(r); if ((r.type === 'PO' || r.type === 'PLHD') && r.parent_id) (kids[r.parent_id] = kids[r.parent_id] || []).push(r); });
+  rows.forEach(function (r) {
+    if (r.type !== 'HD') return;
+    var ks = kids[r.id] || [], pos = ks.filter(function (x) { return x.type === 'PO'; }), adds = ks.filter(function (x) { return x.type === 'PLHD' && x.pl_kind === 'ADD' && plhdOn_(x); });
+    r.n_po = pos.length; r.n_pl = ks.length - pos.length;
+    if (r.qty == null) return;
+    // HĐ có PO thuộc nó: khối lượng theo các PO (PO gọi hàng thay HĐ); không có PO: HĐ + phụ lục bổ sung hàng đã ký
+    var src = pos.length ? pos : adds.length ? [r].concat(adds) : null;
+    if (!src) return;
+    r.g_qty = 0; r.g_del = 0; r.g_rem = 0;
+    src.forEach(function (x) { r.g_qty += num_(x.qty); r.g_del += num_(x.delivered_qty); r.g_rem += num_(x.remaining_qty); });
+    r.g_src = pos.length ? 'PO' : 'PL';
+  });
+  return rows;
+}
 function poOwn_(d) { return !!d && d.type === 'PO' && !!d.ext && !Array.isArray(d.ext) && d.ext.po_kind === 'own'; }
 function poLooseOf_(po) {
   var g = poByHd_(po.project_id, calcProject_(po.project_id), [], {}).filter(function (x) { return x.pos.some(function (p) { return p.id === po.id; }); })[0];
@@ -1774,6 +1797,7 @@ ACTIONS.projectBundle = function (u, p) {
     if (cost && e) o.cost_goods = e.cost_goods;
     docsOut.push(o);
   });
+  docGroupMark_(docsOut);      // bản 126
   var breakdown = [];
   if (cost) {
     var costs = index_().costsByProject[pr.id] || [];

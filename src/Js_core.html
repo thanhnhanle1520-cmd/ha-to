@@ -1014,11 +1014,29 @@ function table(o) {
     if (toks.length && o.search) rows = rows.filter(function (r) { var s = strip(o.search(r)); return toks.every(function (t) { return s.indexOf(t) >= 0; }); });
     (o.filters || []).forEach(function (f, i) { var v = st.f[i]; if (v && i !== skip) rows = rows.filter(function (r) { return String(f.get(r)) === v; }); });
     if (skip != null) return rows;
+    var cmp = null;
     if (st.sort) {
       var c = o.cols.filter(function (x) { return x.k === st.sort; })[0], key = c && (c.val || function (r) { return r[c.k]; });
-      if (key) rows.sort(function (a, b) { var x = key(a), y = key(b); return (typeof x === 'number' && typeof y === 'number' ? x - y : String(x == null ? '' : x).localeCompare(String(y == null ? '' : y), 'vi')) * st.dir; });
+      if (key) { cmp = function (a, b) { var x = key(a), y = key(b); return (typeof x === 'number' && typeof y === 'number' ? x - y : String(x == null ? '' : x).localeCompare(String(y == null ? '' : y), 'vi')) * st.dir; }; rows.sort(cmp); }
     }
-    return rows;
+    return o.tree ? treeRows(rows, cmp, !!toks.length || Object.keys(st.f).some(function (k) { return st.f[k]; })) : rows;
+  }
+  /* bản 126: o.tree = { parent(r) → id dòng cha | '', open(id) → true khi đang xổ, flat() → true khi không gom, kids(list) → thứ tự dòng con }.
+     Dòng cha đứng đúng chỗ của nó, dòng con ngay dưới. Đang tìm / lọc: dòng con khớp kéo dòng cha theo và tự xổ; bấm xổ thì hiện mọi dòng con. */
+  function treeRows(rows, cmp, active) {
+    var t = o.tree; if (t.flat && t.flat()) return rows;
+    var byId = {}, kidsAll = {}, kidsHit = {}, order = [], seen = {}, out = [];
+    o.rows.forEach(function (r) { byId[r.id] = r; });
+    var gOf = function (r) { var p = t.parent(r); return p && byId[p] && p !== r.id ? p : ''; };
+    var all = o.rows.slice(); if (cmp) all.sort(cmp);
+    all.forEach(function (r) { var g = gOf(r); if (g) (kidsAll[g] = kidsAll[g] || []).push(r); });
+    rows.forEach(function (r) { var g = gOf(r), head = g || r.id; if (g) (kidsHit[g] = kidsHit[g] || []).push(r); if (!seen[head]) { seen[head] = 1; order.push(head); } });
+    order.forEach(function (id) {
+      out.push(byId[id]);
+      var ks = t.open(id) ? kidsAll[id] : active ? kidsHit[id] : null;
+      if (ks && ks.length) out = out.concat(t.kids ? t.kids(ks) : ks);
+    });
+    return out;
   }
   function draw() {
     var rows = filtered(), pages = Math.max(1, Math.ceil(rows.length / ps)); if (st.page > pages) st.page = pages;
