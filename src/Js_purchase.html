@@ -103,7 +103,7 @@ function buyPicker(curLines, onAdd, pid0) {
     if (!all) return;
     var mine = {}; curLines.forEach(function (l) { if (l.doc_item_id && !l._saved) mine[l.doc_item_id] = (mine[l.doc_item_id] || 0) + num(l.qty); });
     var pjs = []; all.forEach(function (l) { if (!pjs.some(function (x) { return x[0] === l.project_id; })) pjs.push([l.project_id, l.project_code + ' · ' + l.project_name]); });
-    var fp = sel(pjs, pid0 || '', null, '— mọi dự án —'), onlyNeed = h('input', { type: 'checkbox', checked: true }), q = h('input', { type: 'search', placeholder: 'Tìm hàng, model, mã dự án…', style: 'flex:1;min-width:200px' });
+    var fp = projSel(sel(pjs, pid0 || '', null, '— mọi dự án —')), onlyNeed = h('input', { type: 'checkbox', checked: true }), q = h('input', { type: 'search', placeholder: 'Tìm hàng, model, mã dự án…', style: 'flex:1;min-width:200px' });
     var tb = h('tbody'), rows = all.map(function (l) { return { l: l, ck: h('input', { type: 'checkbox' }), qi: h('input', { type: 'number', step: 'any', value: Math.max(0, l.need - (mine[l.doc_item_id] || 0)), style: 'width:80px' }) }; });
     function draw() {
       tb.innerHTML = ''; var t = strip(q.value), n = 0;
@@ -118,7 +118,7 @@ function buyPicker(curLines, onAdd, pid0) {
       if (!n) tb.appendChild(h('tr', null, h('td', { colspan: 10, class: 'mut' }, onlyNeed.checked ? 'Không còn dòng nào cần mua. Bỏ tick "Chỉ hiện dòng còn cần mua" để xem tất cả.' : 'Không có dòng hàng.')));
     }
     [fp, onlyNeed].forEach(function (e) { e.onchange = draw; }); q.oninput = draw;
-    var body = h('div', null, h('div', { class: 'bar2' }, fp, h('label', { style: 'display:flex;gap:4px;align-items:center' }, onlyNeed, 'Chỉ hiện dòng còn cần mua'), q),
+    var body = h('div', null, h('div', { class: 'bar2' }, fp._combo, h('label', { style: 'display:flex;gap:4px;align-items:center' }, onlyNeed, 'Chỉ hiện dòng còn cần mua'), q),
       h('div', { class: 'tw', style: 'max-height:55vh;overflow:auto' }, h('table', { class: 't' }, h('thead', null, h('tr', null, h('th', null, ''), ['Dự án / văn bản', 'Hàng hóa', 'ĐVT'].map(function (x, i) { return h('th', { class: i === 2 ? 'c' : '' }, x); }), ['SL theo HĐ/PO', 'Đã đặt', 'Trong đơn này', 'Còn cần mua', 'Đặt lần này', 'Giá mua dự kiến'].map(function (x) { return h('th', { class: 'r' }, x); }))), tb)),
       h('div', { class: 'mut', style: 'font-size:12px;margin-top:6px' }, 'Dòng hàng lấy theo cơ sở doanh thu của từng dự án (PO nếu có, không thì HĐ + Phụ lục HĐ). Giá mua mặc định = giá mua dự kiến, sửa giá mua thực trong đơn.'));
     draw();

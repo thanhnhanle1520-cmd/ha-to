@@ -761,6 +761,9 @@ function selSearch(s, subs) {
   sync();
   return s;
 }
+/* Bản 127: ô chọn dự án ngoài form() (bộ lọc, hộp chọn) cũng gõ chữ lọc: mã, tên dự án, tên khách, không dấu.
+   Trả lại chính <select> (value, onchange, change như cũ); gắn vào trang bằng s._combo. */
+function projSel(s) { selSearch(s, projSubs()); s._combo.classList.add('pjsel'); return s; }
 /* Bản 69: trước khi lưu khách / dự án mới (hoặc đổi tên), hỏi máy chủ có tên trùng / gần giống không (dupCheck ở Code.gs).
    Có → hộp cảnh báo: Mở bản đã có / Vẫn tạo / Quay lại sửa. Không trùng hoặc tên không đổi → lưu luôn. */
 function dupGuard(o, save) {
@@ -939,7 +942,7 @@ function form(fields, vals) {
     else el = h('input', { type: 'text', value: v == null ? '' : v, placeholder: f.ph || '' });
     if (f.list) el = combo(el, f.list);
     if (f.disabled) el.disabled = true;
-    if (f.search && f.type === 'select') el = selSearch(el, f.subs);        // bản 69
+    if (f.type === 'select' && (f.search || f.k === 'project_id')) el = selSearch(el, f.subs || (f.k === 'project_id' ? projSubs() : null));        // bản 69; bản 127: ô Dự án nào cũng gõ lọc
     if (f.oninput) el.addEventListener('input', f.oninput);
     if (f.grow && f.type === 'textarea') taGrow(el);
     inputs[f.k] = el;
