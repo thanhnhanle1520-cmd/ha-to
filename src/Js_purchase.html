@@ -166,13 +166,14 @@ PAGES.purchase = function (p, q) {
         function diff() { var c = num(l.cost); dif.innerHTML = ''; if (c > 0 && num(l.price) > 0 && Math.round(num(l.price)) !== Math.round(c)) dif.appendChild(h('span', { class: num(l.price) > c ? 'neg' : 'pos', title: 'So với giá mua dự kiến ' + M(c) }, (num(l.price) > c ? '+' : '') + M(num(l.price) - c) + ' so dự kiến')); }
         diff();
         var full = num(l.received) > 0 && num(l.received) >= num(l.qty) - 1e-9;      // bản 100: dòng đã về đủ tô xám, ghi ✓
-        tb.appendChild(h('tr', { class: full ? 'pu-done' : '' }, h('td', { class: 'c mut' }, i + 1), h('td', null, h('span', { class: 'code' }, l.project_code || ''), h('div', { class: 'mut', style: 'font-size:12px' }, drefEl(l.doc_code, l.doc_no))), h('td', null, l.name + (l.model ? ' · ' + l.model : ''), l.brand ? h('div', { class: 'mut', style: 'font-size:12px' }, l.brand) : null), codeCell(l, i), h('td', { class: 'c' }, l.unit || ''),
+        tb.appendChild(h('tr', { class: full ? 'pu-done' : '' }, h('td', { class: 'c mut le-nocell' }, canEdit ? rowGrip(i, moveLine) : null, i + 1), h('td', null, h('span', { class: 'code' }, l.project_code || ''), h('div', { class: 'mut', style: 'font-size:12px' }, drefEl(l.doc_code, l.doc_no))), h('td', null, l.name + (l.model ? ' · ' + l.model : ''), l.brand ? h('div', { class: 'mut', style: 'font-size:12px' }, l.brand) : null), codeCell(l, i), h('td', { class: 'c' }, l.unit || ''),
           h('td', { class: 'r' }, qi), h('td', { class: 'r' }, pi, dif), h('td', { class: 'r' }, vi), at, h('td', { class: 'r', title: full ? 'Đã về đủ — sửa / xóa ở mục Hàng về bên dưới' : '' }, l.received ? (full ? '✓ ' : '') + N(l.received) : ''), h('td', null, ni),
           h('td', null, num(l.received) > 0 ? null : h('button', { class: 'dng', type: 'button', title: 'Bỏ dòng', onclick: function () { lines.splice(i, 1); draw(); } }, '✕'))));
       });
       if (!lines.length) tb.appendChild(h('tr', null, h('td', { colspan: 12, class: 'mut' }, 'Chưa có dòng hàng. Bấm "Chọn hàng cần mua" để lấy dòng từ HĐ/PO của các dự án.')));
       total();
     }
+    function moveLine(a, b) { if (!arrMove(lines, a, b)) return false; draw(); return true; }      // bản 123: thứ tự lưu theo vị trí dòng
     /* bản 34: mã hàng (Bảng giá) cho từng dòng — đơn đã lưu thì ghi ngay, Kho cập nhật liền */
     var canCat = S.perms.pricelist && S.perms.pricelist.create;
     function codeCell(l, i) {

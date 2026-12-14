@@ -228,13 +228,14 @@ PAGES.stockv = function (p, q) {
         var ci = h('input', { type: 'number', step: 'any', value: r.cost || '', style: 'width:110px', placeholder: 'giá vốn/đvt', oninput: function () { r.cost = num(ci.value); } });
         var ni = h('input', { type: 'text', value: r.note || '', style: 'width:100%;min-width:120px', oninput: function () { r.note = ni.value; } });
         var diff = h('b', { class: '' }, kk ? N(num(r.qty) - num(r.book_qty)) : '');
-        tb.appendChild(h('tr', null, h('td', { class: 'c mut' }, i + 1), h('td', { class: 'code' }, r.item_code), h('td', null, r.name), h('td', null, r.unit),
+        tb.appendChild(h('tr', null, h('td', { class: 'c mut le-nocell' }, canEdit ? rowGrip(i, moveRow) : null, i + 1), h('td', { class: 'code' }, r.item_code), h('td', null, r.name), h('td', null, r.unit),
           kk ? h('td', { class: 'r' }, N(r.book_qty)) : null, h('td', { class: 'r' }, qi), kk ? h('td', { class: 'r' }, diff) : null,
           isIn || kk ? h('td', { class: 'r' }, ci) : null, h('td', null, ni), h('td', null, canEdit ? h('button', { type: 'button', class: 'dng mini', 'aria-label': 'Bỏ dòng', onclick: function () { rows.splice(i, 1); drawRows(); } }, '✕') : null)));
       });
       if (!rows.length) tb.appendChild(h('tr', null, h('td', { colspan: 10, class: 'mut c', style: 'padding:14px' }, kk ? 'Bấm "Lấy tồn sổ sách" để có danh sách hàng cần đếm.' : 'Bấm "+ Thêm hàng" để chọn hàng trong Bảng giá.')));
       if (!canEdit) tb.querySelectorAll('input').forEach(function (e) { e.disabled = true; });
     }
+    function moveRow(a, b) { if (!arrMove(rows, a, b)) return false; drawRows(); return true; }      // bản 123
     function addItem() { catPick('', function (t) { if (rows.some(function (r) { return r.item_code === t.code; }) && kk) return toast('Mã ' + t.code + ' đã có trong phiếu', true); var r = { item_code: t.code, name: t.name, unit: t.unit, qty: kk ? '' : 1, cost: isIn ? t.cost || '' : '', book_qty: 0, note: '' }; rows.push(r);
       if (kk) safe(call('stockAt', { date: f.get().date, all: 1, exclude_voucher: isNew ? '' : vc.id })).then(function (bk) { var b = (bk || []).filter(function (x) { return x.code === t.code; })[0]; if (b) { r.book_qty = b.book_qty; r.cost = b.cost; } drawRows(); }); else drawRows(); }); }
     function loadBook() { safe(call('stockAt', { date: f.get().date, exclude_voucher: isNew ? '' : vc.id })).then(function (bk) { if (!bk) return; var old = {}; rows.forEach(function (r) { old[r.item_code] = r; });

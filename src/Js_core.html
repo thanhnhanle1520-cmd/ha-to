@@ -1307,6 +1307,58 @@ document.addEventListener('keydown', function (e) {
     if (leMove(t, 0, left ? -1 : 1)) e.preventDefault();
   }
 });
+/* ===== Bản 123: chuyển dòng lên / xuống — dùng chung mọi bảng dòng hàng (BG, HĐ/PO/PLHĐ, phiếu giao, đơn mua, phiếu kho, chứng từ kèm theo…) =====
+   Tay nắm ≡ bên trái số thứ tự: kéo thả bằng chuột hoặc ngón tay (Pointer Events), vạch xanh báo chỗ thả.
+   Bàn phím: đang ở 1 ô của dòng (hoặc ở tay nắm) bấm Alt+↑ / Alt+↓.
+   Bảng chỉ đổi thứ tự mảng dòng; số dòng (line_no) máy chủ đánh lại khi lưu (normItem_: i + 1) → không đổi cấu trúc dữ liệu.
+   move(từ, đến) do bảng truyền vào: trả về true khi đã chuyển (bảng tự vẽ lại vào cùng tbody). */
+var GRIP_SVG = '<svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false"><path d="M3 4.5h10M3 8h10M3 11.5h10" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" fill="none"/></svg>';
+function arrMove(a, from, to) { if (from === to || from < 0 || to < 0 || from >= a.length || to >= a.length) return false; a.splice(to, 0, a.splice(from, 1)[0]); return true; }
+function rowGrip(i, move) {
+  var b = h('button', { type: 'button', class: 'le-grip', html: GRIP_SVG, 'data-gi': i, title: 'Kéo để chuyển dòng lên / xuống (hoặc Alt+↑ / Alt+↓)', 'aria-label': 'Chuyển dòng ' + (i + 1) + ' lên / xuống' });
+  b._mv = move;
+  b.addEventListener('keydown', function (e) { if ((e.key === 'ArrowUp' || e.key === 'ArrowDown') && !e.ctrlKey && !e.metaKey) { e.preventDefault(); gripKey(b, e.key === 'ArrowUp' ? -1 : 1); } });
+  b.addEventListener('pointerdown', function (e) { gripDrag(e, b); });
+  return b;
+}
+function gripsOf(tb) { return [].slice.call(tb.querySelectorAll('.le-grip')).filter(function (g) { return g.closest('tbody') === tb; }); }
+function gripKey(from, d) {      // chuyển dòng chứa ô `from` lên (-1) / xuống (+1), giữ con trỏ ở ô cùng cột của dòng vừa chuyển
+  var tr = from.closest('tr'), tb = tr && tr.parentNode, g = tr && tr.querySelector('.le-grip');
+  if (!g || g.disabled || !g._mv) return false;
+  var i = +g.getAttribute('data-gi'), cell = from.closest('td'), ci = cell ? cell.cellIndex : 0, onGrip = from === g;
+  if (!g._mv(i, i + d)) return false;
+  var ng = gripsOf(tb)[i + d]; if (!ng) return true;
+  var nc = ng.closest('tr').cells[ci], f = onGrip ? ng : nc && nc.querySelector('input:not([disabled]),textarea:not([disabled]),select:not([disabled])');
+  (f || ng).focus({ preventScroll: false });
+  return true;
+}
+function gripDrag(e, b) {
+  if (b.disabled || !b._mv || (e.pointerType === 'mouse' && e.button !== 0)) return;
+  e.preventDefault();
+  var tb = b.closest('tbody'), trs = gripsOf(tb).map(function (g) { return g.closest('tr'); }), i = +b.getAttribute('data-gi'), to = i, moved = false;
+  if (trs.length < 2) return;
+  function clear() { trs.forEach(function (t) { t.classList.remove('le-drop-b', 'le-drop-a'); }); }
+  function slot(y) { for (var j = 0; j < trs.length; j++) { var r = trs[j].getBoundingClientRect(); if (y < r.top + r.height / 2) return j; } return trs.length; }
+  function mv(ev) {
+    var s = slot(ev.clientY); to = s > i ? s - 1 : s; clear();
+    if (to !== i) { moved = true; if (s < trs.length) trs[s].classList.add('le-drop-b'); else trs[trs.length - 1].classList.add('le-drop-a'); }
+    if (ev.clientY < 50) window.scrollBy(0, -14); else if (ev.clientY > window.innerHeight - 50) window.scrollBy(0, 14);      // kéo sát mép màn hình → cuộn theo
+  }
+  function end(ok) {
+    document.removeEventListener('pointermove', mv); document.removeEventListener('pointerup', up); document.removeEventListener('pointercancel', cancel); document.removeEventListener('keydown', esc, true);
+    clear(); trs[i].classList.remove('le-drag'); document.body.classList.remove('le-dragging');
+    if (ok && moved && to !== i) b._mv(i, to);
+  }
+  function up() { end(true); } function cancel() { end(false); }
+  function esc(ev) { if (ev.key === 'Escape') { ev.preventDefault(); ev.stopPropagation(); end(false); } }
+  trs[i].classList.add('le-drag'); document.body.classList.add('le-dragging');
+  document.addEventListener('pointermove', mv); document.addEventListener('pointerup', up); document.addEventListener('pointercancel', cancel); document.addEventListener('keydown', esc, true);
+}
+document.addEventListener('keydown', function (e) {      // Alt+↑ / Alt+↓ ở bất kỳ ô nào của dòng có tay nắm
+  if (!e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || (e.key !== 'ArrowUp' && e.key !== 'ArrowDown')) return;
+  var t = e.target; if (!t || !t.closest || !t.closest('tbody') || t.classList.contains('le-grip')) return;
+  if (gripKey(t, e.key === 'ArrowUp' ? -1 : 1)) e.preventDefault();
+});
 function lineEditor(o) {
   var lines = o.lines, mode = o.mode, canPrice = S.perms.canPrice, root = h('div'), body = h('tbody'), foot = h('tfoot');
   var cols = {
@@ -1378,7 +1430,7 @@ function lineEditor(o) {
     if (specHid && !specUser && hasSpec()) showSpec();
     body.innerHTML = '';
     lines.forEach(function (l, i) {
-      var tr = h('tr', null, h('td', { class: 'c', style: 'width:28px' }, h('button', { type: 'button', class: 'le-no', title: 'Mở bảng chi tiết dòng ' + (i + 1), 'aria-label': 'Chi tiết dòng ' + (i + 1), onclick: function () { detail(i); } }, i + 1)));
+      var tr = h('tr', null, h('td', { class: 'c le-nocell', style: 'width:28px' }, o.readOnly ? null : rowGrip(i, moveLine), h('button', { type: 'button', class: 'le-no', title: 'Mở bảng chi tiết dòng ' + (i + 1), 'aria-label': 'Chi tiết dòng ' + (i + 1), onclick: function () { detail(i); } }, i + 1)));      // bản 123: tay nắm ≡ chuyển dòng
       cols.forEach(function (c) {
         var k = c[0], type = c[2], td = h('td', { class: (type === 'n' || type === 'ro' ? 'n' : '') + (mode === 'quote' && (k === 'cost' || k === 'coef') ? ' hide-sm' : '') + colCls(c), style: 'min-width:' + (type === 'n' && MONEY_COLS[k] ? Math.max(c[3], 136) : c[3]) + 'px' });
         if (type === 'vat') {      // VAT riêng của dòng: trống = theo mức VAT chung của văn bản
@@ -1428,6 +1480,13 @@ function lineEditor(o) {
     if (mode !== 'delivery') originAuto(base);      // bản 111: dòng thêm có thương hiệu mà thiếu xuất xứ
     if (hold) { lines.push(base); return; }
     step('Đã thêm dòng ' + (base.name ? '“' + base.name + '”' : 'trống'), function () { lines.push(base); draw(); if (o.onChange) o.onChange(); });
+  }
+  /* bản 123: chuyển dòng a → vị trí b (kéo thả, Alt+↑/↓, nút Lên/Xuống ở Chi tiết dòng) = 1 bước hoàn tác */
+  function moveLine(a, b) {
+    if (o.readOnly || b < 0 || b >= lines.length || a === b) return false;
+    var nm = lines[a] && lines[a].name ? '“' + String(lines[a].name).split('\n')[0].slice(0, 40) + '”' : 'dòng ' + (a + 1);
+    step('Đã chuyển ' + nm + ' từ dòng ' + (a + 1) + ' sang dòng ' + (b + 1), function () { arrMove(lines, a, b); draw(); if (o.onChange) o.onChange(); });
+    return true;
   }
   var hold = false;   // bản 54: thêm nhiều dòng một lần chỉ vẽ lại bảng 1 lần (bản 66: và hoàn tác 1 lần)
   function batch(fn, label) { var n0 = lines.length; step(function () { return label || 'Đã thêm ' + (lines.length - n0) + ' dòng'; }, function () { hold = true; try { fn(); } finally { hold = false; draw(); if (o.onChange) o.onChange(); } }); }
@@ -1509,6 +1568,7 @@ function lineEditor(o) {
       ins[k] = e;
       return h('label', { class: 'leln-f' + (big ? ' full' : '') + (mode === 'quote' && (k === 'cost' || k === 'coef') ? ' inner' : '') }, h('span', null, lab, mode === 'quote' && (k === 'cost' || k === 'coef') && !/nội bộ/.test(lab) ? h('small', { class: 'mut' }, ' · nội bộ') : null), e);
     }
+    function mvD(d, fid) { commit(); if (moveLine(i, i + d)) { i += d; s0 = snap(); } drawD(fid); }
     function drawD(fid) {
       var l = lines[i], n = lines.length; bx.innerHTML = ''; ins = {}; ros = {};
       if (!l) { if (m) m.close(); return; }
@@ -1516,6 +1576,9 @@ function lineEditor(o) {
         h('button', { type: 'button', id: 'lelnPrev', title: 'Dòng trước (PageUp)', 'aria-label': 'Dòng trước', disabled: i <= 0, onclick: function () { commit(); i--; drawD('lelnPrev'); } }, '◀'),
         h('b', { id: 'lelnPos', 'aria-live': 'polite' }, 'Dòng ' + (i + 1) + ' / ' + n),
         h('button', { type: 'button', id: 'lelnNext', title: 'Dòng sau (PageDown)', 'aria-label': 'Dòng sau', disabled: i >= n - 1, onclick: function () { commit(); i++; drawD('lelnNext'); } }, '▶'),
+        o.readOnly ? null : h('span', { class: 'leln-mv' },      // bản 123: chuyển chính dòng đang xem lên / xuống
+          h('button', { type: 'button', class: 'mini', id: 'lelnUp', title: 'Chuyển dòng này lên trên', disabled: i <= 0, onclick: function () { mvD(-1, 'lelnUp'); } }, '↑ Lên'),
+          h('button', { type: 'button', class: 'mini', id: 'lelnDown', title: 'Chuyển dòng này xuống dưới', disabled: i >= n - 1, onclick: function () { mvD(1, 'lelnDown'); } }, '↓ Xuống')),
         h('span', { class: 'sp' }),
         l.code ? h('span', { class: 'badge b-info' }, l.code) : null, l.doc_code ? h('span', { class: 'badge' }, l.doc_code) : null);
       var guide = h('div', { class: 'tkln-guide' }, h('b', null, 'Ghi chú khi nhập'), h('ul', null, (LN_TIP[mode] || []).map(function (t) { return h('li', null, t); })),
@@ -1703,14 +1766,15 @@ function rowsEditor(cols, rows, o) {
   function draw() {
     body.innerHTML = '';
     rows.forEach(function (r, i) {
-      var tr = h('tr');
+      var tr = h('tr', null, h('td', { class: 'c le-nocell' }, rowGrip(i, move)));      // bản 123: tay nắm chuyển dòng
       cols.forEach(function (c) { var a = { type: c.type || 'text', step: 'any', value: r[c.k] == null ? '' : r[c.k], placeholder: c.ph || '', 'aria-label': c.label, oninput: function (e) { r[c.k] = c.type === 'number' ? num(e.target.value) : e.target.value; } }; if (c._dl) a.list = c._dl; tr.appendChild(h('td', null, h('input', a))); });
       tr.appendChild(h('td', { class: 'c' }, h('button', { style: 'border:none;background:none;color:var(--bad)', onclick: function () { rows.splice(i, 1); draw(); } }, '✕')));
       body.appendChild(tr);
     });
   }
+  function move(a, b) { if (!arrMove(rows, a, b)) return false; draw(); if (o.onChange) o.onChange(); return true; }
   // bản 93: bảng co theo cột (độ rộng đặt ở tiêu đề cột), ô nhập lấp đầy ô bảng — không kéo hết màn hình
-  root.append(h('div', { class: 'tw tw-fit' }, h('table', { class: 'le le-fit' }, h('thead', null, h('tr', null, cols.map(function (c) { return h('th', { style: 'width:' + (c.w || (c.type === 'number' ? 90 : 220)) + 'px', class: c.type === 'number' ? 'n' : null }, c.label); }), h('th', { style: 'width:36px' }))), body)),
+  root.append(h('div', { class: 'tw tw-fit' }, h('table', { class: 'le le-fit' }, h('thead', null, h('tr', null, h('th', { style: 'width:30px' }, h('span', { class: 'vh' }, 'Chuyển dòng')), cols.map(function (c) { return h('th', { style: 'width:' + (c.w || (c.type === 'number' ? 90 : 220)) + 'px', class: c.type === 'number' ? 'n' : null }, c.label); }), h('th', { style: 'width:36px' }))), body)),
     h('div', { style: 'margin-top:6px' }, h('button', { onclick: function () { rows.push(o.newRow ? o.newRow() : { qty: 1 }); draw(); } }, '+ Thêm dòng')));
   root.draw = draw; draw();
   return root;
