@@ -293,11 +293,11 @@ function docsTable(rows, showProject) {
       onclick: function (e) { e.stopPropagation(); open[r.id] = !open[r.id]; tbl.redraw(); } }, open[r.id] ? '▾' : '▸') : flat ? null : h('span', { style: 'display:inline-block;width:18px' });
     return h('span', { style: 'white-space:nowrap' }, tg, h('b', null, r.code), c ? h('span', { class: 'badge b-warn dcnt', style: 'margin-left:6px;font-size:11px' }, kidLb(c)) : null);
   };
-  var gq = function (r, k, gk) { var v = r[gk] != null && !isKid(r) && !flat ? r[gk] : r[k]; return v == null ? '' : N(v); };
+  var gq = function (r, k, gk) { var v = r[gk] != null && !isKid(r) && !flat ? r[gk] : r[k]; return v == null || (r.pl_kind === 'EDIT' && !v) ? '' : N(v); };
   var cols = [{ k: 'code', label: 'Mã', fmt: codeCell, val: function (r) { return r.code; } }, { k: 'type', label: 'Loại', fmt: function (r) { return h('span', null, h('span', { class: 'badge b-info' }, TYPE_LB[r.type]), plhdTag(r), plKindTag(r)); } }, { k: 'doc_no', label: 'Số văn bản', fmt: function (r) { var a = r.ext && !Array.isArray(r.ext) && r.ext.alt_cust ? custName(r.ext.alt_cust) : ''; return a ? h('span', null, r.doc_no || '', h('small', { class: 'badge b-info altbadge', style: 'margin-left:6px', title: 'BBGH / hồ sơ thanh toán in được cho công ty này' }, 'Hồ sơ: ' + a)) : (r.doc_no || ''); } }];
-  if (showProject) { var pc = pjCustCol(), pf0 = pc.fmt; pc.fmt = function (r) { return isKid(r) ? '' : pf0(r); }; cols.push(pc); }
+  if (showProject) { var pc = pjCustCol(), pf0 = pc.fmt; pc.cls += ' pj1'; pc.fmt = function (r) { if (isKid(r)) return ''; var n = pf0(r); n.title = [r.project_code ? r.project_code + ' · ' + r.project_name : r.project_name, r.customer_name].filter(Boolean).join('\n'); return n; }; cols.push(pc); }
   else if (multiCust(rows)) cols.push({ k: 'customer_name', label: 'Khách hàng', max: 30 });
-  if (rows.some(function (r) { return r.parent_code && r.type !== 'PO'; }) || rows.filter(function (r) { return r.type === 'HD'; }).length > 1) cols.push({ k: 'parent_code', label: 'Thuộc HĐ', fmt: function (r) { return r.parent_code || ''; } });
+  if ((flat || !Object.keys(nKid).length) && (rows.some(function (r) { return r.parent_code && r.type !== 'PO'; }) || rows.filter(function (r) { return r.type === 'HD'; }).length > 1)) cols.push({ k: 'parent_code', label: 'Thuộc HĐ', fmt: function (r) { return r.parent_code || ''; } });
   cols.push({ k: 'sign_date', label: 'Ngày ký', fmt: function (r) { return D(r.sign_date); } }, { k: 'value', label: 'Giá trị', cls: 'r', fmt: function (r) { return M(r.value); } });
   cols.push({ k: 'n_files', label: '📎', cls: 'c', fmt: function (r) { return r.n_files ? h('span', { title: r.n_files + ' tệp đính kèm' }, '📎' + r.n_files) : ''; } });
   if (rows.length && rows[0].current_value !== undefined) cols.push({ k: 'current_value', label: 'Hiện hành', cls: 'r', fmt: function (r) { return r.type === 'HD' ? M(r.current_value) : ''; } });
@@ -311,8 +311,8 @@ function docsTable(rows, showProject) {
     select: bulkActs('hd', 'HopDong'), xls: 'Danh_sach_HD_PO',
     filters: showProject ? [{ label: 'Mọi loại', opts: [['HD', 'Hợp đồng'], ['PO', 'PO'], ['PLHD', 'Phụ lục HĐ']], get: function (r) { return r.type; } }, custFilter(rows)] : null });
   if (!Object.keys(nKid).length) return tbl;
-  var cb = h('input', { type: 'checkbox', id: 'docFlat', checked: flat, onchange: function () { flat = cb.checked; try { localStorage.setItem('docFlat', flat ? '1' : '0'); } catch (e) { } tbl.redraw(); } });
-  return h('div', null, h('div', { style: 'display:flex;gap:14px;align-items:center;flex-wrap:wrap;margin:0 0 6px' }, h('label', { style: 'display:inline-flex;gap:6px;align-items:center;font-size:13px;color:var(--mut);cursor:pointer' }, cb, 'Hiện tất cả PO / phụ lục (không gom theo HĐ)')), tbl);
+  var box, cb = h('input', { type: 'checkbox', id: 'docFlat', checked: flat, onchange: function () { try { localStorage.setItem('docFlat', cb.checked ? '1' : '0'); } catch (e) { } box.replaceWith(docsTable(rows, showProject)); } });      // dựng lại: cột "Thuộc HĐ" chỉ cần khi không gom
+  return box = h('div', null, h('div', { style: 'display:flex;gap:14px;align-items:center;flex-wrap:wrap;margin:0 0 6px' }, h('label', { style: 'display:inline-flex;gap:6px;align-items:center;font-size:13px;color:var(--mut);cursor:pointer' }, cb, 'Hiện tất cả PO / phụ lục (không gom theo HĐ)')), tbl);
 }
 TABS.quotes = function (host, b) {
   var bar = h('div', { class: 'bar2' }, S.perms.quotes.create ? h('button', { class: 'pri', onclick: function () { go('quote/new?project=' + b.project.id); } }, '+ Báo giá') : null,
