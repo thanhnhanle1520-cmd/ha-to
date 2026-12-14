@@ -1,0 +1,67 @@
+// Bản 121: khối "Chi phí theo tờ khai" trong quyết toán: "+ Thêm tờ khai" → hộp chọn, dòng thông tin "Số TK | Bill | Ngày ĐK | Kiện | Kg | Luồng | NCC", chọn luồng khi trống, trang tờ khai không hiện chi phí QT.
+const { launch, open } = require('./cdp'); const sleep = ms => new Promise(r => setTimeout(r, ms));
+let ok = 0, bad = 0; const T = (n, c, x) => { if (c) { ok++; console.log('  ✓', n); } else { bad++; console.log('  ✗ FAIL:', n, JSON.stringify(x === undefined ? '' : x).slice(0, 700)); } };
+const SHOT = process.env.SHOT_DIR || '/tmp';
+(async () => {
+  const c = await launch(); const pg = await open(c.port, 'http://127.0.0.1:8765/index.html?local=1'); await sleep(4500);
+  const E = s => pg.ev(s), A = (a, p) => E(`api(${JSON.stringify(a)},${JSON.stringify(p || {})})`);
+  for (let i = 0; i < 40; i++) { const r0 = await A('list', { table: 'customers' }); if (r0 && r0.ok) break; await sleep(500); }
+  await pg.send('Emulation.setDeviceMetricsOverride', { width: 1500, height: 1000, deviceScaleFactor: 1, mobile: false });
+  const cu = (await A('save', { table: 'customers', rec: { name: 'Công ty Lake Side' } })).data;
+  const p1 = (await A('save', { table: 'projects', rec: { name: 'Lake Side', customer_id: cu.id, status: 'Đang thực hiện' } })).data;
+  const t1 = (await A('importSave', { rec: { decl_no: '107712100011', reg_date: '2026-12-05', release_date: '2026-12-06', exporter_name: 'Tomoken Co., Ltd', bill_no: 'HPH2612001', packages: 12, package_unit: 'CT', gross_kg: 845.5, channel: 'VANG' }, items: [{ line_no: 1, description: 'Bình chữa cháy', qty: 10, unit: 'Bình', tax_value: 5000000 }] })).data;
+  const t2 = (await A('importSave', { rec: { decl_no: '107712100012', reg_date: '2026-12-10', release_date: '2026-12-11', exporter_name: 'Hochiki Asia Pacific Pte', bill_no: 'SGN2612002', packages: 3, package_unit: 'PK', gross_kg: 120 }, items: [{ line_no: 1, description: 'Đầu báo khói', qty: 5, unit: 'Cái', tax_value: 2000000 }] })).data;
+  const d1 = t1.decl || t1, d2 = t2.decl || t2;
+  await A('save', { table: 'costs', rec: { project_id: p1.id, date: '2026-12-08', type: 'In hồ sơ đệ trình', amount: 680000, payer: 'HATO', note: 'In màu hồ sơ đệ trình' } });
+  const sid = (await A('settleOpen', {})).data.id;
+  await A('settleLineSave', { line: { settle_id: sid, kind: 'UNG', date: '2026-12-05', note: 'Ứng tiền mặt', amount: 5000000 } });
+  await E(`MEMO={};reloadLookups()`); await sleep(400);
+  await E(`location.hash='#/settle/${sid}'`); await sleep(1800);
+  const heads = await E(`[...document.querySelectorAll('#view .st-grp h3')].map(x=>x.textContent)`);
+  T('thứ tự khối: A. Tạm ứng, B. Chi phí theo tờ khai, C. Chi phí dự án', JSON.stringify(heads) === JSON.stringify(['A. Tạm ứng đã nhận', 'B. Chi phí theo tờ khai', 'C. Chi phí dự án']), heads);
+  T('chưa có tờ khai: câu hướng dẫn + nút "+ Thêm tờ khai" ở khối B', await E(`!!document.querySelector('#stTk .st-empty')&&!!document.querySelector('#btnDeclAdd')`));
+  console.log('— chọn tờ khai');
+  await E(`document.querySelector('#btnDeclAdd').click();1`); await sleep(1500);
+  const pr = await E(`[...document.querySelectorAll('#stDeclPick tbody tr')].map(r=>r.textContent)`);
+  T('hộp chọn: 2 tờ khai, mới nhất trước, có Bill / NCC', pr.length === 2 && /107712100012/.test(pr[0]) && /HPH2612001/.test(pr[1]) && /Tomoken/.test(pr[1]), pr);
+  await E(`(()=>{const q=document.querySelector('#stDeclPick input[type=search]');q.value='hph2612';q.dispatchEvent(new Event('input'));return 1})()`); await sleep(200);
+  T('tìm theo Bill (không phân biệt hoa thường)', (await E(`document.querySelectorAll('#stDeclPick tbody tr.rw').length`)) === 1);
+  await E(`document.querySelector('#stDeclPick tbody tr.rw').click();1`); await sleep(1800);
+  T('tờ khai vừa chọn hiện khối riêng (viền nét đứt), ô số tiền được chọn sẵn', await E(`!!document.querySelector('#stTk .st-tk.st-pend[data-decl="${d1.id}"]')&&document.activeElement.classList.contains('st-tkamt')`));
+  const hd = await E(`document.querySelector('#stTk .st-tk .st-tkh').innerText.replace(/\\s+/g,' ')`);
+  T('dòng thông tin TK có nhãn: Số TK | Bill | Ngày ĐK | Kiện | Kg | Luồng | NCC', /Số TK: 107712100011/.test(hd) && /Bill: HPH2612001/.test(hd) && /Ngày ĐK: 05\/12\/2026/.test(hd) && /Kiện: 12 CT/.test(hd) && /Kg: 845,5/.test(hd) && /Luồng: Vàng/.test(hd) && /NCC: Tomoken/.test(hd), hd);
+  T('ngăn "|" giữa các ô', await E(`getComputedStyle(document.querySelectorAll('#stTk .st-kv')[1],'::before').content`) === '"|"');
+  console.log('— nhập 2 dòng chi phí cho TK1');
+  async function addTk(declId, type, note, amt) {
+    await E(`(()=>{const b=document.querySelector('#stTk .st-tk[data-decl="${declId}"] .st-addrow');const s=b.querySelector('select');s.value=${JSON.stringify(type)};b.querySelector('input[type=text]').value=${JSON.stringify(note)};b.querySelector('.st-tkamt').value=${JSON.stringify(String(amt))};b.querySelector('.st-tkadd').click();return 1})()`); await sleep(1800);
+  }
+  await addTk(d1.id, 'Hải quan', 'Phí dịch vụ hải quan', 1500000);
+  await addTk(d1.id, 'Vận chuyển cảng / sân bay về kho', 'Xe 2,5T Hải Phòng – kho', 2200000);
+  const b1 = await E(`(()=>{const b=document.querySelector('#stTk .st-tk[data-decl="${d1.id}"]');return {pend:b.classList.contains('st-pend'),rows:[...b.querySelectorAll('tbody tr')].map(r=>r.textContent),foot:b.querySelector('tfoot tr').textContent}})()`);
+  T('khối TK1: 2 dòng, cộng tờ khai 3.700.000, hết nét đứt', !b1.pend && b1.rows.length === 2 && /3\.700\.000/.test(b1.foot), b1);
+  console.log('— TK2 chưa có luồng: chọn tay');
+  await E(`document.querySelector('#btnDeclAdd').click();1`); await sleep(1500);
+  const had = await E(`[...document.querySelectorAll('#stDeclPick tbody tr.st-had')].map(r=>r.textContent)`);
+  T('tờ khai đã có trong quyết toán: mờ, ghi chú', had.length === 1 && /Đã có trong quyết toán này/.test(had[0]), had);
+  await E(`document.querySelector('#stDeclPick tbody tr.rw').click();1`); await sleep(1800);
+  T('TK2 chưa có luồng: hiện ô chọn luồng', await E(`!!document.querySelector('#stTk .st-tk[data-decl="${d2.id}"] .st-tkh select')`));
+  await addTk(d2.id, 'Bốc xếp', 'Bốc xếp tại kho', 300000);
+  await E(`(()=>{const s=document.querySelector('#stTk .st-tk[data-decl="${d2.id}"] .st-tkh select');s.value='XANH';s.dispatchEvent(new Event('change',{bubbles:true}));return 1})()`); await sleep(1800);
+  T('chọn luồng Xanh → ghi vào tờ khai, hiện nhãn', (await A('importGet', { id: d2.id })).data.decl.channel === 'XANH' && /Luồng: Xanh/.test(await E(`document.querySelector('#stTk .st-tk[data-decl="${d2.id}"] .st-tkh').textContent`)));
+  const st = await E(`[...document.querySelectorAll('#stSum b')].map(b=>b.textContent)`);
+  T('tổng chi = 3.700.000 + 300.000 + 680.000 = 4.680.000; ứng 5.000.000; ứng dư 320.000', JSON.stringify(st) === JSON.stringify(['4.680.000', '5.000.000', '320.000']), st);
+  T('cộng chi phí 2 tờ khai 4.000.000', /4\.000\.000/.test(await E(`document.querySelector('#stTk .st-tktot').textContent`)));
+  await pg.shot(SHOT + '/s121_1_to_khai_trong_qt.png');
+  console.log('— trang tờ khai');
+  await E(`location.hash='#/import/${d1.id}'`); await sleep(2500);
+  T('trang tờ khai không có thẻ chi phí quyết toán', await E(`!document.querySelector('#tkSettle')&&!/Chi phí trong quyết toán/.test(document.querySelector('#view').textContent)`));
+  await E(`location.hash='#/settles'`); await sleep(1500);
+  T('danh sách quyết toán có cột Tờ khai = 2', /2/.test(await E(`(()=>{const th=[...document.querySelectorAll('#view thead th')];const i=th.findIndex(x=>/Tờ khai/.test(x.textContent));return i<0?'':document.querySelector('#view tbody tr').children[i].textContent})()`)));
+  console.log('— điện thoại');
+  await pg.send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
+  await E(`location.hash='#/settle/${sid}'`); await sleep(1800);
+  T('điện thoại: không tràn ngang trang', await E(`document.documentElement.scrollWidth<=window.innerWidth+2`), await E(`[document.documentElement.scrollWidth,window.innerWidth]`));
+  await E(`document.querySelector('#stTk').scrollIntoView();1`); await sleep(300);
+  await pg.shot(SHOT + '/s121_3_dien_thoai.png');
+  console.log(ok + ' đạt, ' + bad + ' lỗi'); c.proc && c.proc.kill(); process.exit(bad ? 1 : 0);
+})().catch(e => { console.log('LỖI', e); process.exit(1); });

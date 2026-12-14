@@ -3,7 +3,7 @@
  * Dữ liệu: Google Sheet (script gắn trực tiếp vào file). Giao diện: Index.html
  * Chạy hàm setup() một lần để tạo các sheet, rồi Deploy > Web app.
  */
-const APP_VERSION = '1.107.0';
+const APP_VERSION = '1.108.0';
 const TZ = 'Asia/Ho_Chi_Minh';
 const PRICE_SHEETS = ['DuLieu_Chung', 'Trang tính1']; // sheet bảng giá (cập nhật trực tiếp trên trang tính)
 const CACHE_TTL = 600;      // giây (10 phút); keepWarm làm mới mỗi 5 phút nên cache luôn nóng
@@ -2216,8 +2216,9 @@ ACTIONS.settleGet = function (u, p) {
   var lines = readTable_('SETTLEMENT_LINES').filter(function (l) { return l.settle_id === s.id; }).sort(function (a, b) { return String(a.date).localeCompare(String(b.date)) || num_(a.line_no) - num_(b.line_no); });
   var costs = readTable_('COSTS').filter(function (c) { return c.settle_id === s.id; }).sort(function (a, b) { return String(a.date).localeCompare(String(b.date)) || String(a.created_at).localeCompare(String(b.created_at)); })
     .map(function (c) { var pr = pjs[c.project_id] || {}; return Object.assign({}, c, { project_code: pr.code || '', project_name: pr.name || '', doc_code: c.doc_id ? ((docs[c.doc_id] || {}).code || '') : '' }); });
-  return { settle: settleOut_(s, lines, costs, pjs), adv: lines.filter(function (l) { return l.kind === 'UNG'; }), tk: lines.filter(function (l) { return l.kind === 'TK'; }), costs: costs,
-    cost_types: costTypes_(), tk_types: settleTkTypes_(), can_cost: can_(u, 'costs', 'create'), can_edit: can_(u, 'settles', 'edit') };
+  var tk = lines.filter(function (l) { return l.kind === 'TK'; });
+  return { settle: settleOut_(s, lines, costs, pjs), adv: lines.filter(function (l) { return l.kind === 'UNG'; }), tk: tk, decls: settleDeclGroups_(tk), costs: costs,
+    cost_types: costTypes_(), tk_types: settleTkTypes_(), can_cost: can_(u, 'costs', 'create'), can_edit: can_(u, 'settles', 'edit'), can_channel: can_(u, 'imports', 'edit') };
 };
 ACTIONS.settleOpen = function (u) {
   need_(u, 'settles', 'create');
@@ -2244,7 +2245,12 @@ ACTIONS.settleLineSave = function (u, p) {
     if (old) chk_(old.settle_id === s.id, 'Dòng không thuộc quyết toán này.');
     var out = { id: old ? old.id : newId_('QL'), settle_id: s.id, kind: r.kind, decl_id: r.kind === 'TK' ? String(r.decl_id || '') : '', type: String(r.type || '').trim(), amount: amt, date: today0_(r.date), note: String(r.note || '').trim(),
       line_no: old ? old.line_no : all.filter(function (x) { return x.settle_id === s.id; }).reduce(function (m, x) { return Math.max(m, num_(x.line_no)); }, 0) + 1 };
-    if (r.kind === 'TK') chk_(out.type, 'Chọn loại chi phí.');
+    if (r.kind === 'TK') {
+      chk_(out.type, 'Chọn loại chi phí.');
+      var dc = out.decl_id ? readTable_('IMPORT_DECLS').filter(function (x) { return x.id === out.decl_id; })[0] : null;
+      chk_(dc, 'Chọn tờ khai cho chi phí này.');
+      if (!old || old.decl_id !== out.decl_id) chk_(dc.status !== 'HUY', 'Tờ khai ' + dc.decl_no + ' đã hủy, không thêm chi phí được.');
+    }
     upsert_('SETTLEMENT_LINES', out); audit_(u, old ? 'Sửa' : 'Tạo', 'SETTLEMENT_LINES', out.id, '', s.code + ' ' + (r.kind === 'UNG' ? 'tạm ứng ' : out.type + ' ') + amt);
     return out;
   });
@@ -2270,6 +2276,54 @@ ACTIONS.settleCostUnlink = function (u, p) {
     return true;
   });
 };
+
+/* ===== Bản 121: tờ khai trong quyết toán =====
+   Số TK, Bill, ngày ĐK, kiện, kg, luồng, NCC luôn đọc từ IMPORT_DECLS (không chép sang quyết toán).
+   Chi phí tờ khai KHÔNG cộng vào giá vốn (quyết định 26/11) — chỉ để quyết toán. */
+function settleDeclMaps_() { return { decls: mapBy_(readTable_('IMPORT_DECLS'), 'id'), sups: mapBy_(readTable_('SUPPLIERS'), 'id'), alc: groupBy_(readTable_('IMPORT_ALLOCS'), 'decl_id'), pjs: mapBy_(readTable_('PROJECTS'), 'id') }; }
+function settleDeclInfo_(d, m) {
+  var sp = d.supplier_id ? m.sups[d.supplier_id] : null, np = {};
+  (m.alc[d.id] || []).forEach(function (a) { var pr = m.pjs[a.project_id]; if (pr && pr.code) np[pr.code] = 1; });
+  return { id: d.id, code: d.code || '', decl_no: d.decl_no || '', reg_date: d.reg_date || '', bill_no: d.bill_no || '', packages: num_(d.packages), package_unit: d.package_unit || '', gross_kg: num_(d.gross_kg),
+    channel: d.channel || '', channel_label: IMP_CH[d.channel] || '', supplier: (sp && sp.name) || d.exporter_name || '', status: d.status || '', status_label: IMP_ST[d.status] || d.status || '', project_codes: Object.keys(np).join(', ') };
+}
+/* nhóm dòng chi phí tờ khai theo tờ khai (thứ tự lần đầu xuất hiện) + cộng từng tờ khai bằng settleTotals_ */
+function settleDeclGroups_(tk) {
+  var m = settleDeclMaps_(), order = [], by = {};
+  tk.forEach(function (l) { var k = l.decl_id || ''; if (!by[k]) { by[k] = []; order.push(k); } by[k].push(l); });
+  return order.map(function (k) {
+    var d = m.decls[k], info = d ? settleDeclInfo_(d, m) : { id: k, decl_no: '(tờ khai đã xóa)', missing: true };
+    return { decl: info, lines: by[k], sub: settleTotals_(by[k], []).tk };
+  });
+}
+/* danh sách tờ khai để chọn (mới nhất trước, bỏ tờ khai hủy) + đang có trong quyết toán nào */
+ACTIONS.settleDecls = function (u) {
+  need_(u, 'settles', 'view');
+  var m = settleDeclMaps_(), sts = mapBy_(readTable_('SETTLEMENTS'), 'id'), inQt = {};
+  readTable_('SETTLEMENT_LINES').forEach(function (l) { if (l.kind === 'TK' && l.decl_id && sts[l.settle_id]) { var a = inQt[l.decl_id] = inQt[l.decl_id] || []; if (a.indexOf(sts[l.settle_id].code) < 0) a.push(sts[l.settle_id].code); } });
+  return readTable_('IMPORT_DECLS').filter(function (d) { return d.status !== 'HUY'; })
+    .sort(function (a, b) { return String(b.reg_date || b.created_at).localeCompare(String(a.reg_date || a.created_at)); })
+    .map(function (d) { return Object.assign(settleDeclInfo_(d, m), { in_settles: inQt[d.id] || [] }); });
+};
+/* luồng: đọc từ file ECUS; chỉ khi tờ khai chưa có luồng mới chọn tay ở quyết toán (ghi vào IMPORT_DECLS.channel) */
+ACTIONS.settleDeclChannel = function (u, p) {
+  need_(u, 'imports', 'edit');
+  return withLock_(function () {
+    RT = { user: RT.user, ss: RT.ss };
+    var d = readTable_('IMPORT_DECLS').filter(function (x) { return x.id === p.id; })[0]; chk_(d, 'Không tìm thấy tờ khai.');
+    chk_(IMP_CH[p.channel], 'Chọn luồng Xanh, Vàng hoặc Đỏ.');
+    chk_(!d.channel || d.channel === p.channel, 'Tờ khai ' + d.decl_no + ' đã có luồng ' + IMP_CH[d.channel] + ' từ file tờ khai. Muốn đổi: sửa ở trang tờ khai.');
+    upsert_('IMPORT_DECLS', Object.assign({}, d, { channel: p.channel, updated_at: now_() })); audit_(u, 'Sửa', 'IMPORT_DECLS', d.id, '', 'TK ' + d.decl_no + ' luồng ' + IMP_CH[p.channel]);
+    return { id: d.id, channel: p.channel, channel_label: IMP_CH[p.channel] };
+  });
+};
+/* chi phí của 1 tờ khai trong các quyết toán (dùng khi xóa tờ khai) */
+function settleLinesOfDecl_(declId) {
+  var sts = mapBy_(readTable_('SETTLEMENTS'), 'id');
+  return readTable_('SETTLEMENT_LINES').filter(function (l) { return l.kind === 'TK' && l.decl_id === declId && sts[l.settle_id]; })
+    .map(function (l) { var s = sts[l.settle_id]; return Object.assign({}, l, { settle_code: s.code, settle_status: s.status || 'NHAP', settle_status_label: SETTLE_ST[s.status || 'NHAP'] }); })
+    .sort(function (a, b) { return String(a.settle_code).localeCompare(String(b.settle_code)) || num_(a.line_no) - num_(b.line_no); });
+}
 
 // Chi phí, tạm ứng, thanh toán, bảo hành, xuất xưởng: bản ghi đơn giản
 var SIMPLE = {
@@ -4256,6 +4310,8 @@ ACTIONS.importRemove = function (u, p) {
   return withLock_(function () {
     RT = { user: RT.user, ss: RT.ss };
     var d = readTable_('IMPORT_DECLS').filter(function (x) { return x.id === p.id; })[0]; if (!d) throw new Error('Không tìm thấy tờ khai.');
+    var sl = settleLinesOfDecl_(d.id);      // bản 121: tờ khai có chi phí trong quyết toán thì không xóa (mất Bill/kiện/kg của quyết toán)
+    chk_(!sl.length, 'Tờ khai ' + d.decl_no + ' đang có chi phí trong quyết toán ' + sl.map(function (l) { return l.settle_code; }).filter(function (c, i, a) { return a.indexOf(c) === i; }).join(', ') + '. Xóa các dòng đó trong quyết toán trước.');
     replaceChildren_('IMPORT_ALLOCS', 'decl_id', d.id, []); replaceChildren_('IMPORT_DECL_ITEMS', 'decl_id', d.id, []); removeByKey_('IMPORT_DECLS', d.id);
     audit_(u, 'Xóa', 'IMPORT_DECLS', d.id, '', 'TK ' + d.decl_no);
     RT.ia = null; RT.pm = null; syncPurCost_(d.id); return true;
