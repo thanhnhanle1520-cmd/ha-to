@@ -3,7 +3,7 @@
  * Dữ liệu: Google Sheet (script gắn trực tiếp vào file). Giao diện: Index.html
  * Chạy hàm setup() một lần để tạo các sheet, rồi Deploy > Web app.
  */
-const APP_VERSION = '1.115.0';
+const APP_VERSION = '1.116.0';
 const TZ = 'Asia/Ho_Chi_Minh';
 const PRICE_SHEETS = ['DuLieu_Chung', 'Trang tính1']; // sheet bảng giá (cập nhật trực tiếp trên trang tính)
 const CACHE_TTL = 600;      // giây (10 phút); keepWarm làm mới mỗi 5 phút nên cache luôn nóng
@@ -2222,10 +2222,10 @@ function settleCostGuard_(cost) {      // xóa chi phí: QT chứa nó phải ch
   var s = cost && cost.settle_id ? settleById_(cost.settle_id) : null;
   if (s && settleLocked_(s.status)) settleNotLocked_(s);
 }
-/* Công thức duy nhất: Tổng chi = chi phí tờ khai + chi phí dự án; Còn lại = Tổng chi − Tổng ứng */
+/* Công thức duy nhất: Tổng chi = chi phí tờ khai + chi phí khối C (chi phí dự án + chi phí không thuộc dự án, bản 128); Còn lại = Tổng chi − Tổng ứng */
 function settleTotals_(lines, costs) {
   var adv = 0, tk = 0, pj = 0;
-  (lines || []).forEach(function (l) { if (l.kind === 'UNG') adv += round_(l.amount); else if (l.kind === 'TK') tk += round_(l.amount); });
+  (lines || []).forEach(function (l) { if (l.kind === 'UNG') adv += round_(l.amount); else if (l.kind === 'TK') tk += round_(l.amount); else if (l.kind === 'CP') pj += round_(l.amount); });
   (costs || []).forEach(function (c) { pj += round_(c.amount); });
   return { adv: adv, tk: tk, pj: pj, total: tk + pj, remain: tk + pj - adv };
 }
@@ -2250,7 +2250,7 @@ ACTIONS.settleGet = function (u, p) {
   var costs = readTable_('COSTS').filter(function (c) { return c.settle_id === s.id; }).sort(function (a, b) { return String(a.date).localeCompare(String(b.date)) || String(a.created_at).localeCompare(String(b.created_at)); })
     .map(function (c) { var pr = pjs[c.project_id] || {}; return Object.assign({}, c, { project_code: pr.code || '', project_name: pr.name || '', doc_code: c.doc_id ? ((docs[c.doc_id] || {}).code || '') : '' }); });
   var tk = lines.filter(function (l) { return l.kind === 'TK'; });
-  return { settle: settleOut_(s, lines, costs, pjs), adv: lines.filter(function (l) { return l.kind === 'UNG'; }), tk: tk, decls: settleDeclGroups_(tk), costs: costs,
+  return { settle: settleOut_(s, lines, costs, pjs), adv: lines.filter(function (l) { return l.kind === 'UNG'; }), tk: tk, decls: settleDeclGroups_(tk), costs: costs, cp: lines.filter(function (l) { return l.kind === 'CP'; }),
     cost_types: costTypes_(), tk_types: settleTkTypes_(), can_cost: can_(u, 'costs', 'create'), can_edit: can_(u, 'settles', 'edit'), can_channel: can_(u, 'imports', 'edit') };
 };
 ACTIONS.settleOpen = function (u) {
@@ -2272,12 +2272,13 @@ ACTIONS.settleLineSave = function (u, p) {
   return withLock_(function () {
     RT = { user: RT.user, ss: RT.ss };
     var r = p.line || {}, s = settleById_(r.settle_id); settleNotLocked_(s);
-    chk_(r.kind === 'UNG' || r.kind === 'TK', 'Loại dòng không hợp lệ.');
+    chk_(r.kind === 'UNG' || r.kind === 'TK' || r.kind === 'CP', 'Loại dòng không hợp lệ.');      // bản 128: CP = chi phí không thuộc dự án (chỉ nằm trong quyết toán)
     var amt = round_(r.amount); chk_(amt > 0, 'Nhập số tiền lớn hơn 0.');
     var all = readTable_('SETTLEMENT_LINES'), old = r.id ? all.filter(function (x) { return x.id === r.id; })[0] : null;
     if (old) chk_(old.settle_id === s.id, 'Dòng không thuộc quyết toán này.');
     var out = { id: old ? old.id : newId_('QL'), settle_id: s.id, kind: r.kind, decl_id: r.kind === 'TK' ? String(r.decl_id || '') : '', type: String(r.type || '').trim(), amount: amt, date: today0_(r.date), note: String(r.note || '').trim(),
       line_no: old ? old.line_no : all.filter(function (x) { return x.settle_id === s.id; }).reduce(function (m, x) { return Math.max(m, num_(x.line_no)); }, 0) + 1 };
+    if (r.kind === 'CP') chk_(out.type, 'Chọn loại chi phí.');
     if (r.kind === 'TK') {
       chk_(out.type, 'Chọn loại chi phí.');
       var dc = out.decl_id ? readTable_('IMPORT_DECLS').filter(function (x) { return x.id === out.decl_id; })[0] : null;
@@ -2328,8 +2329,10 @@ function settlePrint_(s) {
   if (tk.length) secs.push({ title: 'CHI PHÍ THEO TỜ KHAI', groups: settleDeclGroups_(tk).map(function (g) {
     return { decl: g.decl, sub: g.sub, rows: g.lines.map(function (l) { return { stt: ++n, text: l.type + (l.note ? ' (' + l.note + ')' : ''), amount: round_(l.amount) }; }) };
   }) });
-  if (L.costs.length) secs.push({ title: 'CHI PHÍ DỰ ÁN', groups: [{ rows: L.costs.map(function (x) {
-    var pr = L.pjs[x.project_id] || {};
+  var cp = L.lines.filter(function (l) { return l.kind === 'CP'; }), cRows = L.costs.map(function (x) { return { x: x, d: String(x.date || ''), k: String(x.created_at || '') }; })
+    .concat(cp.map(function (l) { return { x: l, d: String(l.date || ''), k: 'z' + String(1e6 + num_(l.line_no)) }; })).sort(function (a, b) { return a.d.localeCompare(b.d) || a.k.localeCompare(b.k); });      // bản 128: chi phí không thuộc dự án in chung khối, theo ngày
+  if (cRows.length) secs.push({ title: cp.length ? (L.costs.length ? 'CHI PHÍ DỰ ÁN VÀ CHI PHÍ CHUNG' : 'CHI PHÍ CHUNG') : 'CHI PHÍ DỰ ÁN', groups: [{ rows: cRows.map(function (o) {
+    var x = o.x, pr = x.project_id ? L.pjs[x.project_id] || {} : {};
     return { stt: ++n, text: (x.type || '') + (x.note ? (x.type ? ' (' + x.note + ')' : x.note) : ''), type: x.type || '', project: pr.name || pr.code || '', amount: round_(x.amount) };      // bản 124: in đủ Loại chi phí (diễn giải) như dòng tờ khai
   }) }] });
   secs.forEach(function (x, i) { x.roman = R[i]; });

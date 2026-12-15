@@ -7172,7 +7172,7 @@ PAGES.settle = function (p) {
     if (d.can_edit && !settleLk(s.status)) acts.push(h('button', { id: 'btnSettleSave', title: 'Lưu thông tin quyết toán. Chi phí nhập ở đây chỉ vào dự án khi Gửi quyết toán.', onclick: function () { settleSaveNow(s, nDraft); } }, '💾 Lưu'));      // bản 125
     if (d.can_edit && !settleLk(s.status)) acts.push(h('button', { id: 'btnSettleDel', class: 'dng', title: 'Xóa quyết toán (chi phí dự án vẫn giữ ở dự án)', onclick: function () {
       confirmBox(h('div', null, h('p', null, 'Xóa quyết toán ', h('b', null, s.code), '?'), h('ul', { style: 'margin:4px 0 0 18px;padding:0' },
-        h('li', null, 'Xóa ' + d.adv.length + ' dòng tạm ứng và ' + d.tk.length + ' dòng chi phí tờ khai của quyết toán này.'),
+        h('li', null, 'Xóa ' + d.adv.length + ' dòng tạm ứng, ' + d.tk.length + ' dòng chi phí tờ khai' + (d.cp.length ? ', ' + d.cp.length + ' chi phí không thuộc dự án' : '') + ' của quyết toán này.'),
         nDraft ? h('li', null, 'Xóa ' + nDraft + ' chi phí chờ gửi QT (nhập ở quyết toán này, chưa vào dự án).') : null,
         h('li', null, d.costs.length - nDraft ? (d.costs.length - nDraft) + ' chi phí dự án vẫn giữ ở dự án, chỉ bỏ liên kết với quyết toán (cột Quyết toán để trống).' : 'Không có chi phí dự án chính thức.'))),
         function () { safe(call('settleRemove', { id: s.id })).then(function (r) { if (r) { toast('Đã xóa quyết toán ' + r.code); MEMO = {}; go('settles'); } }); }, 'Xóa quyết toán');
@@ -7265,29 +7265,36 @@ PAGES.settle = function (p) {
       if (focusDecl) setTimeout(function () { var b = wrapB.querySelector('[data-decl="' + focusDecl + '"]'); if (b) { b.scrollIntoView({ block: 'center' }); var a = b.querySelector('.st-tkamt'); if (a) a.focus(); } }, 0);
     }
 
-    /* ---- C. Chi phí dự án (2 chiều với tab Chi phí của dự án) ---- */
-    var pjs = S.projects.filter(function (x) { return !x.archived && x.status !== 'Hủy'; });
-    var cDate = dateInput(today()), cPj = selSearch(sel(pjs.map(function (x) { return [x.id, projLabel(x)]; }), '', null, '— chọn dự án —')), cType = sel(d.cost_types.map(function (x) { return [x, x]; }), d.cost_types[0], null, null, 'Loại chi phí'),
+    /* ---- C. Chi phí dự án (2 chiều với tab Chi phí của dự án) + chi phí không thuộc dự án (bản 128: dòng CP của quyết toán) ---- */
+    var pjs = d.can_cost ? S.projects.filter(function (x) { return !x.archived && x.status !== 'Hủy'; }) : [];
+    var cDate = dateInput(today()), cPj = projSel(sel(pjs.map(function (x) { return [x.id, projLabel(x)]; }), '', null, '(Không thuộc dự án)')), cType = sel(d.cost_types.map(function (x) { return [x, x]; }), d.cost_types[0], null, null, 'Loại chi phí'),
       cNote = h('input', { type: 'text', placeholder: 'Diễn giải', 'aria-label': 'Diễn giải chi phí', style: 'width:100%;min-width:200px' }), cAmt = h('input', { type: 'number', placeholder: 'Số tiền', 'aria-label': 'Số tiền chi phí', min: 0, style: 'width:140px' });
     function addCost() {
-      if (!cPj.value) return toast('Chọn dự án', true);
       if (!(num(cAmt.value) > 0)) { cAmt.focus(); return toast('Nhập số tiền chi phí', true); }
+      if (!cPj.value) return safe(call('settleLineSave', { line: { settle_id: s.id, kind: 'CP', date: cDate.value || today(), type: cType.value, amount: num(cAmt.value), note: cNote.value.trim() } })).then(function (r) { if (r) { toast('Đã thêm chi phí không thuộc dự án (chỉ nằm trong quyết toán)'); reload(); } });
       safe(call('save', { table: 'costs', settle_id: s.id, rec: { project_id: cPj.value, date: cDate.value || today(), type: cType.value, payer: 'HATO', amount: num(cAmt.value), note: cNote.value.trim() } })).then(function (r) { if (r) { toast('Đã lưu chi phí vào quyết toán. Gửi quyết toán thì chi phí mới vào dự án.'); reload(); } });
     }
     [cNote, cAmt].forEach(function (e) { e.onkeydown = function (ev) { if (ev.key === 'Enter') { ev.preventDefault(); addCost(); } }; });
-    var tbC = h('tbody');
-    d.costs.forEach(function (c) {
+    var tbC = h('tbody'), cpRow = function (l) {      // bản 128: chi phí không thuộc dự án
+      return h('tr', { class: 'st-cprow', 'data-line': l.id }, h('td', null, D(l.date)), h('td', { class: 'st-pj' }, h('span', { class: 'mut' }, '(Không thuộc dự án)')), h('td', null, l.type), h('td', { class: 'wr' }, l.note || ''), h('td', { class: 'r' }, M(l.amount)),
+        h('td', { class: 'c' }, !lock && d.can_edit ? delBtn('Xóa chi phí này', function () { confirmBox('Xóa chi phí ' + M(l.amount) + ' (' + l.type + ', không thuộc dự án)?', function () { safe(call('settleLineRemove', { id: l.id })).then(function (r) { if (r) reload(); }); }, 'Xóa chi phí'); }) : null));
+    };
+    var cAll = d.costs.map(function (c) { return { c: c, d: String(c.date || ''), k: String(c.created_at || '') }; }).concat(d.cp.map(function (l) { return { l: l, d: String(l.date || ''), k: 'z' + String(1e6 + num(l.line_no)) }; }))
+      .sort(function (a, b) { return a.d.localeCompare(b.d) || a.k.localeCompare(b.k); });
+    cAll.forEach(function (o) {
+      if (o.l) return tbC.appendChild(cpRow(o.l));
+      var c = o.c;
       var dr = c.settle_draft === '1';
       tbC.appendChild(h('tr', { class: (!lock && S.perms.costs.edit ? 'rw' : '') + (dr ? ' st-drow' : ''), title: !lock && S.perms.costs.edit ? 'Bấm để sửa / xóa chi phí (sửa ở đây là sửa luôn ở dự án)' : '', onclick: !lock && S.perms.costs.edit ? function () { entityModal('costs', c.project_id, c, reload); } : null },
         h('td', null, D(c.date)), h('td', { class: 'st-pj' }, h('a', { href: '#/project/' + c.project_id + '/costs', onclick: function (e) { e.stopPropagation(); } }, c.project_code), h('div', { class: 'mut st-pjn', title: c.project_name }, c.project_name)), h('td', null, c.type), h('td', { class: 'wr' }, c.note || '', dr ? h('div', { class: 'st-dnote' }, '⏳ Chờ gửi QT: chưa vào chi phí dự án') : null), h('td', { class: 'r' }, M(c.amount)),
         h('td', { class: 'c' }, S.perms.costs.edit && !lock ? (dr ? delBtn('Xóa chi phí chờ (chưa vào dự án)', function () { confirmBox('Xóa chi phí chờ ' + M(c.amount) + ' (' + c.project_code + ')? Chi phí này chưa vào dự án nên xóa hẳn.', function () { safe(call('settleCostUnlink', { id: c.id })).then(function (r) { if (r) { toast('Đã xóa chi phí chờ'); reload(); } }); }, 'Xóa chi phí chờ'); })
           : delBtn('Bỏ khỏi quyết toán (chi phí vẫn ở dự án)', function () { confirmBox('Bỏ chi phí ' + M(c.amount) + ' (' + c.project_code + ') khỏi quyết toán? Chi phí vẫn giữ ở dự án.', function () { safe(call('settleCostUnlink', { id: c.id })).then(function (r) { if (r) reload(); }); }, 'Bỏ khỏi quyết toán'); })) : null)));
     });
-    if (!d.costs.length) tbC.appendChild(h('tr', null, h('td', { colspan: 6, class: 'mut' }, 'Chưa có chi phí dự án.')));
-    var tfC = h('tfoot', null, d.costs.length ? h('tr', null, h('td', { colspan: 4, class: 'r' }, h('b', null, 'Cộng chi phí dự án')), h('td', { class: 'r' }, h('b', null, M(s.totals.pj))), h('td')) : null);
-    if (!lock && d.can_cost) tfC.appendChild(h('tr', { class: 'st-addrow' }, settleDateTd(cDate, 'Ngày chi phí'), h('td', { class: 'st-pj' }, cPj._combo || cPj), h('td', null, cType), h('td', null, cNote), h('td', { class: 'r' }, cAmt), h('td', null, h('button', { class: 'pri', id: 'btnCostAddSt', onclick: addCost }, 'Thêm'))));
-    card.appendChild(grp('Chi phí dự án', 'Nhập ở đây: lưu trong quyết toán, Gửi quyết toán mới vào dự án. Nhập ở dự án: tự về đây', d.can_cost ? addBtn('+ Thêm chi phí dự án', 'btnCostFocus', function () { return cAmt; }) : null));
-    if (!d.can_cost && !lock) card.appendChild(h('div', { class: 'mut', style: 'font-size:12px;margin-bottom:6px' }, 'Chỉ Quản trị / Giám đốc nhập chi phí dự án.'));
+    if (!cAll.length) tbC.appendChild(h('tr', null, h('td', { colspan: 6, class: 'mut' }, 'Chưa có chi phí.')));
+    var tfC = h('tfoot', null, cAll.length ? h('tr', null, h('td', { colspan: 4, class: 'r' }, h('b', null, 'Cộng chi phí')), h('td', { class: 'r' }, h('b', null, M(s.totals.pj))), h('td')) : null);
+    if (!lock && d.can_edit) tfC.appendChild(h('tr', { class: 'st-addrow' }, settleDateTd(cDate, 'Ngày chi phí'), h('td', { class: 'st-pj' }, cPj._combo || cPj), h('td', null, cType), h('td', null, cNote), h('td', { class: 'r' }, cAmt), h('td', null, h('button', { class: 'pri', id: 'btnCostAddSt', onclick: addCost }, 'Thêm'))));
+    card.appendChild(grp('Chi phí dự án / chi phí chung', 'Chọn dự án: Gửi quyết toán thì chi phí vào dự án. Để "(Không thuộc dự án)": chi phí chung, chỉ nằm trong quyết toán', d.can_edit ? addBtn('+ Thêm chi phí', 'btnCostFocus', function () { return cAmt; }) : null));
+    if (!d.can_cost && !lock && d.can_edit) card.appendChild(h('div', { class: 'mut', style: 'font-size:12px;margin-bottom:6px' }, 'Chi phí gắn dự án chỉ Quản trị / Giám đốc nhập; bạn nhập được chi phí không thuộc dự án.'));
     card.appendChild(h('div', { class: 'tw' }, h('table', { class: 't', id: 'stCosts' }, h('thead', null, h('tr', null, h('th', { style: 'width:110px' }, 'Ngày'), h('th', { style: 'width:260px' }, 'Dự án'), h('th', { style: 'width:190px' }, 'Loại chi phí'), h('th', null, 'Diễn giải'), h('th', { class: 'r', style: 'width:160px' }, 'Số tiền'), h('th', { style: 'width:70px' }))), tbC, tfC)));
     v.appendChild(card);
 

@@ -18,7 +18,7 @@ const SHOT = process.env.SHOT_DIR || '/tmp';
   await E(`MEMO={};reloadLookups()`); await sleep(400);
   await E(`location.hash='#/settle/${sid}'`); await sleep(1800);
   const heads = await E(`[...document.querySelectorAll('#view .st-grp h3')].map(x=>x.textContent)`);
-  T('thứ tự khối: A. Tạm ứng, B. Chi phí theo tờ khai, C. Chi phí dự án', JSON.stringify(heads) === JSON.stringify(['A. Tạm ứng đã nhận', 'B. Chi phí theo tờ khai', 'C. Chi phí dự án']), heads);
+  T('thứ tự khối: A. Tạm ứng, B. Chi phí theo tờ khai, C. Chi phí dự án', JSON.stringify(heads) === JSON.stringify(['A. Tạm ứng đã nhận', 'B. Chi phí theo tờ khai', 'C. Chi phí dự án / chi phí chung']), heads);
   T('chưa có tờ khai: câu hướng dẫn + nút "+ Thêm tờ khai" ở khối B', await E(`!!document.querySelector('#stTk .st-empty')&&!!document.querySelector('#btnDeclAdd')`));
   console.log('— chọn tờ khai');
   await E(`document.querySelector('#btnDeclAdd').click();1`); await sleep(1500);
