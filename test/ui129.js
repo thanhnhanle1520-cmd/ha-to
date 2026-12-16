@@ -1,0 +1,86 @@
+// Bản 129: Quy cách theo trường — nút ▾ ở ô Quy cách mở bảng nhỏ (Cao, Rộng, Sâu, Dày, Vật liệu, Sơn, Kiểu lắp, Khác), ghép "H1200 x W700 x D220 (mm), …".
+// Không đổi cấu trúc dữ liệu: vẫn lưu vào cột spec (chữ); mở lại thì tách câu ra các ô.
+const { launch, open } = require('./cdp'); const sleep = ms => new Promise(r => setTimeout(r, ms));
+let ok = 0, bad = 0; const T = (n, c, x) => { if (c) { ok++; console.log('  ✓', n); } else { bad++; console.log('  ✗ FAIL:', n, JSON.stringify(x === undefined ? '' : x).slice(0, 700)); } };
+const SHOT = process.env.SHOT_DIR || '/tmp';
+(async () => {
+  const c = await launch(); const pg = await open(c.port, 'http://127.0.0.1:8765/index.html?local=1'); await sleep(4500);
+  const E = s => pg.ev(s), A = (a, p) => E(`api(${JSON.stringify(a)},${JSON.stringify(p || {})})`);
+  for (let i = 0; i < 40; i++) { const r0 = await A('list', { table: 'customers' }); if (r0 && r0.ok) break; await sleep(500); }
+  await pg.send('Emulation.setDeviceMetricsOverride', { width: 1366, height: 900, deviceScaleFactor: 1, mobile: false });
+  const NOPOP = () => E(`document.querySelectorAll('#modals .ov,#toasts .toast').forEach(x=>x.remove());1`);
+  const go = async (hash, ms) => { await E(`MEMO={};location.hash=${JSON.stringify(hash)}`); await sleep(ms || 2500); await NOPOP(); };
+  const edit = async () => { await E(`(()=>{const b=document.getElementById('btnEdit');if(b&&!b.hidden)b.click();return 1})()`); await sleep(500); };
+  const save = async () => { await E(`[...document.querySelectorAll('#acts button')].find(b=>/^\\s*Lưu/.test(b.textContent)&&!b.hidden).click();1`); await sleep(2500); await NOPOP(); };
+  const setv = (id, v) => E(`(()=>{const i=document.getElementById(${JSON.stringify(id)});i.value=${JSON.stringify(v)};i.dispatchEvent(new Event('input',{bubbles:true}));return 1})()`);
+
+  console.log('— 0. Ghép / tách câu quy cách');
+  const f1 = await E(`specFmt({h:'1200',w:'700',d:'220',t:'1,0',mat:'Tôn tráng kẽm',paint:'Sơn tĩnh điện đỏ',mount:'Âm tường',other:'Kính cường lực'})`);
+  T('ghép đủ trường → "H1200 x W700 x D220 (mm), dày 1,0 mm, …"', f1 === 'H1200 x W700 x D220 (mm), dày 1,0 mm, Tôn tráng kẽm, Sơn tĩnh điện đỏ, Âm tường, Kính cường lực', f1);
+  T('chỉ Cao + Rộng (bảng nội quy) → "H600 x W400 (mm)"', await E(`specFmt({h:'600',w:'400'})`) === 'H600 x W400 (mm)');
+  T('mọi ô trống → chuỗi rỗng', await E(`specFmt({})`) === '');
+  const p1 = await E(`specParse(${JSON.stringify(f1)})`);
+  T('tách lại đúng từng ô (dày 1,0 không bị cắt ở dấu phẩy)', p1.h === '1200' && p1.w === '700' && p1.d === '220' && p1.t === '1,0' && p1.mat === 'Tôn tráng kẽm' && p1.paint === 'Sơn tĩnh điện đỏ' && p1.mount === 'Âm tường' && p1.other === 'Kính cường lực', p1);
+  const p2 = await E(`specParse('KT 600x400 mm, chữ đỏ nền trắng')`);
+  T('chữ cũ gõ tay (không theo mẫu) → nằm hết ở ô Khác, không mất chữ', p2.other === 'KT 600x400 mm, chữ đỏ nền trắng' && !p2.h, p2);
+  T('ghép lại chữ cũ không đổi', await E(`specFmt(specParse('KT 600x400 mm, chữ đỏ nền trắng'))`) === 'KT 600x400 mm, chữ đỏ nền trắng');
+
+  const cu = (await A('save', { table: 'customers', rec: { name: 'Công ty TNHH Cơ điện Nam Long' } })).data;
+  const pj = (await A('save', { table: 'projects', rec: { name: 'Nhà xưởng Nam Long', customer_id: cu.id, status: 'Đang thực hiện' } })).data;
+  await E(`MEMO={};reloadLookups()`); await sleep(400);
+  const q = (await A('save', { table: 'quotes', rec: { project_id: pj.id, customer_id: cu.id, vat_pct: 10 }, items: [{ name: 'Tủ chữa cháy âm tường', unit: 'Cái', qty: 12, price: 2500000, brand: 'Ha To' }, { name: 'Bảng nội quy tiêu lệnh', unit: 'Bộ', qty: 5, price: 150000, spec: 'KT 600x400 mm' }] })).data.quote;
+
+  console.log('— 1. Báo giá: nút ▾ ở ô Quy cách');
+  await go('#/quote/' + q.id, 3000);
+  T('BG đang khóa: không có nút ▾', await E(`document.querySelectorAll('table.le .spf-b').length`) === 0);
+  await edit();
+  T('bấm Sửa → mỗi dòng có nút ▾, có tên đọc màn hình', await E(`(()=>{const b=[...document.querySelectorAll('table.le .spf-b')];return b.length===2&&/Quy cách theo trường dòng 1/.test(b[0].getAttribute('aria-label'))})()`));
+  await E(`(()=>{const t=document.querySelector('table.le');window.scrollBy(0,0);t.scrollIntoView({block:'start'});const sc=document.scrollingElement;document.querySelector('table.le .spf-b').click()})()`); await sleep(400);
+  const pos = await E(`(()=>{const b=document.querySelector('.spf'),a=document.querySelector('table.le tbody [data-k="spec"]');if(!b)return null;const r=b.getBoundingClientRect(),q=a.getBoundingClientRect();return {top:r.top,bot:r.bottom,at:q.top,ab:q.bottom,focus:document.activeElement.id,w:innerWidth,right:r.right}})()`);
+  T('bảng trường mở sát ô Quy cách (dưới, hoặc trên khi gần đáy màn hình), con trỏ ở ô Cao', pos && ((pos.top >= pos.ab && pos.top - pos.ab < 12) || (pos.bot <= pos.at && pos.at - pos.bot < 12)) && pos.focus === 'spf_h' && pos.right <= pos.w, pos);
+  await setv('spf_h', '1200'); await setv('spf_w', '700'); await setv('spf_d', '220'); await setv('spf_t', '1,0'); await setv('spf_paint', 'Sơn tĩnh điện đỏ'); await setv('spf_mount', 'Âm tường');
+  T('xem trước câu ghép', /H1200 x W700 x D220 \(mm\), dày 1,0 mm, Sơn tĩnh điện đỏ, Âm tường/.test(await E(`document.querySelector('.spf-prev').textContent`)));
+  await pg.shot(SHOT + '/s129_1_quy_cach_truong.png');
+  await E(`document.getElementById('spfOk').click()`); await sleep(400);
+  T('Xong → ô Quy cách có câu, bảng đóng', await E(`({v:document.querySelector('table.le tbody [data-k="spec"]').value,open:!!document.querySelector('.spf')})`).then(r => r.v === 'H1200 x W700 x D220 (mm), dày 1,0 mm, Sơn tĩnh điện đỏ, Âm tường' && !r.open));
+  console.log('— 2. Mở lại: tách câu ra ô; Esc đóng không đổi');
+  await E(`document.querySelectorAll('table.le .spf-b')[0].click()`); await sleep(300);
+  T('mở lại → các ô đã điền đúng', await E(`['h','w','d','t','paint','mount'].map(k=>document.getElementById('spf_'+k).value).join('|')`) === '1200|700|220|1,0|Sơn tĩnh điện đỏ|Âm tường');
+  await setv('spf_h', '999');
+  await E(`document.getElementById('spf_h').dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}))`); await sleep(300);
+  T('Esc → đóng, giữ nguyên câu cũ', await E(`({o:!!document.querySelector('.spf'),v:document.querySelector('table.le tbody [data-k="spec"]').value})`).then(r => !r.o && /^H1200/.test(r.v)));
+  console.log('— 3. Enter chuyển ô; Ctrl+Z hoàn tác');
+  await E(`document.querySelectorAll('table.le .spf-b')[1].click()`); await sleep(300);
+  T('dòng 2 chữ cũ "KT 600x400 mm" nằm ở ô Khác', await E(`document.getElementById('spf_other').value`) === 'KT 600x400 mm');
+  await E(`document.getElementById('spf_h').dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true}))`); await sleep(100);
+  T('Enter ở ô Cao → sang ô Rộng', await E(`document.activeElement.id`) === 'spf_w');
+  await setv('spf_other', ''); await setv('spf_h', '600'); await setv('spf_w', '400');
+  await E(`document.getElementById('spf_other').focus();document.getElementById('spf_other').dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true}))`); await sleep(400);
+  T('Enter ở ô cuối → Xong, dòng 2 = "H600 x W400 (mm)"', await E(`document.querySelectorAll('table.le tbody [data-k="spec"]')[1].value`) === 'H600 x W400 (mm)');
+  await E(`document.body.focus();document.dispatchEvent(new KeyboardEvent('keydown',{key:'z',ctrlKey:true,bubbles:true}))`); await sleep(400);
+  T('Ctrl+Z → dòng 2 về chữ cũ', await E(`document.querySelectorAll('table.le tbody [data-k="spec"]')[1].value`) === 'KT 600x400 mm');
+  await save();
+  const it = (await A('get', { table: 'quotes', id: q.id })).data.items;
+  T('lưu BG: cột spec = câu đã ghép (không thêm cột mới)', it[0].spec === 'H1200 x W700 x D220 (mm), dày 1,0 mm, Sơn tĩnh điện đỏ, Âm tường' && !('spec_f' in it[0]), it[0]);
+  console.log('— 4. Chi tiết dòng: nút "▾ Theo trường"');
+  await go('#/quote/' + q.id, 3000); await edit();
+  await E(`document.querySelector('table.le tbody .le-no').click()`); await sleep(500);
+  T('hộp Chi tiết dòng có nút ▾ Theo trường', await E(`!!document.getElementById('lelnSpf')`));
+  await E(`document.getElementById('lelnSpf').click()`); await sleep(300);
+  await setv('spf_mat', 'Inox 304'); await E(`document.getElementById('spfOk').click()`); await sleep(300);
+  T('Xong → ô Quy cách trong hộp đổi, hộp Chi tiết dòng vẫn mở', await E(`({v:document.getElementById('leln_spec').value,m:!!document.querySelector('.tkln-md')})`).then(r => /Inox 304/.test(r.v) && r.m));
+  await E(`closeAllModals()`); await sleep(300);
+  console.log('— 5. HĐ / PO cũng có nút ▾');
+  const d = (await A('save', { table: 'docs', rec: { type: 'PO', project_id: pj.id, customer_id: cu.id, doc_no: 'PO-129', sign_date: '2026-12-16' }, items: [{ name: 'Tủ chữa cháy nổi', unit: 'Cái', qty: 2, price: 1500000 }] }));
+  const did = d.data && (d.data.doc || d.data).id;
+  await go('#/doc/' + did, 3000); await edit();
+  T('PO đang sửa: ô Quy cách có nút ▾', await E(`document.querySelectorAll('table.le .spf-b').length`) >= 1);
+  console.log('— 6. Điện thoại');
+  await pg.send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 2, mobile: true });
+  await go('#/quote/' + q.id, 3000); await edit();
+  await E(`(()=>{const b=document.querySelectorAll('table.le .spf-b')[0];b.scrollIntoView({block:'center'});b.click()})()`); await sleep(400);
+  const mv = await E(`(()=>{const r=document.querySelector('.spf').getBoundingClientRect();return {l:r.left,r:r.right,w:innerWidth,fs:getComputedStyle(document.getElementById('spf_h')).fontSize}})()`);
+  T('điện thoại: bảng trường không tràn màn hình, chữ ô 16px', mv.l >= 0 && mv.r <= mv.w + 1 && mv.fs === '16px', mv);
+  await pg.shot(SHOT + '/s129_2_dien_thoai.png');
+  console.log(ok + ' đạt, ' + bad + ' lỗi'); c.proc && c.proc.kill(); process.exit(bad ? 1 : 0);
+})().catch(e => { console.log('LỖI', e); process.exit(1); });
