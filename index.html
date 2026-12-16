@@ -517,6 +517,18 @@ tr.st-addrow td{background:var(--soft)}
 .st-tktot{display:flex;justify-content:flex-end;gap:12px;padding:2px 10px 4px;font-size:13.5px}.st-empty{padding:8px 2px 10px}@media(max-width:640px){.st-tk table.t{min-width:600px}.st-tk table.t th:first-child{width:170px!important}.st-tk .st-addrow select{max-width:170px}.st-tk td.wr,.st-tk .st-addrow input[type=text]{min-width:170px}}tr.st-had td{color:var(--mut);background:var(--soft)}#stCosts td.st-pj{max-width:260px;min-width:200px}#stCosts .st-pjn{font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#stCosts td.wr{min-width:200px}     /* bản 124: tên dự án 1 dòng (rê chuột xem đủ), Diễn giải rộng hơn */
 table.t tr.st-drow td{color:var(--mut);background:var(--soft)}table.t tr.st-drow td .badge.st-draft,.st-dnote{font-style:italic}.st-dnote{font-size:12px;color:var(--mut);margin-top:2px}     /* bản 125: chi phí chờ gửi QT hiện mờ */
 .bar2>.cb.pjsel{flex:0 1 300px;min-width:200px}.bar2>.cb.pjsel>input{min-height:32px}label>.cb.pjsel{display:inline-flex;vertical-align:middle;width:min(340px,100%)}.fg label>.cb.pjsel{display:flex;width:auto}     /* bản 127: ô chọn dự án gõ lọc trong thanh lọc / hộp chọn */
+/* bản 129: quy cách theo trường */
+td.spf-td{position:relative}td.spf-td textarea{padding-right:22px}
+.spf-b{position:absolute;right:3px;top:3px;width:18px;height:18px;min-height:0;padding:0;border:1px solid var(--line);border-radius:4px;background:#fff;color:var(--blue);font-size:11px;line-height:16px;cursor:pointer}
+@media(hover:hover) and (pointer:fine){.spf-b:hover{border-color:var(--blue);background:var(--soft)}}
+.spf-b2{margin-left:6px}
+.spf{position:fixed;z-index:400;width:min(560px,calc(100vw - 16px));background:#fff;border:1px solid var(--blue);border-radius:8px;box-shadow:0 8px 24px rgba(20,40,70,.16);padding:10px 12px;font-size:13px;color:var(--text)}
+@media(prefers-reduced-motion:no-preference){.spf{animation:spfIn .15s cubic-bezier(.23,1,.32,1)}}@keyframes spfIn{from{opacity:0;transform:translateY(-4px)}}
+.spf-h{display:flex;gap:10px;align-items:baseline;flex-wrap:wrap;margin-bottom:8px}.spf-h .mut{font-size:12.5px}
+.spf-g{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px 10px}.spf-g label{display:flex;flex-direction:column;gap:3px;color:var(--mut);font-size:12.5px;min-width:0}.spf-g input{width:100%;box-sizing:border-box;font-size:14px;color:var(--text)}.spf-g input.r{text-align:right;font-variant-numeric:tabular-nums}.spf-g .spf-w2{grid-column:span 2}.spf-g .spf-w3{grid-column:span 3}
+.spf-prev{background:var(--soft);border-radius:6px;padding:6px 9px;margin-top:8px;overflow-wrap:anywhere}
+.spf-a{display:flex;gap:8px;align-items:center;margin-top:8px}.spf-a .sp{flex:1}
+@media(max-width:600px){.spf-g{grid-template-columns:repeat(2,minmax(0,1fr))}.spf-g .spf-w3{grid-column:span 2}.spf-g input{font-size:16px}}
 </style>
 
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr@4.6.13/dist/flatpickr.min.css">
@@ -1827,6 +1839,65 @@ function printModel() { try { var v = localStorage.getItem('hato_print_model') |
 function printModelSet(v) { try { localStorage.setItem('hato_print_model', v); } catch (e) { toast('Không lưu được lựa chọn in trên máy này', true); } }
 function printModelItem() { var v = printModel(), nx = v === '' ? '1' : v === '1' ? '0' : ''; return { label: 'Cột Model khi in: ' + PM_LB[v] + ' ↻', id: 'miPrintModel', title: 'Bấm để đổi: Tự động → Luôn in → Không in. Áp cho báo giá, HĐ, phiếu giao, biên bản', fn: function () { printModelSet(nx); toast('Cột Model khi in: ' + PM_LB[nx]); } }; }
 var LE_MULTI = { name: 1, spec: 1, note: 1 };
+/* ---- Bản 129: Quy cách theo trường. Ô Quy cách vẫn là 1 dòng chữ; nút ▾ mở bảng nhỏ ngay dưới ô (Cao, Rộng, Sâu, Dày, Vật liệu, Sơn, Kiểu lắp, Khác)
+   rồi ghép thành câu "H1200 x W700 x D220 (mm), dày 1,0 mm, tôn tráng kẽm, sơn tĩnh điện đỏ, âm tường". Không thêm cột dữ liệu: mở lại thì tách câu ra các ô. ---- */
+var SPF_LISTS = { mat: ['Tôn tráng kẽm', 'Tôn đen', 'Inox 304', 'Inox 201', 'Thép', 'Mica', 'Alu', 'Nhôm', 'Gỗ'], paint: ['Sơn tĩnh điện đỏ', 'Sơn tĩnh điện trắng', 'Sơn tĩnh điện xám', 'Không sơn'], mount: ['Âm tường', 'Nổi', 'Bán âm', 'Treo tường', 'Đặt sàn'] };
+var SPF_FIELDS = [['h', 'Cao H (mm)', 'n'], ['w', 'Rộng W (mm)', 'n'], ['d', 'Sâu D (mm)', 'n'], ['t', 'Dày (mm)', 'n'], ['mat', 'Vật liệu', 'mat'], ['paint', 'Màu / sơn', 'paint'], ['mount', 'Kiểu lắp', 'mount'], ['other', 'Khác', '']];
+function specFmt(f) {
+  var tr = function (v) { return String(v == null ? '' : v).trim(); }, out = [];
+  var dm = [['H', f.h], ['W', f.w], ['D', f.d]].filter(function (x) { return tr(x[1]); }).map(function (x) { return x[0] + tr(x[1]); });
+  if (dm.length) out.push(dm.join(' x ') + ' (mm)');
+  if (tr(f.t)) out.push('dày ' + tr(f.t) + ' mm');
+  ['mat', 'paint', 'mount', 'other'].forEach(function (k) { if (tr(f[k])) out.push(tr(f[k])); });
+  return out.join(', ');
+}
+function specParse(s) {
+  var f = { h: '', w: '', d: '', t: '', mat: '', paint: '', mount: '', other: '' }, rest = [], low = function (x) { return String(x).toLowerCase(); };
+  var inL = function (k, x) { return SPF_LISTS[k].some(function (v) { return low(v) === low(x); }); };
+  String(s == null ? '' : s).trim().split(/,\s+|\n+/).forEach(function (seg) {
+    seg = seg.trim(); if (!seg) return; var m;
+    if (/^([HWD]\s*\d[\d.,]*\s*(x|×)?\s*)+\(mm\)$/i.test(seg) && !(f.h || f.w || f.d)) { seg.replace(/([HWD])\s*(\d[\d.,]*)/gi, function (_, a, v) { f[a.toLowerCase()] = v; }); return; }
+    if ((m = seg.match(/^dày\s+(\d[\d.,]*)\s*mm$/i)) && !f.t) { f.t = m[1]; return; }
+    if (!f.mat && (inL('mat', seg) || /^(tôn|inox|thép|mica|alu|nhôm)\b/i.test(seg))) { f.mat = seg; return; }
+    if (!f.paint && (inL('paint', seg) || /^(sơn|không sơn)\b/i.test(seg))) { f.paint = seg; return; }
+    if (!f.mount && inL('mount', seg)) { f.mount = seg; return; }
+    rest.push(seg);
+  });
+  f.other = rest.join(', ');
+  return f;
+}
+function specPop(anchor, cur, onDone) {
+  var old = document.querySelector('.spf'); if (old && old._close) old._close();
+  var f = specParse(cur), ins = {}, prev = h('div', { class: 'spf-prev', 'aria-live': 'polite' });
+  function upd() { var t = specFmt(f); prev.textContent = ''; prev.appendChild(h('span', { class: 'mut' }, 'Ghi vào ô Quy cách: ')); prev.appendChild(document.createTextNode(t || '(trống)')); }
+  var grid = h('div', { class: 'spf-g' }, SPF_FIELDS.map(function (x) {
+    var e = h('input', { type: 'text', id: 'spf_' + x[0], value: f[x[0]], inputmode: x[2] === 'n' ? 'decimal' : null, list: SPF_LISTS[x[2]] ? 'spfL_' + x[2] : null, autocomplete: 'off', class: x[2] === 'n' ? 'r' : null,
+      oninput: function () { f[x[0]] = e.value; upd(); } });
+    ins[x[0]] = e; return h('label', { class: { mat: 'spf-w2', paint: 'spf-w2', other: 'spf-w3' }[x[0]] || null }, h('span', null, x[1]), e);
+  }));
+  var lists = Object.keys(SPF_LISTS).map(function (k) { return h('datalist', { id: 'spfL_' + k }, SPF_LISTS[k].map(function (v) { return h('option', { value: v }); })); });
+  var box = h('div', { class: 'spf', role: 'dialog', 'aria-label': 'Quy cách theo trường' }, h('div', { class: 'spf-h' }, h('b', null, 'Quy cách theo trường'), h('span', { class: 'mut' }, 'Ô trống tự bỏ. Enter: sang ô kế · Esc: đóng')), grid, prev,
+    h('div', { class: 'spf-a' }, h('button', { type: 'button', id: 'spfClear', class: 'mini', onclick: function () { Object.keys(ins).forEach(function (k) { ins[k].value = ''; f[k] = ''; }); upd(); ins.h.focus(); } }, 'Xóa các ô'), h('span', { class: 'sp' }),
+      h('button', { type: 'button', id: 'spfCancel', onclick: function () { close(); } }, 'Hủy'), h('button', { type: 'button', id: 'spfOk', class: 'pri', onclick: function () { done(); } }, 'Xong')), lists);
+  function place() {
+    if (!anchor.isConnected) return close(true);
+    var r = anchor.getBoundingClientRect(), bw = box.offsetWidth, bh = box.offsetHeight, vw = window.innerWidth, vh = window.innerHeight;
+    var top = r.bottom + 4 + bh > vh - 8 && r.top - 4 - bh > 8 ? r.top - 4 - bh : Math.min(r.bottom + 4, Math.max(8, vh - bh - 8));
+    box.style.left = Math.max(8, Math.min(r.left, vw - bw - 8)) + 'px'; box.style.top = top + 'px';
+  }
+  function out(e) { if (!box.contains(e.target) && e.target !== anchor) close(); }
+  function close(keep) { if (!box.isConnected) return; document.removeEventListener('mousedown', out, true); window.removeEventListener('resize', place); window.removeEventListener('scroll', place, true); box.remove(); if (!keep && anchor.isConnected) anchor.focus(); }
+  function done() { var t = specFmt(f); close(true); onDone(t); }
+  box._close = close;
+  box.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(); return; }
+    if (e.key === 'Enter' && e.target.tagName === 'INPUT') { e.preventDefault(); var ks = SPF_FIELDS.map(function (x) { return x[0]; }), j = ks.indexOf(e.target.id.replace('spf_', '')); if (j >= 0 && j < ks.length - 1) ins[ks[j + 1]].focus(); else done(); }
+  });
+  document.body.appendChild(box); upd(); place();
+  setTimeout(function () { document.addEventListener('mousedown', out, true); window.addEventListener('resize', place); window.addEventListener('scroll', place, true); }, 0);
+  ins.h.focus();
+  return box;
+}
 function taFit(t) { if (!t || !t.isConnected) return; t.style.height = 'auto'; t.style.height = (t.scrollHeight + 2) + 'px'; }
 /* bản 103: Thương hiệu, Xuất xứ, ĐVT là 3 cột riêng, mỗi cột có danh sách gợi ý (Code.gs lineSuggest: Bảng giá + BG / HĐ cũ), tải 1 lần mỗi lần mở app */
 var LE_UNITS = ['Bộ', 'Cái', 'Bình', 'Chiếc', 'Cuộn', 'Mét', 'Kg', 'Hộp', 'Thùng', 'Lít'];
@@ -2033,6 +2104,7 @@ function lineEditor(o) {
           if (k === 'cost' && mode === 'doc' && !(num(l.cost) > 0) && num(l.cost_list) > 0 && !(o.buy && l.id && o.buy[l.id])) td.appendChild(h('div', { class: 'cl-hint', title: 'Giá mua trong Bảng giá — đang dùng tính giá vốn khi chưa chốt' }, 'Bảng giá: ' + M(l.cost_list)));
           if (multi) { inp.addEventListener('input', function () { taFit(inp); }); }
           else if (type === 'text' && GROW_COLS[k] && !sug) growCell(inp);      // bản 103: ô có gợi ý không mở khung nổi (khung nổi che danh sách gợi ý)
+          if (k === 'spec' && (mode === 'quote' || mode === 'doc') && !o.readOnly) { td.classList.add('spf-td'); td.appendChild(h('button', { type: 'button', class: 'spf-b', title: 'Nhập quy cách theo trường (cao, rộng, sâu, dày, vật liệu…)', 'aria-label': 'Quy cách theo trường dòng ' + (i + 1), onclick: function (ev) { specPop(inp, l.spec, function (t) { if (t === String(l.spec || '')) return; step('Đã nhập quy cách dòng ' + (i + 1), function () { l.spec = t; draw(); if (o.onChange) o.onChange(); }); }); } }, '▾')); }      // bản 129
           if (k === 'price' && PH) td.appendChild(h('button', { type: 'button', class: 'phist', 'data-li': i, hidden: true }));     // bản 71: giá đã báo lần trước cho khách
           if (k === 'qty') inp.addEventListener('keydown', function (e) { if (e.key === 'Enter' && !e.ctrlKey && !e.metaKey) { e.preventDefault(); q.focus(); } });   // bản 54: Enter ở ô SL → về ô tìm hàng để thêm dòng kế
           if (k === 'cost' && mode === 'doc' && o.buy && l.id && o.buy[l.id]) { var bq = o.buy[l.id], same = num(l.cost) === bq.price, tkx = (bq.tk || []).map(function (t) { return 'TK ' + t.decl_no + ' dòng ' + t.line_no + ': ' + M(t.base) + ' + thuế NK ' + M(t.tax) + ' = ' + M(t.cost); }).join('\n'); td.appendChild(h('div', { class: 'buyref', title: 'Giá mua theo ' + (tkx ? 'tờ khai / đơn mua: ' + bq.refs + '\n' + tkx : 'đơn mua: ' + bq.refs), style: 'font-size:11px;line-height:1.2;padding:2px 4px;white-space:normal;color:' + (same ? 'var(--ok)' : 'var(--warn)') }, (same ? '✓ ' : '≠ ') + ((bq.tk || []).length ? 'tờ khai: ' : 'đơn mua: ') + M(bq.price))); }
@@ -2143,6 +2215,7 @@ function lineEditor(o) {
       e.addEventListener('change', function () { if (mode === 'quote' && (k === 'cost' || k === 'coef' || k === 'price')) recalc(l, k); changed(true); });
       if (money) e.addEventListener('blur', function () { e.value = moneyShow(l[k]); });
       ins[k] = e;
+      if (k === 'spec' && (mode === 'quote' || mode === 'doc') && !locked) { var sb = h('button', { type: 'button', class: 'mini spf-b2', id: 'lelnSpf', title: 'Nhập quy cách theo trường', onclick: function (ev) { ev.preventDefault(); specPop(e, l.spec, function (t) { l.spec = t; e.value = t; changed(false, 'spec'); e.focus(); }); } }, '▾ Theo trường'); return h('div', { class: 'leln-f full' }, h('span', null, lab, ' ', sb), e); }      // bản 129
       return h('label', { class: 'leln-f' + (big ? ' full' : '') + (mode === 'quote' && (k === 'cost' || k === 'coef') ? ' inner' : '') }, h('span', null, lab, mode === 'quote' && (k === 'cost' || k === 'coef') && !/nội bộ/.test(lab) ? h('small', { class: 'mut' }, ' · nội bộ') : null), e);
     }
     function mvD(d, fid) { commit(); if (moveLine(i, i + d)) { i += d; s0 = snap(); } drawD(fid); }
