@@ -11,7 +11,7 @@ const SHOT = process.env.SHOT_DIR || '/tmp';
   for (const n of ['Nhà máy Ặ Ỡ Ữ', 'Kho Bình Dương']) await A('save', { table: 'projects', rec: { name: n, customer_id: cu.id, status: 'Đang thực hiện' } });
   await E(`MEMO={};location.hash='#/projects'`); await sleep(2800);
   const st = await E(`(()=>{const th=document.querySelector('table.t th'),td=document.querySelector('table.t tbody td'),b=document.querySelector('.badge');return {th:getComputedStyle(th).fontSize,pad:getComputedStyle(td).paddingTop,badge:b?getComputedStyle(b).fontSize:'12px'}})()`);
-  T('tiêu đề bảng 12,5px, ô bảng đệm 4px, nhãn trạng thái 12px', st.th === '12.5px' && st.pad === '4px' && st.badge === '12px', st);
+  T('bảng danh sách giữ mật độ đã duyệt (tiêu đề 12px, đệm 2px), nhãn trạng thái 12px', st.th === '12px' && st.pad === '2px' && st.badge === '12px', st);
   await pg.shot(SHOT + '/s134_1_danh_sach.png');
   await E(`confirmBox('Thử hộp thoại',function(){},'Đồng ý')`); await sleep(50);
   const an = await E(`(()=>{const o=document.querySelector('#modals .ov'),m=o&&o.querySelector('.md');return {ov:o&&getComputedStyle(o).animationName,md:m&&getComputedStyle(m).animationName,dur:m&&getComputedStyle(m).animationDuration}})()`);
