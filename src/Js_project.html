@@ -404,6 +404,7 @@ TABS.deliveries = function (host, b) {
 };
 function deliveryStatsCard(st, b) {
   var box = h('div', { class: 'card' }, h('h3', null, 'Thống kê khối lượng giao hàng'));
+  var cbox = canhBox(st); if (cbox) box.appendChild(cbox);      // bản 131
   var byHd = (st.by_hd || []);
   if (!byHd.length) { deliveryDocTables(st, box); return box; }
   byHd.forEach(function (g) { box.appendChild(hdItemTable(g, st, b)); });     // bản 63: 1 HĐ nhiều PO → bảng gộp theo hạng mục HĐ
@@ -467,6 +468,26 @@ function hdItemXls(g, st, C) {
   var rows = g.rows.map(function (r) { return [r.name, r.model, r.unit, r.qty, r.po_total, r.no_po, r.delivered, r.rem_po == null ? '' : r.rem_po, r.rem_hd].concat(C.pos.map(function (p) { return r.po[p.id] || ''; }), C.dels.map(function (x) { return r.per[x.id] || ''; })); });
   var title = ['THỐNG KÊ GIAO HÀNG THEO HẠNG MỤC ' + g.code + (g.doc_no ? ' · ' + g.doc_no : '')];
   XlsxWrite.download('Giao_hang_' + g.code + '_' + today() + '.xlsx', [{ name: 'Theo hang muc HD', rows: [title, head].concat(rows), widths: head.map(function (x, i) { return i === 0 ? 40 : i === 1 ? 16 : 12; }), boldRows: [0, 1], freeze: 2, colFmt: head.map(function (x, i) { return i >= 3 ? 'q' : ''; }) }]);
+}
+/* Bản 131: tủ giao tách thân / cánh — cánh giao sau không tính khối lượng / tiền, chỉ theo dõi ở đây */
+function canhBox(st) {
+  var rs = []; (st.docs || []).forEach(function (d) { d.rows.forEach(function (r) { if (r.split) rs.push({ d: d, r: r }); }); });
+  if (!rs.length) return null;
+  var owe = rs.filter(function (x) { return x.r.canh_left > 0; }), only = h('input', { type: 'checkbox', id: 'ckCanhOwe', checked: !!owe.length }), tb = h('tbody');
+  function draw() { tb.innerHTML = ''; (only.checked ? owe : rs).forEach(function (x) { var r = x.r, th = Math.min(r.delivered, r.qty - r.skip);
+    tb.appendChild(h('tr', { class: r.canh_left > 0 ? 'q-warn' : '' }, h('td', null, r.name + (r.model ? ' · ' + r.model : '')), h('td', null, x.d.doc_no || x.d.code), h('td', { class: 'c' }, r.unit || ''), h('td', { class: 'r' }, N(r.qty - r.skip)),
+      h('td', { class: 'r' }, N(th) + '/' + N(r.qty - r.skip)), h('td', { class: 'r' }, N(r.canh) + '/' + N(r.qty - r.skip)), h('td', { class: 'r' }, r.canh_left > 0 ? h('b', null, N(r.canh_left)) : 'Đủ'))); });
+    if (!tb.children.length) tb.appendChild(h('tr', null, h('td', { colspan: 7, class: 'mut c' }, 'Không còn cánh tủ nợ khách.'))); }
+  only.addEventListener('change', draw); draw();
+  return h('div', { class: 'canh-box', id: 'canhBox' }, h('div', { class: 'bar2' }, h('b', null, 'Tủ giao tách thân / cánh'), h('span', { class: 'mut' }, owe.length ? owe.length + ' dòng còn nợ cánh' : 'đã giao đủ cánh'), h('label', { class: 'mut' }, only, ' Chỉ dòng còn nợ cánh'),
+      h('button', { type: 'button', class: 'mini', id: 'btnCanhXls', onclick: function () { canhXls(rs); } }, 'Xuất Excel')),
+    h('div', { class: 'tw' }, h('table', { class: 't' }, h('thead', null, h('tr', null, h('th', null, 'Hàng'), h('th', null, 'HĐ / PO'), h('th', { class: 'c' }, 'ĐVT'), h('th', { class: 'r' }, 'SL'), h('th', { class: 'r' }, 'Thân đã giao'), h('th', { class: 'r' }, 'Cánh đã giao'), h('th', { class: 'r' }, 'Cánh còn nợ'))), tb)),
+    h('div', { class: 'mut', style: 'font-size:13px;margin-top:4px' }, 'Thân tính đủ khối lượng giao và thanh toán. Cánh giao sau chỉ theo dõi, không cộng khối lượng, không tính tiền, không xuất kho lần nữa.'));
+}
+function canhXls(rs) {
+  var head = ['Hàng', 'Model', 'HĐ / PO', 'ĐVT', 'SL', 'Thân đã giao', 'Cánh đã giao', 'Cánh còn nợ'];
+  var rows = rs.map(function (x) { var r = x.r; return [r.name, r.model || '', x.d.doc_no || x.d.code, r.unit || '', r.qty - r.skip, Math.min(r.delivered, r.qty - r.skip), r.canh, r.canh_left]; });
+  XlsxWrite.download('Than_canh_tu_' + today() + '.xlsx', [{ name: 'Than canh tu', rows: [head].concat(rows), widths: head.map(function (x, i) { return i === 0 ? 40 : 14; }), boldRows: [0], freeze: 1, colFmt: head.map(function (x, i) { return i >= 4 ? 'q' : ''; }) }]);
 }
 function deliveryDocTables(st, box) {     // bảng cũ: mỗi HĐ / Phụ lục / PO 1 bảng
   if (!st.docs.length || !st.deliveries.length) { box.appendChild(h('p', { class: 'mut' }, st.docs.length ? 'Chưa có đợt giao hàng. Bấm “+ Phiếu giao hàng” để tạo đợt đầu tiên.' : 'Chưa có HĐ / PO / Phụ lục HĐ để thống kê.')); return box; }
