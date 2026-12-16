@@ -8,21 +8,30 @@ function certDefaults() {
 function certAutoDevice(it) {                       // tự tách tên / kích thước và điền thông số
   var name = String(it.name || ''), spec = '', dim = '', m = name.match(/^(.*?)[,\s]*(KT\s*[\d.,]+\s*[xX×]\s*[\d.,]+\s*[xX×]\s*[\d.,]+\s*(?:mm)?)\s*$/i);
   if (m) { name = m[1].trim(); spec = m[2].trim(); }
-  var d = (spec || it.name).match(/([\d.,]+)\s*[xX×]\s*([\d.,]+)\s*[xX×]\s*([\d.,]+)/);
-  if (d) dim = 'H' + d[1] + 'xW' + d[2] + 'xD' + d[3];
-  return { name: name, spec: spec, model: it.model || '', qty: it.qty, unit: it.unit || '', params: [{ desc: 'Kích thước / Dimention:', value: dim, result: 'Pass/Đạt', note: '' }].concat(certDefaults()) };
+  var sp = String(it.spec || '').trim(); if (sp) spec = sp;      // bản 130: quy cách từ dòng HĐ/PO (bản 129 "H1200 x W700 x D220 (mm), …")
+  var f = specParse(spec), d;
+  if (f.h || f.w || f.d) dim = specFmt({ h: f.h, w: f.w, d: f.d });
+  else if ((d = (spec || it.name).match(/([\d.,]+)\s*[xX×]\s*([\d.,]+)\s*[xX×]\s*([\d.,]+)/))) dim = 'H' + d[1] + ' x W' + d[2] + ' x D' + d[3] + ' (mm)';
+  var defs = certDefaults().map(function (q) {      // bản 130: dòng mẫu Vật liệu / Độ dày / Màu sơn lấy theo quy cách nếu có (mẫu không đổi)
+    if (/vật liệu|material/i.test(q.desc) && f.mat) q.value = f.mat;
+    else if (/độ dày|thickness/i.test(q.desc) && f.t) q.value = f.t + ' mm';
+    else if (/màu|color/i.test(q.desc) && f.paint) { q.value = f.paint; q.note = ''; }
+    return q;
+  });
+  return { name: name, spec: spec, model: it.model || '', qty: it.qty, unit: it.unit || '', params: [{ desc: 'Kích thước / Dimention:', value: dim, result: 'Pass/Đạt', note: '' }].concat(defs) };
 }
+function certDate(dlDate) { var t = new Date(String(dlDate).slice(0, 10) + 'T00:00:00Z'); if (isNaN(t)) return ''; t.setUTCDate(t.getUTCDate() - 1); return t.toISOString().slice(0, 10); }      // bản 130: ngày xuất xưởng = ngày giao − 1
 function certForm(rec, docs, lines, projectId) {
   var restored = false, pj = by(S.projects, 'id')[projectId || rec.project_id] || {}, devs = (rec.items || []).map(function (x) { return JSON.parse(JSON.stringify(x)); }), wrap = h('div'), host = h('div'), dvs = [];
   var f = form([{ k: 'delivery_id', label: 'Phiếu giao hàng (BBGH) – lấy dữ liệu từ đây', type: 'select', opts: [], blank: '— chọn BBGH —', full: true },
-    { k: 'lot', label: 'Số phiếu (tự tạo: XX + số BBGH)', disabled: true, ph: 'XX-năm-số, tự sinh khi lưu' }, { k: 'issue_date', label: 'Ngày xác nhận (tự lấy theo ngày giao BBGH)', type: 'date' },
+    { k: 'lot', label: 'Số phiếu (tự tạo: XX + số BBGH)', disabled: true, ph: 'XX-năm-số, tự sinh khi lưu' }, { k: 'issue_date', label: 'Ngày xác nhận (mặc định trước ngày giao 1 ngày, sửa được)', type: 'date' },
     { k: 'site', label: 'Công trình (tự lấy theo BBGH, có thể sửa)', full: true }, { k: 'note', label: 'Ghi chú nội bộ', type: 'textarea', full: true }],
     Object.assign({ issue_date: today(), site: pj.kind === 'LE' ? '' : (pj.name || '') }, rec));
   function applyDelivery(did) {
     if (!did) return;
     safe(call('get', { table: 'deliveries', id: did })).then(function (r) {
       if (!r) return;
-      f.set('lot', 'XX' + String(r.delivery.code).replace(/^[A-Za-z]+/, '')); if (r.delivery.date) f.set('issue_date', String(r.delivery.date).slice(0, 10));
+      f.set('lot', 'XX' + String(r.delivery.code).replace(/^[A-Za-z]+/, '')); if (r.delivery.date) f.set('issue_date', certDate(r.delivery.date));
       f.set('site', pj.kind === 'LE' ? (r.delivery.place || custName(pj.customer_id)) : (pj.name || ''));
       var by2 = {}, order = [];
       r.items.forEach(function (it) { var k = it.name + '|' + it.model; if (by2[k]) by2[k].qty = num(by2[k].qty) + num(it.qty); else { by2[k] = Object.assign({}, it, { qty: num(it.qty) }); order.push(k); } });

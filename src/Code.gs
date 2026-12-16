@@ -3,7 +3,7 @@
  * Dữ liệu: Google Sheet (script gắn trực tiếp vào file). Giao diện: Index.html
  * Chạy hàm setup() một lần để tạo các sheet, rồi Deploy > Web app.
  */
-const APP_VERSION = '1.117.0';
+const APP_VERSION = '1.118.0';
 const TZ = 'Asia/Ho_Chi_Minh';
 const PRICE_SHEETS = ['DuLieu_Chung', 'Trang tính1']; // sheet bảng giá (cập nhật trực tiếp trên trang tính)
 const CACHE_TTL = 600;      // giây (10 phút); keepWarm làm mới mỗi 5 phút nên cache luôn nóng
@@ -1375,7 +1375,9 @@ ACTIONS.get = function (u, p) {
     need_(u, 'deliveries', 'view');
     var dl = index_().delById[p.id];
     if (!dl) throw new Error('Không tìm thấy phiếu giao hàng.');
-    var dits = (index_().delItems[dl.id] || []).slice().sort(byLine_);
+    var dits = (index_().delItems[dl.id] || []).slice().sort(byLine_), dSpec = {};
+    dits.forEach(function (x) { if (x.doc_id && !dSpec[x.doc_id]) { dSpec[x.doc_id] = 1; (index_().itemsByDoc[x.doc_id] || []).forEach(function (it) { dSpec[it.id] = String(it.spec || ''); }); } });
+    dits = dits.map(function (x) { return Object.assign({}, x, { spec: dSpec[x.doc_item_id] || '' }); });      // bản 130: quy cách lấy theo dòng HĐ/PO (chỉ để đọc, phiếu giao không lưu cột này)
     return { delivery: dl, items: dits, basis_auto: basisAuto_(dl, dits), doc_attached: docAttOf_(dits) };
   }
   throw new Error('Bảng không hợp lệ.');
