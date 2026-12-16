@@ -1293,6 +1293,93 @@ function printModel() { try { var v = localStorage.getItem('hato_print_model') |
 function printModelSet(v) { try { localStorage.setItem('hato_print_model', v); } catch (e) { toast('Không lưu được lựa chọn in trên máy này', true); } }
 function printModelItem() { var v = printModel(), nx = v === '' ? '1' : v === '1' ? '0' : ''; return { label: 'Cột Model khi in: ' + PM_LB[v] + ' ↻', id: 'miPrintModel', title: 'Bấm để đổi: Tự động → Luôn in → Không in. Áp cho báo giá, HĐ, phiếu giao, biên bản', fn: function () { printModelSet(nx); toast('Cột Model khi in: ' + PM_LB[nx]); } }; }
 var LE_MULTI = { name: 1, spec: 1, note: 1 };
+/* ---- Bản 132: điều khoản chọn nhanh. Ô vẫn là 1 dòng chữ (gõ tay được); nút ▾ mở bảng nhỏ chọn kiểu + số, câu tự ghép. Không đổi dữ liệu. ---- */
+var TQ_FROM = { warranty: ['ngày giao hàng', 'ngày nghiệm thu (TOC)', 'ngày giao hàng cuối cùng'], time: ['ngày xác nhận PO', 'ngày ký HĐ', 'ngày nhận tạm ứng'] };
+var TQ_PLACES = ['Tại chân công trình', 'Nơi phương tiện có thể dừng, đỗ được', 'Tại kho Ha To'];
+var TQ_TITLE = { warranty: 'Bảo hành', pay: 'Phương thức thanh toán', time: 'Thời gian giao hàng', valid: 'Hiệu lực báo giá' };
+function tqFmt(kind, f) {
+  var t = function (v) { return String(v == null ? '' : v).trim(); };
+  if (kind === 'warranty') return t(f.n1) ? t(f.n1) + ' ' + f.u1 + ' kể từ ' + f.f1 + (f.or && t(f.n2) ? ' hoặc ' + t(f.n2) + ' ' + f.u2 + ' kể từ ' + f.f2 + ', tùy điều kiện nào đến trước' : '') : '';
+  if (kind === 'pay') {
+    var a = Math.max(0, Math.min(100, num(f.adv))), d = t(f.days), when = f.rest === 'SAU' ? (d ? 'trong vòng ' + d + ' ngày sau khi giao hàng' : 'sau khi giao hàng') : 'trước khi giao hàng';
+    if (!(a > 0)) return 'Thanh toán 100% ' + when;
+    if (a >= 100) return 'Tạm ứng 100% khi ký HĐ / xác nhận PO';
+    return 'Tạm ứng ' + N(a) + '% khi ký HĐ / xác nhận PO; thanh toán ' + N(100 - a) + '% còn lại ' + when;
+  }
+  if (kind === 'time') return t(f.n) ? t(f.n).replace(/\s*[-–]\s*/, '-') + ' ' + f.u + ' kể từ ' + f.from : '';
+  if (kind === 'valid') return t(f.n) ? t(f.n) + ' ngày kể từ ngày gửi báo giá' : '';
+  return '';
+}
+function tqParse(kind, s) {
+  s = String(s == null ? '' : s).trim(); var m;
+  if (kind === 'warranty') {
+    var f = { n1: '24', u1: 'tháng', f1: TQ_FROM.warranty[0], or: false, n2: '30', u2: 'tháng', f2: TQ_FROM.warranty[2] };
+    if ((m = s.match(/^(\d[\d.,]*)\s+(ngày|tuần|tháng|năm)\s+kể từ\s+(.+?)(?:\s+hoặc\s+(\d[\d.,]*)\s+(ngày|tuần|tháng|năm)\s+kể từ\s+(.+?)(?:,\s*tùy điều kiện nào đến trước)?)?$/i))) {
+      f.n1 = m[1]; f.u1 = m[2]; f.f1 = m[3]; if (m[4]) { f.or = true; f.n2 = m[4]; f.u2 = m[5]; f.f2 = m[6]; }
+    }
+    return f;
+  }
+  if (kind === 'pay') {
+    var p = { adv: '', rest: 'TRUOC', days: '30' };
+    if ((m = s.match(/tạm ứng\s+(\d[\d.,]*)\s*%/i))) p.adv = m[1];
+    if (/sau khi giao/i.test(s)) p.rest = 'SAU';
+    if ((m = s.match(/trong vòng\s+(\d+)\s+ngày/i))) p.days = m[1];
+    return p;
+  }
+  if (kind === 'time') {
+    var q = { n: '', u: 'ngày', from: TQ_FROM.time[0] };
+    if ((m = s.match(/^(\d+(?:\s*[-–]\s*\d+)?)\s+(ngày|tuần|tháng)(?:\s+kể từ\s+(.+))?$/i))) { q.n = m[1]; q.u = m[2]; if (m[3]) q.from = m[3]; }
+    return q;
+  }
+  if (kind === 'valid') return { n: (s.match(/^(\d+)\s*ngày/i) || [0, '30'])[1] };
+  return {};
+}
+function tqPop(anchor, kind, cur, onDone) {
+  var old = document.querySelector('.spf'); if (old && old._close) old._close();
+  var f = tqParse(kind, cur), prev = h('div', { class: 'spf-prev', 'aria-live': 'polite' }), first = null;
+  var upd = function () { prev.textContent = ''; prev.appendChild(h('span', { class: 'mut' }, 'Ghi vào ô: ')); prev.appendChild(document.createTextNode(tqFmt(kind, f) || '(trống)')); };
+  var num1 = function (k, lb, w, ph) { var e = h('input', { type: 'text', id: 'tq_' + k, value: f[k], inputmode: 'numeric', class: 'r', style: 'width:' + (w || 64) + 'px', placeholder: ph || '', 'aria-label': lb, oninput: function () { f[k] = e.value; upd(); } }); if (!first) first = e; return e; };
+  var pick = function (k, opts, lb) { var e = h('select', { id: 'tq_' + k, 'aria-label': lb, onchange: function () { f[k] = e.value; upd(); } }, opts.concat(opts.indexOf(f[k]) < 0 && f[k] ? [f[k]] : []).map(function (o) { return h('option', { value: o, selected: o === f[k] }, o); })); return e; };
+  var seg = function (k, opts, after) { return h('span', { class: 'seg tq-seg', role: 'group' }, opts.map(function (o) { return h('button', { type: 'button', id: 'tq_' + k + '_' + o[0], class: f[k] === o[0] ? 'on' : '', 'aria-pressed': f[k] === o[0] ? 'true' : 'false', onclick: function (ev) { f[k] = o[0]; [].forEach.call(ev.target.parentNode.children, function (b) { var on = b === ev.target; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on ? 'true' : 'false'); }); if (after) after(); upd(); } }, o[1]); })); };
+  var body;
+  if (kind === 'warranty') {
+    var row2 = h('div', { class: 'tq-row', id: 'tqOr2', hidden: !f.or }, h('span', { class: 'mut' }, 'hoặc'), num1('n2', 'Số thứ 2'), pick('u2', ['ngày', 'tuần', 'tháng', 'năm'], 'Đơn vị thứ 2'), h('span', null, 'kể từ'), pick('f2', TQ_FROM.warranty, 'Mốc thứ 2'),
+      h('button', { type: 'button', class: 'mini', id: 'tqOrDel', title: 'Bỏ vế "hoặc"', onclick: function () { f.or = false; row2.hidden = true; orBtn.hidden = false; upd(); } }, '✕'));
+    var orBtn = h('button', { type: 'button', class: 'mini', id: 'tqOr', hidden: !!f.or, title: 'Thêm vế thứ 2, ví dụ hoặc 30 tháng kể từ ngày giao hàng cuối cùng (tùy điều kiện nào đến trước)', onclick: function () { f.or = true; row2.hidden = false; orBtn.hidden = true; upd(); var n2 = document.getElementById('tq_n2'); if (n2) n2.focus(); } }, '+ hoặc');
+    body = h('div', null, h('div', { class: 'tq-row' }, num1('n1', 'Số'), pick('u1', ['ngày', 'tuần', 'tháng', 'năm'], 'Đơn vị'), h('span', null, 'kể từ'), pick('f1', TQ_FROM.warranty, 'Mốc'), orBtn), row2);
+  } else if (kind === 'pay') {
+    var dWrap = h('span', { class: 'tq-days', hidden: f.rest !== 'SAU' }, 'trong', num1('days', 'Số ngày sau khi giao', 56), 'ngày');
+    body = h('div', null, h('div', { class: 'tq-row' }, h('span', null, 'Tạm ứng'), num1('adv', 'Tạm ứng phần trăm', 56, '0'), h('span', null, '%'), h('span', { class: 'mut' }, '(để trống = không tạm ứng)')),
+      h('div', { class: 'tq-row' }, h('span', null, 'Còn lại'), seg('rest', [['TRUOC', 'Trước giao'], ['SAU', 'Sau giao']], function () { dWrap.hidden = f.rest !== 'SAU'; }), dWrap));
+  } else if (kind === 'time') {
+    body = h('div', { class: 'tq-row' }, num1('n', 'Số (có thể ghi khoảng 2-3)', 64, '2-3'), pick('u', ['ngày', 'tuần', 'tháng'], 'Đơn vị'), h('span', null, 'kể từ'), pick('from', TQ_FROM.time, 'Mốc'));
+  } else body = h('div', { class: 'tq-row' }, num1('n', 'Số ngày', 64), h('span', null, 'ngày kể từ ngày gửi báo giá'));
+  var box = h('div', { class: 'spf tq', role: 'dialog', 'aria-label': TQ_TITLE[kind] + ' chọn nhanh' }, h('div', { class: 'spf-h' }, h('b', null, TQ_TITLE[kind]), h('span', { class: 'mut' }, 'Enter: Xong · Esc: đóng')), body, prev,
+    h('div', { class: 'spf-a' }, h('span', { class: 'sp' }), h('button', { type: 'button', id: 'tqCancel', onclick: function () { close(); } }, 'Hủy'), h('button', { type: 'button', id: 'tqOk', class: 'pri', onclick: function () { done(); } }, 'Xong')));
+  function place() {
+    if (!anchor.isConnected) return close(true);
+    var r = anchor.getBoundingClientRect(), bw = box.offsetWidth, bh = box.offsetHeight, vw = window.innerWidth, vh = window.innerHeight;
+    var top = r.bottom + 4 + bh > vh - 8 && r.top - 4 - bh > 8 ? r.top - 4 - bh : Math.min(r.bottom + 4, Math.max(8, vh - bh - 8));
+    box.style.left = Math.max(8, Math.min(r.left, vw - bw - 8)) + 'px'; box.style.top = top + 'px';
+  }
+  function out(e) { if (!box.contains(e.target) && e.target !== anchor) close(); }
+  function close(keep) { if (!box.isConnected) return; document.removeEventListener('mousedown', out, true); window.removeEventListener('resize', place); window.removeEventListener('scroll', place, true); box.remove(); if (!keep && anchor.isConnected) anchor.focus(); }
+  function done() { var t = tqFmt(kind, f); close(true); if (t) onDone(t); }
+  box._close = close;
+  box.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(); }
+    else if (e.key === 'Enter' && e.target.tagName !== 'BUTTON') { e.preventDefault(); done(); }
+  });
+  document.body.appendChild(box); upd(); place();
+  setTimeout(function () { document.addEventListener('mousedown', out, true); window.addEventListener('resize', place); window.addEventListener('scroll', place, true); }, 0);
+  if (first) { first.focus(); first.select(); }
+  return box;
+}
+function tqAttach(inp, kind) {      // gắn nút ▾ vào ô chữ có sẵn (form báo giá, HĐ)
+  if (!inp || inp._tq) return; inp._tq = 1;
+  var w = h('span', { class: 'tq-w' }); inp.parentNode.insertBefore(w, inp); w.appendChild(inp);
+  w.appendChild(h('button', { type: 'button', class: 'spf-b tq-b', id: 'tqb_' + kind, title: TQ_TITLE[kind] + ': chọn nhanh', 'aria-label': TQ_TITLE[kind] + ' chọn nhanh', onclick: function () { if (inp.disabled || inp.readOnly) return; tqPop(inp, kind, inp.value, function (t) { inp.value = t; inp.dispatchEvent(new Event('input', { bubbles: true })); inp.dispatchEvent(new Event('change', { bubbles: true })); inp.focus(); }); } }, '▾'));
+}
 /* bản 131: dòng giao là tủ (tên có chữ "tủ") hoặc đã chọn phần giao → cho chọn Cả tủ / Thân / Cánh. Chọn Cánh thì tên in "Cánh tủ …". */
 function partOk(l) { return !!(l && (l.part || /(^|[^\p{L}])tủ([^\p{L}]|$)/iu.test(String(l.name || '')))); }
 function partName(nm, v) {

@@ -3,7 +3,7 @@
  * Dữ liệu: Google Sheet (script gắn trực tiếp vào file). Giao diện: Index.html
  * Chạy hàm setup() một lần để tạo các sheet, rồi Deploy > Web app.
  */
-const APP_VERSION = '1.119.0';
+const APP_VERSION = '1.120.0';
 const TZ = 'Asia/Ho_Chi_Minh';
 const PRICE_SHEETS = ['DuLieu_Chung', 'Trang tính1']; // sheet bảng giá (cập nhật trực tiếp trên trang tính)
 const CACHE_TTL = 600;      // giây (10 phút); keepWarm làm mới mỗi 5 phút nên cache luôn nóng
@@ -1936,8 +1936,9 @@ function saveQuote_(u, p) {
   out.project_id = isNew ? r.project_id : (moveTo || rec.project_id);
   out.site = r.site == null ? (rec ? String(rec.site || '') : '') : String(r.site).trim();
   out.vat_pct = r.vat_pct == null ? (rec ? rec.vat_pct : 10) : num_(r.vat_pct);
-  out.valid_text = r.valid_text == null ? (rec && rec.valid_text != null ? rec.valid_text : '30 ngày kể từ ngày báo giá') : String(r.valid_text);
+  out.valid_text = r.valid_text == null ? (rec && rec.valid_text != null ? rec.valid_text : '30 ngày kể từ ngày gửi báo giá') : String(r.valid_text);
   out.valid_days = r.valid_days == null || r.valid_days === '' ? (rec && rec.valid_days ? num_(rec.valid_days) : 30) : num_(r.valid_days);
+  var vdm = String(out.valid_text || '').match(/^\s*(\d+)\s*ngày/i); if (vdm && num_(vdm[1]) > 0) out.valid_days = num_(vdm[1]);      // bản 132: hạn báo giá theo số ngày ghi trong câu Hiệu lực
   ['contact_name', 'contact_phone', 'contact_email', 'warranty_text', 'deliver_place', 'deliver_time', 'pay_method'].forEach(function (k) { out[k] = r[k] == null ? (rec && rec[k] != null ? rec[k] : '') : String(r[k]).trim(); });
   out.coef = Math.max(0, num_(r.coef == null ? (rec ? rec.coef : 0) : r.coef));
   out.disc_mode = r.disc_mode == null ? (rec ? rec.disc_mode || '' : '') : (['pct', 'amt'].indexOf(r.disc_mode) >= 0 ? r.disc_mode : '');
@@ -5293,7 +5294,7 @@ function buildExport_(u, p) {
     var rows = items.map(function (i) { return Object.assign({}, i, { amount: lineAmt_(i.qty, i.price, i.disc_pct), vat: lineVat_(i, q) }); });
     var qno = quoteNo_(q);
     title = 'Báo giá ' + qno; fname = 'BaoGia_' + qno.replace(/[^A-Za-z0-9.-]/g, '_');
-    var vt = q.valid_text != null && q.valid_text !== '' ? String(q.valid_text) : (num_(q.valid_days) || 30) + ' ngày kể từ ngày báo giá';
+    var vt = q.valid_text != null && q.valid_text !== '' ? String(q.valid_text) : (num_(q.valid_days) || 30) + ' ngày kể từ ngày gửi báo giá';
     var sender = readTable_('USERS').filter(function (x) { return String(x.email).toLowerCase() === String(q.created_by || '').toLowerCase(); })[0] || {};
     var sName = sender.name || (q.created_by === u.email ? u.name : '') || q.created_by || '', sPhone = sender.phone || '';
     var cName = q.contact_name || pc.pr.rep_name || pc.cu.contact || '', cPhone = q.contact_phone || pc.pr.rep_phone || pc.cu.phone || '', cMail = q.contact_email || pc.cu.email || '';
@@ -5452,7 +5453,7 @@ function xlsxQuote_(u, id) {
   (t.groups && t.groups.length ? t.groups : [{ rate: q.vat_pct, base: t.sub, vat: t.vat }]).forEach(function (g) { tot('Thuế GTGT ' + qty_(g.rate) + '%' + (mv ? ' (trên ' + money_(g.base) + ')' : ''), g.vat); });
   tot('Tổng thanh toán', t.total, 1);
   rows.push(['', xc_('Bằng chữ: ' + moneyWords_(t.total), '', 'n')], []);
-  var vt = q.valid_text != null && q.valid_text !== '' ? String(q.valid_text) : (num_(q.valid_days) || 30) + ' ngày kể từ ngày báo giá';
+  var vt = q.valid_text != null && q.valid_text !== '' ? String(q.valid_text) : (num_(q.valid_days) || 30) + ' ngày kể từ ngày gửi báo giá';
   rows.push(['', xc_('Điều khoản và điều kiện', '', 'b')]);
   [['Bảo hành', q.warranty_text], ['Địa điểm giao hàng', q.deliver_place], ['Thời gian giao hàng', q.deliver_time], ['Phương thức thanh toán', q.pay_method], ['Hiệu lực báo giá', vt]].forEach(function (x) { if (x[1]) rows.push(['', x[0] + ': ' + x[1]]); });
   if (q.note) rows.push([], ['', xc_('Ghi chú', '', 'b')], ['', q.note]);

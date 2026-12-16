@@ -156,7 +156,7 @@ function syncDocModal(qt, docs) {        // Cập nhật PO / HĐ / PL đã chuy
 }
 PAGES.quote = function (p, q) {
   var id = p[1], isNew = id === 'new', v = $('#view');
-  return (isNew ? Promise.resolve({ quote: { project_id: q.project || '', vat_pct: 10, valid_text: '30 ngày kể từ ngày báo giá', date: today(), note: '', deliver_place: 'Tại chân công trình', pay_method: '100% trước khi giao hàng', status: 'Nháp' }, items: [], versions: [] }) : call('get', { table: 'quotes', id: id })).then(function (d) {
+  return (isNew ? Promise.resolve({ quote: { project_id: q.project || '', vat_pct: 10, valid_text: '30 ngày kể từ ngày gửi báo giá', date: today(), note: '', deliver_place: 'Tại chân công trình', pay_method: 'Thanh toán 100% trước khi giao hàng', warranty_text: '24 tháng kể từ ngày giao hàng', status: 'Nháp' }, items: [], versions: [] }) : call('get', { table: 'quotes', id: id })).then(function (d) {
     var qt = d.quote, lines = d.items.map(function (x) { return Object.assign({}, x); }), canEdit = isNew ? S.perms.quotes.create : S.perms.quotes.edit;
     v.innerHTML = '';
     if (!isNew) v.appendChild(salesMini(qt.project_id, 'quote'));     // bản 79
@@ -183,9 +183,10 @@ PAGES.quote = function (p, q) {
     }
     siteHints();
     if (lockPj) pf.inputs.project_id._combo.parentNode.appendChild(h('div', { class: 'mut fnote', id: 'pjLock' }, 'Đã chuyển HĐ / PO: không đổi dự án, khách được.'));
-    [['deliver_place', ['Tại chân công trình', 'Tại kho Ha To']], ['pay_method', ['100% trước khi giao hàng', 'Tạm ứng, thanh toán sau']], ['warranty_text', ['12 tháng kể từ ngày giao hàng', '24 tháng kể từ ngày giao hàng']], ['deliver_time', ['7 ngày kể từ ngày xác nhận đơn hàng', '2 tuần kể từ ngày xác nhận đơn hàng']]].forEach(function (x) {
+    [['deliver_place', TQ_PLACES], ['pay_method', ['Thanh toán 100% trước khi giao hàng', 'Thanh toán 100% trong vòng 30 ngày sau khi giao hàng', 'Tạm ứng 30% khi ký HĐ / xác nhận PO; thanh toán 70% còn lại trước khi giao hàng']], ['warranty_text', ['24 tháng kể từ ngày giao hàng', '12 tháng kể từ ngày giao hàng']], ['deliver_time', ['7 ngày kể từ ngày xác nhận PO', '2-3 tuần kể từ ngày xác nhận PO']]].forEach(function (x) {
       var dl = h('datalist', { id: 'dl_' + x[0] }, x[1].map(function (o) { return h('option', { value: o }); })); pf.inputs[x[0]].setAttribute('list', 'dl_' + x[0]); pf.el.appendChild(dl);
     });
+    [['warranty_text', 'warranty'], ['pay_method', 'pay'], ['deliver_time', 'time'], ['valid_text', 'valid']].forEach(function (x) { tqAttach(pf.inputs[x[0]], x[1]); });      // bản 132: chọn nhanh, câu tự ghép
     function applyTermsPref(pid) {   // nhớ điều kiện riêng của khách (chỉ điền khi lập báo giá mới, vẫn sửa được)
       var tp = customerTerms(pid, pf.inputs.customer_id && pf.inputs.customer_id.value); if (!tp) return;
       ['vat_pct', 'valid_text', 'warranty_text', 'deliver_place', 'deliver_time', 'pay_method', 'contact_name', 'contact_phone', 'contact_email'].forEach(function (k) { if (tp[k] != null && tp[k] !== '' && pf.inputs[k]) setVal(pf.inputs[k], tp[k]); });
@@ -411,6 +412,7 @@ PAGES.doc = function (p, q) {
     fields.forEach(function (x) { var l = LAY[x.k]; if (!l) return; x.w = l[0]; if (l[1]) x.group = l[1]; });
     var f = form(fields, doc), le = lineEditor({ mode: 'doc', lines: lines, buy: d.buy || {}, getVat: function () { return f.inputs.vat_pct ? f.inputs.vat_pct.value : 10; } }), hdc = null;
     vatSync(f.inputs.vat_pct, le);
+    if (f.inputs.pay_method) tqAttach(f.inputs.pay_method, 'pay');      // bản 132
     if (f.inputs.vat_pct) f.inputs.vat_pct.closest('label').style.display = 'none';      // bản 83
     if (f.inputs.pay_docs && !String(doc.pay_docs || '').trim()) f.inputs.pay_docs.closest('label').style.display = 'none';      // bản 96: chứng từ thanh toán chọn ở tab Điều khoản thanh toán; ô chữ cũ chỉ hiện khi HĐ cũ đã ghi
     if (f.inputs.parent_id) {
@@ -580,7 +582,10 @@ function hdCard(doc, f, terms, attached, HDD, isNew, redrawTerms, redrawAttached
     o = o || {}; var obj = path.length > 1 ? X[path[0]] : X, k = path[path.length - 1];
     var ctl = h(o.ta ? 'textarea' : 'input', { type: o.type || 'text', value: obj[k] == null ? '' : obj[k], rows: o.rows || 3, placeholder: o.ph || '', style: o.ta ? 'width:100%;font-size:13px' : '', oninput: function (ev) { obj[k] = ev.target.value; } });
     if (o.ta) ctl.value = obj[k] == null ? '' : obj[k];
-    return h('label', { class: o.full ? 'full' : '' }, label, ctl);
+    if (o.list) { ctl.setAttribute('list', o.list); ctl.setAttribute('autocomplete', 'off'); }
+    var lb = h('label', { class: o.full ? 'full' : '' }, label, ctl);
+    if (o.tq) tqAttach(ctl, o.tq);      // bản 132: chọn nhanh như báo giá
+    return lb;
   }
   function party(key, title) {
     return h('div', { class: 'card', style: 'margin:0;background:var(--soft)' }, h('h4', { style: 'margin:0 0 6px' }, title), h('div', { class: 'fg' },
@@ -594,7 +599,7 @@ function hdCard(doc, f, terms, attached, HDD, isNew, redrawTerms, redrawAttached
     var wu = sel([['ngày', 'ngày'], ['tuần', 'tuần'], ['tháng', 'tháng']], X.wunit, function (ev) { X.wunit = ev.target.value; });
     el.append(h('h3', null, 'Nội dung hợp đồng (xuất Word / PDF)'),
       h('div', { class: 'mut', style: 'margin-bottom:8px' }, 'Số HĐ tự sinh dạng ngàyThángNăm/HT-<tên viết tắt khách> khi chọn dự án (sửa tay được). Mọi mục dưới đây chỉ áp dụng cho hợp đồng này. Các đợt thanh toán ở tab "Điều khoản thanh toán".'),
-      h('div', { class: 'fg', style: 'margin-top:4px' }, inp(['project_name'], 'Tên dự án / công trình (ghi trên HĐ)', { full: true }), inp(['place'], 'Địa điểm giao hàng'), inp(['receiver'], 'Người nhận hàng (tên, SĐT)'), inp(['deliver_time'], 'Thời gian giao hàng', { ph: 'VD: 30 ngày kể từ ngày nhận tạm ứng' }),
+      h('div', { class: 'fg', style: 'margin-top:4px' }, inp(['project_name'], 'Tên dự án / công trình (ghi trên HĐ)', { full: true }), inp(['place'], 'Địa điểm giao hàng', { list: 'dl_hd_place' }), inp(['receiver'], 'Người nhận hàng (tên, SĐT)'), inp(['deliver_time'], 'Thời gian giao hàng', { ph: 'VD: 30 ngày kể từ ngày nhận tạm ứng', tq: 'time' }), h('datalist', { id: 'dl_hd_place' }, TQ_PLACES.map(function (o) { return h('option', { value: o }); })),
         h('label', null, 'Bảo hành', h('span', { style: 'display:flex;gap:6px' }, h('input', { type: 'number', step: 'any', value: X.wvalue || '', style: 'width:90px', 'aria-label': 'Thời gian bảo hành', oninput: function (ev) { X.wvalue = num(ev.target.value); } }), wu))),
       /* bản 96: gộp tab Điều khoản vào Thông tin chung — phần dài gập lại, bấm mới mở */
       h('details', { class: 'hd-fold', id: 'hdParties' }, h('summary', null, h('b', null, 'Bên A / Bên B'), h('span', { class: 'mut' }, ' — ' + (X.a.name || 'chưa có tên bên mua') + ' · đại diện, MST, tài khoản')),
