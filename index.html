@@ -3945,13 +3945,15 @@ function itemsForm(kind, rec, docs, linesByDoc, dels) {
   var f = form([{ k: 'doc_id', label: 'Văn bản (HĐ / PO / Phụ lục HĐ)', type: 'select', opts: docOpts(docs), blank: '(không gắn)' }].concat(isW ? [{ k: 'delivery_id', label: 'Theo BBGH (tự điền hàng, ngày bắt đầu)', type: 'select', opts: delOpts(dels), blank: '(Không gắn)', onchange: function () { fromDel(); } }, { k: 'months', label: 'Thời hạn (tháng)', type: 'number' }, { k: 'start_date', label: 'Ngày bắt đầu', type: 'date' }] : [{ k: 'lot', label: 'Số lô' }, { k: 'issue_date', label: 'Ngày cấp', type: 'date' }], [{ k: 'note', label: 'Ghi chú', type: 'textarea', full: true }]),
     Object.assign({ start_date: today(), issue_date: today(), months: 12 }, rec));
   var ed = rowsEditor([{ k: 'name', label: 'Tên hàng' }, { k: 'model', label: 'Model' }, { k: 'qty', label: 'SL', type: 'number' }, { k: 'note', label: 'Ghi chú' }], items);
+  function wMonths(did) { if (rec && rec.id) return; var d = (docs || []).filter(function (x) { return x.id === did; })[0]; if (d && num(d.warranty_months) > 0) f.set('months', d.warranty_months); }      // bản 133: thời hạn bảo hành theo HĐ / PO
+  if (isW) f.inputs.doc_id.addEventListener('change', function () { wMonths(f.inputs.doc_id.value); });
   function fromDel() {
     var id = f.get().delivery_id; if (!id) return;
     call('get', { table: 'deliveries', id: id }).then(function (g) {
       var dl = g.delivery || g, its = g.items || [], lb = {}; (linesByDoc || []).forEach(function (l) { lb[l.doc_id + '|' + l.id] = l; });
       items.length = 0; var did = '';
-      its.forEach(function (x) { var l = lb[x.doc_id + '|' + x.doc_item_id]; if (!l) return; did = did || x.doc_id; items.push({ name: l.name, model: l.model, qty: x.qty, note: '' }); });
-      ed.draw(); f.set('start_date', String(dl.date || '').slice(0, 10) || today()); if (did) f.set('doc_id', did);
+      its.forEach(function (x) { var l = lb[x.doc_id + '|' + x.doc_item_id]; if (!l || x.part === 'CANH') return; did = did || x.doc_id; items.push({ name: l.name, model: l.model, qty: x.qty, note: '' }); });      // bản 131: cánh tủ giao sau không lập bảo hành lần nữa
+      ed.draw(); f.set('start_date', String(dl.date || '').slice(0, 10) || today()); if (did) { f.set('doc_id', did); if (isW) wMonths(did); }
     });
   }
   var fill = h('button', { onclick: function () {

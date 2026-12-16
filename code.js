@@ -3,7 +3,7 @@
  * Dữ liệu: Google Sheet (script gắn trực tiếp vào file). Giao diện: Index.html
  * Chạy hàm setup() một lần để tạo các sheet, rồi Deploy > Web app.
  */
-const APP_VERSION = '1.120.0';
+const APP_VERSION = '1.121.0';
 const TZ = 'Asia/Ho_Chi_Minh';
 const PRICE_SHEETS = ['DuLieu_Chung', 'Trang tính1']; // sheet bảng giá (cập nhật trực tiếp trên trang tính)
 const CACHE_TTL = 600;      // giây (10 phút); keepWarm làm mới mỗi 5 phút nên cache luôn nóng
@@ -2624,7 +2624,7 @@ ACTIONS.convertQuote = function (u, p) {
     var dsc = discIntoItems_(q, items, p.disc_round);      // bản 40: giảm giá tổng trừ vào đơn giá
     items = dsc.items;
     var qc = custOfQuote_(q), hdOfC = (index_().docsByProject[q.project_id] || []).filter(function (d) { return d.type === 'HD' && custOfDoc_(d) === qc; })[0];
-    var rec = { type: type, project_id: q.project_id, customer_id: qc, parent_id: p.parent_id || (hdOfC ? hdOfC.id : ''), source_quote_id: q.id, vat_pct: q.vat_pct, sign_date: today_(), terms: type === 'HD' ? [{ name: 'Đợt 1', pct: 100, days: 30 }] : [], doc_no: p.doc_no || '' };
+    var rec = Object.assign({ type: type, project_id: q.project_id, customer_id: qc, parent_id: p.parent_id || (hdOfC ? hdOfC.id : ''), source_quote_id: q.id, vat_pct: q.vat_pct, sign_date: today_(), terms: type === 'HD' ? [{ name: 'Đợt 1', pct: 100, days: 30 }] : [], doc_no: p.doc_no || '' }, quoteDocTerms_(q, type, today_()));      // bản 133
     var res = saveDoc_(u, { rec: rec, items: items });
     var q2 = Object.assign({}, q, { converted_to: (q.converted_to ? q.converted_to + ', ' : '') + res.doc.code, updated_at: now_() });
     upsert_('QUOTES', q2);
@@ -2635,6 +2635,28 @@ ACTIONS.convertQuote = function (u, p) {
   });
 };
 
+/* ===== Bản 133: điều khoản báo giá → HĐ / PO khi chuyển. Đọc câu do bản 132 ghép (gõ tay khác mẫu thì giữ cách cũ):
+   thanh toán → đợt thanh toán (HĐ), bảo hành → thời hạn, thời gian giao "N(-M) tuần kể từ ngày ký HĐ / xác nhận PO" → hạn giao (lấy số lớn),
+   địa điểm + thời gian giao → nội dung HĐ. Không đổi cấu trúc dữ liệu. */
+function quoteDocTerms_(q, type, sign) {
+  var o = {}, pm = String(q.pay_method || '').trim(), m;
+  var adv = (m = pm.match(/tạm ứng\s+(\d+(?:[.,]\d+)?)\s*%/i)) ? num_(m[1].replace(',', '.')) : 0, after = /sau khi giao/i.test(pm), days = (m = pm.match(/trong vòng\s+(\d+)\s+ngày/i)) ? num_(m[1]) : 0;
+  if (type === 'HD' && pm) {
+    o.pay_method = pm;
+    if (/^(thanh toán 100%|tạm ứng)/i.test(pm) && adv >= 0 && adv < 100) {
+      var rest = { name: (adv > 0 ? 'Thanh toán còn lại ' : 'Thanh toán 100% ') + (after ? 'sau khi giao hàng' : 'trước khi giao hàng'), pct: 100 - adv, days: after ? days : 0, base: after ? 'deliv' : '' };
+      o.terms = adv > 0 ? [{ name: 'Tạm ứng', pct: adv, days: 0, base: 'sign' }, rest] : [rest];
+    }
+  }
+  var w = String(q.warranty_text || '').match(/^\s*(\d+(?:[.,]\d+)?)\s+(ngày|tuần|tháng|năm)/i);
+  if (w) { var wv = num_(w[1].replace(',', '.')), wu = w[2].toLowerCase(); if (wu === 'năm') { wv = wv * 12; wu = 'tháng'; }
+    if (type === 'HD') o.ext = { wvalue: wv, wunit: wu }; else o.warranty_months = wu === 'tháng' ? wv : Math.round((wu === 'tuần' ? wv * 7 : wv) / 30 * 100) / 100; }
+  if (type === 'HD') { o.ext = o.ext || {}; if (q.deliver_place) o.ext.place = String(q.deliver_place); if (q.deliver_time) o.ext.deliver_time = String(q.deliver_time); }
+  var t = String(q.deliver_time || '').match(/^\s*(\d+)(?:\s*[-–]\s*(\d+))?\s+(ngày|tuần|tháng)\s+kể từ\s+ngày\s+(ký hđ|xác nhận po|xác nhận đơn hàng)/i);
+  if (t && sign) { var n = num_(t[2] || t[1]), u = t[3].toLowerCase(), d0 = new Date(String(sign).slice(0, 10) + 'T00:00:00Z');
+    if (!isNaN(d0)) { d0.setUTCDate(d0.getUTCDate() + (u === 'tuần' ? n * 7 : u === 'tháng' ? n * 30 : n)); o.delivery_date = d0.toISOString().slice(0, 10); } }
+  return o;
+}
 /* ===== Cân chi phí vào đơn giá (bản 38) =====
    Dòng chi phí (vận chuyển, chi phí ngoài…) được chia vào đơn giá các dòng hàng rồi bỏ khỏi bảng.
    o.cost: chỉ số dòng chi phí (bỏ trống → tự nhận: ghi chú "cân vào đơn giá", ĐVT "Chuyến", tên bắt đầu "Chi phí");
