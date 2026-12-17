@@ -3,7 +3,7 @@
  * Dữ liệu: Google Sheet (script gắn trực tiếp vào file). Giao diện: Index.html
  * Chạy hàm setup() một lần để tạo các sheet, rồi Deploy > Web app.
  */
-const APP_VERSION = '1.127.0';
+const APP_VERSION = '1.128.0';
 const TZ = 'Asia/Ho_Chi_Minh';
 const PRICE_SHEETS = ['DuLieu_Chung', 'Trang tính1']; // sheet bảng giá (cập nhật trực tiếp trên trang tính)
 const CACHE_TTL = 600;      // giây (10 phút); keepWarm làm mới mỗi 5 phút nên cache luôn nóng
@@ -48,7 +48,7 @@ const TABLES = {
   QUOTE_ITEMS: ['id', 'quote_id', 'line_no', 'code', 'name', 'model', 'brand', 'origin', 'unit', 'qty', 'price', 'cost', 'disc_pct', 'note', 'spec', 'coef', 'updated_at', 'src_rows', 'vat_line'],
   DOCS: ['id', 'code', 'type', 'project_id', 'parent_id', 'doc_no', 'sign_date', 'delivery_date', 'pay_method', 'currency', 'vat_pct', 'terms', 'warranty_months', 'late_penalty', 'pay_docs', 'attached', 'source_quote_id', 'note', 'created_by', 'created_at', 'updated_at', 'ext', 'status', 'snap', 'customer_id'],
   DOC_ITEMS: ['id', 'doc_id', 'line_no', 'ref_item_id', 'code', 'name', 'model', 'brand', 'origin', 'unit', 'qty', 'price_offer', 'price', 'cost', 'source', 'note', 'cost_list', 'spec', 'updated_at', 'vat_line', 'cost_src', 'skip_qty', 'skip_reason'],      // bản 98: skip_qty/skip_reason = phần đã ký nhưng KHÔNG GIAO (khách đổi thiết kế / không mua); trống = giao bình thường
-  DELIVERIES: ['id', 'code', 'project_id', 'date', 'status', 'deliverer', 'place', 'receiver', 'note', 'created_by', 'created_at', 'updated_at', 'copies', 'copies_a', 'copies_b', 'basis_type', 'basis_no', 'attached', 'eta_text', 'print_date', 'receiver_phone'],
+  DELIVERIES: ['id', 'code', 'project_id', 'date', 'status', 'deliverer', 'place', 'receiver', 'note', 'created_by', 'created_at', 'updated_at', 'copies', 'copies_a', 'copies_b', 'basis_type', 'basis_no', 'attached', 'eta_text', 'print_date', 'receiver_phone', 'paydoc_date'],      // bản 141: paydoc_date = ngày gửi bộ hồ sơ thanh toán của đợt giao
   DELIVERY_ITEMS: ['id', 'delivery_id', 'line_no', 'doc_id', 'doc_item_id', 'code', 'name', 'model', 'unit', 'qty', 'note', 'updated_at', 'part'],      // bản 131: part '' = cả hàng, THAN = thân tủ (tính đủ), CANH = cánh tủ giao sau (không tính KL / tiền / kho)
   COSTS: ['id', 'project_id', 'doc_id', 'date', 'type', 'amount', 'payer', 'note', 'file_url', 'created_by', 'created_at', 'delivery_id', 'updated_at', 'settle_id', 'settle_draft'],      // bản 120: settle_id = quyết toán chứa chi phí này (trống = chưa đưa vào QT, dữ liệu cũ)
   ADVANCES: ['id', 'code', 'project_id', 'doc_id', 'term_index', 'vat', 'pct', 'amount', 'date', 'note', 'created_by', 'created_at', 'updated_at'],
@@ -1735,24 +1735,7 @@ function docHub_(d, u) {
   var qLines = e.lines.map(function (l) { var dv = num_(l.delivered), pd = pend[l.id] || 0, sk = lSkip_(l); return { doc_item_id: l.id, line_no: l.line_no, code: l.code || '', name: l.name, model: l.model || '', unit: l.unit || '', qty: num_(l.qty), delivered: dv, pending: pd, skip: sk, remaining: Math.max(0, num_(l.qty) - dv - pd - sk), split: l.split ? 1 : 0, canh: num_(l.canh) }; });
   var hdX = d.type === 'HD' ? d : ix.docById[d.parent_id] || (ix.docsByProject[d.project_id] || []).filter(function (x) { return x.type === 'HD'; })[0], ex = hdX && hdX.ext && !Array.isArray(hdX.ext) ? hdX.ext : {};
   var res = { doc_id: d.id, total: total, deliv: { lines: qLines, def: { place: ex.place || '', receiver: ex.receiver || '' }, qty: qty, done: done, pct: vAll > 0 ? vDone / vAll : qty > 0 ? done / qty : 0, left: left, list: out, certs: loose(certs), warranties: loose(wars) }, money: null };
-  if (can_(u, 'advances', 'view') || can_(u, 'payments', 'view')) {
-    var terms = d.terms && d.terms.length ? d.terms : [];
-    if (!terms.length && d.type === 'PLHD') { var hd = ix.docById[d.parent_id]; terms = hd && hd.terms ? hd.terms : []; }
-    var auto = !terms.length; if (auto) terms = [{ name: 'Thanh toán', pct: 100, days: 0 }];
-    var sumPct = terms.reduce(function (a, t) { return a + num_(t.pct); }, 0), acc = 0;
-    var rows = terms.map(function (t, i) {
-      var due = i === terms.length - 1 && Math.abs(sumPct - 100) < 0.01 ? total - acc : pctAmt_(total, t.pct); acc += due;
-      return { idx: i + 1, tid: t.tid || '', name: String(t.name || ('Đợt ' + (i + 1))), pct: num_(t.pct), days: num_(t.days), base: t.base || '', remind: t.remind === '' || t.remind == null ? null : num_(t.remind), due_date: auto ? '' : termDue_(t, d, res.deliv), due: due, got: 0 };
-    });
-    var recs = [], other = 0;
-    var add = function (table, x) { var a = num_(x.amount), ti = num_(x.term_index); recs.push({ table: table, id: x.id, code: x.code, date: String(x.date || '').slice(0, 10), amount: a, term_index: ti, note: x.note || '' }); if (!auto && ti > 0 && rows[ti - 1]) rows[ti - 1].got += a; else if (auto) rows[0].got += a; else other += a; };
-    readTable_('ADVANCES').forEach(function (x) { if (x.doc_id === d.id) add('advances', x); });
-    readTable_('PAYMENTS').forEach(function (x) { if (x.doc_id === d.id && x.kind !== 'PHAI_TRA') add('payments', x); });
-    recs.sort(function (a, b) { return String(a.date).localeCompare(String(b.date)) || String(a.code).localeCompare(String(b.code)); });
-    var got = recs.reduce(function (a, x) { return a + x.amount; }, 0);
-    rows.forEach(function (r) { r.left = round_(r.due - r.got); });
-    res.money = { auto: auto, terms: rows, other: round_(other), got: round_(got), left: round_(total - got), recs: recs };
-  }
+  if (can_(u, 'advances', 'view') || can_(u, 'payments', 'view')) res.money = payMoney_(d, ix, c, e, total, res.deliv);
   if (can_(u, 'guarantees', 'view')) res.guarantees = readTable_('GUARANTEES').filter(function (g) { return g.doc_id === d.id; }).map(function (g) { return guarOut_(g, today_()); })
     .sort(function (a, b) { return String(a.start_date || a.issue_date).localeCompare(String(b.start_date || b.issue_date)); });
   var fn = fileCountByRef_(), fk = {}; Object.keys(fn).forEach(function (k) { if (k.indexOf(d.id + '#') === 0) fk[k] = fn[k]; });
@@ -1761,6 +1744,117 @@ function docHub_(d, u) {
   res.file_refs = dels.map(function (dl) { return dl.id; }).concat((res.guarantees || []).map(function (g) { return g.id; }), purIdsOfDoc_(d.id));
   return res;
 }
+/* ===== Bản 140–141: lịch thu tiền của 1 văn bản (HĐ / PO riêng / PLHĐ theo HĐ) =====
+   Cách cũ (đợt thường): phải thu = % × giá trị gồm VAT, đợt cuối nhận phần lẻ — như bản 88/96.
+   Có cấu trúc (termStruct_): Tạm ứng (% giá trị chưa / gồm VAT) khấu trừ dần; mỗi phiếu giao Đã giao (của HĐ và các PO / PL thuộc HĐ) là 1 khoản
+   = % đợt giao × giá trị đợt gồm VAT − khấu trừ (tỷ lệ ded% × giá trị đợt chưa VAT; tới mốc until% giá trị HĐ thì trừ hết phần còn lại);
+   Quyết toán = %QT × giá trị quyết toán (ext.qt_value, trống = giá trị hiện hành) − (tạm ứng + các khoản từng đợt); Giữ lại = %GL × giá trị quyết toán.
+   Đã thu: tạm ứng / thanh toán ghi theo đợt (term_index); thanh toán có delivery_id vào đúng khoản của đợt giao; thanh toán theo đợt "từng đợt giao" chưa chọn phiếu giao → trả dần khoản sớm nhất. */
+/* bản 140: Điều 3 tự sinh theo loại đợt (văn phong các HĐ công trình khách gửi). total gồm VAT, totalX chưa VAT. */
+var TERM_FROM_ = { sign: 'ngày ký hợp đồng', guar: 'ngày Bên A nhận được Bảo lãnh tạm ứng', docs: 'ngày Bên A nhận đầy đủ hồ sơ thanh toán', lot: 'ngày Bên B giao đủ hàng hóa của đợt tại công trường', deliv: 'ngày giao đợt hàng cuối cùng', acc: 'ngày Bên A nghiệm thu bàn giao công trình cho Chủ đầu tư', wend: 'ngày Bên B hoàn thành nghĩa vụ bảo hành theo Hợp đồng', date: 'ngày thỏa thuận' };
+function termsText_(terms, total, totalX) {
+  var gl = terms.filter(function (t) { return t.kind === 'GL'; })[0], out = ['Phương thức thanh toán: chuyển khoản.'];
+  var from = function (b, n) { return n > 0 ? ' trong vòng ' + n + ' ngày kể từ ' + (TERM_FROM_[b] || 'ngày giao hàng') : ''; };
+  terms.forEach(function (t, i) {
+    var p = qty_(t.pct) + '%', cap = t.base2 && num_(t.days2) > 0 ? ' nhưng không quá ' + t.days2 + ' ngày kể từ ' + TERM_FROM_[t.base2] + ' (tùy điều kiện nào đến trước)' : '';
+    if (t.kind === 'TU') {
+      out.push('- Tạm ứng: Bên A tạm ứng cho Bên B ' + p + ' giá trị hợp đồng (' + (t.on === 'excl' ? 'chưa bao gồm VAT' : 'đã bao gồm VAT') + '), tương ứng ' + money_(pctAmt_(t.on === 'excl' ? totalX : total, t.pct)) + ' đồng' + from(t.base, num_(t.days)) + (t.guar && t.base !== 'guar' ? ' và Bên A nhận được Bảo lãnh hoàn trả tiền tạm ứng vô điều kiện, không hủy ngang tương đương 100% giá trị tạm ứng' : '') + '.');
+      if (num_(t.ded) > 0) out.push('- Khấu trừ tạm ứng: Số tiền tạm ứng sẽ được khấu trừ tương ứng với tỷ lệ ' + qty_(t.ded) + '% (chưa bao gồm VAT) giá trị hàng hóa mỗi đợt thanh toán' + (num_(t.until) > 0 ? ' và sẽ được khấu trừ hết khi thanh toán đến ' + qty_(t.until) + '% tổng giá trị hợp đồng' : '') + '.');
+    } else if (t.kind === 'TRUOC') out.push('- Thanh toán trước khi giao hàng: Bên A thanh toán ' + p + ' giá trị hợp đồng, tương ứng ' + money_(pctAmt_(total, t.pct)) + ' đồng (đã gồm VAT), trước khi Bên B giao hàng.');
+    else if (t.kind === 'DOT') out.push('- ' + (t.name || 'Thanh toán hàng kỳ') + ': Bên A thanh toán cho Bên B đến ' + p + ' giá trị hàng hóa của từng đợt giao hàng (bao gồm thuế GTGT' + (terms.some(function (x) { return x.kind === 'TU' && num_(x.ded) > 0; }) ? ', sau khi khấu trừ tạm ứng' : '') + ')' + from('lot', num_(t.days)) + (num_(t.docs_days) > 0 ? ' (Bên B cung cấp chứng từ thanh toán đầy đủ trong vòng ' + t.docs_days + ' ngày kể từ ngày giao hàng)' : ' và Bên B cung cấp đầy đủ bộ chứng từ thanh toán hợp lệ') + '.');
+    else if (t.kind === 'QT') out.push('- Quyết toán: Bên A thanh toán cho Bên B đến ' + p + ' giá trị quyết toán hợp đồng (bao gồm thuế GTGT)' + from(t.base, num_(t.days)) + cap + '.' + (t.guar ? ' Trước đợt thanh toán này, Bên B cung cấp cho Bên A biên bản quyết toán thanh lý hợp đồng, bộ chứng từ thanh toán đầy đủ và chứng thư bảo lãnh bảo hành vô điều kiện, không hủy ngang có giá trị ' + qty_(num_(t.guar_pct) || (gl ? num_(gl.pct) : 5)) + '% giá trị quyết toán hợp đồng (bao gồm thuế GTGT), có hiệu lực theo thời gian bảo hành.' : ''));
+    else if (t.kind === 'GL') out.push('- Thanh toán tiền giữ lại: ' + p + ' giá trị quyết toán sẽ được thanh toán' + from(t.base, num_(t.days)) + (t.guar ? ' hoặc kể từ ngày Bên A nhận được chứng thư bảo lãnh bảo hành vô điều kiện có giá trị tương đương khoản tiền giữ lại và có hiệu lực bằng thời gian bảo hành' : '') + '.');
+    else out.push('- Đợt ' + (i + 1) + ' "' + (t.name || '') + '": ' + p + ' giá trị hợp đồng, tương ứng ' + money_(pctAmt_(total, t.pct)) + ' đồng (đã gồm VAT)' + (t.base === 'date' && t.due ? ', trước ngày ' + viDate_(t.due) : from(t.base, num_(t.days))) + cap + '.');
+  });
+  return out.join('\n');
+}
+function addMonths_(s, m) { var d = new Date(String(s).slice(0, 10) + 'T00:00:00Z'); d.setUTCMonth(d.getUTCMonth() + Math.floor(num_(m))); var extra = Math.round((num_(m) % 1) * 30); if (extra) d.setUTCDate(d.getUTCDate() + extra); return d.toISOString().slice(0, 10); }
+function payFamily_(d, ix) {      // văn bản tính chung lịch thu: HĐ + PO / PLHĐ thuộc HĐ
+  var ids = {}; ids[d.id] = 1; if (d.type === 'HD') (ix.docsByProject[d.project_id] || []).forEach(function (x) { if (x.parent_id === d.id && (x.type === 'PO' || x.type === 'PLHD')) ids[x.id] = 1; });
+  return ids;
+}
+function payLots_(d, ix, c) {      // các phiếu giao Đã giao có hàng của văn bản (và PO / PL thuộc HĐ), giá trị chưa / gồm VAT theo đơn giá dòng văn bản
+  var fam = payFamily_(d, ix), byLine = {};
+  Object.keys(fam).forEach(function (id) { ((c.docs[id] || {}).lines || []).forEach(function (l) { byLine[l.id] = l; }); });
+  var out = [];
+  (ix.delByProject[d.project_id] || []).forEach(function (dl) {
+    if (dl.status !== 'DA_GIAO') return;
+    var vx = 0, v = 0, n = 0;
+    (ix.delItems[dl.id] || []).forEach(function (x) { if (!fam[x.doc_id]) return; var l = byLine[x.doc_item_id], q = dq_(x); if (!l || !q) return; n++; vx += q * num_(l.price); v += lineGross_(q, l.price, l.vat); });
+    if (n) out.push({ delivery_id: dl.id, code: dl.code, date: String(dl.date || '').slice(0, 10), vx: round_(vx), v: round_(v), paydoc_date: String(dl.paydoc_date || '').slice(0, 10) });
+  });
+  return out.sort(function (a, b) { return a.date.localeCompare(b.date) || String(a.code).localeCompare(String(b.code)); });
+}
+function payMoney_(d, ix, c, e, total, deliv) {
+  var terms = d.terms && d.terms.length ? d.terms : [], follow = null;
+  var hdP = (d.type === 'PLHD' || d.type === 'PO') && d.parent_id ? ix.docById[d.parent_id] : null;
+  if (!terms.length && d.type === 'PLHD' && hdP) terms = hdP.terms || [];
+  if (!terms.length && d.type === 'PO' && hdP) follow = { id: hdP.id, code: hdP.code, doc_no: hdP.doc_no || '' };      // bản 140: PO thuộc HĐ thu theo điều khoản HĐ
+  var auto = !terms.length; if (auto) terms = [{ name: 'Thanh toán', pct: 100, days: 0 }];
+  var totalX = round_(e.current_value != null ? e.current_value : e.value), struct = !auto && termStruct_(terms);
+  /* mốc phụ cho hạn: ngày nhận BL tạm ứng, ngày hết bảo hành (giao đợt cuối + số tháng BH) */
+  var gTU = readTable_('GUARANTEES').filter(function (g) { return g.doc_id === d.id && g.kind === 'TU'; }).map(function (g) { return String(g.start_date || g.issue_date || '').slice(0, 10); }).filter(Boolean).sort()[0] || '';
+  var lastD = ''; (deliv.list || []).forEach(function (x) { if (x.status === 'DA_GIAO' && x.date > lastD) lastD = x.date; });
+  var wm = num_(d.warranty_months) || num_(hdP && hdP.warranty_months);
+  var dv = Object.assign({}, deliv, { guarTU: gTU, wend: lastD && deliv.left === 0 && wm > 0 ? addMonths_(lastD, wm) : '' });
+  var hasBH = readTable_('GUARANTEES').some(function (g) { return g.doc_id === d.id && g.kind === 'BH'; });
+  var sumPct = terms.reduce(function (a, t) { return a + num_(t.pct); }, 0), acc = 0, lots = struct ? payLots_(d, ix, c) : [];
+  var qtT = terms.filter(function (t) { return t.kind === 'QT'; })[0], qv = qtT ? num_(qtT.qt_value) : 0, Vq = qv > 0 ? round_(qv) : total;
+  var rows = terms.map(function (t, i) {
+    var o = { idx: i + 1, tid: t.tid || '', kind: t.kind || '', name: String(t.name || ('Đợt ' + (i + 1))), pct: num_(t.pct), days: num_(t.days), base: t.base || '', remind: t.remind === '' || t.remind == null ? null : num_(t.remind), due_date: '', due: 0, got: 0, need_guar: !!t.guar };
+    if (!struct) { o.due = i === terms.length - 1 && Math.abs(sumPct - 100) < 0.01 ? total - acc : pctAmt_(total, t.pct); acc += o.due; o.due_date = auto ? '' : termDue2_(t, d, dv); return o; }
+    o.base_val = t.on === 'excl' ? totalX : (t.kind === 'QT' || t.kind === 'GL') ? Vq : total; o.on = t.on || '';
+    if (t.kind !== 'DOT' && t.kind !== 'QT') o.due = pctAmt_(o.base_val, t.pct);
+    o.due_date = t.kind === 'DOT' ? '' : termDue2_(t, d, dv);
+    if (t.kind === 'GL' && t.guar && hasBH) { var gb = readTable_('GUARANTEES').filter(function (g) { return g.doc_id === d.id && g.kind === 'BH'; }).map(function (g) { return String(g.start_date || g.issue_date || '').slice(0, 10); }).filter(Boolean).sort()[0]; if (gb) { var d2 = addDays_(gb, num_(t.days)); o.due_date = !o.due_date || d2 < o.due_date ? d2 : o.due_date; } }      // giữ lại: nhận BL bảo hành thì trả sớm
+    return o;
+  });
+  if (struct) {
+    var tu = rows.filter(function (r) { return r.kind === 'TU'; })[0], tuT = tu ? terms[tu.idx - 1] : null, dot = rows.filter(function (r) { return r.kind === 'DOT'; })[0], qt = rows.filter(function (r) { return r.kind === 'QT'; })[0];
+    var rem = tu ? tu.due : 0, rate = tuT ? (num_(tuT.ded) > 0 ? num_(tuT.ded) : num_(tuT.pct)) : 0, until = tuT ? num_(tuT.until) : 0, cumX = 0, sumDot = 0;
+    if (dot) {
+      var dT = terms[dot.idx - 1];
+      dot.lots = lots.map(function (l) {
+        cumX += l.vx; var dd = rem > 0 ? Math.min(pctAmt_(l.vx, rate), rem) : 0;
+        if (rem > 0 && until > 0 && cumX >= totalX * until / 100 - 0.5) dd = rem;
+        rem -= dd; var due = Math.max(0, pctAmt_(l.v, dT.pct) - dd); sumDot += due;
+        return Object.assign({}, l, { pct_amt: pctAmt_(l.v, dT.pct), deduct: dd, due: due, due_date: addDays_(l.date, num_(dT.days)), got: 0, docs_late: num_(dT.docs_days) > 0 && !l.paydoc_date ? addDays_(l.date, num_(dT.docs_days)) : '' });
+      });
+      dot.due = sumDot; dot.ded_left = rem;
+    }
+    if (qt) { qt.wait = deliv.left > 0 && !(qv > 0); qt.due = qt.wait ? 0 : Math.max(0, pctAmt_(Vq, qt.pct) - (tu ? tu.due : 0) - sumDot); qt.qt_value = qv || ''; }
+  }
+  var recs = [], other = 0;
+  var add = function (table, x) {
+    var a = num_(x.amount), ti = num_(x.term_index), r = !auto && ti > 0 ? rows[ti - 1] : auto ? rows[0] : null;
+    recs.push({ table: table, id: x.id, code: x.code, date: String(x.date || '').slice(0, 10), amount: a, term_index: ti, delivery_id: x.delivery_id || '', note: x.note || '' });
+    var dot = struct && rows.filter(function (q) { return q.kind === 'DOT'; })[0], lot = dot && x.delivery_id ? dot.lots.filter(function (l) { return l.delivery_id === x.delivery_id; })[0] : null;
+    if (lot) { lot.got += a; dot.got += a; return; }
+    if (r && r.kind === 'DOT' && r.lots) { r.got += a; var left = a; r.lots.forEach(function (l) { if (left <= 0) return; var k = Math.min(left, Math.max(0, l.due - l.got)); l.got += k; left -= k; }); if (left > 0 && r.lots.length) r.lots[r.lots.length - 1].got += left; return; }
+    if (r) r.got += a; else other += a;
+  };
+  var fam = struct ? payFamily_(d, ix) : (function () { var o = {}; o[d.id] = 1; return o; })();
+  readTable_('ADVANCES').forEach(function (x) { if (x.doc_id === d.id) add('advances', x); });
+  readTable_('PAYMENTS').forEach(function (x) { if (x.kind !== 'PHAI_TRA' && (x.doc_id === d.id || (struct && fam[x.doc_id] && x.delivery_id))) add('payments', x); });
+  recs.sort(function (a, b) { return String(a.date).localeCompare(String(b.date)) || String(a.code).localeCompare(String(b.code)); });
+  var got = recs.reduce(function (a, x) { return a + x.amount; }, 0);
+  rows.forEach(function (r) {
+    r.left = round_(r.due - r.got);
+    if (r.lots) { r.lots.forEach(function (l) { l.left = round_(l.due - l.got); }); var open = r.lots.filter(function (l) { return l.left > 0; }); r.due_date = open.length ? open[0].due_date : ''; }
+  });
+  return { auto: auto, struct: struct, follow: follow, terms: rows, other: round_(other), got: round_(got), left: round_(total - got), recs: recs, total_x: totalX, qt_value: Vq };
+}
+/* bản 141: ghi ngày gửi bộ hồ sơ thanh toán của 1 đợt giao (ghi giá trị, chạy lại an toàn; trống = bỏ) */
+ACTIONS.delivPaydoc = function (u, p) {
+  need_(u, 'deliveries', 'edit');
+  return withLock_(function () {
+    var dl = readTable_('DELIVERIES').filter(function (x) { return x.id === p.id; })[0]; if (!dl) throw new Error('Không tìm thấy phiếu giao.');
+    var v = String(p.date || '').slice(0, 10); chk_(!v || /^\d{4}-\d{2}-\d{2}$/.test(v), 'Ngày gửi hồ sơ không hợp lệ.');
+    upsert_('DELIVERIES', Object.assign({}, dl, { paydoc_date: v, updated_at: now_() }));
+    audit_(u, 'Sửa', 'DELIVERIES', dl.id, dl.project_id, dl.code + (v ? ' gửi hồ sơ thanh toán ' + v : ' bỏ ngày gửi hồ sơ thanh toán'));
+    return { id: dl.id, paydoc_date: v };
+  });
+};
 ACTIONS.docHub = function (u, p) {
   need_(u, 'docs', 'view');
   var d = index_().docById[p.id]; if (!d) throw new Error('Không tìm thấy văn bản.');
@@ -1979,20 +2073,59 @@ function saveQuote_(u, p) {
 }
 function validTerms_(terms) {
   var t = (terms || []).map(function (x, i) { return termNorm_(x, i); });
-  var sum = t.reduce(function (s, x) { return s + x.pct; }, 0);
-  if (t.length && Math.abs(sum - 100) > 0.01) throw new Error('Tổng tỷ lệ các đợt thanh toán phải bằng 100% (hiện ' + sum + '%).');
+  var ck = termsCheck_(t); if (t.length && !ck.ok) throw new Error(ck.msg);
   return t;
+}
+/* bản 140: kiểm tổng tỷ lệ. Cách cũ (không có đợt "Theo từng đợt giao" / "Quyết toán"): các đợt cộng đủ 100%.
+   Có cấu trúc (mẫu HĐ công trình): tạm ứng được khấu trừ dần nên không cộng; "Quyết toán đến x%" (hoặc "từng đợt giao đến x%" khi không có quyết toán) + giữ lại bảo hành = 100%. */
+function termStruct_(terms) { return (terms || []).some(function (t) { return t.kind === 'DOT' || t.kind === 'QT'; }); }
+function termsCheck_(terms) {
+  terms = terms || []; var of = function (k) { return terms.filter(function (t) { return t.kind === k; }); };
+  var bad = ['TU', 'DOT', 'QT', 'GL'].filter(function (k) { return of(k).length > 1; });
+  if (bad.length) return { ok: false, sum: 0, msg: 'Mỗi loại đợt "' + TERM_KIND_[bad[0]] + '" chỉ có 1 dòng.' };
+  if (terms.some(function (t) { return num_(t.pct) < 0 || num_(t.pct) > 100; })) return { ok: false, sum: 0, msg: 'Tỷ lệ mỗi đợt phải từ 0 đến 100%.' };
+  if (!termStruct_(terms)) { var sum = terms.reduce(function (a, x) { return a + num_(x.pct); }, 0); return { ok: !terms.length || Math.abs(sum - 100) <= 0.01, sum: sum, msg: 'Tổng tỷ lệ các đợt thanh toán phải bằng 100% (hiện ' + sum + '%).' }; }
+  var top = of('QT')[0] || of('DOT')[0], gl = of('GL')[0], s2 = num_(top.pct) + (gl ? num_(gl.pct) : 0);
+  var others = terms.filter(function (t) { return ['TU', 'DOT', 'QT', 'GL'].indexOf(t.kind) < 0; }).reduce(function (a, x) { return a + num_(x.pct); }, 0);
+  s2 += others;
+  if (of('QT')[0] && of('DOT')[0] && num_(of('QT')[0].pct) < num_(of('DOT')[0].pct)) return { ok: false, sum: s2, msg: 'Quyết toán (' + of('QT')[0].pct + '%) phải từ tỷ lệ từng đợt giao (' + of('DOT')[0].pct + '%) trở lên (tỷ lệ là lũy kế).' };
+  return { ok: Math.abs(s2 - 100) <= 0.01, sum: s2, msg: (of('QT')[0] ? 'Quyết toán' : 'Từng đợt giao') + ' ' + num_(top.pct) + '%' + (gl ? ' + giữ lại ' + num_(gl.pct) + '%' : '') + (others ? ' + đợt khác ' + others + '%' : '') + ' phải bằng 100% (hiện ' + s2 + '%).' };
 }
 /* ===== Bản 96: đợt thanh toán có hạn + nhắc; bảo lãnh ngân hàng =====
    Đợt (DOCS.terms[]): { tid, name, pct, days, base, due, remind }. Dữ liệu cũ chỉ có name/pct/days → base trống = không tính hạn, không nhắc.
    base: 'sign' = ngày ký + số ngày · 'deliv' = ngày giao đủ hàng (phiếu Đã giao cuối) + số ngày · 'date' = ngày ghi tay (nghiệm thu / ngày cụ thể). */
-var TERM_BASE_ = { sign: 'Ký HĐ', deliv: 'Giao đủ hàng', date: 'Ngày cụ thể' };
+var TERM_BASE_ = { sign: 'Ký HĐ', guar: 'Nhận BL tạm ứng', docs: 'Nhận hồ sơ thanh toán', lot: 'Giao đủ đợt', deliv: 'Giao đủ hàng / đợt cuối', acc: 'Nghiệm thu CĐT', wend: 'Hết bảo hành', date: 'Ngày cụ thể' };
+/* bản 140: loại đợt. '' = đợt thường (cách cũ). TU tạm ứng (khấu trừ dần khi có "Theo từng đợt giao") · TRUOC trả trước khi giao · DOT mỗi phiếu giao một khoản
+   (x% giá trị đợt gồm VAT − khấu trừ tạm ứng) · QT quyết toán đến x% (lũy kế) · GL giữ lại bảo hành. Mốc "docs" / "acc" nhập ngày ở t.ref. */
+var TERM_KIND_ = { '': 'Đợt thường', TU: 'Tạm ứng', TRUOC: 'Trước khi giao hàng', DOT: 'Theo từng đợt giao', QT: 'Quyết toán', GL: 'Giữ lại bảo hành' };
+var TERM_REF_BASES_ = { docs: 1, acc: 1 };
+/* Mẫu điều khoản (chọn nhanh ở tab Điều khoản thanh toán). A–D theo các HĐ công trình anh gửi 17/12; mẫu đơn giản theo câu BG (bản 132). */
+var PAY_PRESETS_ = [
+  { id: 'TRUOC', label: '100% trước khi giao hàng', terms: [{ kind: 'TRUOC', name: 'Thanh toán 100% trước khi giao hàng', pct: 100 }] },
+  { id: 'TU_TRUOC', label: 'Tạm ứng 30% + còn lại trước giao', terms: [{ kind: 'TU', name: 'Tạm ứng', pct: 30, days: 0, base: 'sign', remind: 5 }, { kind: 'TRUOC', name: 'Thanh toán còn lại trước khi giao hàng', pct: 70 }] },
+  { id: 'TU_SAU', label: 'Tạm ứng 30% + còn lại sau giao 30 ngày', terms: [{ kind: 'TU', name: 'Tạm ứng', pct: 30, days: 0, base: 'sign', remind: 5 }, { name: 'Thanh toán còn lại sau khi giao hàng', pct: 70, days: 30, base: 'deliv', remind: 7 }] },
+  { id: 'SAU', label: '100% sau giao hàng 30 ngày', terms: [{ name: 'Thanh toán 100%', pct: 100, days: 30, base: 'deliv', remind: 7 }] },
+  { id: 'A', label: 'A · 100% từng đợt 45 ngày + quyết toán', terms: [{ kind: 'DOT', name: 'Thanh toán từng đợt giao hàng', pct: 100, days: 45, base: 'lot', remind: 7 }, { kind: 'QT', name: 'Quyết toán', pct: 100, days: 60, base: 'deliv', remind: 7, guar: 1, guar_pct: 5 }] },
+  { id: 'B', label: 'B · 95% từng đợt 60 ngày + quyết toán 100%', terms: [{ kind: 'DOT', name: 'Thanh toán hàng kỳ', pct: 95, days: 60, base: 'lot', remind: 7 }, { kind: 'QT', name: 'Quyết toán', pct: 100, days: 60, base: 'acc', days2: 90, base2: 'deliv', remind: 7, guar: 1, guar_pct: 5 }] },
+  { id: 'C', label: 'C · Tạm ứng 10% + khấu trừ + 95% + giữ lại 5%', terms: [{ kind: 'TU', name: 'Tạm ứng', pct: 10, on: 'excl', days: 10, base: 'guar', remind: 5, guar: 1, ded: 10, until: 80 }, { kind: 'DOT', name: 'Thanh toán hàng kỳ', pct: 95, days: 45, base: 'lot', docs_days: 10, remind: 7 }, { kind: 'QT', name: 'Quyết toán', pct: 95, days: 60, base: 'acc', days2: 90, base2: 'deliv', remind: 7 }, { kind: 'GL', name: 'Thanh toán tiền giữ lại', pct: 5, days: 30, base: 'wend', remind: 15, guar: 1 }] },
+  { id: 'D', label: 'D · Tạm ứng 10% theo hồ sơ 14 ngày + 95% + quyết toán 100%', terms: [{ kind: 'TU', name: 'Tạm ứng', pct: 10, on: 'excl', days: 14, base: 'docs', remind: 5, guar: 1, ded: 10, until: 80 }, { kind: 'DOT', name: 'Các đợt tiếp theo', pct: 95, days: 60, base: 'lot', remind: 7 }, { kind: 'QT', name: 'Quyết toán', pct: 100, days: 60, base: 'docs', remind: 7, guar: 1, guar_pct: 5 }] }
+];
 var GUAR_KIND_ = { TU: 'Bảo lãnh tạm ứng', THHD: 'Bảo lãnh thực hiện HĐ', TT: 'Bảo lãnh thanh toán', BH: 'Bảo lãnh bảo hành' };
 var GUAR_ST_ = { HL: 'Đang hiệu lực', GT: 'Đã giải tỏa / thu hồi' }, GUAR_REMIND_ = 15;
 function termNorm_(x, i) {
   x = x || {};
   var o = { tid: String(x.tid || '') || newId_('T'), name: String(x.name || ('Đợt ' + (i + 1))), pct: num_(x.pct), days: num_(x.days), base: TERM_BASE_[x.base] ? x.base : '' };
   if (x.due && /^\d{4}-\d{2}-\d{2}/.test(String(x.due))) o.due = String(x.due).slice(0, 10);
+  /* bản 140: trường mới chỉ ghi khi có (đợt cũ giữ nguyên dạng cũ) */
+  if (x.kind && TERM_KIND_[x.kind] && x.kind) o.kind = x.kind;
+  if (x.on === 'excl') o.on = 'excl';
+  if (x.ref && /^\d{4}-\d{2}-\d{2}/.test(String(x.ref))) o.ref = String(x.ref).slice(0, 10);
+  if (num_(x.days2) > 0 && TERM_BASE_[x.base2]) { o.days2 = num_(x.days2); o.base2 = x.base2; }
+  if (x.guar && x.guar !== '0') o.guar = 1;
+  if (num_(x.guar_pct) > 0) o.guar_pct = num_(x.guar_pct);
+  if (num_(x.docs_days) > 0) o.docs_days = num_(x.docs_days);
+  if (o.kind === 'QT' && num_(x.qt_value) > 0) o.qt_value = round_(x.qt_value);      // giá trị quyết toán gồm VAT (trống = giá trị HĐ hiện hành khi giao đủ)
+  if (o.kind === 'TU' && num_(x.ded) > 0) { o.ded = num_(x.ded); chk_(o.ded <= 100, 'Tỷ lệ khấu trừ tạm ứng không quá 100%.'); if (num_(x.until) > 0) { o.until = num_(x.until); chk_(o.until <= 100, 'Mốc khấu trừ hết tạm ứng không quá 100%.'); } }
   if (x.remind !== '' && x.remind != null) { o.remind = num_(x.remind); chk_(o.remind >= 0 && o.remind <= 365, 'Số ngày nhắc trước phải từ 0 đến 365.'); }
   return o;
 }
@@ -2005,7 +2138,16 @@ function termDue_(t, d, deliv) {      // hạn thanh toán của 1 đợt; '' = 
     return last ? addDays_(last, n) : '';
   }
   if (t.base === 'date') return t.due ? String(t.due).slice(0, 10) : '';
+  if (TERM_REF_BASES_[t.base]) return t.ref ? addDays_(t.ref, n) : '';      // bản 140: nhận hồ sơ / nghiệm thu: ngày ghi tay + số ngày
+  if (t.base === 'guar') { var g = (deliv && deliv.guarTU) || ''; return g ? addDays_(g, n) : ''; }
+  if (t.base === 'wend') { var w = (deliv && deliv.wend) || ''; return w ? addDays_(w, n) : ''; }
   return '';
+}
+/* bản 140: hạn có mốc phụ "không quá N ngày kể từ …, tùy điều kiện nào đến trước" → lấy ngày sớm hơn trong các ngày đã biết */
+function termDue2_(t, d, deliv) {
+  var a = termDue_(t, d, deliv); if (!t.base2 || !(num_(t.days2) > 0)) return a;
+  var b = termDue_({ base: t.base2, days: t.days2, ref: t.ref, due: t.due }, d, deliv);
+  return a && b ? (a < b ? a : b) : a || b;
 }
 function guarNorm_(u, out, old) {
   chk_(!!GUAR_KIND_[out.kind], 'Loại bảo lãnh không hợp lệ.');
@@ -2083,7 +2225,7 @@ function saveDoc_(u, p) {
   if (out.type === 'PLHD') { if (!PLHD_ST[out.status]) out.status = isNew ? 'NHAP' : (rec.status || 'DA_KY'); }
   else out.status = '';
   out.currency = out.currency || 'VND'; out.updated_at = now_();
-  out.terms = out.type === 'HD' ? validTerms_(out.terms) : [];
+  out.terms = out.type === 'HD' || (out.type === 'PO' && !out.parent_id) ? validTerms_(out.terms) : [];      // bản 140: PO riêng (không thuộc HĐ) có điều khoản thanh toán như HĐ
   out.attached = attNorm_(out.attached);
   out.warranty_months = num_(out.warranty_months);
   out.ext = out.type === 'HD' ? hdClean_(out.ext) : out.type === 'PO' && pk === 'own' ? { po_kind: 'own' } : [];
@@ -2661,11 +2803,12 @@ ACTIONS.convertQuote = function (u, p) {
 function quoteDocTerms_(q, type, sign) {
   var o = {}, pm = String(q.pay_method || '').trim(), m;
   var adv = (m = pm.match(/tạm ứng\s+(\d+(?:[.,]\d+)?)\s*%/i)) ? num_(m[1].replace(',', '.')) : 0, after = /sau khi giao/i.test(pm), days = (m = pm.match(/trong vòng\s+(\d+)\s+ngày/i)) ? num_(m[1]) : 0;
-  if (type === 'HD' && pm) {
-    o.pay_method = pm;
+  if ((type === 'HD' || type === 'PO') && pm) {      // bản 140: PO riêng cũng nhận đợt (PO thuộc HĐ bỏ đi khi lưu, thu theo HĐ)
+    if (type === 'HD') o.pay_method = pm;
     if (/^(thanh toán 100%|tạm ứng)/i.test(pm) && adv >= 0 && adv < 100) {
       var rest = { name: (adv > 0 ? 'Thanh toán còn lại ' : 'Thanh toán 100% ') + (after ? 'sau khi giao hàng' : 'trước khi giao hàng'), pct: 100 - adv, days: after ? days : 0, base: after ? 'deliv' : '' };
-      o.terms = adv > 0 ? [{ name: 'Tạm ứng', pct: adv, days: 0, base: 'sign' }, rest] : [rest];
+      if (!after) rest.kind = 'TRUOC';
+      o.terms = adv > 0 ? [{ kind: 'TU', name: 'Tạm ứng', pct: adv, days: 0, base: 'sign' }, rest] : [rest];
     }
   }
   var w = String(q.warranty_text || '').match(/^\s*(\d+(?:[.,]\d+)?)\s+(ngày|tuần|tháng|năm)/i);
@@ -5292,9 +5435,9 @@ function hdBody_(dc, items) {
   });
   [['TỔNG', sub, 0]].concat((gsH.length ? gsH : [{ rate: vat, base: sub, vat: 0 }]).map(function (g) { return ['VAT ' + qty_(g.rate) + '%' + (gsH.length > 1 ? ' (trên ' + money_(g.base) + ')' : ''), g.vat, 0]; }), [['TỔNG CỘNG (ĐÃ GỒM VAT)', total, 1]]).forEach(function (x) { tb += '<tr><td colspan="' + (sm ? 7 : 6) + '" style="text-align:right">' + (x[2] ? '<b>' + x[0] + '</b>' : x[0]) + '</td><td class="r">' + (x[2] ? '<b>' + money_(x[1]) + '</b>' : money_(x[1])) + '</td><td></td></tr>'; });
   tb += '</table>';
-  var terms = dc.terms || [], payTxt = String(ex.pay_text || '').trim() ? ex.pay_text : ('Chia làm ' + pad2_(terms.length || 1) + ' đợt thanh toán như sau:\n' + (terms.length ? terms : [{ name: 'Thanh toán', pct: 100, days: 30 }]).map(function (t, i) {
+  var terms = dc.terms || [], payTxt = String(ex.pay_text || '').trim() ? ex.pay_text : termStruct_(terms) || terms.some(function (t) { return t.kind; }) ? termsText_(terms, total, sub) : ('Chia làm ' + pad2_(terms.length || 1) + ' đợt thanh toán như sau:\n' + (terms.length ? terms : [{ name: 'Thanh toán', pct: 100, days: 30 }]).map(function (t, i) {
     return '- Đợt ' + (i + 1) + ' "' + (t.name || '') + '": ' + qty_(t.pct) + '% giá trị hợp đồng, tương ứng ' + money_(pctAmt_(total, t.pct)) + ' đồng (đã gồm VAT)' + (num_(t.days) ? ', trong vòng ' + t.days + ' ngày' : '') + '.';
-  }).join('\n'));
+  }).join('\n'));      // bản 140: đợt có loại → câu theo văn phong HĐ công trình (termsText_)
   var att = attNorm_(dc.attached).map(function (a) { return '- ' + a.name + ' : ' + pad2_(a.qty) + ' bản' + (a.form ? ' (' + a.form.toLowerCase() + ')' : ''); }).join('\n');
   var out = nationalHead_() + '<h1>HỢP ĐỒNG KINH TẾ</h1><p style="text-align:center;margin:2px 0 6px"><b>Số: ' + esc_(dc.doc_no || dc.code) + '</b></p>' +
     (ex.project_name ? '<p style="text-align:center;margin:0 0 6px">Dự án / Công trình: <b>' + esc_(ex.project_name) + '</b></p>' : '') +
