@@ -163,12 +163,30 @@ function raw(action, payload, quiet) {
 /* bản 106: ngày chứng từ sang tháng khác → hỏi đổi số theo tháng mới. Đổi số / Giữ số cũ gửi lại đúng lệnh lưu đó; Hủy = không lưu. */
 function recodeAsk(action, payload, a) {
   return new Promise(function (res, rej) {
-    var done = false, again = function (v) { done = true; raw(action, Object.assign({}, payload, { recode: v })).then(res, rej); };
+    var done = false, again = function (v) { done = true; askRun(action, Object.assign({}, payload, { recode: v })).then(res, rej); };
     modal({ title: 'Đổi số chứng từ theo tháng mới?', noKey: true,
       body: h('div', { id: 'recodeAsk' }, h('p', null, 'Ngày chứng từ đã chuyển từ tháng ' + a.from + ' sang tháng ' + a.month + '.'),
         h('p', null, 'Đổi số ', h('b', null, a.old), ' → ', h('b', null, a.prefix + a.month.slice(5) + a.month.slice(0, 2) + '-…'), ' (số kế tiếp của tháng ' + a.month + ')?'),
         h('p', { class: 'mut' }, 'Nếu chứng từ đã gửi cho khách / đối tác với số cũ, chọn "Giữ số cũ". Số cũ sẽ để trống, không cấp lại cho chứng từ khác.')),
       buttons: [{ label: 'Đổi số', cls: 'pri', id: 'btnRecodeYes', fn: function (c) { done = true; c(); again('yes'); } }, { label: 'Giữ số cũ', id: 'btnRecodeNo', fn: function (c) { done = true; c(); again('no'); } }],
+      closeLabel: 'Hủy', onclose: function () { if (done) return; var e = new Error('Chưa lưu (đã hủy).'); e.shown = true; rej(e); } });
+  });
+}
+/* bản 139: máy chủ hỏi lại (askQ): hiện các lựa chọn; chọn → gửi lại lệnh kèm opt.set (+ lý do nếu hỏi). Hủy = không lưu. Hỏi tiếp được nhiều lần. */
+var ASK_ACT = {};      // hành động phía giao diện cho nút trong hộp hỏi (Js_docs thêm 'pay')
+function askRun(action, payload) { return raw(action, payload).then(function (r) { return r && r.askRecode ? recodeAsk(action, payload, r.askRecode) : r && r.askQ ? askQ(action, payload, r.askQ) : r; }); }
+function askQ(action, payload, a) {
+  return new Promise(function (res, rej) {
+    var done = false, why = null, wsel = null;
+    if (a.reasons) { wsel = h('input', { type: 'text', id: 'askWhy', list: 'askWhyL', placeholder: 'Chọn hoặc gõ lý do', style: 'width:100%' }); why = h('label', { class: 'full', style: 'display:block;margin-top:8px' }, 'Lý do', wsel, h('datalist', { id: 'askWhyL' }, a.reasons.map(function (x) { return h('option', { value: x }); }))); }
+    var go1 = function (o, c) {
+      if (wsel && o.need_reason !== false && !wsel.value.trim()) { toast('Ghi lý do trước', true); wsel.focus(); return; }
+      done = true; c(); var add = Object.assign({}, o.set || {}); if (wsel && wsel.value.trim()) add[(a.key || 'ask') + '_reason'] = wsel.value.trim();
+      if (o.act) { var e = new Error('Chưa lưu.'); e.shown = true; rej(e); if (ASK_ACT[o.act]) setTimeout(function () { ASK_ACT[o.act](o); }, 0); return; }      // vd 'pay': mở hộp ghi thu tiền thay vì lưu
+      askRun(action, Object.assign({}, payload, add)).then(res, rej);
+    };
+    modal({ title: a.title || 'Xác nhận', noKey: true, body: h('div', { id: 'askQ', class: 'askq' }, (a.lines || []).map(function (l) { return h(/^•/.test(l) ? 'div' : 'p', { style: /^•/.test(l) ? 'margin:2px 0' : '' }, l); }), why),
+      buttons: (a.opts || []).map(function (o, i) { return { label: o.label, cls: o.pri ? 'pri' : '', id: 'askOpt' + i, fn: function (c) { go1(o, c); } }; }),
       closeLabel: 'Hủy', onclose: function () { if (done) return; var e = new Error('Chưa lưu (đã hủy).'); e.shown = true; rej(e); } });
   });
 }
@@ -189,7 +207,7 @@ function refreshIfPageChanged() {
   });
 }
 function call(action, payload) {
-  if (!READS[action]) return raw(action, payload).then(function (r) { return r && r.askRecode ? recodeAsk(action, payload, r.askRecode) : r; }).then(function (r) { if (/^(save|purchaseSave|stockVoucherSave|importSave)$/.test(action) && !(r && r.needConfirm)) { S.vlOpen = null; S.vlSaved = location.hash; }      /* bản 105: lưu xong → mở lại là chế độ xem */
+  if (!READS[action]) return askRun(action, payload).then(function (r) { if (/^(save|purchaseSave|stockVoucherSave|importSave)$/.test(action) && !(r && r.needConfirm)) { S.vlOpen = null; S.vlSaved = location.hash; }      /* bản 105: lưu xong → mở lại là chế độ xem */
     if (WRITES[action]) { MEMO = {}; S.ver = null; try { localStorage.removeItem(CACHE_KEY); } catch (e) { } } return r; });
   var key = memoKey(action, payload), m = MEMO[key], age = m ? Date.now() - m.t : 0;
   if (S.pageKeys) S.pageKeys[key] = [action, payload || {}];

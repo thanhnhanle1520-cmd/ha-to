@@ -31,7 +31,7 @@ const PART1 = process.env.PART1 === '1';
   T('copyQuote: mã mới, trạng thái Nháp', cq.code !== cq0.code && (await A('get', { table: 'quotes', id: cq.id })).data.quote.status === 'Nháp');
   T('đơn mua "Đã đặt" điền giá mua chốt vào dòng HĐ', num(I('Bình chữa cháy bột ABC 4kg').cost) === 240000 && I('Bình chữa cháy bột ABC 4kg').cost_src === pu.id, I('Bình chữa cháy bột ABC 4kg'));
   const hd2 = await A('save', { table: 'docs', rec: { type: 'HD', project_id: p1.id, sign_date: await add(-1) }, items: [L(X, 'Bình', 1, 1)] });
-  T('dự án: HĐ thứ 2 cùng khách bị chặn', !hd2.ok && /đã có Hợp đồng/.test(hd2.error), hd2);
+  T('dự án: HĐ thứ 2 cùng khách → hỏi lại (bản 139, trước đây chặn)', hd2.ok && hd2.data.askQ && hd2.data.askQ.key === 'hd2', hd2);
   const tk = (await A('importSave', { rec: { decl_no: '107700055001', reg_date: await add(-6), release_date: await add(-5), exporter_name: 'Hochiki Asia Pacific' }, items: [
     { line_no: 1, description: 'Smoke detector SLR-24', model: 'SLR-24', qty: 10, unit: 'Cái', item_code: Y, tax_value: 3500000, nk_amount: 350000 },
     { line_no: 2, description: 'Fire extinguisher ABC 4kg', model: 'MFZL4', qty: 3, unit: 'Bình', item_code: X, tax_value: 600000, nk_amount: 0 },
@@ -61,7 +61,7 @@ const PART1 = process.env.PART1 === '1';
   const cd2 = (await A('docCopyDraft', { id: hd.id, type: 'PO', project_id: p2.id })).data;
   T('đổi sang PO + dự án khác: bỏ điều khoản HĐ, khách theo dự án mới', cd2.doc.type === 'PO' && cd2.doc.terms.length === 0 && cd2.doc.customer_id === '' && cd2.doc.project_id === p2.id);
   const cdHD = await A('save', { table: 'docs', rec: cd.doc, items: cd.items });
-  T('nhân bản HĐ vào cùng dự án: vẫn chặn HĐ thứ 2 (kiểm như văn bản mới)', !cdHD.ok && /đã có Hợp đồng/.test(cdHD.error));
+  T('nhân bản HĐ vào cùng dự án: hỏi lại HĐ thứ 2 (kiểm như văn bản mới)', cdHD.ok && !!cdHD.data.askQ);
   const pl = (await A('save', { table: 'docs', rec: { type: 'PLHD', status: 'DA_KY', project_id: p1.id, parent_id: hd.id, sign_date: await add(-2) }, items: [L('', 'Kệ để bình', 2, 200000)] })).data.doc;
   T('PLHD không nhân bản', !(await A('docCopyDraft', { id: pl.id })).ok);
   T('không tìm thấy văn bản → lỗi', !(await A('docCopyDraft', { id: 'D_khong_co' })).ok);
