@@ -9,7 +9,8 @@ function certAutoDevice(it) {                       // tự tách tên / kích t
   var name = String(it.name || ''), spec = '', dim = '', m = name.match(/^(.*?)[,\s]*(KT\s*[\d.,]+\s*[xX×]\s*[\d.,]+\s*[xX×]\s*[\d.,]+\s*(?:mm)?)\s*$/i);
   if (m) { name = m[1].trim(); spec = m[2].trim(); }
   var sp = String(it.spec || '').trim(); if (sp) spec = sp;      // bản 130: quy cách từ dòng HĐ/PO (bản 129 "H1200 x W700 x D220 (mm), …")
-  var f = specParse(spec), d;
+  var f = specParse(spec), d, tm;
+  if (!f.t && f.mat && (tm = f.mat.match(/^(.*?\D)\s*(?:dày\s*)?(\d{1,2}(?:[.,]\d{1,2})?)\s*(?:mm|ly|li)?$/i))) { f.mat = tm[1].trim(); f.t = tm[2]; }      // bản 137: "tôn 1.0" = vật liệu tôn, dày 1.0 mm (không để Độ dày mẫu 1.2 mm mâu thuẫn)
   if (f.h || f.w || f.d) dim = specFmt({ h: f.h, w: f.w, d: f.d });
   else if ((d = (spec || it.name).match(/([\d.,]+)\s*[xX×]\s*([\d.,]+)\s*[xX×]\s*([\d.,]+)/))) dim = 'H' + d[1] + ' x W' + d[2] + ' x D' + d[3] + ' (mm)';
   var defs = certDefaults().map(function (q) {      // bản 130: dòng mẫu Vật liệu / Độ dày / Màu sơn lấy theo quy cách nếu có (mẫu không đổi)
