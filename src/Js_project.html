@@ -288,9 +288,10 @@ function docsTable(rows, showProject) {
   var codeCell = function (r) {
     if (isKid(r)) return h('span', { class: 'dkid', style: 'padding-left:22px;white-space:nowrap' }, '↳ ' + r.code);
     var c = !flat && nKid[r.id];
-    var tg = c ? h('button', { class: 'qtog dtog', type: 'button', title: (open[r.id] ? 'Ẩn ' : 'Xem ') + kidLb(c), 'aria-label': (open[r.id] ? 'Ẩn ' : 'Xem ') + kidLb(c) + ' của ' + r.code, 'aria-expanded': open[r.id] ? 'true' : 'false',
+    var sh = !!(tree.shown && tree.shown[r.id]);      // bản 138: đang hiện dòng con (kể cả tự xổ khi lọc) → ▾, bấm là thu gọn
+    var tg = c ? h('button', { class: 'qtog dtog', type: 'button', title: (sh ? 'Ẩn ' : 'Xem ') + kidLb(c), 'aria-label': (sh ? 'Ẩn ' : 'Xem ') + kidLb(c) + ' của ' + r.code, 'aria-expanded': sh ? 'true' : 'false',
       style: 'border:none;background:none;padding:0 4px 0 0;cursor:pointer;color:var(--mut);font-size:12px;width:18px',
-      onclick: function (e) { e.stopPropagation(); open[r.id] = !open[r.id]; tbl.redraw(); } }, open[r.id] ? '▾' : '▸') : flat ? null : h('span', { style: 'display:inline-block;width:18px' });
+      onclick: function (e) { e.stopPropagation(); open[r.id] = !sh; tbl.redraw(); } }, sh ? '▾' : '▸') : flat ? null : h('span', { style: 'display:inline-block;width:18px' });
     return h('span', { style: 'white-space:nowrap' }, tg, h('b', null, r.code), c ? h('span', { class: 'badge b-warn dcnt', style: 'margin-left:6px;font-size:11px' }, kidLb(c)) : null);
   };
   var gq = function (r, k, gk) { var v = r[gk] != null && !isKid(r) && !flat ? r[gk] : r[k]; return v == null || (r.pl_kind === 'EDIT' && !v) ? '' : N(v); };
@@ -305,10 +306,11 @@ function docsTable(rows, showProject) {
   var gCell = function (k, gk) { return function (r) { var t = gq(r, k, gk), tip = !isKid(r) && !flat && r[gk] != null ? gTip(r) : null; return tip && t !== '' ? h('span', { title: tip, class: 'gsum' }, t) : t; }; };
   var own = function (k) { return function (r) { return r[k] == null ? '' : r[k]; }; };      // Excel: mọi dòng ra phẳng → KL riêng từng văn bản (không cộng trùng)
   cols.push({ k: 'qty', label: 'KL', cls: 'r', fmt: gCell('qty', 'g_qty'), xv: own('qty') }, { k: 'delivered_qty', label: 'Đã giao', cls: 'r', fmt: gCell('delivered_qty', 'g_del'), xv: own('delivered_qty') }, { k: 'remaining_qty', label: 'Còn lại', cls: 'r', fmt: gCell('remaining_qty', 'g_rem'), xv: own('remaining_qty') });
+  var tree = { parent: parentOf, open: function (id) { return open[id]; }, flat: function () { return flat; }, kids: function (ks) { return kOrd(ks); }, shown: {} };
   var kOrd = function (ks) { return ks.filter(function (x) { return x.type === 'PLHD'; }).concat(ks.filter(function (x) { return x.type !== 'PLHD'; })); };
   tbl = table({ rows: rows, cols: cols, search: function (r) { return [r.code, r.doc_no, r.project_name, r.customer_name].join(' '); }, onRow: function (r) { go('doc/' + r.id); },
     rowCls: function (r) { return isKid(r) ? 'dkid-row' : ''; },
-    tree: { parent: parentOf, open: function (id) { return !!open[id]; }, flat: function () { return flat; }, kids: kOrd },
+    tree: tree,
     select: bulkActs('hd', 'HopDong'), xls: 'Danh_sach_HD_PO',
     filters: showProject ? [{ label: 'Mọi loại', opts: [['HD', 'Hợp đồng'], ['PO', 'PO'], ['PLHD', 'Phụ lục HĐ']], get: function (r) { return r.type; } }, custFilter(rows)] : null });
   if (!Object.keys(nKid).length) return tbl;
