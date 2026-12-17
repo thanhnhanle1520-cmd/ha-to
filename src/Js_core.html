@@ -50,6 +50,16 @@ function numify(e) {
   e.addEventListener('input', function () { if (e.classList.contains('nbad')) numMark(e); });
   return e;
 }
+/* Bản 135: bấm (hoặc Tab) vào ô số đang có số → chọn cả số, gõ là thay hẳn (kiểu Excel). Trước đây con trỏ đứng trước số cũ: 0 + gõ 5 = "50".
+   Áp mọi ô số (ô numify data-num, ô tiền/SL trong bảng dòng hàng inputmode=decimal|numeric). Bấm lần 2 trong ô đang sửa thì đặt con trỏ như thường. */
+function numSelIn(e) { return !!(e && e.tagName === 'INPUT' && !e.readOnly && !e.disabled && (e.hasAttribute('data-num') || /^(decimal|numeric)$/.test(e.getAttribute('inputmode') || ''))); }
+var NUMSEL_ = { el: null, t: 0 };
+document.addEventListener('focusin', function (ev) {
+  var e = ev.target; if (!numSelIn(e) || IV_.get.call(e) === '') return;
+  NUMSEL_.el = e; NUMSEL_.t = Date.now(); e.select();
+  setTimeout(function () { if (document.activeElement === e && NUMSEL_.el === e) e.select(); }, 0);
+}, true);
+document.addEventListener('mouseup', function (ev) { var p = NUMSEL_; if (p.el && ev.target === p.el && Date.now() - p.t < 600) ev.preventDefault(); p.el = null; }, true);
 function numErr(e) {      // lời nhắc cho ô số sai (dùng chung: ô trong form, ô trong bảng dòng hàng)
   var n = numVN(IV_.get.call(e)), mn = e.getAttribute('data-min'), mx = e.getAttribute('data-max');
   if (n === '') return '';
