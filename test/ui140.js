@@ -24,33 +24,34 @@ const iso = d => new Date(d.getTime() - d.getTimezoneOffset() * 6e4).toISOString
 
   console.log('— 1. HĐ mẫu C: loại đợt, điều kiện, lịch thu theo đợt giao');
   await go('#/doc/' + hd.id + '/money'); await SUA();
-  const kinds = await E(`[...document.querySelectorAll('#hubTerms tr[data-term]')].map(r=>{const s=r.querySelector('select[aria-label^="Loại đợt"]');return s?s.value:null})`);
-  T('4 đợt có ô Loại đợt: Tạm ứng · Theo từng đợt giao · Quyết toán · Giữ lại', kinds.join(',') === 'TU,DOT,QT,GL', kinds);
-  const cond = await E(`[...document.querySelectorAll('#hubTerms tr.term-cond')].map(r=>r.textContent)`);
-  T('có dòng "↳ Điều kiện" cho đợt có khấu trừ / hồ sơ / mốc kép', cond.length >= 2 && cond.some(x => /khấu trừ/i.test(x)), cond);
-  const lots = await E(`[...document.querySelectorAll('#hubTerms tr.lot-r')].map(r=>r.textContent)`);
+  const kinds = await E(`[...document.querySelectorAll('#hubTerms .pt-blk[data-kind]')].map(b=>b.dataset.kind)`);      // bản 147: mỗi đợt 1 khối theo loại
+  T('4 khối: Tạm ứng · Theo từng đợt giao · Quyết toán · Giữ lại', kinds.join(',') === 'TU,DOT,QT,GL', kinds);
+  const cond = await E(`[...document.querySelectorAll('#hubTerms .pt-tg')].map(b=>b.textContent)`);
+  T('có lớp con khấu trừ / hồ sơ TT / mốc "không quá"', cond.some(x => /Khấu trừ: 10%/.test(x)) && cond.some(x => /Hồ sơ TT: 10 ngày/.test(x)) && cond.some(x => /Không quá: 90 ngày/.test(x)), cond);
+  const lots = await E(`[...document.querySelectorAll('#hubTerms .lot-r')].map(r=>r.textContent)`);
   T('đợt giao đã giao hiện dưới "Theo từng đợt giao" (1 dòng, có Đã gửi HS / + Thu)', lots.length === 1 && /Đã gửi HS|Chưa gửi HS/.test(lots[0]) && /\+ Thu/.test(lots[0]), lots);
   const H = (await A('docHub', { id: hd.id })).data.money;
   T('máy chủ: đợt giao 40 cái = 95% × 432tr − khấu trừ tạm ứng 10% × 400tr', (L => L && L[0] && L[0].pct_amt === 410400000 && L[0].deduct === 40000000)((H.terms.find(t => t.kind === 'DOT') || {}).lots), H.terms);
   T('tab không báo lỗi tổng %', !/phải bằng 100%/.test(await E(`(document.querySelector('#docTabs .dtab[data-k="money"]')||{}).title||''`)));
   await NOTOAST(); await pg.shot(SHOT + '/s140_1_mau_C.png');
   // Đã gửi HS
-  await E(`document.querySelector('#hubTerms tr.lot-r button[aria-label^="Đã gửi hồ sơ"]').click();1`); await sleep(1800);
-  T('bấm Đã gửi HS → hiện nhãn "HS dd/mm"', /HS \d\d\/\d\d/.test(await E(`document.querySelector('#hubTerms tr.lot-r').textContent`)));
+  await E(`document.querySelector('#hubTerms .lot-r button[aria-label^="Đã gửi hồ sơ"]').click();1`); await sleep(1800);
+  T('bấm Đã gửi HS → hiện nhãn "HS dd/mm"', /HS \d\d\/\d\d/.test(await E(`document.querySelector('#hubTerms .lot-r').textContent`)));
   // QT 90 < DOT 95 → báo lỗi
-  await E(`(()=>{const r=document.querySelector('#hubTerms tr[data-term="3"]');const i=r.cells[2].querySelector('input');i.value='90';i.dispatchEvent(new Event('input',{bubbles:true}));i.dispatchEvent(new Event('change',{bubbles:true}))})();1`); await sleep(500);
+  await E(`(()=>{const i=document.querySelector('#hubTerms .pt-blk[data-kind="QT"] input[aria-label^="Tỷ lệ %"]');i.value='90';i.dispatchEvent(new Event('input',{bubbles:true}));i.dispatchEvent(new Event('change',{bubbles:true}))})();1`); await sleep(500);
   const tip = await E(`(document.querySelector('#docTabs .dtab[data-k="money"]')||{}).title||''`);
   T('quyết toán 90% < từng đợt 95% → tab báo cần sửa', /Quyết toán/.test(tip), tip);
 
   console.log('— 2. HĐ mới: chọn mẫu B');
   await go('#/doc/new?type=HD&project=' + pj.id, 3200);
   await E(`(()=>{const b=document.querySelector('#docTabs .dtab[data-k="money"]');if(b)b.click()})();1`); await sleep(500);
-  const opts = await E(`[...document.getElementById('paySel').options].map(o=>o.value)`);
+  await E(`document.getElementById('paySel').click();1`); await sleep(250);
+  const opts = await E(`[...document.querySelectorAll('.spf.qp .qp-i')].map(o=>o.dataset.v)`);
   T('ô mẫu có mẫu cũ + mẫu mới (trước giao, A–D)', ['1', 'P:TRUOC', 'P:A', 'P:B', 'P:C', 'P:D'].every(v => opts.includes(v)), opts);
-  await E(`(()=>{const s=document.getElementById('paySel');s.value='P:B';s.dispatchEvent(new Event('change',{bubbles:true}))})();1`); await sleep(500);
-  const kb = await E(`[...document.querySelectorAll('#hubTerms tr[data-term] select[aria-label^="Loại đợt"]')].map(s=>s.value)`);
+  await E(`document.querySelector('.spf.qp .qp-i[data-v="P:B"]').click();1`); await sleep(500);
+  const kb = await E(`[...document.querySelectorAll('#hubTerms .pt-blk[data-kind]')].map(b=>b.dataset.kind)`);
   T('chọn mẫu B → 2 đợt: Theo từng đợt giao 95% + Quyết toán 100%', kb.join(',') === 'DOT,QT', kb);
-  T('mẫu B: quyết toán có mốc kép "tùy điều kiện nào đến trước"', /đến trước/.test(await E(`[...document.querySelectorAll('#hubTerms tr.term-cond')].map(r=>r.textContent).join('|')`)));
+  T('mẫu B: quyết toán có mốc kép "tùy điều kiện nào đến trước"', /đến trước/.test(await E(`document.querySelector('#hubTerms .pt-blk[data-kind="QT"] .pt-sub[data-sub="cap"]').textContent`)));
   await NOTOAST(); await pg.shot(SHOT + '/s140_2_mau_B.png');
 
   console.log('— 3. PO riêng (không thuộc HĐ) có điều khoản');
@@ -59,8 +60,8 @@ const iso = d => new Date(d.getTime() - d.getTimezoneOffset() * 6e4).toISOString
   const po = (await A('save', { table: 'docs', rec: { type: 'PO', project_id: pj2.id, customer_id: cu2.id, sign_date: addD(-2), doc_no: 'PO-140', terms: [{ kind: 'TRUOC', name: 'Thanh toán 100% trước khi giao hàng', pct: 100 }] }, items: [{ name: 'Bình bột 4kg', unit: 'Bình', qty: 10, price: 300000, vat_line: 8 }] })).data.doc;
   T('PO riêng lưu giữ điều khoản TRUOC', (po.terms || []).length === 1 && po.terms[0].kind === 'TRUOC', po.terms);
   await go('#/doc/' + po.id + '/money'); await SUA();
-  T('PO riêng: tab Điều khoản thanh toán có bảng đợt + ô mẫu', await E(`!!document.querySelector('#pane-money #hubTerms tr[data-term]')&&!!document.querySelector('#pane-money #paySel')`));
-  const due = await E(`document.querySelector('#hubTerms tr[data-term="1"]').textContent`);
+  T('PO riêng: tab Điều khoản thanh toán có khối đợt + ô mẫu', await E(`!!document.querySelector('#pane-money #hubTerms .pt-blk[data-term]')&&!!document.querySelector('#pane-money #paySel')`));
+  const due = await E(`document.querySelector('#hubTerms .pt-blk[data-term="1"]').textContent`);
   T('đợt "Trước khi giao hàng": hạn ghi "trước khi giao"', /trước khi giao/i.test(due), due);
   await NOTOAST(); await pg.shot(SHOT + '/s140_3_po_rieng.png');
   T('không lỗi console', !pg.logs.length, pg.logs);

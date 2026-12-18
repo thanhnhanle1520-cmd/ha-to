@@ -83,13 +83,13 @@ const SHOT = process.env.SHOT_DIR || '/tmp';
 
   console.log('— 4. Tab Thu tiền');
   await click('money'); await sleep(300);
-  const mr = await E(`[...document.querySelectorAll('#hubTerms tbody tr[data-term]')].map(r=>[...r.cells].map(c=>{const i=c.querySelector('input[type=text]');return i?i.value:c.textContent}))`);
-  T('đợt 1 tạm ứng 30% đã thu đủ "0 ✓"; đợt 2 còn lại; dòng "Đã thu chưa gắn đợt" (bản 96: bảng Điều khoản thanh toán)', mr[0][9] === '0 ✓' && mr[1][1] === 'Thanh toán sau giao hàng' && /^[\d.]+$/.test(mr[1][9]) && mr[2][1] === 'Đã thu chưa gắn đợt', mr);
+  const mr = await E(`[...document.querySelectorAll('#hubTerms .pt-blk[data-term]')].map(b=>({k:b.dataset.term,name:(b.querySelector('.pt-name')||{}).value||((b.querySelector('.pt-t div')||{}).textContent||''),m:(b.querySelector('.pt-m')||{}).textContent||'',t:b.textContent}))`);      // bản 147: mỗi đợt 1 khối
+  T('đợt 1 tạm ứng 30% đã thu đủ "0 ✓"; đợt 2 còn lại; dòng "Đã thu chưa gắn đợt" (bản 96: bảng Điều khoản thanh toán)', /0 ✓/.test(mr[0].m) && mr[1].name === 'Thanh toán sau giao hàng' && /còn [\d.]+$/.test(mr[1].m) && mr[2].k === 'other' && /Đã thu chưa gắn đợt/.test(mr[2].t), mr);
   T('bảng "Đã ghi" có tạm ứng + thanh toán phải thu, không có phải trả; mỗi dòng có in ĐNTU / ĐNTT', await E(`document.querySelectorAll('#hubRecs tbody tr').length`) === 2 && await E(`document.querySelectorAll('#hubRecs button[aria-label^="PDF ĐNTU"]').length===1&&document.querySelectorAll('#hubRecs button[aria-label^="PDF ĐNTT"]').length===1`));
   let m = await tab('money');
   T('chưa giao đủ hàng → tab Thu tiền không nhắc, hiện "Còn …"', m.st === '' && /^Còn /.test(m.n), m);
   await NOTOAST(); await pg.shot(SHOT + '/s88_2_thu_tien.png');
-  await E(`[...document.querySelectorAll('#hubTerms tbody tr[data-term="2"] button')].find(b=>b.textContent==='+ Thu').click()`); await sleep(2500);
+  await E(`[...document.querySelectorAll('#hubTerms .pt-blk[data-term="2"] button')].find(b=>b.textContent==='+ Thu').click()`); await sleep(2500);
   const pm = await E(`(()=>{const o=[...document.querySelectorAll('#modals .ov')].pop();return {t:o.querySelector('h2,h3,.mt')?o.querySelector('h2,h3,.mt').textContent:o.textContent.slice(0,40),amt:([...o.querySelectorAll('input')].find(i=>i.closest('label')&&/Số tiền/.test(i.closest('label').textContent))||{}).value}})()`);
   T('"+ Ghi thu" đợt 2 → hộp Thanh toán, số tiền điền sẵn phần còn của đợt', /Thanh toán/.test(pm.t) && Number(String(pm.amt).replace(/\./g, '')) === H.money.terms[1].due, [pm, H.money.terms[1].due]);
   await closeModals();

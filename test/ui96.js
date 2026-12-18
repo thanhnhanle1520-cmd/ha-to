@@ -47,38 +47,39 @@ const iso = d => new Date(d.getTime() - d.getTimezoneOffset() * 6e4).toISOString
 
   console.log('— 2. Tab Điều khoản thanh toán');
   await go('#/doc/' + hd.id + '/money'); await SUA();
-  const head = await E(`[...document.querySelectorAll('#hubTerms thead th')].map(x=>x.textContent)`);
-  T('cột: Đợt, Nội dung, %, Phải thu, Mốc tính hạn, Số ngày, Hạn thanh toán, Nhắc trước, Đã thu, Còn lại, 📎', head.slice(0, 11).join('|') === 'Đợt|Nội dung|%|Phải thu|Mốc tính hạn|Số ngày|Hạn thanh toán|Nhắc trước|Đã thu|Còn lại|📎', head);
+  const B = n => `document.querySelector('#hubTerms .pt-blk[data-term="${n}"]')`;      // bản 147: mỗi đợt là 1 khối
+  T('3 khối đợt (HĐ cũ không có loại đợt → "Đợt 1/2/3" + tên)', await E(`document.querySelectorAll('#hubTerms .pt-blk[data-term]').length`) === 3 && /Đợt 1/.test(await E(`${B(1)}.querySelector('.pt-t').textContent`)));
   const H = (await A('docHub', { id: hd.id })).data;
-  const r1 = await E(`(()=>{const r=document.querySelector('#hubTerms tr[data-term="1"]');return {due:r.cells[6].textContent,base:r.cells[4].querySelector('select').value,att:r.cells[10].textContent}})()`);
+  const r1 = await E(`(()=>{const r=${B(1)};return {due:r.querySelector('.pt-a').textContent,base:r.querySelector('select[aria-label^="Mốc tính hạn"]').value,att:r.querySelector('.att-b').textContent}})()`);
   T('đợt 1 tạm ứng: mốc Ký HĐ, hạn = ngày ký + 7 (còn 4 ngày, tô đỏ vì ≤ 5), có 📎 1', r1.base === 'sign' && r1.due.includes(H.money.terms[0].due_date.split('-').reverse().join('/')) && /còn 4 ngày/.test(r1.due) && r1.att === '📎 1', r1);
-  T('đợt 2 theo giao hàng: chưa giao đủ → "chờ giao đủ"', /chờ giao đủ/.test(await E(`document.querySelector('#hubTerms tr[data-term="2"]').cells[6].textContent`)));
-  T('đợt 3 nghiệm thu / ngày cụ thể: ô nhập ngày, không có ô số ngày', await E(`(()=>{const r=document.querySelector('#hubTerms tr[data-term="3"]');return !!r.cells[6].querySelector('input')&&!r.cells[5].querySelector('input')})()`));
-  const gr = await E(`[...document.querySelectorAll('#hubTerms tr.guar-r')].map(r=>({id:r.dataset.guar,t:r.textContent,c:r.className,prev:r.previousElementSibling.dataset.term||r.previousElementSibling.textContent}))`);
-  T('bảo lãnh tạm ứng nằm ngay dưới đợt 1, ghi số BL, ngân hàng, hết hạn, "Đang hiệu lực", 📎 1', gr[0].id === g1.id && gr[0].prev === '1' && /BL-TU\/26\/0815/.test(gr[0].t) && /Vietcombank/.test(gr[0].t) && /Đang hiệu lực/.test(gr[0].t) && /📎 1/.test(gr[0].t), gr);
-  T('bảo lãnh thực hiện HĐ (không theo đợt): còn 10 ngày → vàng "Sắp hết hạn · còn 10 ngày"', gr[1].id === g2.id && /hub-miss/.test(gr[1].c) && /Sắp hết hạn · còn 10 ngày/.test(gr[1].t) && gr[1].prev === 'Bảo lãnh không theo đợt', gr[1]);
+  T('đợt 2 theo giao hàng: chưa giao đủ → "chờ giao đủ"', /chờ giao đủ/.test(await E(`${B(2)}.textContent`)));
+  T('đợt 3 nghiệm thu / ngày cụ thể: ô nhập ngày, không có ô số ngày', await E(`(()=>{const r=${B(3)};return !!r.querySelector('[aria-label^="Hạn thanh toán"]')&&!r.querySelector('input[aria-label^="Số ngày đợt"]')})()`));
+  const gr = await E(`[...document.querySelectorAll('#hubTerms .guar-r')].map(r=>({id:r.dataset.guar,t:r.textContent,c:r.className,blk:(r.closest('.pt-blk')||{}).dataset.term||'',loose:!!r.closest('.pt-loose')}))`);
+  T('bảo lãnh tạm ứng nằm trong khối đợt 1 (lớp con Bảo lãnh), ghi số BL, ngân hàng, "Đang hiệu lực", 📎 1', gr[0].id === g1.id && gr[0].blk === '1' && /BL-TU\/26\/0815/.test(gr[0].t) && /Vietcombank/.test(gr[0].t) && /Đang hiệu lực/.test(gr[0].t) && /📎 1/.test(gr[0].t), gr);
+  T('nút lớp con đợt 1 ghi "Bảo lãnh: 1 BL"', /Bảo lãnh: 1 BL/.test(await E(`${B(1)}.querySelector('.pt-tg[data-tg="guar"]').textContent`)));
+  T('bảo lãnh thực hiện HĐ (không theo đợt): còn 10 ngày → vàng "Sắp hết hạn · còn 10 ngày"', gr[1].id === g2.id && /hub-miss/.test(gr[1].c) && /Sắp hết hạn · còn 10 ngày/.test(gr[1].t) && gr[1].loose, gr[1]);
   t = await tabs();
   T('tab Điều khoản thanh toán vàng chấm đỏ vì bảo lãnh sắp hết hạn + đợt 1 đến hạn', K(t, 'money').st === 'need' && /BL-TH\/26\/0102/.test(K(t, 'money').tip), K(t, 'money'));
   T('mẫu điều kiện thanh toán nằm ở tab này', await E(`document.getElementById('pane-money').contains(document.getElementById('paySel'))`));
   await NOTOAST(); await pg.shot(SHOT + '/s96_2_dieu_khoan_thanh_toan.png');
-  // + Bảo lãnh đợt 2 qua giao diện
-  await E(`[...document.querySelectorAll('#hubTerms tr[data-term="2"] button')].find(b=>b.textContent==='+ BL').click()`); await sleep(1500);
+  // + Bảo lãnh đợt 2 qua giao diện (mở lớp con Bảo lãnh)
+  await E(`${B(2)}.querySelector('.pt-tg[data-tg="guar"]').click();[...${B(2)}.querySelectorAll('button')].find(b=>/^\\+ Thêm bảo lãnh/.test(b.textContent)).click()`); await sleep(1500);
   const mf = await E(`(()=>{const o=[...document.querySelectorAll('#modals .ov')].pop();const s=[...o.querySelectorAll('select')];return {title:o.textContent.slice(0,30),kind:s[0].value,term:s[1].value,issuer:s[2].value}})()`);
-  T('"+ Bảo lãnh" ở đợt 2 → hộp Bảo lãnh, loại "Bảo lãnh thanh toán", gắn đợt 2, bên mở = khách', /Bảo lãnh/.test(mf.title) && mf.kind === 'TT' && mf.term === tids[1] && mf.issuer === 'KHACH', mf);
+  T('"+ Thêm bảo lãnh" ở đợt 2 → hộp Bảo lãnh, loại "Bảo lãnh thanh toán", gắn đợt 2, bên mở = khách', /Bảo lãnh/.test(mf.title) && mf.kind === 'TT' && mf.term === tids[1] && mf.issuer === 'KHACH', mf);
   await E(`(()=>{const set=(re,v)=>{const i=${lab('re')}.querySelector('input');i.value=v;i.dispatchEvent(new Event('input',{bubbles:true}));i.dispatchEvent(new Event('change',{bubbles:true}))};set(/Số bảo lãnh/,'BL-TT/26/77');set(/Ngân hàng/,'Techcombank');set(/Hiệu lực từ/,'${addD(0)}');set(/Số ngày hiệu lực/,'60')})()`.replace(/\$\{lab\('re'\)\}/, lab('re'))); await sleep(300);
   const endV = await E(`${lab('/Hết hạn ngày/')}.querySelector('input').value`);
   T('nhập hiệu lực từ hôm nay + 60 ngày → hết hạn tự điền (tính cả ngày đầu)', endV === addD(59), [endV, addD(59)]);
   await E(`[...document.querySelectorAll('#modals .ov button')].find(b=>/^Lưu bảo lãnh/.test(b.textContent)).click()`); await sleep(2500);
-  T('lưu xong: dòng bảo lãnh thanh toán hiện dưới đợt 2', await E(`(()=>{const r=document.querySelector('#hubTerms tr[data-term="2"]').nextElementSibling;return r.classList.contains('guar-r')&&/Bảo lãnh thanh toán/.test(r.textContent)&&/BL-TT\\/26\\/77/.test(r.textContent)&&/khách mở/.test(r.textContent)})()`));
+  T('lưu xong: dòng bảo lãnh thanh toán hiện trong khối đợt 2', await E(`(()=>{const r=[...document.querySelectorAll('#hubTerms .pt-blk[data-term="2"] .guar-r')].pop();return !!r&&/Bảo lãnh thanh toán/.test(r.textContent)&&/BL-TT\\/26\\/77/.test(r.textContent)&&/khách mở/.test(r.textContent)})()`));
   // 📎 đợt 1 → hộp tệp
-  await E(`document.querySelector('#hubTerms tr[data-term="1"] .att-b').click()`); await sleep(1500);
+  await E(`document.querySelector('#hubTerms .pt-blk[data-term="1"] .att-b').click()`); await sleep(1500);
   T('📎 đợt 1 → hộp "Tệp đính kèm · Đợt 1", thấy tệp đề nghị tạm ứng', await E(`(()=>{const o=[...document.querySelectorAll('#modals .ov')].pop();return /Tệp đính kèm · Đợt 1/.test(o.textContent)&&/De_nghi_tam_ung\\.pdf/.test(o.textContent)})()`));
   await closeModals();
   // thêm đợt + mẫu
-  await E(`(()=>{const s=document.getElementById('paySel');s.value='4';s.dispatchEvent(new Event('change',{bubbles:true}))})()`); await sleep(400);
-  const rows4 = await E(`[...document.querySelectorAll('#hubTerms tr[data-term]')].map(r=>({n:r.cells[1].querySelector('input').value,p:r.cells[2].querySelector('input').value,b:r.cells[4].querySelector('select').value,rm:(r.cells[7].querySelector('input')||{}).value}))`);
+  await E(`document.getElementById('paySel').click();1`); await sleep(250); await E(`document.querySelector('.spf.qp .qp-i[data-v="4"]').click();1`); await sleep(400);
+  const rows4 = await E(`[...document.querySelectorAll('#hubTerms .pt-blk[data-term]')].map(r=>({n:r.querySelector('.pt-name').value,p:r.querySelector('input[aria-label^="Tỷ lệ %"]').value,b:(r.querySelector('select[aria-label^="Mốc tính hạn"]')||{}).value,rm:(r.querySelector('input[aria-label^="Nhắc trước"]')||{}).value}))`);
   T('chọn mẫu "Tạm ứng 30% — 60% — 10%" → 3 đợt, tạm ứng mốc Ký HĐ nhắc 5 ngày, đợt khác nhắc 7', rows4.length === 3 && rows4[0].b === 'sign' && rows4[0].rm === '5' && rows4[1].b === 'deliv' && rows4[2].b === 'date' && rows4[2].rm === '7', rows4);
-  T('đợt mới chưa lưu: nhắc "Lưu HĐ để đính kèm tệp / thêm bảo lãnh"', /Lưu HĐ để đính kèm/.test(await E(`document.querySelector('#hubTerms tfoot').textContent`)));
+  T('đợt mới chưa lưu: nhắc "Lưu HĐ để đính kèm tệp / thêm bảo lãnh"', /Lưu HĐ để đính kèm/.test(await E(`document.querySelector('#docMoney .pt-sum').textContent`)));
   await go('#/doc/' + hd.id + '/money'); await sleep(300); await SUA();
 
   console.log('— 2b. Chứng từ thanh toán: danh sách chọn + số bản');
@@ -116,8 +117,8 @@ const iso = d => new Date(d.getTime() - d.getTimezoneOffset() * 6e4).toISOString
   console.log('— 6. Điện thoại');
   await pg.send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
   await go('#/doc/' + hd.id + '/money', 3200); await SUA();
-  const ph = await E(`({pageW:document.documentElement.scrollWidth,tw:!!document.querySelector('#hubTerms').closest('.tw')})`);
-  T('điện thoại: trang không tràn ngang, bảng cuộn trong khung', ph.pageW <= 392 && ph.tw, ph);
+  const ph = await E(`({pageW:document.documentElement.scrollWidth,tw:document.querySelector('#hubTerms').scrollWidth<=document.querySelector('#hubTerms').clientWidth+2})`);
+  T('điện thoại: trang không tràn ngang, các khối đợt không tràn', ph.pageW <= 392 && ph.tw, ph);
   await NOTOAST(); await pg.shot(SHOT + '/s96_5_dien_thoai.png');
   T('Lỗi console: không có', !pg.logs.length, pg.logs);
   if (pg.logs.length) console.log('Lỗi console: ' + JSON.stringify(pg.logs));
