@@ -509,7 +509,7 @@ PAGES.doc = function (p, q) {
     [].slice.call(v.children).forEach(function (e) { if (e === mini) return; var k = TABOF[e.id] || 'info'; (grp[k] = grp[k] || []).push(e); });
     var TDEF = [{ k: 'info', t: 'Thông tin chung' }, { k: 'lines', t: 'Dòng hàng' }, showMoney ? { k: 'money', t: 'Điều khoản thanh toán', w: 1280, empty: 'Lưu văn bản trước rồi mới ghi tạm ứng / thanh toán.' } : null,
       canCost ? { k: 'buy', t: 'Mua hàng', empty: 'Lưu văn bản trước rồi mới tạo đơn mua.' } : null,
-      { k: 'giao', t: 'Giao hàng & hồ sơ', w: 1100 }, S.perms.costs && S.perms.costs.view ? { k: 'costs', t: 'Chi phí', w: 1000, empty: 'Lưu văn bản trước rồi mới ghi chi phí cho văn bản này.' } : null,
+      { k: 'giao', t: 'Giao hàng & hồ sơ', w: 1100 }, S.perms.costs && S.perms.costs.view ? { k: 'costs', t: 'Chi phí', w: 1280,      /* bản 152: 1000 làm bảng tràn ngang, cột Quyết toán bị cắt */ empty: 'Lưu văn bản trước rồi mới ghi chi phí cho văn bản này.' } : null,
       { k: 'report', t: 'Báo cáo', w: 1400, empty: 'Lưu văn bản trước để xem báo cáo.' }, { k: 'files', t: 'Hồ sơ tệp', w: 1100 }].filter(Boolean);     // bản 93: w = rộng tối đa của tab ít cột
     TDEF.forEach(function (d) { d.els = grp[d.k] || []; });
     var tab0 = p[2] === 'terms' ? 'money' : p[2] || '';      // bản 96: link cũ #/doc/<id>/terms → tab Điều khoản thanh toán
@@ -1117,8 +1117,15 @@ function qvBtn(inp, vals, title, fmt) {      // ▾ mẫu nhanh cho ô số
 }
 function docMoneyFill(card, doc, H, reload, TM) {
   var m = H && H.money, P0 = S.perms; card.innerHTML = '';
+  /* bản 152: văn bản giá trị âm (phụ lục giảm) → không có đợt thu / nút Thu; phần giảm trừ vào HĐ gốc */
+  if (H && H.total < 0) {
+    card.appendChild(h('div', { class: 'bar2' }, h('h3', { style: 'margin:0' }, 'Điều khoản thanh toán'), h('span', { class: 'mut' }, 'Giá trị gồm VAT ' + M(H.total) + ' đ')));
+    card.appendChild(h('div', { class: 'card tkchk', id: 'payNeg', style: 'margin:6px 0 0' }, 'Văn bản giảm giá trị (', h('b', null, M(H.total) + ' đ'), '): không có đợt thu tiền. Phần giảm trừ vào ',
+      doc.parent_id ? h('a', { href: '#/doc/' + doc.parent_id + '/money' }, 'điều khoản thanh toán của HĐ gốc') : 'giá trị HĐ', '.'));
+    return;
+  }
   var canA = P0.advances && P0.advances.create, canP = P0.payments && P0.payments.create, canG = !!(H && P0.guarantees && P0.guarantees.create);
-  var edit = !!(TM && TM.edit), fileN = (H && H.file_n) || {}, saved = {};
+  var edit = !!(TM && TM.edit), fileN = (H && H.file_n) || {}, saved = {}, vLb = doc.type === 'PO' ? 'PO' : doc.type === 'PLHD' ? 'phụ lục' : 'HĐ';      // bản 152: nhãn theo loại văn bản
   var gList = H && H.guarantees ? H.guarantees.map(function (g) { return Object.assign({ n_files: fileN[g.id] || 0 }, g); }) : [];
   (doc.terms || []).forEach(function (t) { if (t.tid) saved[t.tid] = 1; });
   var terms = TM ? TM.terms : (m ? m.terms : []), isStruct = function () { return termStruct_(terms); };
@@ -1181,8 +1188,8 @@ function docMoneyFill(card, doc, H, reload, TM) {
     var fields = k === 'DOT' ? ['đến ', numIn('pct', 'Tỷ lệ %'), '% giá trị mỗi đợt giao (gồm VAT)', terms.some(function (x) { return x.kind === 'TU' && num(x.ded) > 0; }) ? h('small', { class: 'mut' }, ' trừ khấu trừ tạm ứng') : null].concat(due())
       : k === 'QT' ? ['đến ', numIn('pct', 'Tỷ lệ %'), '% giá trị quyết toán', amt].concat(due())
       : k === 'GL' ? [numIn('pct', 'Tỷ lệ %'), '% giữ lại', amt, '· trả'].concat(due().slice(1))
-      : k === 'TU' ? [numIn('pct', 'Tỷ lệ %'), '% giá trị HĐ ', edit ? (function () { var s = sel([['', 'gồm VAT'], ['excl', 'chưa VAT']], t.on || '', function (e) { if (e.target.value) t.on = 'excl'; else delete t.on; refresh(); }); s.className = 'mini'; s.setAttribute('aria-label', 'Tính trên giá trị đợt ' + (i + 1)); return s; })() : (t.on === 'excl' ? 'chưa VAT' : 'gồm VAT'), ' = ', amt].concat(due())
-      : [numIn('pct', 'Tỷ lệ %'), '% giá trị HĐ = ', amt].concat(due());
+      : k === 'TU' ? [numIn('pct', 'Tỷ lệ %'), '% giá trị ' + vLb + ' ', edit ? (function () { var s = sel([['', 'gồm VAT'], ['excl', 'chưa VAT']], t.on || '', function (e) { if (e.target.value) t.on = 'excl'; else delete t.on; refresh(); }); s.className = 'mini'; s.setAttribute('aria-label', 'Tính trên giá trị đợt ' + (i + 1)); return s; })() : (t.on === 'excl' ? 'chưa VAT' : 'gồm VAT'), ' = ', amt].concat(due())
+      : [numIn('pct', 'Tỷ lệ %'), '% giá trị ' + vLb + ' = ', amt].concat(due());
     /* lớp con: nút ▸/▾ + phần nhập bên dưới */
     var tgs = [], subs = h('div', { class: 'pt-subs' }), syncs = [];
     var syncTg = function () { syncs.forEach(function (f) { f(); }); };
