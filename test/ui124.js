@@ -20,6 +20,7 @@ const SHOT = process.env.SHOT_DIR || '/tmp';
   await E(`MEMO={};reloadLookups()`); await sleep(400);
   await E(`location.hash='#/doc/${hid}'`); await sleep(3000);
   await E(`[...document.querySelectorAll('button,[role=tab]')].find(b=>b.textContent.trim()==='Chi phí').click();1`); await sleep(800);
+  await E(`(document.getElementById('btnCostOpen')||{click(){}}).click();1`); await sleep(300);      // bản 151: đang xem → dòng nhập chi phí gập
   const cc = await E(`(()=>{const r=document.querySelector('#docCosts .costadd');if(!r)return {row:false};const d=r.querySelector('td input'),a=d&&d._flatpickr&&d._flatpickr.altInput&&d._flatpickr.altInput.isConnected?d._flatpickr.altInput:null;return {row:true,alt:!!a,vis:a?a.offsetWidth>0:false,val:a?a.value:''}})()`);
   T('hàng thêm chi phí HĐ: ô ngày hiện, mặc định hôm nay', cc.row && cc.alt && cc.vis && /^\d\d\/\d\d\/\d{4}$/.test(cc.val), cc);
   await E(`(()=>{const r=document.querySelector('#docCosts .costadd');const d=r.querySelector('td input');d._flatpickr.setDate('2026-12-03',true);const a=[...r.querySelectorAll('input')].find(x=>x.getAttribute('aria-label')==='Số tiền');a.value='450000';const b=[...r.querySelectorAll('button')].find(x=>/Thêm/.test(x.textContent));b.click();return 1})()`); await sleep(2000);

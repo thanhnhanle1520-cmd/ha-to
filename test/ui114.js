@@ -26,6 +26,7 @@ const SHOT = process.env.SHOT_DIR || '/tmp';
   console.log('— Nhập nhanh đợt giao (tab Giao hàng của HĐ)');
   await E(`MEMO={};location.hash='#/doc/${hd.id}'`); await sleep(3200);
   await E(`(()=>{const b=[...document.querySelectorAll('.tabbar button, [role=tab]')].find(x=>/Giao hàng/.test(x.textContent));b&&b.click();return 1})()`); await sleep(1500);
+  await E(`(()=>{const q=document.getElementById('quickDeliv');if(q&&!q.getClientRects().length)document.getElementById('btnDlAdd').click();return 1})()`); await sleep(400);      // bản 151: đang xem → ô nhập đợt giao gập, bấm + Thêm đợt giao
   const q = await E(`(()=>{const td=[...document.querySelectorAll('#view td.nm')].find(x=>x.offsetParent);if(!td)return null;const tw=td.closest('.tw');return {sw:tw.scrollWidth,cw:tw.clientWidth,sub:[...document.querySelectorAll('#view td.nm .nm-sub')].map(x=>x.textContent)}})()`);
   T('nhập nhanh đợt giao: tên gọn, không cuộn ngang, model ở dòng nhỏ', q && q.sw <= q.cw + 2 && q.sub.includes('CV50-20/16'), q);
   await pg.shot(SHOT + '/s114_2_nhap_nhanh.png');

@@ -892,7 +892,7 @@ function viewLock(o) {
   function lockIn(n) { if (n.nodeType !== 1) return; if (n.matches(VL_SEL)) lockEl(n); [].forEach.call(n.querySelectorAll(VL_SEL), lockEl); }
   var edit = h('button', { class: 'pri', id: 'btnEdit', type: 'button', title: 'Chứng từ đã lưu đang ở chế độ xem. Bấm để sửa', onclick: function () { ctl.unlock(); var a = document.getElementById('vlNote'); if (a) a.textContent = 'Đã mở khóa, có thể sửa'; } }, 'Sửa');
   ctl.lock = function () {
-    if (ctl.locked) return; ctl.locked = true;
+    if (ctl.locked) return; ctl.locked = true; document.body.classList.add('vl-lk');      // bản 151: ô nhập mới (.vl-fold) gập lại khi đang xem
     les.forEach(function (le) { le.setReadOnly(true); });
     if (o.onToggle) o.onToggle(true);
     parts.forEach(function (p) {
@@ -903,7 +903,7 @@ function viewLock(o) {
     saves.forEach(function (b) { b.hidden = true; }); edit.hidden = false;
   };
   ctl.unlock = function () {
-    if (!ctl.locked) return; ctl.locked = false;
+    if (!ctl.locked) return; ctl.locked = false; document.body.classList.remove('vl-lk');
     obs.forEach(function (m) { m.disconnect(); }); obs = [];
     parts.forEach(function (p) {
       p.classList.remove('vl-on');
@@ -2226,7 +2226,7 @@ function route() {
   window.__quoteCheck = null;
   /* bản 105: đang sửa (đã bấm Sửa) mà trang vẽ lại do đồng bộ → giữ chế độ sửa; rời trang hoặc lưu xong mới khóa lại */
   if (location.hash !== S.lastHash || S.vlSaved === location.hash) { S.vlOpen = null; S.vlSaved = null; } else if (S.viewLock && !S.viewLock.locked) S.vlOpen = location.hash;
-  S.viewLock = null;      // bản 104
+  S.viewLock = null; document.body.classList.remove('vl-lk');      // bản 104, 151
   // Ghi nhận vị trí cuộn TRƯỚC khi thay khung (bản 23): vẽ lại cùng trang (đồng bộ xong) giữ đúng chỗ đang xem, không giật về đầu trang
   var same = location.hash === S.lastHash, keepY = same ? Math.max($('#main').scrollTop || 0, window.scrollY || 0) : 0, keepH = same ? $('#view').offsetHeight : 0;
   S.pageKeys = {};

@@ -1025,7 +1025,9 @@ function docDelivFill(card, doc, H, reload) {
   var canDl = P0.deliveries && P0.deliveries.create && (doc.type !== 'PLHD' || doc.status === 'DA_KY');
   card.appendChild(h('div', { class: 'bar2' }, h('h3', { style: 'margin:0' }, 'Giao hàng theo đợt'),
     h('span', { class: 'mut' }, g.qty ? 'Đã giao ' + Math.round(g.pct * 100) + '%' + (g.left ? ' · còn ' + g.left + ' dòng chưa giao đủ' : ' · đủ hàng') : 'Chưa có dòng hàng'),
-    h('span', { class: 'sp' }), g.list.length || g.certs.length || g.warranties.length ? h('button', { type: 'button', id: 'btnHubBulk', title: 'In nhiều đợt / nhiều mẫu cùng lúc', onclick: function () { bulkPrintModal(doc); } }, 'In hàng loạt') : null, canDl ? h('button', { type: 'button', id: 'btnDlAdd', title: 'Thêm đợt giao: mở phiếu giao mới, điền sẵn hàng còn lại', onclick: function () { go('delivery/new?project=' + doc.project_id + '&doc=' + doc.id); } }, '+ Thêm đợt giao') : null, canDl ? h('a', { href: '#/delivery/new?project=' + doc.project_id + '&doc=' + doc.id, class: 'mut', id: 'lnkDlFull', title: 'Mở phiếu giao đầy đủ (thông tin in biên bản, số bản, hàng ngoài văn bản…)' }, 'Mở phiếu giao đầy đủ ›') : null));
+    h('span', { class: 'sp' }), g.list.length || g.certs.length || g.warranties.length ? h('button', { type: 'button', id: 'btnHubBulk', title: 'In nhiều đợt / nhiều mẫu cùng lúc', onclick: function () { bulkPrintModal(doc); } }, 'In hàng loạt') : null, canDl ? h('button', { type: 'button', id: 'btnDlAdd', title: 'Thêm đợt giao: mở phiếu giao mới, điền sẵn hàng còn lại', onclick: function () { var qb = document.getElementById('quickDeliv');      // bản 151: đang xem → mở ô nhập đợt giao mới (gập sẵn) thay vì sang phiếu giao
+      if (qb && document.body.classList.contains('vl-lk') && !qb.classList.contains('vl-open')) { qb.classList.add('vl-open'); var q0 = qb.querySelector('.qd-q'); if (q0) q0.focus(); return; }
+      go('delivery/new?project=' + doc.project_id + '&doc=' + doc.id); } }, '+ Thêm đợt giao') : null, canDl ? h('a', { href: '#/delivery/new?project=' + doc.project_id + '&doc=' + doc.id, class: 'mut', id: 'lnkDlFull', title: 'Mở phiếu giao đầy đủ (thông tin in biên bản, số bản, hàng ngoài văn bản…)' }, 'Mở phiếu giao đầy đủ ›') : null));
   if (canDl && g.lines.some(function (l) { return l.remaining > 0; })) card.appendChild(quickDeliv(doc, g, reload));     // anh chọn: nhập đợt giao ngay trong tab
   if (!g.list.length && !g.certs.length && !g.warranties.length) { card.appendChild(h('div', { class: 'mut', style: 'padding:6px 0' }, 'Chưa có đợt giao nào cho văn bản này.')); return; }
   var tb = h('tbody'), ST = { NHAP: 'Nháp', DA_GIAO: 'Đã giao' };
@@ -1510,7 +1512,7 @@ function skipModal(r, reload) {
 /* Bản 88 (sửa theo góp ý): nhập nhanh một đợt giao ngay trong tab — mỗi dòng HĐ / PO một ô "SL giao đợt này" (điền sẵn phần còn lại),
    ngày giao, trạng thái, nơi giao, người nhận; Lưu = tạo phiếu giao như trang phiếu giao (cùng kiểm tra ở Code.gs saveDelivery_) */
 function quickDeliv(doc, g, reload) {
-  var box = h('div', { class: 'qdl', id: 'quickDeliv' }), qty = {};
+  var box = h('div', { class: 'qdl vl-fold', id: 'quickDeliv' }), qty = {};      // bản 151: chứng từ đang xem → gập, bấm "+ Thêm đợt giao" mới mở
   ['input', 'change', 'click'].forEach(function (ev) { box.addEventListener(ev, function (e) { e.stopPropagation(); }); });     // không tính là sửa văn bản (bản nháp HĐ / PO)
   var di = dateInput(today()), st = sel([['NHAP', 'Nháp (chưa giao)'], ['DA_GIAO', 'Đã giao']], 'NHAP', null, null, 'Trạng thái đợt giao');
   var pl = h('input', { type: 'text', value: g.def.place || '', placeholder: 'Nơi giao', 'aria-label': 'Nơi giao' }), rc = h('input', { type: 'text', value: g.def.receiver || '', placeholder: 'Người nhận (tên, SĐT)', 'aria-label': 'Người nhận' });

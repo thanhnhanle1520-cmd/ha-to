@@ -300,13 +300,15 @@ function stkFileLoad(file, kind, date, vid, done) {
 }
 /* ---- Trong trang HĐ / PO / PLHĐ: chi phí của văn bản (nhập ngay tại đây) ---- */
 function docCostCard(doc) {
-  var card = h('div', { class: 'card', id: 'docCosts' }), canAdd = S.perms.costs && S.perms.costs.create, types = (S.cfg && S.cfg.cost_types) || ['Khác'];
+  var card = h('div', { class: 'card', id: 'docCosts' }), canAdd = S.perms.costs && S.perms.costs.create, types = (S.cfg && S.cfg.cost_types) || ['Khác'], addOpen = false;      // bản 151: dòng nhập mới gập khi đang xem
   ['input', 'change'].forEach(function (ev) { card.addEventListener(ev, function (e) { e.stopPropagation(); }); });   // không tính là sửa văn bản (bản nháp)
   function load() {
     return call('list', { table: 'costs', project_id: doc.project_id }).then(function (all) {
       var rows = (all || []).filter(function (r) { return r.doc_id === doc.id; }).sort(function (a, b) { return String(a.date).localeCompare(String(b.date)); });
       card.innerHTML = '';
-      card.appendChild(h('div', { class: 'bar2' }, h('h3', { style: 'margin:0' }, 'Chi phí của văn bản này'), h('span', { class: 'mut', style: 'font-size:12px' }, 'Không in ra chứng từ, không cộng vào giá vốn hàng; trừ vào lãi dự án.'), h('span', { class: 'sp' }), h('a', { href: '#/project/' + doc.project_id + '/costs' }, 'Mọi chi phí dự án')));
+      card.appendChild(h('div', { class: 'bar2' }, h('h3', { style: 'margin:0' }, 'Chi phí của văn bản này'), h('span', { class: 'mut', style: 'font-size:12px' }, 'Không in ra chứng từ, không cộng vào giá vốn hàng; trừ vào lãi dự án.'), h('span', { class: 'sp' }),
+        canAdd ? h('button', { type: 'button', class: 'vl-fold-btn', id: 'btnCostOpen', onclick: function () { addOpen = true; var r = card.querySelector('tr.costadd'); if (r) { r.classList.add('vl-open'); var a = r.querySelector('input[aria-label="Số tiền"]'); if (a) a.focus(); } } }, '+ Thêm chi phí') : null,      // bản 151
+        h('a', { href: '#/project/' + doc.project_id + '/costs' }, 'Mọi chi phí dự án')));
       var t = 0, k = 0, tb = h('tbody');
       var w = 0; rows.forEach(function (r) { if (r.draft) w += num(r.amount); else if (r.payer === 'KHACH') k += num(r.amount); else t += num(r.amount);      // bản 125: chờ gửi QT chưa cộng
         tb.appendChild(h('tr', { class: (S.perms.costs.edit ? 'rw' : '') + (r.draft ? ' st-drow' : ''), onclick: S.perms.costs.edit ? function () { entityModal('costs', doc.project_id, r, load); } : null }, h('td', null, D(r.date)), h('td', null, r.type), h('td', { class: 'r' }, M(r.amount)), h('td', null, h('span', { class: 'badge ' + (r.payer === 'KHACH' ? '' : 'b-warn') }, r.payer === 'KHACH' ? 'Khách TT' : 'Ha To TT')), h('td', { class: 'wr' }, r.note || ''), h('td', null, settleCell(r)))); });
@@ -320,7 +322,7 @@ function docCostCard(doc) {
           safe(call('save', { table: 'costs', rec: { project_id: doc.project_id, doc_id: doc.id, date: di.value || today(), type: ty.value, payer: py.value, amount: num(am.value), note: nt.value.trim() }, to_settle: qt.checked })).then(function (r) { if (r) { MEMO = {}; toast('Đã thêm chi phí'); load(); } }); };
         nt.onkeydown = am.onkeydown = function (e) { if (e.key === 'Enter') { e.preventDefault(); add(); } };
         di.setAttribute('aria-label', 'Ngày chi phí');
-        tf.appendChild(h('tr', { class: 'costadd' }, h('td', { style: 'width:140px;min-width:130px' }, di), h('td', null, ty), h('td', { class: 'r' }, am), h('td', null, py), h('td', null, h('div', { style: 'display:flex;gap:6px' }, nt, h('button', { type: 'button', class: 'pri', id: 'btnCostAdd', onclick: add }, 'Thêm'))), h('td', null, h('label', { style: 'display:flex;gap:4px;align-items:center;white-space:nowrap', title: 'Chi phí Ha To trả: tự vào quyết toán đang "Chưa gửi"' }, qt, 'Đưa vào QT chưa gửi'))));
+        tf.appendChild(h('tr', { class: 'costadd vl-fold' + (addOpen ? ' vl-open' : '') }, h('td', { style: 'width:140px;min-width:130px' }, di), h('td', null, ty), h('td', { class: 'r' }, am), h('td', null, py), h('td', null, h('div', { style: 'display:flex;gap:6px' }, nt, h('button', { type: 'button', class: 'pri', id: 'btnCostAdd', onclick: add }, 'Thêm'))), h('td', null, h('label', { style: 'display:flex;gap:4px;align-items:center;white-space:nowrap', title: 'Chi phí Ha To trả: tự vào quyết toán đang "Chưa gửi"' }, qt, 'Đưa vào QT chưa gửi'))));
       }
       card.appendChild(h('div', { class: 'tw' }, h('table', { class: 't' }, h('thead', null, h('tr', null, h('th', null, 'Ngày'), h('th', null, 'Loại'), h('th', { class: 'r' }, 'Số tiền'), h('th', null, 'Bên thanh toán'), h('th', null, 'Diễn giải'), h('th', null, 'Quyết toán'))), tb, tf)));
     });
