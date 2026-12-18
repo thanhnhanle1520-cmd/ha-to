@@ -3,7 +3,7 @@
  * Dữ liệu: Google Sheet (script gắn trực tiếp vào file). Giao diện: Index.html
  * Chạy hàm setup() một lần để tạo các sheet, rồi Deploy > Web app.
  */
-const APP_VERSION = '1.128.0';
+const APP_VERSION = '1.129.0';
 const TZ = 'Asia/Ho_Chi_Minh';
 const PRICE_SHEETS = ['DuLieu_Chung', 'Trang tính1']; // sheet bảng giá (cập nhật trực tiếp trên trang tính)
 const CACHE_TTL = 600;      // giây (10 phút); keepWarm làm mới mỗi 5 phút nên cache luôn nóng
@@ -1844,6 +1844,42 @@ function payMoney_(d, ix, c, e, total, deliv) {
   });
   return { auto: auto, struct: struct, follow: follow, terms: rows, other: round_(other), got: round_(got), left: round_(total - got), recs: recs, total_x: totalX, qt_value: Vq };
 }
+/* ===== Bản 141: kế hoạch thu tiền — mọi khoản còn phải thu của HĐ / PO riêng (có điều khoản), mỗi đợt giao "theo từng đợt" là 1 khoản.
+   state: QUA quá hạn · SAP tới lúc nhắc · SAU chưa tới lúc nhắc · TRUOC thu trước khi giao (hạn = ngày giao dự kiến gần nhất) · CHUA chưa có hạn.
+   bucket theo hạn: QUA · TUAN (tới Chủ nhật tuần này) · THANG (hết tháng này) · THANG_SAU · SAU · CHUA. Chỉ đọc lại payMoney_ (không tính riêng). */
+function payPlan_(u) {
+  var td = today_(), projs = mapBy_(readTable_('PROJECTS'), 'id'), rows = [], dedLeft = {};
+  var wd = new Date(td + 'T00:00:00Z').getUTCDay(), weekEnd = addDays_(td, wd === 0 ? 0 : 7 - wd), monEnd = addDays_(addMonths_(td.slice(0, 8) + '01', 1), -1), mon2End = addDays_(addMonths_(td.slice(0, 8) + '01', 2), -1);
+  readTable_('DOCS').forEach(function (d) {
+    if (!(d.type === 'HD' || (d.type === 'PO' && !d.parent_id)) || !(d.terms || []).length) return;
+    var pr = projs[d.project_id]; if (!pr || pr.archived === '1') return;
+    var H = docHub_(d, u); if (!H.money || H.money.auto) return;
+    var cu = customerName_(custOfDoc_(d)), base = { doc_id: d.id, doc_code: d.code, doc_no: d.doc_no || '', doc_type: d.type, project_id: d.project_id, project: pr.code + ' ' + pr.name, customer: cu };
+    var nextShip = ''; (H.deliv.list || []).forEach(function (x) { if (x.status !== 'DA_GIAO' && x.date && (!nextShip || x.date < nextShip)) nextShip = x.date; });
+    H.money.terms.forEach(function (t) {
+      if (t.kind === 'DOT') {
+        if (t.ded_left > 0) dedLeft[d.id] = t.ded_left;
+        (t.lots || []).forEach(function (l) { if (l.left > 0) rows.push(Object.assign({}, base, { key: d.id + ':' + t.tid + ':' + l.delivery_id, idx: t.idx, tid: t.tid, kind: 'DOT', name: t.name, lot_code: l.code, delivery_id: l.delivery_id, due_date: l.due_date, due: l.due, got: l.got, left: l.left, remind: t.remind, docs_late: l.docs_late || '', paydoc_date: l.paydoc_date || '' })); });
+        return;
+      }
+      if (!(t.left > 0)) return;
+      rows.push(Object.assign({}, base, { key: d.id + ':' + t.tid, idx: t.idx, tid: t.tid, kind: t.kind || '', name: t.name, due_date: t.kind === 'TRUOC' ? nextShip : t.due_date, due: t.due, got: t.got, left: t.left, remind: t.remind }));
+    });
+  });
+  rows.forEach(function (r) {
+    r.gap = r.due_date ? dayGap_(r.due_date, td) : null;
+    r.state = r.gap == null ? (r.kind === 'TRUOC' ? 'TRUOC' : 'CHUA') : r.gap < 0 ? 'QUA' : r.kind === 'TRUOC' ? 'TRUOC' : r.remind != null && r.gap <= r.remind ? 'SAP' : 'SAU';
+    r.bucket = !r.due_date ? 'CHUA' : r.due_date < td ? 'QUA' : r.due_date <= weekEnd ? 'TUAN' : r.due_date <= monEnd ? 'THANG' : r.due_date <= mon2End ? 'THANG_SAU' : 'SAU';
+  });
+  rows.sort(function (a, b) { return String(a.due_date || '9999').localeCompare(String(b.due_date || '9999')) || String(a.customer).localeCompare(String(b.customer)) || a.idx - b.idx; });
+  return { rows: rows, ded_left: dedLeft, today: td, week_end: weekEnd, month_end: monEnd };
+}
+ACTIONS.payPlan = function (u, p) {
+  if (!can_(u, 'payments', 'view') && !can_(u, 'advances', 'view')) need_(u, 'payments', 'view');
+  var P = payPlan_(u), sum = function (f) { return round_(P.rows.filter(f).reduce(function (a, r) { return a + r.left; }, 0)); };
+  P.totals = { qua: sum(function (r) { return r.bucket === 'QUA'; }), tuan: sum(function (r) { return r.bucket === 'TUAN'; }), thang: sum(function (r) { return r.bucket === 'QUA' || r.bucket === 'TUAN' || r.bucket === 'THANG'; }), all: sum(function () { return true; }) };
+  return P;
+};
 /* bản 141: ghi ngày gửi bộ hồ sơ thanh toán của 1 đợt giao (ghi giá trị, chạy lại an toàn; trống = bỏ) */
 ACTIONS.delivPaydoc = function (u, p) {
   need_(u, 'deliveries', 'edit');
@@ -3757,23 +3793,26 @@ ACTIONS.todayList = function (u, p) {
   });
   /* Bản 96: đợt thanh toán sắp đến hạn / quá hạn (đợt có mốc tính hạn + số ngày nhắc, còn phải thu) và bảo lãnh sắp hết hạn (mặc định 15 ngày) */
   var dfmt = function (x) { return String(x).slice(0, 10).split('-').reverse().join('/'); }, TLd = { HD: 'HĐ', PO: 'PO', PLHD: 'Phụ lục HĐ' };
-  if (can_(u, 'advances', 'view') || can_(u, 'payments', 'view')) {
-    readTable_('DOCS').forEach(function (d) {
-      if (d.type !== 'HD' || !(d.terms || []).some(function (t) { return t.base && t.remind != null && t.remind !== ''; })) return;
-      var pr = projs[d.project_id]; if (!pr || pr.archived === '1') return;
-      var H = docHub_(d, u); if (!H.money) return;
-      H.money.terms.forEach(function (t) {
-        if (!t.due_date || t.remind == null || !(t.left > 0)) return;
-        var gap = dayGap_(t.due_date, td); if (gap > t.remind) return;
-        add({ ref: 'P:' + d.id + ':' + t.tid + ':' + t.due_date, kind: 'pay', start_date: t.due_date, end_date: t.due_date, title: 'Đợt ' + t.idx + ' "' + t.name + '" ' + (TLd[d.type] || d.type) + ' ' + d.code + (gap < 0 ? ' quá hạn thanh toán từ ' : ' đến hạn thanh toán ') + dfmt(t.due_date) + ' · còn phải thu ' + money_(t.left) + ' đ', project_id: d.project_id, project: pn(d.project_id), link: ['doc', d.id, 'money'] });
-      });
+  var PP = null;
+  if (can_(u, 'advances', 'view') || can_(u, 'payments', 'view')) {      // bản 141: đọc từ kế hoạch thu tiền (HĐ, PO riêng, từng đợt giao)
+    PP = payPlan_(u);
+    PP.rows.forEach(function (r) {
+      var dn = (TLd[r.doc_type] || r.doc_type) + ' ' + r.doc_code;
+      if (r.docs_late && dayGap_(r.docs_late, td) <= 2) add({ ref: 'HS:' + r.delivery_id + ':' + r.docs_late, kind: 'paydoc', start_date: r.docs_late, end_date: r.docs_late, title: 'Gửi bộ hồ sơ thanh toán đợt giao ' + r.lot_code + ' (' + dn + ')' + (dayGap_(r.docs_late, td) < 0 ? ': quá hạn từ ' : ': hạn ') + dfmt(r.docs_late), project_id: r.project_id, project: r.project, link: ['doc', r.doc_id, 'money'] });
+      if (!r.due_date || r.remind == null || r.gap > r.remind) return;
+      var t0 = r.kind === 'DOT' ? 'Đợt giao ' + r.lot_code + ' (' + dn + ')' : r.kind === 'TRUOC' ? '"' + r.name + '" ' + dn + ': thu trước khi giao (giao dự kiến ' + dfmt(r.due_date) + ')' : 'Đợt ' + r.idx + ' "' + r.name + '" ' + dn;
+      add({ ref: 'P:' + r.key + ':' + r.due_date, kind: 'pay', start_date: r.due_date, end_date: r.due_date, title: t0 + (r.kind === 'TRUOC' ? '' : r.gap < 0 ? ' quá hạn thanh toán từ ' + dfmt(r.due_date) : ' đến hạn thanh toán ' + dfmt(r.due_date)) + ' · còn phải thu ' + money_(r.left) + ' đ', project_id: r.project_id, project: r.project, link: ['doc', r.doc_id, 'money'] });
     });
+    if (new Date(td + 'T00:00:00Z').getUTCDay() === 1) {      // thứ Hai: tóm tắt tuần
+      var wk = PP.rows.filter(function (r) { return r.bucket === 'QUA' || r.bucket === 'TUAN'; }), nq = wk.filter(function (r) { return r.bucket === 'QUA'; }).length;
+      if (wk.length) add({ ref: 'PW:' + td, kind: 'payweek', start_date: td, end_date: td, title: 'Kế hoạch thu tuần này: ' + wk.length + ' khoản · ' + money_(wk.reduce(function (a, r) { return a + r.left; }, 0)) + ' đ' + (nq ? ' (' + nq + ' khoản quá hạn)' : ''), project_id: '', project: '', link: ['payplan'] });
+    }
   }
   if (can_(u, 'guarantees', 'view')) {
     var dById = index_().docById;
     readTable_('GUARANTEES').forEach(function (g) {
       var o = guarOut_(g, td), pr = projs[g.project_id], dc = dById[g.doc_id] || {}; if (!pr || pr.archived === '1' || (o.state !== 'SAP' && o.state !== 'HET')) return;
-      add({ ref: 'G:' + g.id + ':' + g.end_date, kind: 'guar', start_date: g.end_date, end_date: g.end_date, title: o.kind_label + ' ' + (g.no || g.code) + ' (' + (TLd[dc.type] || '') + ' ' + (dc.code || '') + ') ' + (o.state === 'HET' ? 'đã hết hạn ' : 'hết hạn ') + dfmt(g.end_date) + ': gia hạn hoặc xin giải tỏa', project_id: g.project_id, project: pn(g.project_id), link: ['doc', g.doc_id, 'money'] });
+      add({ ref: 'G:' + g.id + ':' + g.end_date, kind: 'guar', start_date: g.end_date, end_date: g.end_date, title: o.kind_label + ' ' + (g.no || g.code) + ' (' + (TLd[dc.type] || '') + ' ' + (dc.code || '') + ') ' + (o.state === 'HET' ? 'đã hết hạn ' : 'hết hạn ') + dfmt(g.end_date) + (g.kind === 'TU' && PP && PP.ded_left[g.doc_id] > 0 ? ': còn khấu trừ tạm ứng ' + money_(PP.ded_left[g.doc_id]) + ' đ, cần gia hạn' : ': gia hạn hoặc xin giải tỏa'), project_id: g.project_id, project: pn(g.project_id), link: ['doc', g.doc_id, 'money'] });
     });
   }
   // Bản 48: HĐ / PO ký trong TODAY_SIGN_DAYS_ ngày còn dòng hàng chưa đặt mua (dự án đang thực hiện)
