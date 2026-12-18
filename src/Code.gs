@@ -3,7 +3,7 @@
  * Dữ liệu: Google Sheet (script gắn trực tiếp vào file). Giao diện: Index.html
  * Chạy hàm setup() một lần để tạo các sheet, rồi Deploy > Web app.
  */
-const APP_VERSION = '1.125.0';
+const APP_VERSION = '1.126.0';
 const TZ = 'Asia/Ho_Chi_Minh';
 const PRICE_SHEETS = ['DuLieu_Chung', 'Trang tính1']; // sheet bảng giá (cập nhật trực tiếp trên trang tính)
 const CACHE_TTL = 600;      // giây (10 phút); keepWarm làm mới mỗi 5 phút nên cache luôn nóng
@@ -4668,6 +4668,7 @@ function stockPlan_() {
   return RT.sp;
 }
 function stkStatus_(r) { if (r.qty < -1e-9) return 'AM'; if (r.avail < -1e-9) return 'THIEU'; if (r.out > 0 && r.qty + 1e-9 < r.out) return 'CHO'; return 'DU'; }
+function stkShort_(r) { return r.avail < -1e-9 ? round_(-r.avail * 1e4) / 1e4 : 0; }      // bản 138: số còn thiếu (khả dụng âm) — tính cả mã đang Âm kho
 ACTIONS.stockList = function (u, p) {
   need_(u, 'stock', 'view');
   var L = stockLedger_(), P = stockPlan_(), cat = stkCat_(), codes = {}, cost = canCost_(u);
@@ -4676,7 +4677,7 @@ ACTIONS.stockList = function (u, p) {
     var it = L.items[c] || {}, k = cat[c] || {}, inc = (P.inc[c] || {}).qty || 0, out = (P.out[c] || {}).qty || 0;
     var r = { code: c, name: it.name || k.name || '', unit: it.unit || k.unit || '', model: it.model || k.model || '', brand: it.brand || k.brand || '', qty: it.qty || 0, inc: inc, out: out, n_moves: (it.moves || []).length, short: (it.moves || []).some(function (m) { return m.short; }) };
     if (cost) r.value = it.value || 0;
-    r.avail = r.qty + inc - out; r.status = stkStatus_(r);
+    r.avail = r.qty + inc - out; r.status = stkStatus_(r); r.short = stkShort_(r);
     return r;
   }).sort(function (a, b) { return a.code.localeCompare(b.code); });
   return { rows: rows, nocode: L.nocode.length, lock: stkLock_(), can_cost: cost };
@@ -5139,13 +5140,14 @@ function letterhead_(big) {     // big (báo giá bản 36): logo + thông tin c
 function nationalHead_() { return '<div style="text-align:center"><b>CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM</b><br><b>Độc lập - Tự do - Hạnh phúc</b><br>---------------</div>'; }
 function bankBlock_() { var c = cfg_(); var b = [c.bank1, c.bank2].filter(Boolean); return b.length ? '<p class="small"><b>Thông tin thanh toán:</b><br>' + b.map(esc_).join('<br>') + '</p>' : ''; }
 function sigBlock_(l, r, rSub) { return '<table class="sig" width="100%"><tr><td width="50%"><b>' + esc_(l) + '</b><br><i>(Ký, ghi rõ họ tên)</i><br><br><br><br></td><td width="50%"><b>' + esc_(r) + '</b>' + (rSub === false ? '' : '<br><i>(Ký, ghi rõ họ tên)</i>') + '<br><br><br><br></td></tr></table>'; }
-function sigRight_(l, sub) { return '<table class="sig" width="100%"><tr><td width="55%"></td><td width="45%"><b>' + esc_(l) + '</b>' + (sub === false ? '' : '<br><i>(Ký, ghi rõ họ tên)</i>') + '<br><br><br><br></td></tr></table>'; }
+function sigRight_(l, sub) { return '<table class="sig" width="100%"><tr><td width="55%"></td><td width="45%"><b>' + [].concat(l).map(esc_).join('<br>') + '</b>' + (sub === false ? '' : '<br><i>(Ký, ghi rõ họ tên)</i>') + '<br><br><br><br></td></tr></table>'; }
 function docAttOf_(dit) {      // chứng từ kèm theo khai báo ở HĐ / PO của các dòng giao
   var idx = index_(), seen = {}, out = [];
   (dit || []).forEach(function (x) { var d = x.doc_id && idx.docById[x.doc_id]; if (!d || seen[d.id]) return; seen[d.id] = 1; attNorm_(d.attached).forEach(function (a) { out.push(a); }); });
   return out;
 }
 function shortCo_(c) { return String(c || '').toUpperCase().replace('KỸ THUẬT VÀ THƯƠNG MẠI', 'KT & TM'); }
+function coSig_(c) { var t = 'TM. ' + shortCo_(c), m = t.match(/^(.*\bKT & TM)\s+(\S.*)$/); return m ? [m[1], m[2]] : [t]; }      // bản 138: tên riêng (HA TO) xuống dòng 2, không bị ngắt giữa chữ
 function pad2_(n) { n = Math.round(num_(n)); return (n < 10 ? '0' : '') + n; }
 /* Bản 105: in cột Model theo lựa chọn — p.model khi xuất: '1' luôn in, '0' không in, trống / 'auto' = in khi có ít nhất 1 dòng ghi model */
 function mdlOn_(rows) { var m = String(RT.pModel == null ? '' : RT.pModel); if (m === '1') return true; if (m === '0') return false; return (rows || []).some(function (r) { return String(r.model == null ? '' : r.model).trim(); }); }
@@ -5403,7 +5405,7 @@ function buildExport_(u, p) {
       '<p style="' + ind + '">Nay Công ty chúng tôi làm công văn này đề nghị Quý Công ty ' + vv + (dlv ? ' đối với đợt giao hàng theo Biên bản giao nhận số ' + esc_(dlv.code) + ' ngày ' + esc_(viDate_(dlv.date)) : '') + (termTxt ? ' ' + esc_(termTxt) : '') + ' cho công ty chúng tôi số tiền là: <b>' + money_(rec.amount) + ' VND</b> (Bằng chữ: <b><i>' + esc_(moneyWords_(rec.amount)) + '</i></b>)' + (isTU ? (rec.vat === 'CO' ? ' (đã bao gồm VAT)' : ' (chưa bao gồm VAT)') : '') + '.</p>' +
       '<p style="margin:6px 0 2px">Tình hình thanh toán như sau:</p>' + pt + (rec.note ? '<p>Ghi chú: ' + esc_(rec.note) + '</p>' : '') +
       '<p style="margin:8px 0 2px"><i><u>Chi tiết tài khoản</u>:</i></p>' + acc +
-      '<p>Rất mong nhận được sự hợp tác của Quý Công ty.<br>Trân trọng kính chào!</p>' + sigRight_('TM. ' + shortCo_(cmpName), false);
+      '<p>Rất mong nhận được sự hợp tác của Quý Công ty.<br>Trân trọng kính chào!</p>' + sigRight_(coSig_(cmpName), false);
     plain = true;
   } else if (kind === 'bh') {
     need_(u, 'warranties', 'view');

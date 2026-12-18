@@ -29,11 +29,11 @@ function stkNewMenu() {
 function stkTon(v, tabs) {
   return call('stockList', {}).then(function (r) {
     v.innerHTML = ''; v.appendChild(tabs);
-    var rows = r.rows.map(function (x) { x.id = x.code; return x; }), K = { n: 0, val: 0, thieu: 0, am: 0, cho: 0 };
-    rows.forEach(function (x) { if (x.qty > 0) K.n++; K.val += x.value || 0; if (x.status === 'THIEU') K.thieu++; if (x.status === 'AM') K.am++; if (x.status === 'CHO') K.cho++; });
+    var rows = r.rows.map(function (x) { x.id = x.code; return x; }), K = { n: 0, val: 0, thieu: 0, amThieu: 0, am: 0, cho: 0 };
+    rows.forEach(function (x) { if (x.qty > 0) K.n++; K.val += x.value || 0; if (x.short > 0) K.thieu++; if (x.short > 0 && x.status === 'AM') K.amThieu++; if (x.status === 'AM') K.am++; if (x.status === 'CHO') K.cho++; });
     var kp = [['Mã đang có tồn', N(K.n), rows.length + ' mã có phát sinh']];
     if (r.can_cost) kp.push(['Giá trị tồn kho', M(K.val), 'theo giá vốn từng lô']);
-    kp.push(['Thiếu hàng', N(K.thieu), 'khả dụng âm: cần đặt thêm'], ['Chờ hàng về', N(K.cho), 'đủ khi hàng đang về tới'], ['Âm kho', N(K.am), K.am ? 'xuất nhiều hơn nhập: kiểm tra chứng từ' : 'không có']);
+    kp.push(['Thiếu hàng', N(K.thieu), K.amThieu ? 'khả dụng âm, gồm ' + K.amThieu + ' mã âm kho' : 'khả dụng âm: cần đặt thêm'], ['Chờ hàng về', N(K.cho), 'đủ khi hàng đang về tới'], ['Âm kho', N(K.am), K.am ? 'xuất nhiều hơn nhập: kiểm tra chứng từ' : 'không có']);
     v.appendChild(h('div', { class: 'grid g3', style: 'margin-bottom:12px' }, kp.map(function (k) { return h('div', { class: 'kpi' }, h('div', { class: 'l' }, k[0]), h('div', { class: 'v' }, k[1]), h('div', { class: 'l' }, k[2])); })));
     if (r.nocode) v.appendChild(h('div', { class: 'card tkchk warn' }, h('b', null, '⚠ ' + r.nocode + ' dòng chứng từ chưa có mã hàng nên chưa vào sổ kho. '), h('button', { type: 'button', class: 'mini', id: 'btnStkNocode', onclick: function () { stkNocodeModal(function () { route(); }); } }, 'Xem và gán mã')));
     if (r.lock) v.appendChild(h('div', { class: 'mut', style: 'margin-bottom:6px' }, '🔒 Sổ kho đã khóa đến ngày ' + D(r.lock) + '.'));
@@ -42,10 +42,10 @@ function stkTon(v, tabs) {
       { k: 'qty', label: 'Tồn thực', cls: 'r', fmt: function (x) { return h('b', { class: x.qty < 0 ? 'neg' : '' }, N(x.qty)); } }];
     cols.push({ k: 'inc', label: 'Nhập dự kiến', cls: 'r', fmt: function (x) { return x.inc ? N(x.inc) : ''; } }, { k: 'out', label: 'Xuất dự kiến', cls: 'r', fmt: function (x) { return x.out ? N(x.out) : ''; } },
       { k: 'avail', label: 'Khả dụng', cls: 'r', fmt: function (x) { return h('b', { class: x.avail < 0 ? 'neg' : 'pos' }, N(x.avail)); } },
-      { k: 'status', label: 'Tình trạng', val: function (x) { return (STK_STS[x.status] || [''])[0]; }, fmt: function (x) { return stkBadge(x.status); } });
+      { k: 'status', label: 'Tình trạng', val: function (x) { return (STK_STS[x.status] || [''])[0]; }, fmt: function (x) { var b = stkBadge(x.status); if (x.status === 'AM' && x.short > 0) b.textContent += ' · thiếu ' + N(x.short); return b; } });
     if (r.can_cost) cols.push({ k: 'value', label: 'Giá trị tồn', cls: 'r', fmt: function (x) { return x.value ? M(x.value) : ''; } });   // bản 35: giá trị xếp cuối
     v.appendChild(table({ rows: rows, xls: 'Ton_kho', search: function (x) { return [x.code, x.name, x.model, x.brand].join(' '); }, empty: 'Chưa có phát sinh kho. Lưu tờ khai có mã hàng, ghi đợt hàng về của đơn mua, hoặc lập phiếu "Tồn đầu kỳ".',
-      filters: [{ label: 'Mọi tình trạng', opts: Object.keys(STK_STS).map(function (k) { return [k, STK_STS[k][0]]; }), get: function (x) { return x.status; } }, { label: 'Mọi mã', opts: [['1', 'Đang có tồn'], ['0', 'Hết tồn']], get: function (x) { return x.qty > 0 ? '1' : '0'; } }],
+      filters: [{ label: 'Mọi tình trạng', opts: Object.keys(STK_STS).filter(function (k) { return k !== 'THIEU'; }).map(function (k) { return [k, STK_STS[k][0]]; }), get: function (x) { return x.status; } }, { label: 'Mọi khả dụng', opts: [['1', 'Thiếu hàng']], get: function (x) { return x.short > 0 ? '1' : ''; } }, { label: 'Mọi mã', opts: [['1', 'Đang có tồn'], ['0', 'Hết tồn']], get: function (x) { return x.qty > 0 ? '1' : '0'; } }],
       cols: cols, onRow: function (x) { stkCardModal(x.code); } }));
   });
 }

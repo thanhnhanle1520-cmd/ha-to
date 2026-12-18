@@ -642,6 +642,14 @@ function fileVi(inp) {
   inp.addEventListener('change', show); inp.addEventListener('input', show);
 }
 new MutationObserver(function () { document.querySelectorAll('input[type=file]:not(.fi-hid)').forEach(fileVi); }).observe(document.documentElement, { childList: true, subtree: true });
+/* bản 138: bấm vào chỗ trống của dòng có ô tích đầu dòng (bảng chọn dòng) = tích / bỏ tích. Bỏ qua dòng mở trang (tr.rw), ô td.ck (table() tự lo) và phần tử bấm được */
+document.addEventListener('click', function (e) {
+  var t = e.target; if (!t.closest || t.closest('input,select,textarea,button,a,label,[contenteditable],td.ck')) return;
+  var tr = t.closest('table.t > tbody > tr'); if (!tr || tr.classList.contains('rw')) return;
+  var td = tr.firstElementChild, cb = td && td.firstElementChild; if (!cb || cb.tagName !== 'INPUT' || cb.type !== 'checkbox' || cb.disabled) return;
+  if (window.getSelection && String(window.getSelection())) return;      // đang bôi đen chữ để chép
+  cb.checked = !cb.checked; cb.dispatchEvent(new Event('change', { bubbles: true })); cb.dispatchEvent(new Event('input', { bubbles: true }));
+});
 /* okLabel: nút ghi rõ việc sẽ làm, vd "Xóa đơn mua DM2611-003" (bản 45) */
 function confirmBox(msg, ok, okLabel) { modal({ title: 'Xác nhận', body: h('div', null, msg), buttons: [{ label: okLabel || 'Đồng ý', cls: 'pri', fn: function (c) { c(); ok(); } }], closeLabel: 'Hủy', noKey: true }); }
 document.addEventListener('keydown', function (e) {        // Esc: đóng hộp thoại trên cùng (menu thả xuống / lịch đang mở thì để chúng tự đóng trước)
@@ -1056,8 +1064,9 @@ function table(o) {
     }
     return o.tree && !noTree ? treeRows(rows, cmp, !!toks.length || Object.keys(st.f).some(function (k) { return st.f[k]; })) : rows;
   }
-  /* bản 126: o.tree = { parent(r) → id dòng cha | '', open(id) → true khi đang xổ, flat() → true khi không gom, kids(list) → thứ tự dòng con }.
-     Dòng cha đứng đúng chỗ của nó, dòng con ngay dưới. Đang tìm / lọc: dòng con khớp kéo dòng cha theo và tự xổ; bấm xổ thì hiện mọi dòng con. */
+  /* bản 126: o.tree = { parent(r) → id dòng cha | '', open(id) → true xổ / false thu gọn / undefined chưa bấm, flat() → true khi không gom, kids(list) → thứ tự dòng con }.
+     Dòng cha đứng đúng chỗ của nó, dòng con ngay dưới. Đang tìm / lọc: dòng con khớp kéo dòng cha theo và tự xổ; bấm xổ thì hiện mọi dòng con.
+     bản 138: người dùng bấm thu gọn (open = false) thì ẩn kể cả khi đang lọc. t.shown[id] = true khi dòng cha đang hiện dòng con (để vẽ ▾ / ▸ đúng). */
   function treeRows(rows, cmp, active) {
     var t = o.tree; if (t.flat && t.flat()) return rows;
     var byId = {}, kidsAll = {}, kidsHit = {}, order = [], seen = {}, out = [];
@@ -1066,10 +1075,11 @@ function table(o) {
     var all = o.rows.slice(); if (cmp) all.sort(cmp);
     all.forEach(function (r) { var g = gOf(r); if (g) (kidsAll[g] = kidsAll[g] || []).push(r); });
     rows.forEach(function (r) { var g = gOf(r), head = g || r.id; if (g) (kidsHit[g] = kidsHit[g] || []).push(r); if (!seen[head]) { seen[head] = 1; order.push(head); } });
+    t.shown = {};
     order.forEach(function (id) {
       out.push(byId[id]);
-      var ks = t.open(id) ? kidsAll[id] : active ? kidsHit[id] : null;
-      if (ks && ks.length) out = out.concat(t.kids ? t.kids(ks) : ks);
+      var op = t.open(id), ks = op === true ? kidsAll[id] : op === false ? null : active ? kidsHit[id] : null;
+      if (ks && ks.length) { t.shown[id] = true; out = out.concat(t.kids ? t.kids(ks) : ks); }
     });
     return out;
   }

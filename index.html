@@ -254,6 +254,10 @@ button.mbtn{display:inline-flex;align-items:center;gap:4px}button.mbtn .car{font
 table.t th.ck,table.t td.ck{width:30px;text-align:center;padding-left:6px;padding-right:2px}
 table.t td.ck input,table.t th.ck input{width:16px;height:16px;cursor:pointer;margin:0}
 table.t tr.picked td{background:var(--brand-bg)}
+/* bản 138: bảng chọn dòng (Tạo PO, phiếu giao, đơn mua, tờ khai…): dòng có ô tích đầu dòng đang tích thì tô sáng cả dòng, bấm cả dòng để tích */
+table.t tbody tr:has(> td:first-child > input[type=checkbox]:checked:not(:disabled)) > td{background:var(--brand-bg)}
+table.t tbody tr:has(> td:first-child > input[type=checkbox]:checked:not(:disabled)) > td:first-child{box-shadow:inset 3px 0 0 var(--brand)}
+table.t tbody tr:not(.rw):has(> td:first-child > input[type=checkbox]:not(:disabled)){cursor:pointer}
 .selbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:0 0 8px;padding:6px 10px;border:1px solid var(--bad-line);background:var(--bad-bg);border-radius:8px}
 .selbar b{color:var(--brand);margin-right:4px}
 button.lnk{border:0;background:none;color:var(--blue);padding:4px 6px}@media(hover:hover) and (pointer:fine){button.lnk:hover{background:none;text-decoration:underline}}
@@ -1208,6 +1212,14 @@ function fileVi(inp) {
   inp.addEventListener('change', show); inp.addEventListener('input', show);
 }
 new MutationObserver(function () { document.querySelectorAll('input[type=file]:not(.fi-hid)').forEach(fileVi); }).observe(document.documentElement, { childList: true, subtree: true });
+/* bản 138: bấm vào chỗ trống của dòng có ô tích đầu dòng (bảng chọn dòng) = tích / bỏ tích. Bỏ qua dòng mở trang (tr.rw), ô td.ck (table() tự lo) và phần tử bấm được */
+document.addEventListener('click', function (e) {
+  var t = e.target; if (!t.closest || t.closest('input,select,textarea,button,a,label,[contenteditable],td.ck')) return;
+  var tr = t.closest('table.t > tbody > tr'); if (!tr || tr.classList.contains('rw')) return;
+  var td = tr.firstElementChild, cb = td && td.firstElementChild; if (!cb || cb.tagName !== 'INPUT' || cb.type !== 'checkbox' || cb.disabled) return;
+  if (window.getSelection && String(window.getSelection())) return;      // đang bôi đen chữ để chép
+  cb.checked = !cb.checked; cb.dispatchEvent(new Event('change', { bubbles: true })); cb.dispatchEvent(new Event('input', { bubbles: true }));
+});
 /* okLabel: nút ghi rõ việc sẽ làm, vd "Xóa đơn mua DM2611-003" (bản 45) */
 function confirmBox(msg, ok, okLabel) { modal({ title: 'Xác nhận', body: h('div', null, msg), buttons: [{ label: okLabel || 'Đồng ý', cls: 'pri', fn: function (c) { c(); ok(); } }], closeLabel: 'Hủy', noKey: true }); }
 document.addEventListener('keydown', function (e) {        // Esc: đóng hộp thoại trên cùng (menu thả xuống / lịch đang mở thì để chúng tự đóng trước)
@@ -1622,8 +1634,9 @@ function table(o) {
     }
     return o.tree && !noTree ? treeRows(rows, cmp, !!toks.length || Object.keys(st.f).some(function (k) { return st.f[k]; })) : rows;
   }
-  /* bản 126: o.tree = { parent(r) → id dòng cha | '', open(id) → true khi đang xổ, flat() → true khi không gom, kids(list) → thứ tự dòng con }.
-     Dòng cha đứng đúng chỗ của nó, dòng con ngay dưới. Đang tìm / lọc: dòng con khớp kéo dòng cha theo và tự xổ; bấm xổ thì hiện mọi dòng con. */
+  /* bản 126: o.tree = { parent(r) → id dòng cha | '', open(id) → true xổ / false thu gọn / undefined chưa bấm, flat() → true khi không gom, kids(list) → thứ tự dòng con }.
+     Dòng cha đứng đúng chỗ của nó, dòng con ngay dưới. Đang tìm / lọc: dòng con khớp kéo dòng cha theo và tự xổ; bấm xổ thì hiện mọi dòng con.
+     bản 138: người dùng bấm thu gọn (open = false) thì ẩn kể cả khi đang lọc. t.shown[id] = true khi dòng cha đang hiện dòng con (để vẽ ▾ / ▸ đúng). */
   function treeRows(rows, cmp, active) {
     var t = o.tree; if (t.flat && t.flat()) return rows;
     var byId = {}, kidsAll = {}, kidsHit = {}, order = [], seen = {}, out = [];
@@ -1632,10 +1645,11 @@ function table(o) {
     var all = o.rows.slice(); if (cmp) all.sort(cmp);
     all.forEach(function (r) { var g = gOf(r); if (g) (kidsAll[g] = kidsAll[g] || []).push(r); });
     rows.forEach(function (r) { var g = gOf(r), head = g || r.id; if (g) (kidsHit[g] = kidsHit[g] || []).push(r); if (!seen[head]) { seen[head] = 1; order.push(head); } });
+    t.shown = {};
     order.forEach(function (id) {
       out.push(byId[id]);
-      var ks = t.open(id) ? kidsAll[id] : active ? kidsHit[id] : null;
-      if (ks && ks.length) out = out.concat(t.kids ? t.kids(ks) : ks);
+      var op = t.open(id), ks = op === true ? kidsAll[id] : op === false ? null : active ? kidsHit[id] : null;
+      if (ks && ks.length) { t.shown[id] = true; out = out.concat(t.kids ? t.kids(ks) : ks); }
     });
     return out;
   }
@@ -3477,9 +3491,10 @@ function docsTable(rows, showProject) {
   var codeCell = function (r) {
     if (isKid(r)) return h('span', { class: 'dkid', style: 'padding-left:22px;white-space:nowrap' }, '↳ ' + r.code);
     var c = !flat && nKid[r.id];
-    var tg = c ? h('button', { class: 'qtog dtog', type: 'button', title: (open[r.id] ? 'Ẩn ' : 'Xem ') + kidLb(c), 'aria-label': (open[r.id] ? 'Ẩn ' : 'Xem ') + kidLb(c) + ' của ' + r.code, 'aria-expanded': open[r.id] ? 'true' : 'false',
+    var sh = !!(tree.shown && tree.shown[r.id]);      // bản 138: đang hiện dòng con (kể cả tự xổ khi lọc) → ▾, bấm là thu gọn
+    var tg = c ? h('button', { class: 'qtog dtog', type: 'button', title: (sh ? 'Ẩn ' : 'Xem ') + kidLb(c), 'aria-label': (sh ? 'Ẩn ' : 'Xem ') + kidLb(c) + ' của ' + r.code, 'aria-expanded': sh ? 'true' : 'false',
       style: 'border:none;background:none;padding:0 4px 0 0;cursor:pointer;color:var(--mut);font-size:12px;width:18px',
-      onclick: function (e) { e.stopPropagation(); open[r.id] = !open[r.id]; tbl.redraw(); } }, open[r.id] ? '▾' : '▸') : flat ? null : h('span', { style: 'display:inline-block;width:18px' });
+      onclick: function (e) { e.stopPropagation(); open[r.id] = !sh; tbl.redraw(); } }, sh ? '▾' : '▸') : flat ? null : h('span', { style: 'display:inline-block;width:18px' });
     return h('span', { style: 'white-space:nowrap' }, tg, h('b', null, r.code), c ? h('span', { class: 'badge b-warn dcnt', style: 'margin-left:6px;font-size:11px' }, kidLb(c)) : null);
   };
   var gq = function (r, k, gk) { var v = r[gk] != null && !isKid(r) && !flat ? r[gk] : r[k]; return v == null || (r.pl_kind === 'EDIT' && !v) ? '' : N(v); };
@@ -3494,10 +3509,11 @@ function docsTable(rows, showProject) {
   var gCell = function (k, gk) { return function (r) { var t = gq(r, k, gk), tip = !isKid(r) && !flat && r[gk] != null ? gTip(r) : null; return tip && t !== '' ? h('span', { title: tip, class: 'gsum' }, t) : t; }; };
   var own = function (k) { return function (r) { return r[k] == null ? '' : r[k]; }; };      // Excel: mọi dòng ra phẳng → KL riêng từng văn bản (không cộng trùng)
   cols.push({ k: 'qty', label: 'KL', cls: 'r', fmt: gCell('qty', 'g_qty'), xv: own('qty') }, { k: 'delivered_qty', label: 'Đã giao', cls: 'r', fmt: gCell('delivered_qty', 'g_del'), xv: own('delivered_qty') }, { k: 'remaining_qty', label: 'Còn lại', cls: 'r', fmt: gCell('remaining_qty', 'g_rem'), xv: own('remaining_qty') });
+  var tree = { parent: parentOf, open: function (id) { return open[id]; }, flat: function () { return flat; }, kids: function (ks) { return kOrd(ks); }, shown: {} };
   var kOrd = function (ks) { return ks.filter(function (x) { return x.type === 'PLHD'; }).concat(ks.filter(function (x) { return x.type !== 'PLHD'; })); };
   tbl = table({ rows: rows, cols: cols, search: function (r) { return [r.code, r.doc_no, r.project_name, r.customer_name].join(' '); }, onRow: function (r) { go('doc/' + r.id); },
     rowCls: function (r) { return isKid(r) ? 'dkid-row' : ''; },
-    tree: { parent: parentOf, open: function (id) { return !!open[id]; }, flat: function () { return flat; }, kids: kOrd },
+    tree: tree,
     select: bulkActs('hd', 'HopDong'), xls: 'Danh_sach_HD_PO',
     filters: showProject ? [{ label: 'Mọi loại', opts: [['HD', 'Hợp đồng'], ['PO', 'PO'], ['PLHD', 'Phụ lục HĐ']], get: function (r) { return r.type; } }, custFilter(rows)] : null });
   if (!Object.keys(nKid).length) return tbl;
@@ -6884,11 +6900,11 @@ function stkNewMenu() {
 function stkTon(v, tabs) {
   return call('stockList', {}).then(function (r) {
     v.innerHTML = ''; v.appendChild(tabs);
-    var rows = r.rows.map(function (x) { x.id = x.code; return x; }), K = { n: 0, val: 0, thieu: 0, am: 0, cho: 0 };
-    rows.forEach(function (x) { if (x.qty > 0) K.n++; K.val += x.value || 0; if (x.status === 'THIEU') K.thieu++; if (x.status === 'AM') K.am++; if (x.status === 'CHO') K.cho++; });
+    var rows = r.rows.map(function (x) { x.id = x.code; return x; }), K = { n: 0, val: 0, thieu: 0, amThieu: 0, am: 0, cho: 0 };
+    rows.forEach(function (x) { if (x.qty > 0) K.n++; K.val += x.value || 0; if (x.short > 0) K.thieu++; if (x.short > 0 && x.status === 'AM') K.amThieu++; if (x.status === 'AM') K.am++; if (x.status === 'CHO') K.cho++; });
     var kp = [['Mã đang có tồn', N(K.n), rows.length + ' mã có phát sinh']];
     if (r.can_cost) kp.push(['Giá trị tồn kho', M(K.val), 'theo giá vốn từng lô']);
-    kp.push(['Thiếu hàng', N(K.thieu), 'khả dụng âm: cần đặt thêm'], ['Chờ hàng về', N(K.cho), 'đủ khi hàng đang về tới'], ['Âm kho', N(K.am), K.am ? 'xuất nhiều hơn nhập: kiểm tra chứng từ' : 'không có']);
+    kp.push(['Thiếu hàng', N(K.thieu), K.amThieu ? 'khả dụng âm, gồm ' + K.amThieu + ' mã âm kho' : 'khả dụng âm: cần đặt thêm'], ['Chờ hàng về', N(K.cho), 'đủ khi hàng đang về tới'], ['Âm kho', N(K.am), K.am ? 'xuất nhiều hơn nhập: kiểm tra chứng từ' : 'không có']);
     v.appendChild(h('div', { class: 'grid g3', style: 'margin-bottom:12px' }, kp.map(function (k) { return h('div', { class: 'kpi' }, h('div', { class: 'l' }, k[0]), h('div', { class: 'v' }, k[1]), h('div', { class: 'l' }, k[2])); })));
     if (r.nocode) v.appendChild(h('div', { class: 'card tkchk warn' }, h('b', null, '⚠ ' + r.nocode + ' dòng chứng từ chưa có mã hàng nên chưa vào sổ kho. '), h('button', { type: 'button', class: 'mini', id: 'btnStkNocode', onclick: function () { stkNocodeModal(function () { route(); }); } }, 'Xem và gán mã')));
     if (r.lock) v.appendChild(h('div', { class: 'mut', style: 'margin-bottom:6px' }, '🔒 Sổ kho đã khóa đến ngày ' + D(r.lock) + '.'));
@@ -6897,10 +6913,10 @@ function stkTon(v, tabs) {
       { k: 'qty', label: 'Tồn thực', cls: 'r', fmt: function (x) { return h('b', { class: x.qty < 0 ? 'neg' : '' }, N(x.qty)); } }];
     cols.push({ k: 'inc', label: 'Nhập dự kiến', cls: 'r', fmt: function (x) { return x.inc ? N(x.inc) : ''; } }, { k: 'out', label: 'Xuất dự kiến', cls: 'r', fmt: function (x) { return x.out ? N(x.out) : ''; } },
       { k: 'avail', label: 'Khả dụng', cls: 'r', fmt: function (x) { return h('b', { class: x.avail < 0 ? 'neg' : 'pos' }, N(x.avail)); } },
-      { k: 'status', label: 'Tình trạng', val: function (x) { return (STK_STS[x.status] || [''])[0]; }, fmt: function (x) { return stkBadge(x.status); } });
+      { k: 'status', label: 'Tình trạng', val: function (x) { return (STK_STS[x.status] || [''])[0]; }, fmt: function (x) { var b = stkBadge(x.status); if (x.status === 'AM' && x.short > 0) b.textContent += ' · thiếu ' + N(x.short); return b; } });
     if (r.can_cost) cols.push({ k: 'value', label: 'Giá trị tồn', cls: 'r', fmt: function (x) { return x.value ? M(x.value) : ''; } });   // bản 35: giá trị xếp cuối
     v.appendChild(table({ rows: rows, xls: 'Ton_kho', search: function (x) { return [x.code, x.name, x.model, x.brand].join(' '); }, empty: 'Chưa có phát sinh kho. Lưu tờ khai có mã hàng, ghi đợt hàng về của đơn mua, hoặc lập phiếu "Tồn đầu kỳ".',
-      filters: [{ label: 'Mọi tình trạng', opts: Object.keys(STK_STS).map(function (k) { return [k, STK_STS[k][0]]; }), get: function (x) { return x.status; } }, { label: 'Mọi mã', opts: [['1', 'Đang có tồn'], ['0', 'Hết tồn']], get: function (x) { return x.qty > 0 ? '1' : '0'; } }],
+      filters: [{ label: 'Mọi tình trạng', opts: Object.keys(STK_STS).filter(function (k) { return k !== 'THIEU'; }).map(function (k) { return [k, STK_STS[k][0]]; }), get: function (x) { return x.status; } }, { label: 'Mọi khả dụng', opts: [['1', 'Thiếu hàng']], get: function (x) { return x.short > 0 ? '1' : ''; } }, { label: 'Mọi mã', opts: [['1', 'Đang có tồn'], ['0', 'Hết tồn']], get: function (x) { return x.qty > 0 ? '1' : '0'; } }],
       cols: cols, onRow: function (x) { stkCardModal(x.code); } }));
   });
 }
