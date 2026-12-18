@@ -3,7 +3,7 @@
  * Dữ liệu: Google Sheet (script gắn trực tiếp vào file). Giao diện: Index.html
  * Chạy hàm setup() một lần để tạo các sheet, rồi Deploy > Web app.
  */
-const APP_VERSION = '1.129.0';
+const APP_VERSION = '1.130.0';
 const TZ = 'Asia/Ho_Chi_Minh';
 const PRICE_SHEETS = ['DuLieu_Chung', 'Trang tính1']; // sheet bảng giá (cập nhật trực tiếp trên trang tính)
 const CACHE_TTL = 600;      // giây (10 phút); keepWarm làm mới mỗi 5 phút nên cache luôn nóng
@@ -2350,6 +2350,47 @@ function basisText_(dl, dit) {
   var a = basisAuto_(dl, dit), t = dl.basis_type || a.type, no = String(dl.basis_no || '').trim() || a.no;
   return 'Căn cứ theo ' + (BASIS_LB_[t] || 'Đơn đặt hàng / Hợp đồng') + ' số: ' + (no || '……………………');
 }
+/* ===== Bản 142: hỏi lại trước khi giao hàng / ghi thu (không chặn: chọn "Vẫn lưu" + ghi lý do, lý do vào nhật ký).
+   Chỉ hỏi khi giao diện gửi ask_pay (form phiếu giao, giao nhanh, hộp ghi tạm ứng / thanh toán); nhập file, đồng bộ, API cũ không bị hỏi. ===== */
+var PAY_ASK_WHY_ = ['Khách xác nhận chuyển khoản trong ngày', 'Giám đốc đồng ý giao trước', 'Khách quen, thanh toán sau', 'Bảo lãnh nộp sau'];
+function payDocOf_(d, ix) {      // văn bản giữ điều khoản thu: PO / PLHĐ thuộc HĐ (không có điều khoản riêng) → HĐ
+  var hp = d.parent_id ? ix.docById[d.parent_id] : null;
+  return hp && hp.type === 'HD' && !(d.type === 'PO' && (d.terms || []).length) ? hp : d;
+}
+function delivPayAsk_(u, out, recs, isNew, rec) {
+  if (!(can_(u, 'payments', 'view') || can_(u, 'advances', 'view'))) return null;
+  var ix = index_(), td = today_(), seen = {}, lines = [], first = null, df = function (x) { return String(x).slice(0, 10).split('-').reverse().join('/'); };
+  recs.forEach(function (x) {
+    var d = x.doc_id && ix.docById[x.doc_id]; if (!d) return; var pd = payDocOf_(d, ix); if (seen[pd.id]) return; seen[pd.id] = 1;
+    var M = (docHub_(pd, u) || {}).money; if (!M || M.auto) return;
+    var nm = /^(PO|HĐ|HD|PL)/i.test(pd.doc_no || '') ? pd.doc_no : (pd.type === 'HD' ? 'HĐ ' : pd.type + ' ') + (pd.doc_no || pd.code);
+    M.terms.forEach(function (r) {
+      var isTU = r.kind === 'TU' || (!r.kind && /tạm ứng/i.test(r.name)), msg = '';
+      if (isTU && r.left > 0) msg = 'Chưa nhận đủ tạm ứng (' + nm + ', đợt ' + r.idx + '): còn ' + money_(r.left) + ' đ';
+      else if (r.kind === 'TRUOC' && r.left > 0) msg = 'Điều khoản ' + nm + ': thanh toán trước khi giao hàng, còn ' + money_(r.left) + ' đ chưa thu';
+      else if (r.kind === 'DOT') (r.lots || []).forEach(function (l) { if (l.left > 0 && l.due_date && l.due_date < td) lines.push('• Đợt giao ' + l.code + ' (' + nm + ') quá hạn từ ' + df(l.due_date) + ', còn ' + money_(l.left) + ' đ'); });
+      else if (r.left > 0 && r.due_date && r.due_date < td) msg = 'Đợt ' + r.idx + ' "' + r.name + '" (' + nm + ') quá hạn từ ' + df(r.due_date) + ', còn ' + money_(r.left) + ' đ';
+      if (!msg) return; lines.push('• ' + msg);
+      if (!first) first = { table: isTU ? 'advances' : 'payments', project_id: pd.project_id, doc_id: pd.id, term_index: r.idx, amount: r.left };
+    });
+  });
+  if (!lines.length) return null;
+  var opts = []; if (first && can_(u, first.table, 'create')) opts.push(Object.assign({ label: first.table === 'advances' ? 'Ghi tạm ứng trước' : 'Ghi thu tiền trước', act: 'pay', need_reason: false }, first));
+  opts.push({ label: out.status === 'DA_GIAO' ? 'Vẫn giao hàng' : 'Vẫn tạo phiếu giao', pri: true, set: { pay_ok: 1 } });
+  return askQ_({ key: 'pay', title: 'Chưa thu tiền: vẫn ' + (out.status === 'DA_GIAO' ? 'giao hàng' : 'tạo phiếu giao') + '?', lines: ['Theo điều khoản thanh toán:'].concat(lines, ['Ghi thu tiền trước, hoặc ghi lý do rồi vẫn lưu (lý do lưu vào nhật ký).']), opts: opts, reasons: PAY_ASK_WHY_ });
+}
+function payRecAsk_(u, key, out, rec) {      // ghi tạm ứng / thanh toán: thiếu bảo lãnh theo điều khoản, vượt phần còn phải thu
+  var ix = index_(), d = ix.docById[out.doc_id]; if (!d || (key === 'payments' && out.kind === 'PHAI_TRA')) return null;
+  var H = docHub_(d, u), M = H.money; if (!M) return null;
+  var lines = [], r = !M.auto && out.term_index > 0 ? M.terms[out.term_index - 1] : null, gs = H.guarantees || [], has = function (k) { return gs.some(function (g) { return g.kind === k; }); };
+  if (r && r.need_guar && (r.kind === 'TU' || key === 'advances') && !has('TU')) lines.push('• Điều khoản: tạm ứng sau khi khách nhận bảo lãnh tạm ứng. Văn bản chưa có bảo lãnh tạm ứng.');
+  if (r && r.need_guar && r.kind === 'QT' && !has('BH')) lines.push('• Điều khoản: quyết toán cần bảo lãnh bảo hành. Văn bản chưa có bảo lãnh bảo hành.');
+  var add = round_(out.amount - (rec ? num_(rec.amount) : 0)), lot = r && r.lots && out.delivery_id ? r.lots.filter(function (l) { return l.delivery_id === out.delivery_id; })[0] : null;
+  var left = lot ? lot.left : r ? r.left : M.left;
+  if (add > 0 && add > left + 1) lines.push('• Số tiền ' + money_(add) + ' đ vượt phần còn phải thu ' + (lot ? 'của đợt giao ' + lot.code : r ? 'của đợt ' + r.idx : 'của văn bản') + ' (' + money_(Math.max(0, left)) + ' đ).');
+  if (!lines.length) return null;
+  return askQ_({ key: 'pay', title: 'Kiểm tra trước khi ghi ' + (key === 'advances' ? 'tạm ứng' : 'thu tiền'), lines: lines.concat(['Vẫn lưu thì ghi lý do (lưu vào nhật ký).']), opts: [{ label: 'Vẫn lưu', pri: true, set: { pay_ok: 1 } }], reasons: ['Khách chuyển dư / thanh toán gộp', 'Bảo lãnh nộp sau', 'Giám đốc đồng ý'] });
+}
 function saveDelivery_(u, p) {
   var r = p.rec, items = p.items || [], idx = index_();
   if (!r.project_id) throw new Error('Phiếu giao phải thuộc một dự án.');
@@ -2392,11 +2433,13 @@ function saveDelivery_(u, p) {
     });
     if (warn.length) return { needConfirm: true, warnings: warn };
   }
+  if (p.ask_pay && !p.pay_ok && out.status !== 'HUY' && (isNew || (out.status === 'DA_GIAO' && rec.status !== 'DA_GIAO'))) { var pq = delivPayAsk_(u, out, recs, isNew, rec); if (pq) return pq; }      // bản 142
   if (!isNew) { var ag = recode_(rec, out, 'date', p, 'GH'); if (ag) return ag; if (RT.recoded) certRecode_(out.id, RT.recoded); }     // bản 106
   if (isNew) out.code = nextCode_('GH', true, out.date);
   upsert_('DELIVERIES', out);
   replaceChildren_('DELIVERY_ITEMS', 'delivery_id', out.id, recs);
   audit_(u, isNew ? 'Tạo' : 'Sửa', 'DELIVERIES', out.id, out.project_id, out.code + ' ' + out.status);
+  if (p.pay_ok && p.pay_reason) audit_(u, 'Giao chưa thu', 'DELIVERIES', out.id, out.project_id, out.code + ': ' + String(p.pay_reason).slice(0, 300));      // bản 142
   pjAutoStatus_(u, out.project_id); if (rec && rec.project_id && rec.project_id !== out.project_id) pjAutoStatus_(u, rec.project_id);
   return { delivery: out };
 }
@@ -2688,6 +2731,7 @@ function saveSimple_(u, key, p) {
   if (key === 'costs') { out.payer = out.payer === 'KHACH' ? 'KHACH' : 'HATO'; out.amount = num_(out.amount); if (out.amount < 0) throw new Error('Số tiền âm.'); settleCostLink_(u, out, rec, p); }
   if (key === 'advances') { out.vat = out.vat === 'CO' ? 'CO' : 'KHONG'; out.pct = num_(out.pct); out.amount = round_(out.amount); out.term_index = num_(out.term_index); chk_(out.amount >= 0, 'Số tiền âm.'); chk_(out.pct >= 0 && out.pct <= 100, 'Tỷ lệ tạm ứng phải từ 0 đến 100%.'); }
   if (key === 'payments') { out.kind = out.kind === 'PHAI_TRA' ? 'PHAI_TRA' : 'PHAI_THU'; out.amount = round_(out.amount); out.term_index = num_(out.term_index); out.pct = num_(out.pct); chk_(out.amount >= 0, 'Số tiền âm.'); }
+  if ((key === 'advances' || key === 'payments') && p.ask_pay && !p.pay_ok && out.doc_id) { var pq = payRecAsk_(u, key, out, rec); if (pq) return pq; }      // bản 142
   if (key === 'guarantees') guarNorm_(u, out, rec);
   if (key === 'warranties') out.items = (out.items || []).filter(function (x) { return x && String(x.name || '').trim(); });
   if (key === 'certs') {
@@ -2707,6 +2751,7 @@ function saveSimple_(u, key, p) {
   if (isNew) { out.id = newId_(def.prefix || 'CP'); if (def.prefix) out.code = nextCode_(def.prefix, true, def.date ? out[def.date] : ''); out.created_by = u.email; out.created_at = now_(); }
   upsert_(table, out);
   audit_(u, isNew ? 'Tạo' : 'Sửa', table, out.id, out.project_id, (out.code || out.type || '') + ' ' + (out.amount || ''));
+  if (p.pay_ok && p.pay_reason) audit_(u, 'Ghi thu có lưu ý', table, out.id, out.project_id, (out.code || '') + ': ' + String(p.pay_reason).slice(0, 300));      // bản 142
   return out;
 }
 

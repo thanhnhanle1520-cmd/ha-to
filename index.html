@@ -4194,11 +4194,13 @@ function certForm(rec, docs, lines, projectId) {
   draw();
   return { el: wrap, get: function () { var o = f.get(); o.doc_id = rec.doc_id || ''; o.items = devs.filter(function (d) { return String(d.name || '').trim(); }); return o; }, setDraft: function (d) { restored = true; f.inputs.delivery_id.setAttribute('data-want', d.delivery_id || ''); formSet(f, d); rec.doc_id = d.doc_id || rec.doc_id || ''; devs.length = 0; (d.items || []).forEach(function (x) { devs.push(x); }); draw(); } };
 }
+/* bản 142: nút "Ghi thu tiền trước" trong hộp hỏi lại khi giao hàng → mở hộp ghi tạm ứng / thanh toán của đợt */
+ASK_ACT.pay = function (o) { entityModal(o.table || 'payments', o.project_id, { doc_id: o.doc_id, term_index: o.term_index, amount: o.amount }, function () { toast('Đã ghi thu. Lưu lại phiếu giao để giao hàng.'); }); };
 function entityModal(key, projectId, rec, done) {
   var ent = ENT[key];
   function open(docs, lines, dels) {
     var f = ent.build(rec || {}, docs, lines, projectId, dels), btns = [], isEdit = !!(rec && rec.id);
-    if (isEdit ? S.perms[key].edit : S.perms[key].create) btns.push({ label: 'Lưu ' + ent.title.toLowerCase(), cls: 'pri', fn: function (close) { safe(call('save', { table: key, rec: Object.assign({}, rec || {}, { project_id: projectId }, f.get()) })).then(function (r) { if (r) { close(); toast('Đã lưu'); done && done(); } }); } });
+    if (isEdit ? S.perms[key].edit : S.perms[key].create) btns.push({ label: 'Lưu ' + ent.title.toLowerCase(), cls: 'pri', fn: function (close) { safe(call('save', { table: key, ask_pay: key === 'advances' || key === 'payments' ? 1 : '', rec: Object.assign({}, rec || {}, { project_id: projectId }, f.get()) })).then(function (r) { if (r) { close(); toast('Đã lưu'); done && done(); } }); } });
     if (isEdit && S.perms[key].edit) btns.push({ label: 'Xóa', cls: 'dng', fn: function (close) { confirmBox('Xóa ' + ent.title.toLowerCase() + (rec.code ? ' ' + rec.code : '') + '?', function () { safe(call('remove', { table: key, id: rec.id })).then(function (r) { if (r) { close(); done && done(); } }); }, 'Xóa ' + ent.title.toLowerCase()); } });
     function saveThenExport(fmt) {      // bản in lấy dữ liệu đã lưu → lưu các chỉnh sửa trước khi in
       if (!S.perms[key].edit) return doExport(ent.exp, rec.id, fmt);
@@ -4960,7 +4962,7 @@ PAGES.delivery = function (p, q) {
     le.addEventListener('change', function (e) { if (e.target && e.target.getAttribute && e.target.getAttribute('data-k') === 'qty') refreshBasis(); });      // bản 85: đổi SL → tính lại nguồn hàng
     function save(force) {
       var rec = Object.assign({}, dv, f.get(), { attached: att });
-      return safe(call('save', { table: 'deliveries', rec: rec, items: lines, force: !!force })).then(function (r) {
+      return safe(call('save', { table: 'deliveries', rec: rec, items: lines, force: !!force, ask_pay: 1 })).then(function (r) {
         if (!r) return;
         if (r.needConfirm) return modal({ title: 'Cảnh báo khi giao hàng', body: h('div', null, h('p', null, 'Một số dòng vượt khối lượng còn lại hoặc vượt hàng đã về:'), h('ul', null, r.warnings.map(function (w) { return h('li', null, w); })), h('p', null, 'Vẫn lưu phiếu?')), buttons: [{ label: 'Vẫn lưu', cls: 'pri', fn: function (c) { c(); save(true); } }], closeLabel: 'Quay lại sửa' });
         if (S.draftCtl) S.draftCtl.clear(); le.clearUndo(); toast('Đã lưu ' + r.delivery.code);
@@ -5536,7 +5538,7 @@ function quickDeliv(doc, g, reload) {
     var items = rows.filter(function (l) { return num(qty[l.doc_item_id]) > 0; }).map(function (l) { return { doc_id: doc.id, doc_item_id: l.doc_item_id, code: l.code, name: l.name, model: l.model, unit: l.unit, qty: num(qty[l.doc_item_id]) }; });
     if (!items.length) return toast('Nhập số lượng giao cho ít nhất 1 dòng', true);
     var rec = { project_id: doc.project_id, date: di.value || today(), status: st.value, place: pl.value.trim(), receiver: rc.value.trim(), copies: S.cfg.bb_copies || 2, copies_a: S.cfg.bb_copies_a || 1, copies_b: S.cfg.bb_copies_b || 1 };
-    safe(call('save', { table: 'deliveries', rec: rec, items: items, force: !!force })).then(function (r) {
+    safe(call('save', { table: 'deliveries', rec: rec, items: items, force: !!force, ask_pay: 1 })).then(function (r) {
       if (!r) return;
       if (r.needConfirm) return modal({ title: 'Cảnh báo khi giao hàng', body: h('div', null, h('p', null, 'Một số dòng vượt khối lượng còn lại hoặc vượt hàng đã về:'), h('ul', null, r.warnings.map(function (w) { return h('li', null, w); })), h('p', null, 'Vẫn lưu đợt giao?')),
         buttons: [{ label: 'Vẫn lưu', cls: 'pri', fn: function (c) { c(); save(true); } }] });
