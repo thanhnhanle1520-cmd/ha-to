@@ -29,13 +29,13 @@ let ok = 0, bad = 0; const T = (n, c, x) => { if (c) { ok++; console.log('  ✓'
   r = await A('convertQuote', { quote_id: q1.id, type: 'HD' }); const hd1 = r.data && r.data.doc;
   T('khách chính cũng trúng gói khác → HĐ thứ 2 trong dự án được phép', r.ok && !hd1.customer_id, r.error);
   r = await A('save', { table: 'docs', rec: { type: 'HD', project_id: pj.id, customer_id: C2.id }, items: [item('X', 1, 1)] });
-  T('khách đã có HĐ trong dự án → chặn HĐ thứ 2 cùng khách', !r.ok && /Khách này đã có Hợp đồng/.test(r.error), r.error);
+  T('khách đã có HĐ trong dự án → hỏi lại HĐ thứ 2 cùng khách (bản 139)', r.ok && r.data.askQ && r.data.askQ.key === 'hd2', r);
   r = await A('save', { table: 'docs', rec: { type: 'PO', project_id: pj.id, customer_id: C2.id, sign_date: '2026-11-10' }, items: [item('Bình 8kg', 60, 300000)] }); const po2 = r.data.doc;
   T('PO của Hòa Bình tự gắn HĐ của Hòa Bình', r.ok && po2.parent_id === hd2.id && po2.customer_id === C2.id, r);
   r = await A('save', { table: 'docs', rec: { type: 'PLHD', status: 'DA_KY', project_id: pj.id, parent_id: hd1.id, sign_date: '2026-11-12' }, items: [item('Kệ', 5, 100000)] });
   T('phụ lục theo khách của HĐ gốc (khách chính)', r.ok && !r.data.doc.customer_id, r);
   r = await A('save', { table: 'docs', rec: { type: 'PLHD', project_id: pj.id, sign_date: '2026-11-12' }, items: [item('Kệ', 5, 100000)] });
-  T('phụ lục không chọn HĐ gốc khi có 2 HĐ → yêu cầu chọn', !r.ok && /chọn HĐ gốc/.test(r.error), r.error);
+  T('phụ lục không chọn HĐ gốc khi có 2 HĐ → hỏi chọn (bản 139)', r.ok && r.data.askQ && r.data.askQ.key === 'parent_pick', r);
   b = (await A('projectBundle', { id: pj.id })).data;
   const hd1v = 100 * 300000 + 10 * 2000000 + 5 * 100000;
   T('giá trị dự án: Hòa Bình theo PO (18tr), khách chính theo HĐ + PL (50,5tr) → MIX', b.money.basis === 'MIX' && b.summary.value === 18000000 + hd1v, [b.money.basis, b.summary.value]);

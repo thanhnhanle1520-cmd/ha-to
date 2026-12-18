@@ -271,7 +271,7 @@ TABS.profit = function (host, b) {
 TABS.docs = function (host, b) {
   var pj = b.project, retail = pj.kind === 'LE', hasHD = b.docs.some(function (d) { return d.type === 'HD'; });
   var bar = h('div', { class: 'bar2' });
-  if (S.perms.docs.create) { bar.append(h('button', { class: 'pri', disabled: hasHD && !retail, title: hasHD && !retail ? 'Dự án đã có Hợp đồng' : '', onclick: function () { go('doc/new?project=' + pj.id + '&type=HD'); } }, '+ Hợp đồng'), h('button', { onclick: function () { go('doc/new?project=' + pj.id + '&type=PO'); } }, '+ PO'), h('button', { disabled: !hasHD, title: !hasHD ? 'Cần có HĐ trước' : '', onclick: function () { go('doc/new?project=' + pj.id + '&type=PLHD'); } }, '+ PLHD')); }
+  if (S.perms.docs.create) { bar.append(h('button', { class: 'pri', title: hasHD && !retail ? 'Dự án đã có Hợp đồng — tạo thêm HĐ thứ 2 (khác thời gian) được, app sẽ hỏi lại' : '', onclick: function () { go('doc/new?project=' + pj.id + '&type=HD'); } }, '+ Hợp đồng'), h('button', { onclick: function () { go('doc/new?project=' + pj.id + '&type=PO'); } }, '+ PO'), h('button', { disabled: !hasHD, title: !hasHD ? 'Cần có HĐ trước' : '', onclick: function () { go('doc/new?project=' + pj.id + '&type=PLHD'); } }, '+ PLHD')); }
   host.appendChild(bar); host.appendChild(docsTable(b.docs));
 };
 function plhdTag(r) { return r.type === 'PLHD' && r.status && r.status !== 'DA_KY' ? h('span', { class: 'badge ' + (r.status === 'HUY' ? 'b-bad' : ''), style: 'margin-left:4px' }, r.status === 'HUY' ? 'Hủy' : 'Nháp – chưa tính') : null; }

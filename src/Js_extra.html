@@ -528,7 +528,7 @@ function docCopyModal(doc, sibs) {
   var hasHD = function (pid) { var pj = by(S.projects, 'id')[pid] || {}; return pj.kind !== 'LE' && pid === doc.project_id && (sibs || []).some(function (x) { return x.type === 'HD'; }); };
   var ps = projSel(sel(projOpts(doc.project_id), doc.project_id, null, null, 'Dự án nhận bản sao')), ts = sel([['HD', 'Hợp đồng'], ['PO', 'PO']], doc.type === 'HD' && hasHD(doc.project_id) ? 'PO' : doc.type, null, null, 'Loại văn bản');
   var note = h('div', { class: 'mut fnote', id: 'copyHint' });
-  function hint() { note.textContent = ts.value === 'HD' && hasHD(ps.value) ? 'Dự án này đã có Hợp đồng của khách: chọn PO hoặc dự án khác.' : 'Chép dòng hàng, giá bán, VAT' + (ts.value === 'HD' ? ', điều khoản' : '') + '. Không chép số văn bản, ngày ký, giá mua từ đơn mua / tờ khai.'; }
+  function hint() { note.textContent = ts.value === 'HD' && hasHD(ps.value) ? 'Dự án này đã có Hợp đồng của khách: khi lưu app sẽ hỏi tạo HĐ thứ 2 (khác thời gian) hay làm PO.' : 'Chép dòng hàng, giá bán, VAT' + (ts.value === 'HD' ? ', điều khoản' : '') + '. Không chép số văn bản, ngày ký, giá mua từ đơn mua / tờ khai.'; }
   ps.addEventListener('change', hint); ts.addEventListener('change', hint); hint();
   modal({ title: 'Nhân bản ' + doc.code, body: h('div', { class: 'fg' }, h('label', null, 'Dự án', ps._combo), h('label', null, 'Loại', ts), note),
     buttons: [{ label: 'Mở bản sao', cls: 'pri', fn: function (close) { close(); go('doc/new?project=' + ps.value + '&type=' + ts.value + '&copy=' + doc.id); } }], closeLabel: 'Hủy' });

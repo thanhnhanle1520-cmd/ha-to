@@ -733,12 +733,30 @@ function raw(action, payload, quiet) {
 /* bản 106: ngày chứng từ sang tháng khác → hỏi đổi số theo tháng mới. Đổi số / Giữ số cũ gửi lại đúng lệnh lưu đó; Hủy = không lưu. */
 function recodeAsk(action, payload, a) {
   return new Promise(function (res, rej) {
-    var done = false, again = function (v) { done = true; raw(action, Object.assign({}, payload, { recode: v })).then(res, rej); };
+    var done = false, again = function (v) { done = true; askRun(action, Object.assign({}, payload, { recode: v })).then(res, rej); };
     modal({ title: 'Đổi số chứng từ theo tháng mới?', noKey: true,
       body: h('div', { id: 'recodeAsk' }, h('p', null, 'Ngày chứng từ đã chuyển từ tháng ' + a.from + ' sang tháng ' + a.month + '.'),
         h('p', null, 'Đổi số ', h('b', null, a.old), ' → ', h('b', null, a.prefix + a.month.slice(5) + a.month.slice(0, 2) + '-…'), ' (số kế tiếp của tháng ' + a.month + ')?'),
         h('p', { class: 'mut' }, 'Nếu chứng từ đã gửi cho khách / đối tác với số cũ, chọn "Giữ số cũ". Số cũ sẽ để trống, không cấp lại cho chứng từ khác.')),
       buttons: [{ label: 'Đổi số', cls: 'pri', id: 'btnRecodeYes', fn: function (c) { done = true; c(); again('yes'); } }, { label: 'Giữ số cũ', id: 'btnRecodeNo', fn: function (c) { done = true; c(); again('no'); } }],
+      closeLabel: 'Hủy', onclose: function () { if (done) return; var e = new Error('Chưa lưu (đã hủy).'); e.shown = true; rej(e); } });
+  });
+}
+/* bản 139: máy chủ hỏi lại (askQ): hiện các lựa chọn; chọn → gửi lại lệnh kèm opt.set (+ lý do nếu hỏi). Hủy = không lưu. Hỏi tiếp được nhiều lần. */
+var ASK_ACT = {};      // hành động phía giao diện cho nút trong hộp hỏi (Js_docs thêm 'pay')
+function askRun(action, payload) { return raw(action, payload).then(function (r) { return r && r.askRecode ? recodeAsk(action, payload, r.askRecode) : r && r.askQ ? askQ(action, payload, r.askQ) : r; }); }
+function askQ(action, payload, a) {
+  return new Promise(function (res, rej) {
+    var done = false, why = null, wsel = null;
+    if (a.reasons) { wsel = h('input', { type: 'text', id: 'askWhy', list: 'askWhyL', placeholder: 'Chọn hoặc gõ lý do', style: 'width:100%' }); why = h('label', { class: 'full', style: 'display:block;margin-top:8px' }, 'Lý do', wsel, h('datalist', { id: 'askWhyL' }, a.reasons.map(function (x) { return h('option', { value: x }); }))); }
+    var go1 = function (o, c) {
+      if (wsel && o.need_reason !== false && !wsel.value.trim()) { toast('Ghi lý do trước', true); wsel.focus(); return; }
+      done = true; c(); var add = Object.assign({}, o.set || {}); if (wsel && wsel.value.trim()) add[(a.key || 'ask') + '_reason'] = wsel.value.trim();
+      if (o.act) { var e = new Error('Chưa lưu.'); e.shown = true; rej(e); if (ASK_ACT[o.act]) setTimeout(function () { ASK_ACT[o.act](o); }, 0); return; }      // vd 'pay': mở hộp ghi thu tiền thay vì lưu
+      askRun(action, Object.assign({}, payload, add)).then(res, rej);
+    };
+    modal({ title: a.title || 'Xác nhận', noKey: true, body: h('div', { id: 'askQ', class: 'askq' }, (a.lines || []).map(function (l) { return h(/^•/.test(l) ? 'div' : 'p', { style: /^•/.test(l) ? 'margin:2px 0' : '' }, l); }), why),
+      buttons: (a.opts || []).map(function (o, i) { return { label: o.label, cls: o.pri ? 'pri' : '', id: 'askOpt' + i, fn: function (c) { go1(o, c); } }; }),
       closeLabel: 'Hủy', onclose: function () { if (done) return; var e = new Error('Chưa lưu (đã hủy).'); e.shown = true; rej(e); } });
   });
 }
@@ -759,7 +777,7 @@ function refreshIfPageChanged() {
   });
 }
 function call(action, payload) {
-  if (!READS[action]) return raw(action, payload).then(function (r) { return r && r.askRecode ? recodeAsk(action, payload, r.askRecode) : r; }).then(function (r) { if (/^(save|purchaseSave|stockVoucherSave|importSave)$/.test(action) && !(r && r.needConfirm)) { S.vlOpen = null; S.vlSaved = location.hash; }      /* bản 105: lưu xong → mở lại là chế độ xem */
+  if (!READS[action]) return askRun(action, payload).then(function (r) { if (/^(save|purchaseSave|stockVoucherSave|importSave)$/.test(action) && !(r && r.needConfirm)) { S.vlOpen = null; S.vlSaved = location.hash; }      /* bản 105: lưu xong → mở lại là chế độ xem */
     if (WRITES[action]) { MEMO = {}; S.ver = null; try { localStorage.removeItem(CACHE_KEY); } catch (e) { } } return r; });
   var key = memoKey(action, payload), m = MEMO[key], age = m ? Date.now() - m.t : 0;
   if (S.pageKeys) S.pageKeys[key] = [action, payload || {}];
@@ -3474,7 +3492,7 @@ TABS.profit = function (host, b) {
 TABS.docs = function (host, b) {
   var pj = b.project, retail = pj.kind === 'LE', hasHD = b.docs.some(function (d) { return d.type === 'HD'; });
   var bar = h('div', { class: 'bar2' });
-  if (S.perms.docs.create) { bar.append(h('button', { class: 'pri', disabled: hasHD && !retail, title: hasHD && !retail ? 'Dự án đã có Hợp đồng' : '', onclick: function () { go('doc/new?project=' + pj.id + '&type=HD'); } }, '+ Hợp đồng'), h('button', { onclick: function () { go('doc/new?project=' + pj.id + '&type=PO'); } }, '+ PO'), h('button', { disabled: !hasHD, title: !hasHD ? 'Cần có HĐ trước' : '', onclick: function () { go('doc/new?project=' + pj.id + '&type=PLHD'); } }, '+ PLHD')); }
+  if (S.perms.docs.create) { bar.append(h('button', { class: 'pri', title: hasHD && !retail ? 'Dự án đã có Hợp đồng — tạo thêm HĐ thứ 2 (khác thời gian) được, app sẽ hỏi lại' : '', onclick: function () { go('doc/new?project=' + pj.id + '&type=HD'); } }, '+ Hợp đồng'), h('button', { onclick: function () { go('doc/new?project=' + pj.id + '&type=PO'); } }, '+ PO'), h('button', { disabled: !hasHD, title: !hasHD ? 'Cần có HĐ trước' : '', onclick: function () { go('doc/new?project=' + pj.id + '&type=PLHD'); } }, '+ PLHD')); }
   host.appendChild(bar); host.appendChild(docsTable(b.docs));
 };
 function plhdTag(r) { return r.type === 'PLHD' && r.status && r.status !== 'DA_KY' ? h('span', { class: 'badge ' + (r.status === 'HUY' ? 'b-bad' : ''), style: 'margin-left:4px' }, r.status === 'HUY' ? 'Hủy' : 'Nháp – chưa tính') : null; }
@@ -4455,6 +4473,7 @@ PAGES.doc = function (p, q) {
     if (doc.type === 'HD') fields.push({ k: 'currency', label: 'Tiền tệ' }, { k: 'pay_method', label: 'Hình thức thanh toán' }, { k: 'late_penalty', label: 'Phạt chậm' }, { k: 'pay_docs', label: 'Ghi chú chứng từ thanh toán (cũ)', full: true });
     /* HĐ gốc: Phụ lục HĐ luôn thuộc 1 HĐ; PO của hồ sơ "theo khách" chọn HĐ hoặc để đứng riêng */
     var pjOf = function (id) { return (S.projects || []).filter(function (x) { return x.id === id; })[0] || {}; };
+    var hdLatest = function (list, me) { var l = list.filter(function (x) { return x.type === 'HD' && x.id !== me; }).sort(function (a, b) { return String(b.sign_date || '').localeCompare(String(a.sign_date || '')); }); return l[0] ? l[0].id : ''; };
     var hdOpts = function (list) { return list.filter(function (x) { return x.type === 'HD' && x.id !== doc.id; }).map(function (x) { return [x.id, x.code + (x.doc_no ? ' · ' + x.doc_no : '') + (x.sign_date ? ' · ' + D(x.sign_date) : '')]; }); };
     var showParent = function (list, pid) { var n = hdOpts(list).length; return doc.type === 'PLHD' ? n > 0 : doc.type === 'PO' && (pjOf(pid).kind === 'LE' || n > 1) && n > 0 && !(f && f.inputs.po_kind && f.inputs.po_kind.value === 'own'); };
     /* bản 113: Loại PO — PO thuộc hợp đồng (HĐ đã gồm SL của PO, nối hạng mục) / PO phát sinh ngoài HĐ (tính thêm bên cạnh HĐ) */
@@ -4471,7 +4490,9 @@ PAGES.doc = function (p, q) {
     if (f.inputs.pay_docs && !String(doc.pay_docs || '').trim()) f.inputs.pay_docs.closest('label').style.display = 'none';      // bản 96: chứng từ thanh toán chọn ở tab Điều khoản thanh toán; ô chữ cũ chỉ hiện khi HĐ cũ đã ghi
     if (f.inputs.parent_id) {
       var pWrap = f.inputs.parent_id.closest('label');
-      var setParent = function (list, pid) { var cur = f.inputs.parent_id.value, o = hdOpts(list); if (doc.type === 'PLHD' && !cur && o.length === 1) cur = o[0][0]; var ns = sel(o, cur, null, doc.type === 'PLHD' ? '— chọn HĐ gốc —' : '— chọn HĐ —');
+      var setParent = function (list, pid) { var cur = f.inputs.parent_id.value, o = hdOpts(list); if (doc.type === 'PLHD' && !cur && o.length === 1) cur = o[0][0];
+        if (isNew && !cur && o.length > 1 && !(f.inputs.po_kind && f.inputs.po_kind.value === 'own')) cur = hdLatest(list, doc.id);      /* bản 139: dự án nhiều HĐ → gợi ý HĐ ký gần nhất */
+        var ns = sel(o, cur, null, doc.type === 'PLHD' ? '— chọn HĐ gốc —' : '— chọn HĐ —');
         /* bản 113: dự án chưa có HĐ → PO đứng riêng, ẩn ô "Loại PO" */ if (f.inputs.po_kind) f.inputs.po_kind.closest('.flab, label').style.display = o.length ? '' : 'none'; f.inputs.parent_id.innerHTML = ns.innerHTML; f.inputs.parent_id.value = cur; pWrap.style.display = showParent(list, pid) ? '' : 'none'; };
       setParent(sibs, doc.project_id);
       if (!isNew && doc.type === 'PLHD') f.inputs.parent_id.disabled = true;      // PLHD đã lưu không đổi HĐ gốc (dòng điều chỉnh gắn với dòng của HĐ đó)
@@ -4733,7 +4754,7 @@ function plhdPicker(doc, d, le, f) {
     f.inputs.parent_id.addEventListener('change', reload); setTimeout(reload, 0); return box;
   }
   if (hdl.length || d.doc.id) return load(hdl);
-  var holder = h('div'); safe(call('projectBundle', { id: doc.project_id })).then(function (b) { if (!b) return; var hd = b.docs.filter(function (x) { return x.type === 'HD'; })[0]; holder.appendChild(load(b.lines.filter(function (l) { return hd && l.doc_id === hd.id; }))); });
+  var holder = h('div'); safe(call('projectBundle', { id: doc.project_id })).then(function (b) { if (!b) return; var hd = b.docs.filter(function (x) { return x.type === 'HD' && x.id === doc.parent_id; })[0] || b.docs.filter(function (x) { return x.type === 'HD'; })[0]; holder.appendChild(load(b.lines.filter(function (l) { return hd && l.doc_id === hd.id; }))); });
   return holder;
 }
 
@@ -4815,7 +4836,7 @@ PAGES.delivery = function (p, q) {
   var load = isNew ? Promise.resolve({ delivery: { project_id: q.project || '', date: today(), status: 'NHAP', copies: S.cfg.bb_copies || 2, copies_a: S.cfg.bb_copies_a || 1, copies_b: S.cfg.bb_copies_b || 1 }, items: [] }) : call('get', { table: 'deliveries', id: id });
   if (isNew && q.project) load = load.then(function (d) {        // lấy địa điểm / người nhận từ hợp đồng của dự án (nếu có)
     return call('projectBundle', { id: q.project }).then(function (b) {
-      var hd = (b.docs || []).filter(function (x) { return x.type === 'HD'; })[0], e = hd && hd.ext && !Array.isArray(hd.ext) ? hd.ext : {};
+      var hd = (b.docs || []).filter(function (x) { return x.type === 'HD'; }).sort(function (a, c) { return String(c.sign_date || '').localeCompare(String(a.sign_date || '')); })[0], e = hd && hd.ext && !Array.isArray(hd.ext) ? hd.ext : {};
       if (e.place) d.delivery.place = e.place; if (e.receiver) d.delivery.receiver = e.receiver; return d;
     }).catch(function () { return d; });
   });
@@ -8101,7 +8122,7 @@ function docCopyModal(doc, sibs) {
   var hasHD = function (pid) { var pj = by(S.projects, 'id')[pid] || {}; return pj.kind !== 'LE' && pid === doc.project_id && (sibs || []).some(function (x) { return x.type === 'HD'; }); };
   var ps = projSel(sel(projOpts(doc.project_id), doc.project_id, null, null, 'Dự án nhận bản sao')), ts = sel([['HD', 'Hợp đồng'], ['PO', 'PO']], doc.type === 'HD' && hasHD(doc.project_id) ? 'PO' : doc.type, null, null, 'Loại văn bản');
   var note = h('div', { class: 'mut fnote', id: 'copyHint' });
-  function hint() { note.textContent = ts.value === 'HD' && hasHD(ps.value) ? 'Dự án này đã có Hợp đồng của khách: chọn PO hoặc dự án khác.' : 'Chép dòng hàng, giá bán, VAT' + (ts.value === 'HD' ? ', điều khoản' : '') + '. Không chép số văn bản, ngày ký, giá mua từ đơn mua / tờ khai.'; }
+  function hint() { note.textContent = ts.value === 'HD' && hasHD(ps.value) ? 'Dự án này đã có Hợp đồng của khách: khi lưu app sẽ hỏi tạo HĐ thứ 2 (khác thời gian) hay làm PO.' : 'Chép dòng hàng, giá bán, VAT' + (ts.value === 'HD' ? ', điều khoản' : '') + '. Không chép số văn bản, ngày ký, giá mua từ đơn mua / tờ khai.'; }
   ps.addEventListener('change', hint); ts.addEventListener('change', hint); hint();
   modal({ title: 'Nhân bản ' + doc.code, body: h('div', { class: 'fg' }, h('label', null, 'Dự án', ps._combo), h('label', null, 'Loại', ts), note),
     buttons: [{ label: 'Mở bản sao', cls: 'pri', fn: function (close) { close(); go('doc/new?project=' + ps.value + '&type=' + ts.value + '&copy=' + doc.id); } }], closeLabel: 'Hủy' });

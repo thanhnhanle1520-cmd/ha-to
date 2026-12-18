@@ -41,7 +41,7 @@ let ok = 0, bad = 0; const T = (n, c, x) => { if (c) { ok++; console.log('  ✓'
   await A('save', { table: 'docs', rec: { type: 'HD', project_id: le.id, vat_pct: 10, sign_date: '2026-11-01' }, items: [{ name: 'Van A', unit: 'Cái', qty: 3, price: 100 }] });
   await A('save', { table: 'docs', rec: { type: 'HD', project_id: le.id, vat_pct: 10, sign_date: '2026-11-02' }, items: [{ name: 'Van B', unit: 'Cái', qty: 7, price: 100 }] });
   await E(`reloadLookups()`); await E(`MEMO={};location.hash='#/doc/new?project=${le.id}&type=PO'`); await sleep(2000);
-  T('nhiều HĐ chưa chọn "Thuộc HĐ" → nhắc chọn', /Chọn ô "Thuộc HĐ"/.test(await E(`document.querySelector('details.pobox').textContent`)));
+  T('nhiều HĐ: "Thuộc HĐ" tự chọn HĐ ký gần nhất (bản 139), bảng lấy dòng theo HĐ đó', /Van B/.test(await E(`document.querySelector('details.pobox').textContent`)) && !/Van A/.test(await E(`document.querySelector('details.pobox').textContent`)), await E(`document.querySelector('details.pobox').textContent`));
   await E(`(()=>{const s=[...document.querySelectorAll('#view label')].find(l=>/Thuộc HĐ/.test(l.textContent)).querySelector('select');s.value=s.options[2].value;s.dispatchEvent(new Event('change'))})()`); await sleep(1500);
   T('chọn HĐ thứ 2 → hiện dòng Van B', /Van B/.test(await E(`document.querySelector('details.pobox').textContent`)) && !/Van A/.test(await E(`document.querySelector('details.pobox').textContent`)));
   console.log('Lỗi console:', JSON.stringify(pg.logs)); console.log(ok + ' đạt, ' + bad + ' lỗi'); c.proc.kill(); process.exit(0);

@@ -3,7 +3,7 @@
  * Dữ liệu: Google Sheet (script gắn trực tiếp vào file). Giao diện: Index.html
  * Chạy hàm setup() một lần để tạo các sheet, rồi Deploy > Web app.
  */
-const APP_VERSION = '1.126.0';
+const APP_VERSION = '1.127.0';
 const TZ = 'Asia/Ho_Chi_Minh';
 const PRICE_SHEETS = ['DuLieu_Chung', 'Trang tính1']; // sheet bảng giá (cập nhật trực tiếp trên trang tính)
 const CACHE_TTL = 600;      // giây (10 phút); keepWarm làm mới mỗi 5 phút nên cache luôn nóng
@@ -713,6 +713,11 @@ function pjCust_(pid) { var pr = readTable_('PROJECTS').filter(function (x) { re
 function quoteSite_(q, pr) { return String((q && q.site) || '').trim() || (pr && pr.kind !== 'LE' ? pr.name || '' : ''); }
 function custOfQuote_(q) { return (q && q.customer_id) || pjCust_(q && q.project_id); }
 function custOfDoc_(d) { return (d && d.customer_id) || pjCust_(d && d.project_id); }
+/* bản 139: hỏi lại trước khi làm (không chặn): trả { askQ } để giao diện hiện hộp chọn; người dùng chọn → gửi lại lệnh kèm opt.set (gộp vào tham số) + reason (nếu có).
+   q = { title, lines: [...], opts: [{ label, set: {...}, pri }], reasons: [...] (có thì bắt chọn / ghi lý do), key: tên tham số trả lời }. */
+function askQ_(q) { return { askQ: q }; }
+function hdByDate_(list) { return list.slice().sort(function (a, b) { return String(b.sign_date || b.created_at).localeCompare(String(a.sign_date || a.created_at)) || String(b.created_at).localeCompare(String(a.created_at)); }); }      // HĐ ký gần nhất trước
+function hdLabel_(d) { return d.code + (d.doc_no ? ' · ' + d.doc_no : '') + (d.sign_date ? ' · ký ' + viDate_(d.sign_date) : ''); }
 function siblingsHD_(pid) { return (index_().docsByProject[pid] || []).some(function (d) { return d.type === 'HD'; }); }
 function costEff_(it) { return num_(it.cost) > 0 ? num_(it.cost) : num_(it.cost_list); }     // giá mua dùng tính giá vốn: giá chốt, chưa chốt thì theo bảng giá
 /* bản 98: phần đã ký nhưng không giao (≤ số lượng hiện hành sau phụ lục); SL thực hiện = SL − không giao */
@@ -2040,20 +2045,32 @@ function saveDoc_(u, p) {
   // Khách của văn bản (bản 22): dự án có thể có nhiều khách — mỗi khách ký gói riêng
   var mainC = pjr ? pjr.customer_id : '', wantC = isLE ? mainC : String(r.customer_id || (rec ? custOfDoc_(rec) : '') || mainC);
   if (!readTable_('CUSTOMERS').some(function (x) { return x.id === wantC; })) throw new Error('Không tìm thấy khách hàng của văn bản.');
-  var pick = hdList.filter(function (d) { return d.id === r.parent_id; })[0];      // HĐ gốc người dùng chọn
+  var pick = hdList.filter(function (d) { return d.id === (r.parent_id || p.parent_pick); })[0];      // HĐ gốc người dùng chọn (bản 139: hoặc chọn trong hộp hỏi)
+  /* bản 139: một dự án được có nhiều HĐ (khác thời gian). HĐ mới cùng khách → hỏi: tạo HĐ thứ 2 hay làm PO thuộc HĐ cũ */
+  if (isNew && out.type === 'HD' && !isLE) {
+    var sameHd = hdByDate_(hdList.filter(function (d) { return custOfDoc_(d) === wantC; }));
+    if (sameHd.length && p.hd2 !== 'new' && p.hd2 !== 'po') return askQ_({ key: 'hd2', title: 'Dự án đã có Hợp đồng', lines: ['Khách này đã có ' + sameHd.map(hdLabel_).join('; ') + '.', 'Tạo thêm Hợp đồng mới? Mỗi HĐ theo dõi giao hàng, thanh toán riêng.'],
+      opts: [{ label: 'Tạo HĐ mới', pri: true, set: { hd2: 'new' } }, { label: 'Làm PO thuộc ' + sameHd[0].code, set: { hd2: 'po', parent_pick: sameHd[0].id } }] });
+    if (sameHd.length && p.hd2 === 'po') { out.type = r.type = 'PO'; pick = sameHd.filter(function (d) { return d.id === p.parent_pick; })[0] || sameHd[0]; r.parent_id = pick.id; out.terms = []; }
+  }
   if (out.type === 'PLHD') {
     var hdSame = hdList.filter(function (d) { return custOfDoc_(d) === wantC; });
     var hd = pick || (hdList.length === 1 ? hdList[0] : hdSame.length === 1 && r.customer_id ? hdSame[0] : null);
+    if (!hd && hdList.length > 1) return askQ_({ key: 'parent_pick', title: 'Phụ lục thuộc Hợp đồng nào?', lines: ['Dự án có ' + hdList.length + ' Hợp đồng. Chọn HĐ gốc:'], opts: hdByDate_(hdList).map(function (d, i) { return { label: hdLabel_(d), pri: !i, set: { parent_pick: d.id } }; }) });
     if (!hd) throw new Error(hdList.length ? 'Hãy chọn HĐ gốc cho Phụ lục HĐ.' : 'PLHD cần có Hợp đồng gốc trong dự án.');
     out.parent_id = hd.id; wantC = custOfDoc_(hd);                   // phụ lục luôn theo khách của HĐ gốc
   } else if (out.type === 'PO') {
     var pk = (r.ext && !Array.isArray(r.ext) && r.ext.po_kind) || (rec && rec.ext && !Array.isArray(rec.ext) && rec.ext.po_kind) || '';      // bản 113: 'own' = PO riêng, còn lại = đợt gọi hàng của HĐ
     if (pk === 'own') out.parent_id = '';
     else if (isLE) out.parent_id = pick ? pick.id : '';                    // theo khách: PO thuộc HĐ đã chọn, hoặc đứng riêng
-    else { var hdC = hdList.filter(function (d) { return custOfDoc_(d) === wantC; }); out.parent_id = hdC[0] ? hdC[0].id : ''; }   // dự án: PO thuộc HĐ khung của cùng khách nếu có
+    else {      // dự án: PO thuộc HĐ khung của cùng khách. Bản 139: nhiều HĐ → theo HĐ đã chọn (hoặc HĐ cũ của PO), chưa chọn thì hỏi
+      var hdC = hdByDate_(hdList.filter(function (d) { return custOfDoc_(d) === wantC; }));
+      var keep = pick && custOfDoc_(pick) === wantC ? pick : rec && rec.parent_id ? hdC.filter(function (d) { return d.id === rec.parent_id; })[0] : null;
+      if (!keep && hdC.length > 1) return askQ_({ key: 'parent_pick', title: 'PO thuộc Hợp đồng nào?', lines: ['Dự án có ' + hdC.length + ' Hợp đồng của khách này. Chọn HĐ cho PO:'], opts: hdC.map(function (d, i) { return { label: hdLabel_(d), pri: !i, set: { parent_pick: d.id } }; }) });
+      out.parent_id = keep ? keep.id : hdC[0] ? hdC[0].id : '';
+    }
   } else {
     out.parent_id = '';
-    if (out.type === 'HD' && !isLE && hdList.some(function (d) { return custOfDoc_(d) === wantC; })) throw new Error('Khách này đã có Hợp đồng trong dự án. Mỗi khách chỉ 1 HĐ / dự án (văn bản khác dùng PO hoặc Phụ lục HĐ).');
   }
   if (rec && custOfDoc_(rec) !== wantC) {
     var usedC = Object.keys(idx.delItems).some(function (k) { return (idx.delItems[k] || []).some(function (x) { return x.doc_id === rec.id; }); }) || readTable_('PAYMENTS').concat(readTable_('ADVANCES')).some(function (x) { return x.doc_id === rec.id; }) || readTable_('PURCHASE_ITEMS').some(function (x) { return x.doc_id === rec.id; });
@@ -2623,9 +2640,12 @@ ACTIONS.convertQuote = function (u, p) {
     }
     var dsc = discIntoItems_(q, items, p.disc_round);      // bản 40: giảm giá tổng trừ vào đơn giá
     items = dsc.items;
-    var qc = custOfQuote_(q), hdOfC = (index_().docsByProject[q.project_id] || []).filter(function (d) { return d.type === 'HD' && custOfDoc_(d) === qc; })[0];
+    var qc = custOfQuote_(q), hdsC = hdByDate_((index_().docsByProject[q.project_id] || []).filter(function (d) { return d.type === 'HD' && custOfDoc_(d) === qc; }));
+    var hdOfC = hdsC.filter(function (d) { return d.id === (p.parent_id || p.parent_pick); })[0] || (hdsC.length === 1 ? hdsC[0] : null);      // bản 139: nhiều HĐ → hỏi chọn
+    if (type !== 'HD' && !hdOfC && hdsC.length > 1) return askQ_({ key: 'parent_pick', title: (type === 'PO' ? 'PO' : 'Phụ lục') + ' thuộc Hợp đồng nào?', lines: ['Dự án có ' + hdsC.length + ' Hợp đồng của khách này:'], opts: hdsC.map(function (d, i) { return { label: hdLabel_(d), pri: !i, set: { parent_pick: d.id } }; }) });
     var rec = Object.assign({ type: type, project_id: q.project_id, customer_id: qc, parent_id: p.parent_id || (hdOfC ? hdOfC.id : ''), source_quote_id: q.id, vat_pct: q.vat_pct, sign_date: today_(), terms: type === 'HD' ? [{ name: 'Đợt 1', pct: 100, days: 30 }] : [], doc_no: p.doc_no || '' }, quoteDocTerms_(q, type, today_()));      // bản 133
-    var res = saveDoc_(u, { rec: rec, items: items });
+    var res = saveDoc_(u, { rec: rec, items: items, hd2: p.hd2, parent_pick: p.parent_pick });
+    if (res && res.askQ) return res;
     var q2 = Object.assign({}, q, { converted_to: (q.converted_to ? q.converted_to + ', ' : '') + res.doc.code, updated_at: now_() });
     upsert_('QUOTES', q2);
     var pr = readTable_('PROJECTS').filter(function (x) { return x.id === q.project_id; })[0];
