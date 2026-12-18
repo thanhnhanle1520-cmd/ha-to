@@ -3,7 +3,7 @@
  * Dữ liệu: Google Sheet (script gắn trực tiếp vào file). Giao diện: Index.html
  * Chạy hàm setup() một lần để tạo các sheet, rồi Deploy > Web app.
  */
-const APP_VERSION = '1.133.0';
+const APP_VERSION = '1.134.0';
 const TZ = 'Asia/Ho_Chi_Minh';
 const PRICE_SHEETS = ['DuLieu_Chung', 'Trang tính1']; // sheet bảng giá (cập nhật trực tiếp trên trang tính)
 const CACHE_TTL = 600;      // giây (10 phút); keepWarm làm mới mỗi 5 phút nên cache luôn nóng
@@ -5452,6 +5452,7 @@ function letterhead_(big) {     // big (báo giá bản 36): logo + thông tin c
 }
 function nationalHead_() { return '<div style="text-align:center"><b>CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM</b><br><b>Độc lập - Tự do - Hạnh phúc</b><br>---------------</div>'; }
 function bankBlock_() { var c = cfg_(); var b = [c.bank1, c.bank2].filter(Boolean); return b.length ? '<p class="small"><b>Thông tin thanh toán:</b><br>' + b.map(esc_).join('<br>') + '</p>' : ''; }
+/* bản 146: ô ký Ha To (bên giao / xác nhận báo giá) bên TRÁI, khách bên phải; HĐ / PLHĐ giữ thể thức Bên A trái. Thư 1 chữ ký (sigRight_) giữ bên phải theo NĐ 30 */
 function sigBlock_(l, r, rSub) { return '<table class="sig" width="100%"><tr><td width="50%"><b>' + esc_(l) + '</b><br><i>(Ký, ghi rõ họ tên)</i><br><br><br><br></td><td width="50%"><b>' + esc_(r) + '</b>' + (rSub === false ? '' : '<br><i>(Ký, ghi rõ họ tên)</i>') + '<br><br><br><br></td></tr></table>'; }
 function sigRight_(l, sub) { return '<table class="sig" width="100%"><tr><td width="55%"></td><td width="45%"><b>' + [].concat(l).map(esc_).join('<br>') + '</b>' + (sub === false ? '' : '<br><i>(Ký, ghi rõ họ tên)</i>') + '<br><br><br><br></td></tr></table>'; }
 function docAttOf_(dit) {      // chứng từ kèm theo khai báo ở HĐ / PO của các dòng giao
@@ -5652,7 +5653,7 @@ function buildExport_(u, p) {
       (q.note ? '<p class="sec">Ghi chú:</p><p>' + esc_(q.note) + '</p>' : '') +
       '<p class="end">Quý công ty vui lòng xác nhận rõ về kỹ thuật sản phẩm.</p><p>Nếu quý công ty muốn biết thêm chi tiết, vui lòng liên hệ lại với chúng tôi.</p><p>Chúng tôi rất mong nhận được sự hợp tác từ quý công ty.</p>' +
       bankBlock_().replace('<p class="small">', '<p class="bank">') +
-      '<table class="sig" width="100%" cellspacing="0" cellpadding="0"><tr><td width="50%"><b>KHÁCH HÀNG</b><br><i>(Ký, ghi rõ họ tên)</i></td><td width="50%"><b>XÁC NHẬN BÁO GIÁ</b><br><i>(Ký, ghi rõ họ tên)</i></td></tr><tr><td style="height:22mm">&nbsp;</td><td style="height:22mm">&nbsp;</td></tr></table></div>';
+      '<table class="sig" width="100%" cellspacing="0" cellpadding="0"><tr><td width="50%"><b>XÁC NHẬN BÁO GIÁ</b><br><i>(Ký, ghi rõ họ tên)</i></td><td width="50%"><b>KHÁCH HÀNG</b><br><i>(Ký, ghi rõ họ tên)</i></td></tr><tr><td style="height:22mm">&nbsp;</td><td style="height:22mm">&nbsp;</td></tr></table></div>';
     opt = { margin: QUOTE_MARGIN_, css: QUOTE_CSS_, footer: qno };
     landscape = false;
   } else if (kind === 'hd') {
@@ -5680,13 +5681,13 @@ function buildExport_(u, p) {
     } else if (kind === 'bbgh') {
       title = 'Biên bản giao nhận hàng ' + dl.code; fname = 'BBGH_' + dl.code;
       body = bbHead_('BIÊN BẢN GIAO NHẬN HÀNG HÓA', dl, basis, pcx, cfg, dl.place) + '<p>Cùng xác nhận việc giao nhận hàng hóa như sau:</p>' + dlTable_(lines) +
-        '<p>Hàng hóa được giao đúng số lượng, chủng loại, tình trạng bên ngoài nguyên vẹn.</p>' + bbCopies_(cfg, dl) + sigBlock_('ĐẠI DIỆN BÊN NHẬN', 'ĐẠI DIỆN BÊN GIAO');
+        '<p>Hàng hóa được giao đúng số lượng, chủng loại, tình trạng bên ngoài nguyên vẹn.</p>' + bbCopies_(cfg, dl) + sigBlock_('ĐẠI DIỆN BÊN GIAO', 'ĐẠI DIỆN BÊN NHẬN');
     } else {
       title = 'Biên bản giao nhận chứng từ ' + dl.code; fname = 'BBGNCT_' + dl.code;      // bản 105: tên file theo ký hiệu chứng từ
       var att = attNorm_(dl.attached); if (!att.length) att = docAttOf_(dit);       // phiếu giao có danh sách riêng thì dùng, không thì lấy theo HĐ / PO
       var tb = '<table><tr><th class="c" style="width:30px">STT</th><th>Tên chứng từ</th><th class="c" style="width:10%">Số lượng</th><th style="width:24%">Hình thức bản</th><th style="width:18%">Ghi chú</th></tr>' +
         (att.length ? att.map(function (a, i) { return '<tr><td class="c">' + (i + 1) + '</td><td>' + esc_(a.name) + '</td><td class="c">' + pad2_(a.qty) + ' bản</td><td' + TDC_ + '>' + esc_(a.form) + '</td><td>' + esc_(a.note) + '</td></tr>'; }).join('') : '<tr><td colspan="5" class="c"><i>(Chưa khai báo chứng từ kèm theo trong HĐ/PO)</i></td></tr>') + '</table>';
-      body = bbHead_('BIÊN BẢN GIAO NHẬN CHỨNG TỪ', dl, basis, pcx, cfg, dl.place) + '<p>Cùng xác nhận việc bàn giao các chứng từ kèm theo lô hàng như sau:</p>' + tb + bbCopies_(cfg, dl) + sigBlock_('ĐẠI DIỆN BÊN NHẬN', 'ĐẠI DIỆN BÊN GIAO');
+      body = bbHead_('BIÊN BẢN GIAO NHẬN CHỨNG TỪ', dl, basis, pcx, cfg, dl.place) + '<p>Cùng xác nhận việc bàn giao các chứng từ kèm theo lô hàng như sau:</p>' + tb + bbCopies_(cfg, dl) + sigBlock_('ĐẠI DIỆN BÊN GIAO', 'ĐẠI DIỆN BÊN NHẬN');
     }
     plain = true;
   } else if (kind === 'dntu' || kind === 'dntt') {
