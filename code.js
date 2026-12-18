@@ -3,7 +3,7 @@
  * Dữ liệu: Google Sheet (script gắn trực tiếp vào file). Giao diện: Index.html
  * Chạy hàm setup() một lần để tạo các sheet, rồi Deploy > Web app.
  */
-const APP_VERSION = '1.136.0';
+const APP_VERSION = '1.137.0';
 const TZ = 'Asia/Ho_Chi_Minh';
 const PRICE_SHEETS = ['DuLieu_Chung', 'Trang tính1']; // sheet bảng giá (cập nhật trực tiếp trên trang tính)
 const CACHE_TTL = 600;      // giây (10 phút); keepWarm làm mới mỗi 5 phút nên cache luôn nóng
@@ -869,6 +869,7 @@ function profitByDoc_(pid) {
       src: src, missing: missing, nk_unit: nkU, base_unit: baseU, refs: b ? b.refs : [],
       revenue: l.in_basis ? l.rev || 0 : 0, cogs: l.in_basis ? l.cogs_a || 0 : 0, nk: l.in_basis ? Math.min(q, tkQ) * nkU : 0 };
     o.skip = lSkip_(l); o.profit_real = o.revenue - o.cogs; o.profit = l.in_basis ? lExec_(l) * (l.price - l.cost) : 0;
+    o.amt = round_(num_(l.qty) * num_(l.price)); o.amt_cost = l.cost > 0 ? round_(num_(l.qty) * num_(l.cost)) : 0; o.gp = l.cost > 0 ? o.amt - o.amt_cost : 0;      // bản 149: thành tiền bán / vốn / lãi gộp từng dòng (tab Mua hàng)
     D.lines.push(o);
     if (l.in_basis) { D.in_basis = true; D.value += l.qty * l.price; D.cost_goods += l.qty * l.cost; D.value_exec += lExec_(l) * l.price; D.cost_exec += lExec_(l) * l.cost; D.revenue += o.revenue; D.cogs_raw += o.cogs; D.nk += o.nk; if (missing) D.n_missing++; }
   });
@@ -887,10 +888,18 @@ function profitByDoc_(pid) {
     D.profit_real = D.revenue - D.cogs - D.cost_hato; D.margin_real = D.revenue > 0 ? D.profit_real / D.revenue : 0;
     D.profit = D.value_exec - D.cost_exec - D.cost_hato; D.margin = D.value_exec > 0 ? D.profit / D.value_exec : 0;
     D.lines.sort(function (a, b) { return a.line_no - b.line_no; });
+    D.amt_tot = buyTot_(D.lines);      // bản 149
     return D;
   });
   return { basis: c.basis, docs: out, common: common, missing: out.reduce(function (s, D) { return s + D.n_missing; }, 0),
     total: { value: c.value, value_exec: c.value_exec, revenue: c.revenue, cogs: c.cogs, cost_hato: c.cost_hato, profit: c.profit, profit_real: c.profit_real, margin_real: c.margin_real } };
+}
+/* Bản 149: tổng tab Mua hàng (chưa VAT). Lãi gộp chỉ tính trên dòng đã có giá vốn; n_miss = số dòng chưa có giá vốn (không phải dòng chi phí) */
+function buyTot_(lines) {
+  var t = { amt: 0, amt_cost: 0, gp: 0, amt_known: 0, n_miss: 0 };
+  (lines || []).forEach(function (o) { t.amt += num_(o.amt); if (o.amt_cost > 0) { t.amt_cost += o.amt_cost; t.gp += o.gp; t.amt_known += num_(o.amt); } else if (o.missing) t.n_miss++; });
+  t.margin = t.amt_known > 0 ? t.gp / t.amt_known : 0;
+  return t;
 }
 // Số lượng đã giao (chỉ phiếu "Đã giao"), bỏ qua phiếu excludeId
 /* Bản 131: tủ giao tách thân / cánh. Dòng giao CANH (cánh tủ giao sau) không tính khối lượng giao, tiền, kho — chỉ theo dõi.

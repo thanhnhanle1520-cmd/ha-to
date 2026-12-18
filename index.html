@@ -5454,10 +5454,14 @@ function docBuyFill(card, doc, D, quickBuy) {
   var tb = h('tbody');
   D.lines.forEach(function (l) {
     tb.appendChild(h('tr', { class: l.missing ? 'hub-miss' : '' }, h('td', { class: 'c' }, l.line_no), h('td', { class: 'code' }, l.code), h('td', null, l.name), h('td', { class: 'r' }, N(l.qty) + ' ' + l.unit),
-      h('td', { class: 'r' }, M(l.price)), h('td', { class: 'r' }, l.cost > 0 ? M(l.cost) : ''), h('td', { class: 'r' }, l.nk_unit ? M(l.nk_unit) : ''),
+      h('td', { class: 'r' }, M(l.price)), h('td', { class: 'r', style: 'font-weight:600' }, M(l.amt)), h('td', { class: 'r' }, l.cost > 0 ? M(l.cost) : ''), h('td', { class: 'r', style: 'font-weight:600' }, l.amt_cost > 0 ? M(l.amt_cost) : ''),
+      h('td', { class: 'r ' + (l.amt_cost > 0 ? (l.gp < 0 ? 'neg' : 'pos') : '') }, l.amt_cost > 0 ? M(l.gp) : ''), h('td', { class: 'r' }, l.nk_unit ? M(l.nk_unit) : ''),
       h('td', null, h('span', { class: 'badge ' + (PSRC_CLS[l.src] || '') }, PSRC_LB[l.src] || l.src)), h('td', { class: 'mut' }, (l.refs || []).join(', '))));
   });
-  card.appendChild(h('div', { class: 'tw' }, h('table', { class: 't tgrid hub-t', id: 'buyLines' }, h('thead', null, h('tr', null, ['#', 'Mã', 'Hàng', 'SL', 'Giá bán', 'Giá vốn', 'Thuế NK/đvt', 'Nguồn', 'Chứng từ (đơn mua / tờ khai)'].map(function (x, i) { return h('th', { class: i >= 3 && i <= 6 ? 'r' : '' }, x); }))), tb)));
+  /* bản 149: Thành tiền bán / vốn / Lãi gộp + dòng tổng (số từ Code.gs profitByDoc_ / buyTot_) */
+  var tt = D.amt_tot || {}, foot = h('tfoot', null, h('tr', { class: 'buy-tot' }, h('th', { colspan: 5, class: 'r' }, 'Tổng (chưa VAT)'), h('th', { class: 'r' }, M(tt.amt)), h('th'), h('th', { class: 'r' }, M(tt.amt_cost)),
+    h('th', { class: 'r ' + (tt.gp < 0 ? 'neg' : 'pos') }, M(tt.gp) + (tt.amt_known > 0 ? ' (' + Math.round(tt.margin * 100) + '%)' : '')), h('th', { colspan: 3, class: 'mut', style: 'font-weight:400' }, tt.n_miss ? 'Lãi gộp chưa tính ' + tt.n_miss + ' dòng chưa có giá vốn' : '')));
+  card.appendChild(h('div', { class: 'tw' }, h('table', { class: 't tgrid hub-t', id: 'buyLines' }, h('thead', null, h('tr', null, ['#', 'Mã', 'Hàng', 'SL', 'Giá bán', 'Thành tiền bán', 'Giá vốn', 'Thành tiền vốn', 'Lãi gộp', 'Thuế NK/đvt', 'Nguồn', 'Chứng từ (đơn mua / tờ khai)'].map(function (x, i) { return h('th', { class: i >= 3 && i <= 9 ? 'r' : '' }, x); }))), tb, foot)));
   card.appendChild(h('div', { class: 'mut', style: 'font-size:12px;margin-top:4px' }, 'Giá vốn = giá đơn mua / tờ khai đã chốt; chưa chốt thì theo bảng giá. Dòng vàng: chưa có giá vốn (nên bổ sung).'));
 }
 function docReportFill(card, doc, H, D, canCost, reload) {
