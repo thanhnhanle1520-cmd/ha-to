@@ -1646,8 +1646,8 @@ function lineEditor(o) {
   if (specUser) specHid = true;
   var partHid = false;      // bản 131 (lần vẽ đầu tự ẩn nếu không có tủ): cột Phần giao (thân / cánh) chỉ hiện khi phiếu giao có tủ
   /* bản 152: đang xem (chỉ đọc) → ẩn cột Quy cách / Model / Thương hiệu / Xuất xứ khi mọi dòng trống, để thấy Thành tiền không phải cuộn ngang */
-  var RO_EMPTY = { spec: 1, model: 1, brand: 1, origin: 1 };
-  function roEmpty(k) { return !!(o.readOnly && RO_EMPTY[k] && !lines.some(function (l) { return String(l[k] == null ? '' : l[k]).trim(); })); }
+  var RO_EMPTY = { spec: 1, model: 1, brand: 1, origin: 1 }, userShow = {};      // userShow: anh tick hiện cột ở menu Cột → không tự ẩn
+  function roEmpty(k) { return !!(o.readOnly && RO_EMPTY[k] && !userShow[k] && !lines.some(function (l) { return String(l[k] == null ? '' : l[k]).trim(); })); }
   function colsNow() { return colsAll.filter(function (c) { return !(specHid && c[0] === 'spec') && !(mdlHid && c[0] === 'model') && !(partHid && c[0] === 'part') && !roEmpty(c[0]); }); }
   cols = colsNow();
   function colCls(c) { var k = c[0], t = c[2]; return (t === 'ro' || t === 'src' ? ' le-ro' : '') + ((mode === 'doc' && (k === 'cost' || k === '_rs' || k === '_buy')) || (mode === 'quote' && k === 'cost') ? ' le-buy' : ''); }      // bản 82: ô tự tính xám, ô giá mua vàng nhạt
@@ -2001,7 +2001,7 @@ function lineEditor(o) {
     if (!has('model') && !has('spec')) return h('span', { class: 'vh' }, 'Xóa dòng');
     return menuBtn('Cột', function () { return [{ head: 'Hiện cột (nhớ trên máy này)' }].concat([['spec', 'Quy cách / kích thước'], ['model', 'Model']].filter(function (x) { return has(x[0]); }).map(function (x) {
       var hid = x[0] === 'model' ? mdlHid : specHid;
-      return { label: (hid ? '☐ ' : '☑ ') + x[1], id: 'miCol_' + x[0], fn: function () { if (x[0] === 'model') mdlHid = !mdlHid; else { specHid = !specHid; specUser = specHid; } var p = leHideGet(); p[x[0]] = x[0] === 'model' ? mdlHid : specHid; leHideSet(p); cols = colsNow(); var nh = mkHead(); leTable.replaceChild(nh, thead); thead = nh; if (btnSpec && !specHid) btnSpec.remove(); draw(); } };
+      return { label: (hid ? '☐ ' : '☑ ') + x[1], id: 'miCol_' + x[0], fn: function () { if (x[0] === 'model') mdlHid = !mdlHid; else { specHid = !specHid; specUser = specHid; } userShow[x[0]] = x[0] === 'model' ? !mdlHid : !specHid; var p = leHideGet(); p[x[0]] = x[0] === 'model' ? mdlHid : specHid; leHideSet(p); cols = colsNow(); var nh = mkHead(); leTable.replaceChild(nh, thead); thead = nh; if (btnSpec && !specHid) btnSpec.remove(); draw(); } };
     })); }, { class: 'mbtn mini le-no', id: 'btnLeCols', title: 'Ẩn / hiện cột Model, Quy cách khi nhập (khi in chọn ở In / Xuất)' });
   }
   var thead = mkHead(), leTable = h('table', { class: 'le' }, thead, body, foot);
