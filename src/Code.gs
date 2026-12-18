@@ -3,7 +3,7 @@
  * Dữ liệu: Google Sheet (script gắn trực tiếp vào file). Giao diện: Index.html
  * Chạy hàm setup() một lần để tạo các sheet, rồi Deploy > Web app.
  */
-const APP_VERSION = '1.137.0';
+const APP_VERSION = '1.138.0';
 const TZ = 'Asia/Ho_Chi_Minh';
 const PRICE_SHEETS = ['DuLieu_Chung', 'Trang tính1']; // sheet bảng giá (cập nhật trực tiếp trên trang tính)
 const CACHE_TTL = 600;      // giây (10 phút); keepWarm làm mới mỗi 5 phút nên cache luôn nóng
@@ -2438,6 +2438,27 @@ function delivPayAsk_(u, out, recs, isNew, rec) {
   opts.push({ label: out.status === 'DA_GIAO' ? 'Vẫn giao hàng' : 'Vẫn tạo phiếu giao', pri: true, set: { pay_ok: 1 } });
   return askQ_({ key: 'pay', title: 'Chưa thu tiền: vẫn ' + (out.status === 'DA_GIAO' ? 'giao hàng' : 'tạo phiếu giao') + '?', lines: ['Theo điều khoản thanh toán:'].concat(lines, ['Ghi thu tiền trước, hoặc ghi lý do rồi vẫn lưu (lý do lưu vào nhật ký).']), opts: opts, reasons: PAY_ASK_WHY_ });
 }
+/* Bản 150: vừa giao xong (Đã giao) → báo phải thu gì theo điều khoản thanh toán (thay cho nhắc trong Công việc).
+   Đợt "theo từng đợt giao": số phải thu đợt này + hạn + hạn gửi hồ sơ; đợt tính từ "giao đủ hàng" vừa có hạn. Không ghi gì. */
+function delivPayInfo_(u, out, recs) {
+  if (!(can_(u, 'payments', 'view') || can_(u, 'advances', 'view'))) return null;
+  var ix = index_(), seen = {}, lines = [], open = null, df = function (x) { return String(x).slice(0, 10).split('-').reverse().join('/'); };
+  recs.forEach(function (x) {
+    var d = x.doc_id && ix.docById[x.doc_id]; if (!d) return; var pd = payDocOf_(d, ix); if (seen[pd.id]) return; seen[pd.id] = 1;
+    var M = (docHub_(pd, u) || {}).money; if (!M || M.auto) return;
+    var nm = /^(PO|HĐ|HD|PL)/i.test(pd.doc_no || '') ? pd.doc_no : (pd.type === 'HD' ? 'HĐ ' : pd.type + ' ') + (pd.doc_no || pd.code), n0 = lines.length;
+    M.terms.forEach(function (r) {
+      if (r.kind === 'DOT') (r.lots || []).forEach(function (l) {
+        if (l.delivery_id !== out.id || !(l.left > 0)) return;
+        lines.push('Đợt giao ' + out.code + ' (' + nm + '): phải thu ' + money_(l.left) + ' đ (' + String(num_(r.pct)).replace('.', ',') + '% giá trị đợt' + (l.deduct > 0 ? ', đã trừ tạm ứng ' + money_(l.deduct) + ' đ' : '') + ')' + (l.due_date ? ', hạn ' + df(l.due_date) + ' (' + num_(r.days) + ' ngày từ ngày giao)' : ''));
+        if (l.docs_late) lines.push('Gửi bộ hồ sơ thanh toán đợt này trước ' + df(l.docs_late));
+      });
+      else if (r.left > 0 && r.due_date && r.base === 'deliv') lines.push('Đợt ' + r.idx + ' "' + r.name + '" (' + nm + '): phải thu ' + money_(r.left) + ' đ, hạn ' + df(r.due_date) + ' (' + num_(r.days) + ' ngày từ ' + (TERM_BASE_[r.base] || 'giao hàng').toLowerCase() + ')');
+    });
+    if (lines.length > n0 && !open) open = pd.id;
+  });
+  return lines.length ? { title: 'Đã giao ' + out.code + ': theo điều khoản thanh toán', lines: lines, doc_id: open } : null;
+}
 function payRecAsk_(u, key, out, rec) {      // ghi tạm ứng / thanh toán: thiếu bảo lãnh theo điều khoản, vượt phần còn phải thu
   var ix = index_(), d = ix.docById[out.doc_id]; if (!d || (key === 'payments' && out.kind === 'PHAI_TRA')) return null;
   var H = docHub_(d, u), M = H.money; if (!M) return null;
@@ -2500,7 +2521,9 @@ function saveDelivery_(u, p) {
   audit_(u, isNew ? 'Tạo' : 'Sửa', 'DELIVERIES', out.id, out.project_id, out.code + ' ' + out.status);
   if (p.pay_ok && p.pay_reason) audit_(u, 'Giao chưa thu', 'DELIVERIES', out.id, out.project_id, out.code + ': ' + String(p.pay_reason).slice(0, 300));      // bản 142
   pjAutoStatus_(u, out.project_id); if (rec && rec.project_id && rec.project_id !== out.project_id) pjAutoStatus_(u, rec.project_id);
-  return { delivery: out };
+  var res = { delivery: out };
+  if (p.ask_pay && out.status === 'DA_GIAO' && (isNew || rec.status !== 'DA_GIAO')) { var pi = delivPayInfo_(u, out, recs); if (pi) res.pay_info = pi; }      // bản 150
+  return res;
 }
 /* ================= Bản 120: Quyết toán (phiếu tạm ứng + quyết toán chi phí) =================
    - Chỉ có MỘT quyết toán "Chưa gửi" (NHAP) gom chi phí mới của mọi dự án; chưa có thì tự tạo.
@@ -3899,25 +3922,10 @@ ACTIONS.todayList = function (u, p) {
   var dfmt = function (x) { return String(x).slice(0, 10).split('-').reverse().join('/'); }, TLd = { HD: 'HĐ', PO: 'PO', PLHD: 'Phụ lục HĐ' };
   var PP = null;
   if (can_(u, 'advances', 'view') || can_(u, 'payments', 'view')) {      // bản 141: đọc từ kế hoạch thu tiền (HĐ, PO riêng, từng đợt giao)
-    PP = payPlan_(u);
-    PP.rows.forEach(function (r) {
-      var dn = (TLd[r.doc_type] || r.doc_type) + ' ' + r.doc_code;
-      if (r.docs_late && dayGap_(r.docs_late, td) <= 2) add({ ref: 'HS:' + r.delivery_id + ':' + r.docs_late, kind: 'paydoc', start_date: r.docs_late, end_date: r.docs_late, title: 'Gửi bộ hồ sơ thanh toán đợt giao ' + r.lot_code + ' (' + dn + ')' + (dayGap_(r.docs_late, td) < 0 ? ': quá hạn từ ' : ': hạn ') + dfmt(r.docs_late), project_id: r.project_id, project: r.project, link: ['doc', r.doc_id, 'money'] });
-      if (!r.due_date || r.remind == null || r.gap > r.remind) return;
-      var t0 = r.kind === 'DOT' ? 'Đợt giao ' + r.lot_code + ' (' + dn + ')' : r.kind === 'TRUOC' ? '"' + r.name + '" ' + dn + ': thu trước khi giao (giao dự kiến ' + dfmt(r.due_date) + ')' : 'Đợt ' + r.idx + ' "' + r.name + '" ' + dn;
-      add({ ref: 'P:' + r.key + ':' + r.due_date, kind: 'pay', start_date: r.due_date, end_date: r.due_date, title: t0 + (r.kind === 'TRUOC' ? '' : r.gap < 0 ? ' quá hạn thanh toán từ ' + dfmt(r.due_date) : ' đến hạn thanh toán ' + dfmt(r.due_date)) + ' · còn phải thu ' + money_(r.left) + ' đ', project_id: r.project_id, project: r.project, link: ['doc', r.doc_id, 'money'] });
-    });
+    PP = payPlan_(u);      // bản 150: chỉ còn dùng cho bảo lãnh tạm ứng (khấu trừ còn lại); KHÔNG nhắc đến hạn thu / hồ sơ thanh toán trong Công việc (anh Nhân 18/12)
     /* bản 148: bỏ tóm tắt "Kế hoạch thu tuần này" (thứ Hai) — anh Nhân không dùng Kế hoạch thu tiền */
   }
-  if (can_(u, 'payments', 'view')) {      // bản 143: nhắc xuất hóa đơn
-    var IV = invByDel_(), ixI = index_(), ivDays = Math.max(0, num_(cfg_().inv_days === '' || cfg_().inv_days == null ? 2 : cfg_().inv_days)), ivFrom = addDays_(td, -INV_BACK_);
-    readTable_('DELIVERIES').forEach(function (dl) {
-      var dd = String(dl.date || '').slice(0, 10), iv = IV[dl.id], pr = projs[dl.project_id];
-      if (dl.status !== 'DA_GIAO' || !dd || dd < ivFrom || (iv && iv.no) || !pr || pr.archived === '1' || addDays_(dd, ivDays) > td) return;
-      var ds = invDocs_(dl, ixI); if (!ds.length) return;
-      add({ ref: 'I:' + dl.id, kind: 'invoice', delivery_id: dl.id, start_date: dd, end_date: addDays_(dd, ivDays), title: 'Xuất hóa đơn đợt giao ' + dl.code + ' (' + ds.map(function (d) { return d.doc_no || d.code; }).join(', ') + ') giao ' + dfmt(dd) + (iv && iv.sent_at ? ' · đã nhắc kế toán ' + dfmt(iv.sent_at) : ''), project_id: dl.project_id, project: pn(dl.project_id), link: ['doc', ds[0].id, 'giao'] });
-    });
-  }
+  /* bản 150: bỏ nhắc xuất hóa đơn trong Công việc (bảng INVOICES giữ nguyên, vẫn ghi số hóa đơn ở đợt giao) */
   if (can_(u, 'guarantees', 'view')) {
     var dById = index_().docById;
     readTable_('GUARANTEES').forEach(function (g) {

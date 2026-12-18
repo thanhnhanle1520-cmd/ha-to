@@ -347,18 +347,7 @@ function taskPanel(o) {
 }
 /* ---- Bản 48: "Cần xử lý hôm nay" — việc máy tự tìm từ chứng từ (giao trễ, chưa đặt mua, tờ khai chưa gắn, giao sắp tới thiếu hàng, bảo hành).
    Máy chủ (ACTIONS.todayList) quyết định mục nào hiện; ở đây chỉ vẽ. "Bỏ qua" = ghi dòng DISMISS (có sẵn), "Tạo việc" = mở form việc tay điền sẵn. */
-/* ---- Bản 143: nhắc xuất hóa đơn — chép tin (chỉ thông tin giao hàng, không giá; máy chủ soạn ở invText_) rồi mở Zalo người xuất hóa đơn; ghi số hóa đơn đã xuất ---- */
-function invZalo(did, done) {
-  return safe(call('invoiceInfo', { delivery_id: did })).then(function (r) {
-    if (!r) return;
-    return copyText(r.text).then(function (ok) {
-      if (r.phone) { try { window.open('https://zalo.me/' + r.phone, '_blank', 'noopener'); } catch (e) { console.warn('[HATO] không mở được Zalo', e); } }
-      toast(ok ? 'Đã chép tin xuất hóa đơn' + (r.phone ? '. Dán vào Zalo ' + (r.person || r.phone) + '.' : '. Chưa có SĐT Zalo người xuất hóa đơn (Cấu hình).') : 'Trình duyệt chặn chép tin.', !ok);
-      return safe(call('invoiceSent', { delivery_id: did })).then(function () { if (done) done(); });
-    });
-  });
-}
-function invZaloBtn(did, done) { return h('button', { type: 'button', class: 'mini', title: 'Chép tin xuất hóa đơn (khách, số HĐ/PO, phiếu giao, ngày, hàng + SL; không có giá) và mở Zalo người xuất hóa đơn', 'aria-label': 'Gửi Zalo xuất hóa đơn', onclick: function (e) { e.stopPropagation(); invZalo(did, done); } }, '💬 Gửi Zalo kế toán'); }
+/* ---- Bản 143: ghi số hóa đơn đã xuất của đợt giao. Bản 150: bỏ nhắc / chép tin Zalo kế toán (anh Nhân 18/12) ---- */
 function invMarkBtn(did, cur, done) {
   return h('button', { type: 'button', class: 'mini', title: 'Ghi số hóa đơn đã xuất', 'aria-label': 'Ghi số hóa đơn', onclick: function (e) {
     e.stopPropagation(); var iv = cur || {}, f = form([{ k: 'no', label: 'Số hóa đơn' }, { k: 'date', label: 'Ngày hóa đơn', type: 'date' }, { k: 'note', label: 'Ghi chú', full: true }], { no: iv.no || '', date: iv.date || today(), note: iv.note || '' });
@@ -385,7 +374,6 @@ function todayCard() {
           clipCell(x.project || '', { class: 'ell clipc mut' }),
           h('td', { style: 'white-space:nowrap' }, when),
           h('td', { style: 'white-space:nowrap;text-align:right' },
-            x.kind === 'invoice' ? [invZaloBtn(x.delivery_id, load), ' ', invMarkBtn(x.delivery_id, '', load), ' '] : null,
             h('button', { type: 'button', title: 'Chuyển thành việc trong bảng Công việc để theo dõi', onclick: function () { taskModal({ title: x.title, type: k[2], project_id: x.project_id || '', end_date: today() }, '', function () { route(); }); } }, 'Tạo việc'), ' ',
             h('button', { type: 'button', title: 'Ẩn mục này. Hiện lại khi chứng từ thay đổi.', 'aria-label': 'Bỏ qua: ' + x.title, onclick: function (ev) { var b = ev.currentTarget; b.disabled = true; safe(call('taskDone', { ref: x.ref })).then(function (ok) { if (ok) { toast('Đã bỏ qua'); load(); } else b.disabled = false; }); } }, 'Bỏ qua')));
       })))));

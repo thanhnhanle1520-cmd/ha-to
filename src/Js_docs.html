@@ -858,7 +858,8 @@ PAGES.delivery = function (p, q) {
         if (!r) return;
         if (r.needConfirm) return modal({ title: 'Cảnh báo khi giao hàng', body: h('div', null, h('p', null, 'Một số dòng vượt khối lượng còn lại hoặc vượt hàng đã về:'), h('ul', null, r.warnings.map(function (w) { return h('li', null, w); })), h('p', null, 'Vẫn lưu phiếu?')), buttons: [{ label: 'Vẫn lưu', cls: 'pri', fn: function (c) { c(); save(true); } }], closeLabel: 'Quay lại sửa' });
         if (S.draftCtl) S.draftCtl.clear(); le.clearUndo(); toast('Đã lưu ' + r.delivery.code);
-        if (r.delivery.status === 'DA_GIAO') recvDirectAsk(r.delivery.id, function () { backToList('deliveries'); }); else backToList('deliveries');      // bản 100: hỏi ghi hàng về giao thẳng
+        var back = function () { backToList('deliveries'); };      // bản 150: báo phải thu theo điều khoản sau khi giao
+        if (r.delivery.status === 'DA_GIAO') recvDirectAsk(r.delivery.id, function () { payInfoBox(r.pay_info, back); }); else back();      // bản 100: hỏi ghi hàng về giao thẳng
       });
     }
     var acts = [];
@@ -1050,8 +1051,8 @@ function docDelivFill(card, doc, H, reload) {
     (dl.certs.length ? dl.certs : [null]).forEach(function (r) { rows.push(refRow('certs', 'Chứng nhận xuất xưởng', r, dl)); });
     (dl.warranties.length ? dl.warranties : [null]).forEach(function (r) { rows.push(refRow('warranties', 'Phiếu bảo hành', r, dl)); });
     if (dl.status === 'DA_GIAO' && S.perms.payments && S.perms.payments.view) { var iv = dl.invoice;      // bản 143: hóa đơn VAT của đợt giao (dòng cuối của đợt)
-      rows.push(h('tr', { class: iv && iv.no ? '' : 'hub-miss', 'data-ref': 'invoice' }, h('td', null, 'Hóa đơn VAT'), h('td', { class: 'code' }, iv && iv.no ? iv.no : h('span', { class: 'mut' }, 'chưa xuất')), h('td', null, iv && iv.no ? D(iv.date) : ''),
-        h('td', null, iv && iv.no ? '✓ đã xuất' : iv && iv.sent_at ? h('span', { class: 'mut' }, 'đã nhắc kế toán ' + D(iv.sent_at)) : ''), h('td', { style: 'white-space:nowrap' }, S.perms.payments.edit ? [iv && iv.no ? null : invZaloBtn(dl.id, reload), ' ', invMarkBtn(dl.id, iv, reload)] : null))); }
+      rows.push(h('tr', { 'data-ref': 'invoice' }, h('td', null, 'Hóa đơn VAT'), h('td', { class: 'code' }, iv && iv.no ? iv.no : h('span', { class: 'mut' }, 'chưa xuất')), h('td', null, iv && iv.no ? D(iv.date) : ''),
+        h('td', null, iv && iv.no ? '✓ đã xuất' : ''), h('td', { style: 'white-space:nowrap' }, S.perms.payments.edit ? invMarkBtn(dl.id, iv, reload) : null))); }      // bản 150: bỏ nút nhắc kế toán + nền vàng
     var fn = (H.file_n || {})[dl.id] || 0;      // bản 96: 📎 tệp của đợt giao (BBGH ký, ảnh…) — tự vào Hồ sơ tệp
     rows[0].insertBefore(h('th', { rowspan: rows.length, class: 'hub-dot', scope: 'rowgroup' }, h('b', null, 'Đợt ' + (n + 1)), h('br'), h('span', { class: 'mut' }, D(dl.date)), h('br'), h('span', { class: 'mut' }, dl.n_lines + ' dòng'), h('br'),
       S.perms.files.view ? attBtn(fn, 'đợt giao ' + dl.code, function () { attModal(doc, 'delivery', dl.id, 'BBGH', dl.code, 'Đợt ' + (n + 1) + ' · ' + dl.code, reload); }) : null), rows[0].firstChild);
@@ -1213,7 +1214,7 @@ function docMoneyFill(card, doc, H, reload, TM) {
       if (k === '') tg('cap', 'Không quá', capSum, cap);
       if (gMine.length || canG && isSaved) tg('guar', 'Bảo lãnh', gSum(''), gBody('', '', '', /tạm ứng/i.test(t.name) ? 'TU' : i === terms.length - 1 && terms.length > 1 ? 'BH' : 'TT'));
     }
-    if (k !== 'TRUOC') tg('remind', 'Nhắc', function () { return t.remind !== '' && t.remind != null ? N(t.remind) + ' ngày trước' : 'không'; }, ['Nhắc trước ', numIn('remind', 'Nhắc trước (ngày)'), ' ngày (hiện ở "Cần xử lý hôm nay")']);
+    /* bản 150: bỏ nút "Nhắc: N ngày trước" — không nhắc trong Công việc nữa; t.remind (mặc định theo loại đợt) chỉ còn dùng cho thẻ "Đến hạn" trên tab */
     /* nút thao tác */
     var advRec = k === 'TU' && m && r ? m.recs.filter(function (x) { return x.table === 'advances' && num(x.term_index) === num(r.idx); })[0] : null;
     var acts = [advRec ? h('span', { class: 'mut', style: 'font-size:12px' }, 'Đề nghị TƯ ', hubPrint('dntu', advRec.id, 'ĐNTU ' + advRec.code)) : null,
@@ -1407,6 +1408,16 @@ function profitReport(D, doc) {
 }
 /* ---- Bản 100: phiếu giao "Đã giao" mà đơn mua chưa ghi hàng về → hỏi 1 lần, ghi mỗi đơn mua 1 đợt hàng về (ngày = ngày giao, ghi chú "Giao thẳng theo GH…").
    Không có phần thiếu / không có quyền mua hàng → chạy tiếp ngay (then). manual = bấm nút, báo khi không còn thiếu. ---- */
+/* Bản 150: vừa giao xong → hộp báo phải thu theo điều khoản thanh toán (Code.gs delivPayInfo_ soạn sẵn; ở đây chỉ hiện). Ghi luôn vào 🔔 Thông báo. */
+function payInfoBox(pi, then) {
+  then = then || function () { };
+  if (!pi || !pi.lines || !pi.lines.length) return then();
+  noteLog(pi.title + ': ' + pi.lines.join(' · '));
+  var go = false;
+  modal({ title: pi.title, body: h('div', { id: 'payInfo' }, h('ul', { style: 'margin:0;padding-left:18px;line-height:1.7' }, pi.lines.map(function (x) { return h('li', null, x); }))),
+    buttons: pi.doc_id ? [{ label: 'Mở điều khoản thanh toán', id: 'btnPayInfoGo', fn: function (close) { go = true; close(); location.hash = '#/doc/' + pi.doc_id + '/money'; } }] : [],
+    onclose: function () { if (!go) then(); } });
+}
 function recvDirectAsk(dlId, then, manual) {
   then = then || function () { };
   if (!(S.perms.purchases && S.perms.purchases.create)) return then();
@@ -1519,7 +1530,7 @@ function quickDeliv(doc, g, reload) {
       if (!r) return;
       if (r.needConfirm) return modal({ title: 'Cảnh báo khi giao hàng', body: h('div', null, h('p', null, 'Một số dòng vượt khối lượng còn lại hoặc vượt hàng đã về:'), h('ul', null, r.warnings.map(function (w) { return h('li', null, w); })), h('p', null, 'Vẫn lưu đợt giao?')),
         buttons: [{ label: 'Vẫn lưu', cls: 'pri', fn: function (c) { c(); save(true); } }] });
-      MEMO = {}; toast('Đã tạo đợt giao ' + r.delivery.code); if (r.delivery.status === 'DA_GIAO') recvDirectAsk(r.delivery.id, reload); else reload();
+      MEMO = {}; toast('Đã tạo đợt giao ' + r.delivery.code); if (r.delivery.status === 'DA_GIAO') recvDirectAsk(r.delivery.id, function () { payInfoBox(r.pay_info, reload); }); else reload();      // bản 150
     });
   };
   box.append(h('h4', { style: 'margin:4px 0 6px' }, 'Nhập đợt giao mới'),
