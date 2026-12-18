@@ -717,7 +717,7 @@ var busyN = 0;
 function busy(d) { busyN += d; var l = $('#loading'); l.style.transform = busyN > 0 ? 'scaleX(.7)' : 'scaleX(1)'; if (busyN <= 0) { busyN = 0; setTimeout(function () { l.style.transform = 'scaleX(0)'; }, 250); } /* bản 47: chạy bằng transform, không đổi width */ }
 /* ---- Gọi máy chủ + bộ nhớ đệm phía trình duyệt (mở trang tức thì, tự cập nhật ngầm) ---- */
 var MEMO = {}, READS = { certItems: 1, deliveryRecvGap: 1, docDelivReport: 1, quotePriceHistory: 1, quoteAnalysis: 1, projectReport: 1, docCopyDraft: 1, projectTimeline: 1, quoteMatchLines: 1, quoteSites: 1, catalogUsage: 1, catalogDupes: 1, stockImportCheck: 1, stockList: 1, stockCard: 1, stockReport: 1, stockNocode: 1, stockVoucherList: 1, stockVoucherGet: 1, stockAt: 1, stockCloses: 1, stockForDoc: 1, dataRows: 1, deletePreview: 1, dupCodes: 1, deliveryBasis: 1, list: 1, get: 1, projectBundle: 1, projectProfit: 1, deliveryStats: 1, deliverable: 1, dashboard: 1, catalogList: 1, catalogSearch: 1, coefGet: 1, hdDefaults: 1, getConfig: 1, history: 1, todayList: 1, taskList: 1, taskHistory: 1, reconcile: 1, catalogHistory: 1, lastPrices: 1, customerBundle: 1, supplierList: 1, purchaseList: 1, purchaseGet: 1, buyableLines: 1, importList: 1, importGet: 1, importPrepare: 1, importLinesFor: 1, importReport: 1, invoiceNames: 1 };
-var WRITES = { delivPaydoc: 1, settleRemove: 1, settleSend: 1, settleReopen: 1, settlePaid: 1, settleDeclChannel: 1, settleOpen: 1, settleSave: 1, settleLineSave: 1, settleLineRemove: 1, settleCostUnlink: 1, projectAutoStatus: 1, docItemSkip: 1, poLinkSet: 1, quoteApplyDisc: 1, copyPurchase: 1, importAutoAlloc: 1, quoteAliasSave: 1, costBalanceQuote: 1, importSetCodes: 1, purchaseSetCodes: 1, stockNocodeSet: 1, catalogRemove: 1, catalogMerge: 1, catalogAddMany: 1, stockVoucherSave: 1, stockVoucherRemove: 1, stockPickSet: 1, stockLock: 1, deleteRecords: 1, renumberCode: 1, syncDocFromQuote: 1, projectArchive: 1, saveImage: 1, ensureRetail: 1, save: 1, remove: 1, reviseQuote: 1, convertQuote: 1, saveConfig: 1, saveUser: 1, uploadFile: 1, catalogSave: 1, catalogImport: 1, coefSave: 1, copyQuote: 1, copyProject: 1, taskSave: 1, taskDone: 1, taskRemove: 1, setFileKind: 1, supplierSave: 1, supplierRemove: 1, purchaseSave: 1, purchaseRemove: 1, receiptSave: 1, receiptRemove: 1, importSave: 1, importRemove: 1, importAllocSet: 1, endBidding: 1, resetData: 1 };
+var WRITES = { invoiceSent: 1, invoiceMark: 1, delivPaydoc: 1, settleRemove: 1, settleSend: 1, settleReopen: 1, settlePaid: 1, settleDeclChannel: 1, settleOpen: 1, settleSave: 1, settleLineSave: 1, settleLineRemove: 1, settleCostUnlink: 1, projectAutoStatus: 1, docItemSkip: 1, poLinkSet: 1, quoteApplyDisc: 1, copyPurchase: 1, importAutoAlloc: 1, quoteAliasSave: 1, costBalanceQuote: 1, importSetCodes: 1, purchaseSetCodes: 1, stockNocodeSet: 1, catalogRemove: 1, catalogMerge: 1, catalogAddMany: 1, stockVoucherSave: 1, stockVoucherRemove: 1, stockPickSet: 1, stockLock: 1, deleteRecords: 1, renumberCode: 1, syncDocFromQuote: 1, projectArchive: 1, saveImage: 1, ensureRetail: 1, save: 1, remove: 1, reviseQuote: 1, convertQuote: 1, saveConfig: 1, saveUser: 1, uploadFile: 1, catalogSave: 1, catalogImport: 1, coefSave: 1, copyQuote: 1, copyProject: 1, taskSave: 1, taskDone: 1, taskRemove: 1, setFileKind: 1, supplierSave: 1, supplierRemove: 1, purchaseSave: 1, purchaseRemove: 1, receiptSave: 1, receiptRemove: 1, importSave: 1, importRemove: 1, importAllocSet: 1, endBidding: 1, resetData: 1 };
 var MEMO_TTL = 300000, REVAL_AFTER = 15000;
 function raw(action, payload, quiet) {
   if (action === 'export' && payload && payload.model == null) payload = Object.assign({}, payload, { model: printModel() });      // bản 105: cột Model khi in theo lựa chọn
@@ -5157,6 +5157,9 @@ function docDelivFill(card, doc, H, reload) {
       h('tr', { class: !dl.n_att && dl.status === 'DA_GIAO' ? 'hub-miss' : '' }, h('td', null, 'BBGNCT + hồ sơ kèm theo'), h('td', { class: 'code' }, dl.code), h('td', null, D(dl.date)), h('td', null, att || h('span', { class: 'mut' }, 'chưa khai hồ sơ kèm theo')), h('td', null, hubPrint('bbct', dl.id, 'BBGNCT ' + dl.code)))];
     (dl.certs.length ? dl.certs : [null]).forEach(function (r) { rows.push(refRow('certs', 'Chứng nhận xuất xưởng', r, dl)); });
     (dl.warranties.length ? dl.warranties : [null]).forEach(function (r) { rows.push(refRow('warranties', 'Phiếu bảo hành', r, dl)); });
+    if (dl.status === 'DA_GIAO' && S.perms.payments && S.perms.payments.view) { var iv = dl.invoice;      // bản 143: hóa đơn VAT của đợt giao (dòng cuối của đợt)
+      rows.push(h('tr', { class: iv && iv.no ? '' : 'hub-miss', 'data-ref': 'invoice' }, h('td', null, 'Hóa đơn VAT'), h('td', { class: 'code' }, iv && iv.no ? iv.no : h('span', { class: 'mut' }, 'chưa xuất')), h('td', null, iv && iv.no ? D(iv.date) : ''),
+        h('td', null, iv && iv.no ? '✓ đã xuất' : iv && iv.sent_at ? h('span', { class: 'mut' }, 'đã nhắc kế toán ' + D(iv.sent_at)) : ''), h('td', { style: 'white-space:nowrap' }, S.perms.payments.edit ? [iv && iv.no ? null : invZaloBtn(dl.id, reload), ' ', invMarkBtn(dl.id, iv, reload)] : null))); }
     var fn = (H.file_n || {})[dl.id] || 0;      // bản 96: 📎 tệp của đợt giao (BBGH ký, ảnh…) — tự vào Hồ sơ tệp
     rows[0].insertBefore(h('th', { rowspan: rows.length, class: 'hub-dot', scope: 'rowgroup' }, h('b', null, 'Đợt ' + (n + 1)), h('br'), h('span', { class: 'mut' }, D(dl.date)), h('br'), h('span', { class: 'mut' }, dl.n_lines + ' dòng'), h('br'),
       S.perms.files.view ? attBtn(fn, 'đợt giao ' + dl.code, function () { attModal(doc, 'delivery', dl.id, 'BBGH', dl.code, 'Đợt ' + (n + 1) + ' · ' + dl.code, reload); }) : null), rows[0].firstChild);
@@ -5634,7 +5637,7 @@ PAGES.config = function () {
   return call('getConfig').then(function (d) {
     var v = $('#view'), cfg = d.cfg, ed = S.perms.config.edit; v.innerHTML = '';
     var ff = form([{ k: 'company_name', label: 'Tên công ty', full: true }, { k: 'tax_code', label: 'MST' }, { k: 'address', label: 'Địa chỉ', full: true }, { k: 'phone', label: 'Điện thoại' }, { k: 'hotline', label: 'Hotline' }, { k: 'email', label: 'Email' }, { k: 'website', label: 'Website' },
-      { k: 'director', label: 'Giám đốc' }, { k: 'sales_name', label: 'Kinh doanh' }, { k: 'bank1', label: 'Tài khoản ngân hàng 1', full: true, ph: 'Số TK - Ngân hàng - Chủ TK' }, { k: 'bank2', label: 'Tài khoản ngân hàng 2', full: true }, { k: 'brand_color', label: 'Màu thương hiệu (#rrggbb)' }, { k: 'drive_root_id', label: 'ID thư mục Drive gốc (tuỳ chọn)' }], cfg);
+      { k: 'director', label: 'Giám đốc' }, { k: 'sales_name', label: 'Kinh doanh' }, { k: 'bank1', label: 'Tài khoản ngân hàng 1', full: true, ph: 'Số TK - Ngân hàng - Chủ TK' }, { k: 'bank2', label: 'Tài khoản ngân hàng 2', full: true }, { k: 'brand_color', label: 'Màu thương hiệu (#rrggbb)' }, { k: 'inv_person', label: 'Người xuất hóa đơn (kế toán)' }, { k: 'inv_phone', label: 'SĐT Zalo người xuất hóa đơn', ph: 'VD: 0901234567' }, { k: 'inv_days', label: 'Nhắc xuất hóa đơn sau ngày giao (ngày)', ph: '2' }, { k: 'drive_root_id', label: 'ID thư mục Drive gốc (tuỳ chọn)' }], cfg);
     var ct = h('textarea', { value: (cfg.cost_types || []).join('\n') });
     var cp = []; try { cp = JSON.parse(cfg.cert_params || '[]'); } catch (e) { }
     var cpt = h('textarea', { value: cp.join('\n'), style: 'min-height:90px' });
@@ -8039,7 +8042,26 @@ function taskPanel(o) {
 }
 /* ---- Bản 48: "Cần xử lý hôm nay" — việc máy tự tìm từ chứng từ (giao trễ, chưa đặt mua, tờ khai chưa gắn, giao sắp tới thiếu hàng, bảo hành).
    Máy chủ (ACTIONS.todayList) quyết định mục nào hiện; ở đây chỉ vẽ. "Bỏ qua" = ghi dòng DISMISS (có sẵn), "Tạo việc" = mở form việc tay điền sẵn. */
-var TODAY_KIND = { delivery: ['b-bad', 'Giao trễ', 'Giao hàng'], short: ['b-warn', 'Thiếu hàng', 'Giao hàng'], buy: ['b-info', 'Chưa đặt mua', 'Mua hàng'], 'import': ['b-info', 'Tờ khai', 'Mua hàng'], warranty: ['b-mut', 'Bảo hành', 'Khác'], pay: ['b-warn', 'Đến hạn thu', 'Thu tiền'], guar: ['b-warn', 'Bảo lãnh', 'Khác'], paydoc: ['b-warn', 'Hồ sơ thanh toán', 'Thu tiền'], payweek: ['b-info', 'Thu tuần này', 'Thu tiền'] };      // bản 141: paydoc, payweek      // bản 96: pay, guar
+/* ---- Bản 143: nhắc xuất hóa đơn — chép tin (chỉ thông tin giao hàng, không giá; máy chủ soạn ở invText_) rồi mở Zalo người xuất hóa đơn; ghi số hóa đơn đã xuất ---- */
+function invZalo(did, done) {
+  return safe(call('invoiceInfo', { delivery_id: did })).then(function (r) {
+    if (!r) return;
+    return copyText(r.text).then(function (ok) {
+      if (r.phone) { try { window.open('https://zalo.me/' + r.phone, '_blank', 'noopener'); } catch (e) { console.warn('[HATO] không mở được Zalo', e); } }
+      toast(ok ? 'Đã chép tin xuất hóa đơn' + (r.phone ? '. Dán vào Zalo ' + (r.person || r.phone) + '.' : '. Chưa có SĐT Zalo người xuất hóa đơn (Cấu hình).') : 'Trình duyệt chặn chép tin.', !ok);
+      return safe(call('invoiceSent', { delivery_id: did })).then(function () { if (done) done(); });
+    });
+  });
+}
+function invZaloBtn(did, done) { return h('button', { type: 'button', class: 'mini', title: 'Chép tin xuất hóa đơn (khách, số HĐ/PO, phiếu giao, ngày, hàng + SL; không có giá) và mở Zalo người xuất hóa đơn', 'aria-label': 'Gửi Zalo xuất hóa đơn', onclick: function (e) { e.stopPropagation(); invZalo(did, done); } }, '💬 Gửi Zalo kế toán'); }
+function invMarkBtn(did, cur, done) {
+  return h('button', { type: 'button', class: 'mini', title: 'Ghi số hóa đơn đã xuất', 'aria-label': 'Ghi số hóa đơn', onclick: function (e) {
+    e.stopPropagation(); var iv = cur || {}, f = form([{ k: 'no', label: 'Số hóa đơn' }, { k: 'date', label: 'Ngày hóa đơn', type: 'date' }, { k: 'note', label: 'Ghi chú', full: true }], { no: iv.no || '', date: iv.date || today(), note: iv.note || '' });
+    modal({ title: 'Hóa đơn VAT của đợt giao', body: f.el, buttons: [{ label: 'Lưu', cls: 'pri', id: 'btnInvSave', fn: function (close) { var v = f.get(); if (!String(v.no || '').trim() && !iv.no) { toast('Nhập số hóa đơn', true); return; } safe(call('invoiceMark', { delivery_id: did, no: v.no, date: v.date, note: v.note })).then(function (r) { if (r) { close(); toast(r.no ? 'Đã ghi hóa đơn số ' + r.no : 'Đã bỏ số hóa đơn'); if (done) done(); } }); } }] });
+  } }, iv0(cur) ? 'Sửa số HĐ' : '✓ Đã xuất…');
+}
+function iv0(cur) { return !!(cur && cur.no); }
+var TODAY_KIND = { delivery: ['b-bad', 'Giao trễ', 'Giao hàng'], short: ['b-warn', 'Thiếu hàng', 'Giao hàng'], buy: ['b-info', 'Chưa đặt mua', 'Mua hàng'], 'import': ['b-info', 'Tờ khai', 'Mua hàng'], warranty: ['b-mut', 'Bảo hành', 'Khác'], pay: ['b-warn', 'Đến hạn thu', 'Thu tiền'], guar: ['b-warn', 'Bảo lãnh', 'Khác'], paydoc: ['b-warn', 'Hồ sơ thanh toán', 'Thu tiền'], payweek: ['b-info', 'Thu tuần này', 'Thu tiền'], invoice: ['b-info', 'Xuất hóa đơn', 'Thu tiền'] };      // bản 143: invoice      // bản 141: paydoc, payweek      // bản 96: pay, guar
 function todayCard() {
   var box = h('section', { class: 'card todaybox', 'aria-labelledby': 'todayH' });
   function load() { return raw('todayList', {}, true).then(draw, function (e) { box.innerHTML = ''; box.append(h('h3', { id: 'todayH' }, 'Cần xử lý hôm nay'), h('p', { class: 'neg', role: 'alert' }, 'Không tải được danh sách: ' + (e && e.message || e))); }); }
@@ -8058,6 +8080,7 @@ function todayCard() {
           clipCell(x.project || '', { class: 'ell clipc mut' }),
           h('td', { style: 'white-space:nowrap' }, when),
           h('td', { style: 'white-space:nowrap;text-align:right' },
+            x.kind === 'invoice' ? [invZaloBtn(x.delivery_id, load), ' ', invMarkBtn(x.delivery_id, '', load), ' '] : null,
             h('button', { type: 'button', title: 'Chuyển thành việc trong bảng Công việc để theo dõi', onclick: function () { taskModal({ title: x.title, type: k[2], project_id: x.project_id || '', end_date: today() }, '', function () { route(); }); } }, 'Tạo việc'), ' ',
             h('button', { type: 'button', title: 'Ẩn mục này. Hiện lại khi chứng từ thay đổi.', 'aria-label': 'Bỏ qua: ' + x.title, onclick: function (ev) { var b = ev.currentTarget; b.disabled = true; safe(call('taskDone', { ref: x.ref })).then(function (ok) { if (ok) { toast('Đã bỏ qua'); load(); } else b.disabled = false; }); } }, 'Bỏ qua')));
       })))));

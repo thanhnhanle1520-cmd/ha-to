@@ -51,7 +51,7 @@ const SHOT = process.env.SHOT_DIR || '/tmp';
   await go('#/doc/' + hd.id + '/giao');
   let g = await tab('giao');
   T('tab vàng chấm đỏ (nên bổ sung), số "2 đợt · 43%"', g.st === 'need' && g.n === '2 đợt · 43%' && /Nên bổ sung \(không bắt buộc\)/.test(g.tip) && g.tip.includes(dl1.code), g);
-  const rows = await E(`[...document.querySelectorAll('#docDeliv tbody tr')].map(r=>({c:r.className,t:r.textContent}))`);
+  const rows = await E(`[...document.querySelectorAll('#docDeliv tbody tr:not([data-ref="invoice"])')].map(r=>({c:r.className,t:r.textContent}))`);
   T('đợt 1 có đủ 5 dòng: TBGH, BBGH, BBGNCT, xuất xưởng, bảo hành (cùng số GH cho 3 biên bản)', rows.slice(0, 5).map(r => r.t).join('|').match(new RegExp(dl1.code, 'g')).length === 3 && /Thông báo giao hàng/.test(rows[0].t) && /BBGH/.test(rows[1].t) && /BBGNCT/.test(rows[2].t) && /xuất xưởng/.test(rows[3].t) && /bảo hành/i.test(rows[4].t), rows);
   T('đợt đã giao: BBGNCT thiếu hồ sơ, xuất xưởng, bảo hành chưa có → dòng vàng', rows[2].c === 'hub-miss' && rows[3].c === 'hub-miss' && rows[4].c === 'hub-miss', rows.map(r => r.c));
   T('đợt nháp: xuất xưởng / bảo hành xám "chưa cần"', rows[8].c === 'hub-off' && rows[9].c === 'hub-off' && /chưa cần/.test(rows[8].t), rows.slice(5).map(r => r.c + ':' + r.t));

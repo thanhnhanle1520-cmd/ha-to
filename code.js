@@ -3,7 +3,7 @@
  * Dữ liệu: Google Sheet (script gắn trực tiếp vào file). Giao diện: Index.html
  * Chạy hàm setup() một lần để tạo các sheet, rồi Deploy > Web app.
  */
-const APP_VERSION = '1.130.0';
+const APP_VERSION = '1.131.0';
 const TZ = 'Asia/Ho_Chi_Minh';
 const PRICE_SHEETS = ['DuLieu_Chung', 'Trang tính1']; // sheet bảng giá (cập nhật trực tiếp trên trang tính)
 const CACHE_TTL = 600;      // giây (10 phút); keepWarm làm mới mỗi 5 phút nên cache luôn nóng
@@ -55,6 +55,7 @@ const TABLES = {
   PAYMENTS: ['id', 'code', 'project_id', 'doc_id', 'kind', 'term_index', 'amount', 'date', 'note', 'created_by', 'created_at', 'pct', 'delivery_id', 'updated_at'],
   // Bản 96: bảo lãnh (tạm ứng / thực hiện HĐ / thanh toán / bảo hành). term_id = DOCS.terms[].tid (trống = không gắn đợt). history = các lần gia hạn [{end_date, at, by}]
   GUARANTEES: ['id', 'code', 'project_id', 'doc_id', 'term_id', 'kind', 'no', 'bank', 'amount', 'issue_date', 'start_date', 'days', 'end_date', 'issuer', 'status', 'remind', 'history', 'note', 'created_by', 'created_at', 'updated_at'],
+  INVOICES: ['id', 'project_id', 'doc_id', 'delivery_id', 'no', 'date', 'note', 'sent_at', 'sent_by', 'created_by', 'created_at', 'updated_at'],      // bản 143: hóa đơn VAT theo đợt giao (số, ngày; lần nhắc kế toán qua Zalo)
   WARRANTIES: ['id', 'code', 'project_id', 'doc_id', 'months', 'start_date', 'items', 'note', 'created_by', 'created_at', 'delivery_id', 'updated_at'],
   CERTS: ['id', 'code', 'project_id', 'doc_id', 'lot', 'issue_date', 'items', 'note', 'created_by', 'created_at', 'site', 'delivery_id', 'updated_at'],
   FILES: ['id', 'project_id', 'doc_id', 'name', 'url', 'mime', 'created_by', 'created_at', 'size', 'updated_at', 'kind', 'ref_type', 'ref_id'],
@@ -97,6 +98,7 @@ const DEFAULT_CONFIG = {
   cost_types: JSON.stringify(['In hồ sơ đệ trình', 'Vận chuyển', 'Bốc xếp', 'Hải quan / thuế nhập khẩu', 'Khác']),
   settle_tk_types: JSON.stringify(['Hải quan', 'Vận chuyển cảng / sân bay về kho', 'Bốc xếp', 'Phí lưu kho', 'Khác']),     // bản 120: loại chi phí theo tờ khai trong quyết toán
   cert_params: JSON.stringify(['Vật liệu / Material:|Tole|', 'Độ dày / Thickness:|1.2 mm|', 'Màu sơn / Color:||Đỏ']),
+  inv_days: '2', inv_person: '', inv_phone: '',      // bản 143: nhắc xuất hóa đơn sau ngày giao N ngày; người xuất hóa đơn + SĐT Zalo
   drive_root_id: '', data_version: APP_VERSION
 };
 const HD_TPL = {"basis": "Căn cứ bộ luật dân sự của Quốc hội Nước Cộng hòa xã hội Chủ nghĩa Việt Nam số 33/2005/QH11 ngày 14/06/2005 và các văn bản hướng dẫn thi hành\nCăn cứ Bộ luật Thương mại của Quốc hội Nước Cộng hòa xã hội Chủ nghĩa Việt Nam số 36/2005/QH11 ngày 14/06/2005 và các văn bản hướng dẫn thi hành\nCăn cứ nhu cầu và khả năng hai bên", "price_note": "Giá trên là giá đã bao gồm thuế GTGT, phí vận chuyển đến địa điểm giao hàng và các loại thuế/ phí khác mà bên B phải nộp.\nThuế suất thuế GTGT  là thuế suất tại thời điểm ký hợp đồng. Trong trường hợp tại thời điểm giao hàng và/hoặc xuất hóa đơn mà cơ quan nhà nước có thẩm quyền quyết định điều chỉnh thuế GTGT khác với mức ký hợp đồng thì thuế suất GTGT theo hợp đồng sẽ được điều chỉnh theo quy định đó và giá trị hợp đồng cũng sẽ được điều chỉnh với mức tương ứng. Bên Bán cam kết sẽ hoàn trả tiền thuế GTGT thu dư cho Bên Mua, nếu thu sai theo kết luận của Cơ quan Nhà nước theo pháp luật quy định\nĐơn giá thỏa thuận trong hợp đồng này là đơn giá cố định và không thay đổi trong suốt quá trình thực hiện hợp đồng này cho dù có bất kỳ thay đổi nào về giá cả thị trường.\nBên B có nhiệm vụ cung cấp hàng hóa mới 100% được sản xuất từ {nam}, đúng số lượng, chủng loại, đúng thời gian đầy đủ chứng từ chứng minh nguồn gốc xuất xứ hàng hóa.", "time_note": "(Thời gian được tính kể từ ngày Bên B nhận được khoản tạm ứng hợp lệ từ Bên A, và không bao gồm ngày nghỉ, ngày lễ, Tết theo quy định)", "delivery_text": "- Bên B có trách nhiệm cung cấp hồ sơ giao nhận hàng hóa đi chung với lô hàng thực giao và cung cấp bổ sung (nếu có) không chậm hơn 03 ngày kể từ ngày giao hàng.\n- Trường hợp bên B đã giao đủ hồ sơ và hàng hóa được nghiệm thu hoặc đưa vào sử dụng, nhưng trong quá trình kiểm tra Chủ đầu tư hoặc bên A phát hiện hàng hóa hoặc hồ sơ chứng minh của hàng hóa không chính xác so với quy định Hợp đồng, thì bên B có trách nhiệm thay thế mới hoặc bổ sung đầy đủ chứng từ hợp lệ theo quy định Hợp đồng và bồi thường các chi phí phát sinh (nếu có) cho bên A.\n- Việc bàn giao hàng hóa chỉ được hoàn thành khi chủng loại, số lượng, xuất xứ, chất lượng và các tiêu chuẩn khác của hàng hóa theo đúng như thỏa thuận trong hợp đồng này và Bên A đã nhận được đầy đủ các hồ sơ tài liệu giao hàng trên.\n- Trong quá trình bàn giao nếu phát hiện các lỗi, hỏng hóc, sai sót kỹ thuật của hàng hóa hoặc chủng loại, số lượng, xuất xứ, chất lượng và các tiêu chuẩn khác của hàng hóa chưa theo đúng như thỏa thuận trong Hợp đồng này thì việc bàn giao chỉ được coi là hoàn thành sau khi bên B, bằng chi phí của mình, đã hoàn thành việc khắc phục các lỗi, sai sót kỹ thuật đó và thực hiện bổ sung hoặc đổi lại hàng hóa theo đúng thỏa thuận tại Hợp đồng này. Để làm rõ, thời gian khắc phục hoặc bổ sung, đổi hàng hóa không được bổ sung (gia hạn) vào thời gian giao hàng nêu tại Điều 2 nêu trên.\n- Bên A được đổi hàng trong trường hợp sau:\n- Nếu Bên A phát hiện những hư hỏng của hàng hóa (là hư hỏng xảy ra trước ngày giao hàng, do lỗi Bên B hoặc Nhà sản xuất mà Bên A không có khả năng nhận biết tại thời điểm giao nhận hàng), Bên B có trách nhiệm thay thế số hàng hư hỏng này cho Bên A\n- Nếu Bên B giao hàng không phù hợp với Hợp Đồng, thì Bên B có trách nhiệm thay thế hàng khác cho phù hợp với Hợp Đồng. Trường hợp hàng thay thế vẫn không phù hợp thì Bên A có quyền trả lại hàng;\n- Nếu hàng hóa bị lỗi trong thời gian vận hành bàn giao quá 02 lần.", "pay_docs_text": "- Giấy đề nghị thanh toán - (01) bản gốc;\n- Hoá đơn GTGT 100% giá trị lô hàng thực tế giao nhận – (01) bản gốc;\n- Biên bản bàn giao hàng hóa có chữ ký xác nhận của bên A –(01) Bản gốc hoặc bản sao;\n- Biên bản bàn giao chứng từ giao hàng theo điều 2 có xác nhận của bên A đã nhận đủ hồ sơ – (01) bản gốc hoặc bản sao;\n- Giấy cam kết bảo hành {bh} của bên B – (01) bản gốc;", "clauses": "ĐIỀU 4: NGHĨA VỤ VÀ TRÁCH NHIỆM CỦA CÁC BÊN\n4.1. Đối với Bên A:\n- Thanh toán đúng hạn theo quy định trong Hợp đồng (Điều 3).\n- Nhận hàng đúng quy cách, chủng loại, chất lượng như quy định của Hợp đồng\n4.2 Đối với Bên B:\n- Giao hàng cho Bên A đúng quy cách, chủng loại, chất lượng như quy định của Hợp đồng đã thoả thuận giữa hai bên.\n- Cung cấp hoá đơn VAT hợp lệ cho Bên A tương ứng với giá trị của lô hàng .\n- Cung cấp các giấy tờ liên quan đến hàng hóa theo qui định của hợp đồng này.\n- Có trách nhiệm bảo hành hàng hóa theo phạm vi cung cấp của hợp đồng là {bh} kể từ ngày giao hàng.\n- Lập hóa đơn GTGT theo đúng quy định của pháp luật. Bên Bán không được tự ý hủy hóa đơn đã cung cấp cho Bên Mua vì bất cứ lý do gì, ngoại trừ việc hủy hóa đơn do việc lập hóa đơn có sai sót, không tuân thủ quy định pháp luật và đã được thông báo cho Bên Mua về lý do hủy hóa đơn. Khi đó bên Bán phải lập biên bản thỏa thuận về việc hủy hóa đơn có chữ ký xác nhận của đại diện Bên Mua kèm theo hóa đơn thay thế hợp lệ cho hóa đơn đã hủy và cung cấp lại cho Bên Mua trong vòng 03 ngày làm việc kể từ ngày hủy hóa đơn.\n- Trong trường hợp Bên Bán hủy hóa đơn không phù hợp với quy định nêu trên hoặc khi hủy hóa đơn mà không cung cấp hóa đơn thay thế cho Bên Mua trong thời hạn 03 ngày làm việc thì Bên Bán sẽ phải chịu phạt vi phạm bằng 20% giá trị hóa đơn bị hủy và Bên Bán phải bồi thường toàn bộ thiệt hại cho Bên Mua do việc hủy hóa đơn.\n- Bên B có trách nhiệm bảo đảm:\n- Quyền sở hữu của Bên A đối với hàng hóa sau khi mua bán không bị tranh chấp bởi bên thứ ba;\n- Hàng hóa mua bán phải hợp pháp;\n- Hàng hóa bảo đảm được mục đích sử dụng cho Bên A;\n- Việc chuyển giao hàng hóa là hợp pháp\nĐIỀU 5: PHẠT HỢP ĐỒNG\n- Trong trường hợp Bên B giao hàng chậm so với thời hạn hợp đồng thì sẽ phải chịu phạt 0,5% giá trị phần hàng giao chậm/mỗi ngày giao chậm nhưng không vượt quá 8% tổng giá trị giao hàng chậm và bồi thường các chi phí phát sinh cho Bên A từ việc giao trễ hàng. Trong trường hợp phải bổ sung hoặc đổi lại hàng hóa theo quy định của Hợp đồng mà dẫn tới chậm tiến độ thì cũng áp dụng quy định này để giải quyết.\n- Trong trường hợp Bên A chậm thanh toán và làm thủ tục nhận hàng quá 7 ngày kể từ ngày bên B giao hàng thì Bên A phải chịu phạt với mức phạt 0,5% giá trị phần chậm thanh toán/mỗi tuần chậm thanh toán nhưng không vượt quá 8% tổng giá trị hợp đồng.\nĐIỀU 6: BẤT KHẢ KHÁNG\n- Trong thời gian thực hiện Hợp Đồng này, những sự kiện sau được coi là Sự Kiện Bất Khả Kháng: Bão lụt, động đất, chiến tranh, hỏa hoạn, sự thay đổi của chính sách, pháp luật, ngăn cấm của cơ quan nhà nước hoặc các sự kiện khách quan khác.\nVới điều kiện:\n- a. Sự kiện đó hoàn toàn nằm ngoài sự kiểm soát hợp lý hoặc không do lỗi hoặc sơ suất của bên bị ảnh hưởng bởi Sự Kiện Bất Khả Kháng, mặc dù bên đó đã áp dụng mọi biện pháp cần thiết và trong khả năng cho phép để đề phòng, khắc phục hoặc giảm bớt thiệt hại, gây ra việc chậm trễ hoặc gián đoạn, đình trệ việc thực hiện nghĩa vụ trong Hợp đồng này;\n- b. Trong thời hạn 02 ngày kể từ ngày xảy ra Sự Kiện Bất Khả Kháng, Bên bị ảnh hưởng bởi Sự Kiện Bất Khả Kháng phải thông báo văn bản cho bên kia, trong đó nêu chi tiết về Sự Kiện Bất Khả Kháng, các biện pháp đã tiến hành để đề phòng, khắc phục thiệt hại, dự kiến kế hoạch khắc phục và biện pháp giải quyết.\n- Trừ khi có ý kiến khác của Bên A bằng văn bản, Bên B vẫn phải thực hiện các nghĩa vụ của mình theo Hợp Đồng này theo hoàn cảnh thực tế cho phép và phải tiến hành mọi biện pháp hợp lý để thực hiện các phần việc không bị Sự Kiện Bất Khả Kháng gây trở ngại.\nĐIỀU 7: GIẢI QUYẾT TRANH CHẤP\n- Hai bên cam kết thực hiện đúng và đầy đủ các điều khoản đó thoả thuận trong Hợp đồng này.\n- Nếu có vấn đề phát sinh, bất đồng hoặc tranh chấp, cả hai bên cùng nhau thương lượng tìm biện pháp giải quyết trên tinh thần hợp tác.\n- Trong trường hợp hai bên không thương lượng được thì các bất đồng hoặc tranh chấp sẽ được đưa ra giải quyết tại Toà kinh tế, Tòa án Nhân dân TP Hồ Chí Minh. Quyết định của Toà án sẽ là quyết định cuối cùng và bắt buộc đối với cả hai bên. Mọi chi phí phát sinh liên quan đến việc giải quyết bất đồng hoặc tranh chấp thông qua Toà án do bên có lỗi chịu.\n- Thời hạn khiếu nại, thời hiệu khởi kiện theo quy định của Pháp luật.\nĐIỀU 8: CÁC ĐIỀU KHOẢN KHÁC\n- Hợp đồng này được làm thành 04 bản Tiếng Việt có giá trị như nhau, Bên A giữ 02  bản, Bên B giữ 02 bản.\n- Hợp đồng này có hiệu lực kể từ ngày ký và hết hiệu lực kể từ khi hai bên hoàn thành xong  nghĩa vụ và trách nhiệm của 2 bên.", "attached": [{"name": "Biên bản giao nhận hàng hóa (có con dấu của Bên B) - bản gốc", "qty": 4}, {"name": "Giấy chứng nhận xuất xưởng - bản sao y công ty", "qty": 4}, {"name": "Giấy chứng nhận kiểm định phương tiện PCCC - bản sao y công ty", "qty": 4}]};
@@ -1720,12 +1722,13 @@ function docHub_(d, u) {
   var certs = readTable_('CERTS').filter(function (x) { return x.project_id === d.project_id; }), wars = readTable_('WARRANTIES').filter(function (x) { return x.project_id === d.project_id; });
   var dels = (ix.delByProject[d.project_id] || []).filter(function (dl) { return dl.status !== 'HUY' && (ix.delItems[dl.id] || []).some(function (x) { return x.doc_id === d.id; }); })
     .sort(function (a, b) { return String(a.date).localeCompare(String(b.date)) || String(a.code).localeCompare(String(b.code)); });
-  var mine = {}; dels.forEach(function (dl) { mine[dl.id] = 1; });
+  var mine = {}; dels.forEach(function (dl) { mine[dl.id] = 1; }); var INVM = invByDel_();
   var docAtt = (d.attached || []).filter(function (x) { return String(x.name || '').trim(); }).length;
   var out = dels.map(function (dl) {
     var its = (ix.delItems[dl.id] || []).filter(function (x) { return x.doc_id === d.id; }), att = (dl.attached || []).filter(function (x) { return String(x.name || '').trim(); }).length;
     var o = { id: dl.id, code: dl.code, date: String(dl.date || '').slice(0, 10), status: dl.status, n_lines: its.length, qty: its.reduce(function (a, x) { return a + dq_(x); }, 0), canh: its.reduce(function (a, x) { return a + (partOf_(x) === 'CANH' ? num_(x.qty) : 0); }, 0),
       n_att: att || docAtt, att_own: att > 0, certs: certs.filter(function (x) { return x.delivery_id === dl.id; }).map(pickRef), warranties: wars.filter(function (x) { return x.delivery_id === dl.id; }).map(pickRef) };
+    var iv = INVM[dl.id]; o.invoice = iv ? { no: iv.no || '', date: String(iv.date || '').slice(0, 10), sent_at: iv.sent_at || '' } : null;      // bản 143
     o.missing = o.status !== 'DA_GIAO' ? [] : [!o.certs.length ? 'xuất xưởng' : '', !o.warranties.length ? 'bảo hành' : '', !o.n_att ? 'hồ sơ kèm theo' : ''].filter(Boolean);
     return o;
   });
@@ -1889,6 +1892,52 @@ ACTIONS.delivPaydoc = function (u, p) {
     upsert_('DELIVERIES', Object.assign({}, dl, { paydoc_date: v, updated_at: now_() }));
     audit_(u, 'Sửa', 'DELIVERIES', dl.id, dl.project_id, dl.code + (v ? ' gửi hồ sơ thanh toán ' + v : ' bỏ ngày gửi hồ sơ thanh toán'));
     return { id: dl.id, paydoc_date: v };
+  });
+};
+/* ===== Bản 143: nhắc xuất hóa đơn theo đợt giao (Đã giao, chưa có số hóa đơn sau inv_days ngày; chỉ xét đợt giao trong INV_BACK_ ngày).
+   Tin Zalo cho người xuất hóa đơn CHỈ theo thông tin giao hàng (khách, MST, dự án, số HĐ / PO, phiếu giao, ngày, hàng + SL), KHÔNG có giá (anh dặn 17/12). ===== */
+var INV_BACK_ = 60;
+function invByDel_() { var m = {}; readTable_('INVOICES').forEach(function (x) { if (x.delivery_id) m[x.delivery_id] = x; }); return m; }
+function invDocs_(dl, ix) {      // văn bản bán của phiếu giao (HĐ / PO / PL)
+  var seen = {}, out = []; (ix.delItems[dl.id] || []).forEach(function (x) { var d = x.doc_id && ix.docById[x.doc_id]; if (d && !seen[d.id]) { seen[d.id] = 1; out.push(d); } }); return out;
+}
+function invText_(dl, ix) {
+  var docs = invDocs_(dl, ix), pr = (readTable_('PROJECTS').filter(function (x) { return x.id === dl.project_id; })[0]) || {}, cid = docs.length ? custOfDoc_(docs[0]) : pr.customer_id;
+  var cu = readTable_('CUSTOMERS').filter(function (x) { return x.id === cid; })[0] || {}, TL = { HD: 'HĐ', PO: 'PO', PLHD: 'Phụ lục HĐ' };
+  var refs = docs.map(function (d) { var n = d.doc_no || d.code; return /^(PO|HĐ|HD|PL)/i.test(n) ? n : (TL[d.type] || d.type) + ' số ' + n; });
+  var its = (ix.delItems[dl.id] || []).filter(function (x) { return dq_(x) > 0; }).sort(function (a, b) { return num_(a.line_no) - num_(b.line_no); });
+  var L = ['Nhờ xuất hóa đơn VAT cho đợt giao hàng:', '- Khách hàng: ' + (cu.name || '') + (cu.tax_code ? ' (MST ' + cu.tax_code + ')' : ''), '- Dự án: ' + (pr.name || '')];
+  if (refs.length) L.push('- Theo: ' + refs.join(', '));
+  L.push('- Phiếu giao: ' + dl.code + ', ngày giao ' + viDate_(dl.date), '', 'Hàng đã giao:');
+  its.forEach(function (x, i) { L.push((i + 1) + '. ' + x.name + (x.model ? ' (' + x.model + ')' : '') + ': ' + fmtQty_(dq_(x)) + ' ' + (x.unit || '')); });
+  return L.join('\n');
+}
+function invPhone_(v) { var d = String(v || '').replace(/\D/g, ''); return /^84\d{9}$/.test(d) ? '0' + d.slice(2) : d; }
+ACTIONS.invoiceInfo = function (u, p) {
+  need_(u, 'payments', 'view');
+  var ix = index_(), dl = ix.delById[p.delivery_id]; chk_(dl, 'Không tìm thấy phiếu giao.');
+  var c = cfg_(); return { text: invText_(dl, ix), person: c.inv_person || '', phone: invPhone_(c.inv_phone), invoice: invByDel_()[dl.id] || null };
+};
+function invUpsert_(u, dl, set) {
+  var cur = invByDel_()[dl.id], docs = invDocs_(dl, index_());
+  var out = Object.assign({}, cur || { id: newId_('HDV'), project_id: dl.project_id, delivery_id: dl.id, created_by: u.email, created_at: now_() }, set, { doc_id: docs.length ? docs[0].id : '', updated_at: now_() });
+  upsert_('INVOICES', out); return out;
+}
+ACTIONS.invoiceSent = function (u, p) {      // đã gửi tin nhắc xuất hóa đơn (ghi lần gửi gần nhất)
+  need_(u, 'payments', 'edit');
+  return withLock_(function () {
+    var dl = index_().delById[p.delivery_id]; chk_(dl, 'Không tìm thấy phiếu giao.');
+    var o = invUpsert_(u, dl, { sent_at: now_(), sent_by: u.email }); audit_(u, 'Nhắc xuất hóa đơn', 'INVOICES', o.id, dl.project_id, dl.code); return o;
+  });
+};
+ACTIONS.invoiceMark = function (u, p) {      // ghi số + ngày hóa đơn (trống số = bỏ đánh dấu đã xuất); ghi giá trị → chạy lại an toàn
+  need_(u, 'payments', 'edit');
+  return withLock_(function () {
+    var dl = index_().delById[p.delivery_id]; chk_(dl, 'Không tìm thấy phiếu giao.');
+    var no = String(p.no || '').trim().slice(0, 60), dt = String(p.date || '').slice(0, 10);
+    chk_(!no || /^\d{4}-\d{2}-\d{2}$/.test(dt), 'Chọn ngày hóa đơn.');
+    var o = invUpsert_(u, dl, { no: no, date: no ? dt : '', note: String(p.note || '').trim().slice(0, 300) });
+    audit_(u, no ? 'Xuất hóa đơn' : 'Bỏ số hóa đơn', 'INVOICES', o.id, dl.project_id, dl.code + (no ? ' · HĐ số ' + no + ' ngày ' + dt : '')); return o;
   });
 };
 ACTIONS.docHub = function (u, p) {
@@ -3852,6 +3901,15 @@ ACTIONS.todayList = function (u, p) {
       var wk = PP.rows.filter(function (r) { return r.bucket === 'QUA' || r.bucket === 'TUAN'; }), nq = wk.filter(function (r) { return r.bucket === 'QUA'; }).length;
       if (wk.length) add({ ref: 'PW:' + td, kind: 'payweek', start_date: td, end_date: td, title: 'Kế hoạch thu tuần này: ' + wk.length + ' khoản · ' + money_(wk.reduce(function (a, r) { return a + r.left; }, 0)) + ' đ' + (nq ? ' (' + nq + ' khoản quá hạn)' : ''), project_id: '', project: '', link: ['payplan'] });
     }
+  }
+  if (can_(u, 'payments', 'view')) {      // bản 143: nhắc xuất hóa đơn
+    var IV = invByDel_(), ixI = index_(), ivDays = Math.max(0, num_(cfg_().inv_days === '' || cfg_().inv_days == null ? 2 : cfg_().inv_days)), ivFrom = addDays_(td, -INV_BACK_);
+    readTable_('DELIVERIES').forEach(function (dl) {
+      var dd = String(dl.date || '').slice(0, 10), iv = IV[dl.id], pr = projs[dl.project_id];
+      if (dl.status !== 'DA_GIAO' || !dd || dd < ivFrom || (iv && iv.no) || !pr || pr.archived === '1' || addDays_(dd, ivDays) > td) return;
+      var ds = invDocs_(dl, ixI); if (!ds.length) return;
+      add({ ref: 'I:' + dl.id, kind: 'invoice', delivery_id: dl.id, start_date: dd, end_date: addDays_(dd, ivDays), title: 'Xuất hóa đơn đợt giao ' + dl.code + ' (' + ds.map(function (d) { return d.doc_no || d.code; }).join(', ') + ') giao ' + dfmt(dd) + (iv && iv.sent_at ? ' · đã nhắc kế toán ' + dfmt(iv.sent_at) : ''), project_id: dl.project_id, project: pn(dl.project_id), link: ['doc', ds[0].id, 'giao'] });
+    });
   }
   if (can_(u, 'guarantees', 'view')) {
     var dById = index_().docById;
