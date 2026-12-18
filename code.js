@@ -3,7 +3,7 @@
  * Dữ liệu: Google Sheet (script gắn trực tiếp vào file). Giao diện: Index.html
  * Chạy hàm setup() một lần để tạo các sheet, rồi Deploy > Web app.
  */
-const APP_VERSION = '1.135.0';
+const APP_VERSION = '1.136.0';
 const TZ = 'Asia/Ho_Chi_Minh';
 const PRICE_SHEETS = ['DuLieu_Chung', 'Trang tính1']; // sheet bảng giá (cập nhật trực tiếp trên trang tính)
 const CACHE_TTL = 600;      // giây (10 phút); keepWarm làm mới mỗi 5 phút nên cache luôn nóng
@@ -3898,10 +3898,7 @@ ACTIONS.todayList = function (u, p) {
       var t0 = r.kind === 'DOT' ? 'Đợt giao ' + r.lot_code + ' (' + dn + ')' : r.kind === 'TRUOC' ? '"' + r.name + '" ' + dn + ': thu trước khi giao (giao dự kiến ' + dfmt(r.due_date) + ')' : 'Đợt ' + r.idx + ' "' + r.name + '" ' + dn;
       add({ ref: 'P:' + r.key + ':' + r.due_date, kind: 'pay', start_date: r.due_date, end_date: r.due_date, title: t0 + (r.kind === 'TRUOC' ? '' : r.gap < 0 ? ' quá hạn thanh toán từ ' + dfmt(r.due_date) : ' đến hạn thanh toán ' + dfmt(r.due_date)) + ' · còn phải thu ' + money_(r.left) + ' đ', project_id: r.project_id, project: r.project, link: ['doc', r.doc_id, 'money'] });
     });
-    if (new Date(td + 'T00:00:00Z').getUTCDay() === 1) {      // thứ Hai: tóm tắt tuần
-      var wk = PP.rows.filter(function (r) { return r.bucket === 'QUA' || r.bucket === 'TUAN'; }), nq = wk.filter(function (r) { return r.bucket === 'QUA'; }).length;
-      if (wk.length) add({ ref: 'PW:' + td, kind: 'payweek', start_date: td, end_date: td, title: 'Kế hoạch thu tuần này: ' + wk.length + ' khoản · ' + money_(wk.reduce(function (a, r) { return a + r.left; }, 0)) + ' đ' + (nq ? ' (' + nq + ' khoản quá hạn)' : ''), project_id: '', project: '', link: ['payplan'] });
-    }
+    /* bản 148: bỏ tóm tắt "Kế hoạch thu tuần này" (thứ Hai) — anh Nhân không dùng Kế hoạch thu tiền */
   }
   if (can_(u, 'payments', 'view')) {      // bản 143: nhắc xuất hóa đơn
     var IV = invByDel_(), ixI = index_(), ivDays = Math.max(0, num_(cfg_().inv_days === '' || cfg_().inv_days == null ? 2 : cfg_().inv_days)), ivFrom = addDays_(td, -INV_BACK_);
