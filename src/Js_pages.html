@@ -103,13 +103,14 @@ PAGES.tasks = function () {
 /* ---- Bản 141: Kế hoạch thu tiền — mọi khoản còn phải thu (HĐ, PO riêng, từng đợt giao) theo hạn. Số lấy từ Code.gs (payPlan_); ở đây chỉ vẽ + chép tin ---- */
 var PP_ST = { QUA: ['b-bad', 'Quá hạn'], SAP: ['b-warn', 'Sắp đến hạn'], SAU: ['b-mut', 'Chưa tới hạn'], TRUOC: ['b-warn', 'Trước khi giao'], CHUA: ['b-mut', 'Chưa có hạn'] };
 var PP_BK = [['QUA', 'Quá hạn'], ['TUAN', 'Tuần này'], ['THANG', 'Tháng này'], ['THANG_SAU', 'Tháng sau'], ['SAU', 'Sau đó'], ['CHUA', 'Chưa có hạn']];
+function ppName(r) { var n = String(r.name || '').trim(), d = 'Đợt ' + r.idx; return !n || n === d ? d : /^đợt\b/i.test(n) ? n : d + ' · ' + n; }   // bản 144: không lặp "Đợt 1 · Đợt 1"
 function payPlanText(rows, title) {
   var by = {}, ks = [], tot = 0;
   rows.forEach(function (r) { var k = r.customer || '(chưa có khách)'; if (!by[k]) { by[k] = []; ks.push(k); } by[k].push(r); tot += r.left; });
   var out = [title, ''];
   ks.forEach(function (k) {
     out.push(k);
-    by[k].forEach(function (r) { out.push('- ' + (r.doc_type === 'PO' ? 'PO' : 'HĐ') + ' ' + (r.doc_no || r.doc_code) + ' · ' + r.name + (r.lot_code ? ' ' + r.lot_code : '') + ': ' + M(r.left) + ' đ' + (r.due_date ? (r.state === 'QUA' ? ' · QUÁ HẠN từ ' : ' · hạn ') + D(r.due_date) : '')); });
+    by[k].forEach(function (r) { out.push('- ' + (r.doc_type === 'PO' ? 'PO' : 'HĐ') + ' ' + (r.doc_no || r.doc_code) + ' · ' + ppName(r) + (r.lot_code ? ' ' + r.lot_code : '') + ': ' + M(r.left) + ' đ' + (r.due_date ? (r.state === 'QUA' ? ' · QUÁ HẠN từ ' : ' · hạn ') + D(r.due_date) : '')); });
     out.push('');
   });
   out.push('Tổng: ' + M(tot) + ' đ (' + rows.length + ' khoản)');
@@ -135,7 +136,7 @@ PAGES.payplan = function () {
         { k: 'state', label: 'Trạng thái', val: function (r) { return (PP_ST[r.state] || [])[1]; }, fmt: function (r) { var s = PP_ST[r.state] || ['', r.state]; return h('span', { class: 'badge ' + s[0] }, s[1] + (r.state === 'QUA' ? ' ' + (-r.gap) + ' ngày' : r.state === 'SAP' ? ' · còn ' + r.gap + ' ngày' : '')); } },
         { k: 'customer', label: 'Khách hàng', max: 34 }, { k: 'project', label: 'Dự án', max: 30 },
         { k: 'doc_code', label: 'Văn bản', fmt: function (r) { return h('a', { href: '#/doc/' + r.doc_id + '/money', onclick: function (e) { e.stopPropagation(); } }, r.doc_code, r.doc_no ? h('div', { class: 'mut', style: 'font-size:12px' }, r.doc_no) : null); } },
-        { k: 'name', label: 'Khoản thu', fmt: function (r) { return h('span', null, 'Đợt ' + r.idx + ' · ' + r.name, r.lot_code ? h('div', { class: 'mut', style: 'font-size:12px' }, '↳ ' + r.lot_code + (r.paydoc_date ? ' · đã gửi HS ' + D(r.paydoc_date) : r.docs_late ? ' · chưa gửi HS (hạn ' + D(r.docs_late) + ')' : '')) : null); } },
+        { k: 'name', label: 'Khoản thu', fmt: function (r) { return h('span', null, ppName(r), r.lot_code ? h('div', { class: 'mut', style: 'font-size:12px' }, '↳ ' + r.lot_code + (r.paydoc_date ? ' · đã gửi HS ' + D(r.paydoc_date) : r.docs_late ? ' · chưa gửi HS (hạn ' + D(r.docs_late) + ')' : '')) : null); } },
         { k: 'due', label: 'Phải thu', cls: 'r', fmt: function (r) { return M(r.due); } }, { k: 'got', label: 'Đã thu', cls: 'r', fmt: function (r) { return r.got ? M(r.got) : ''; } },
         { k: 'left', label: 'Còn lại', cls: 'r', fmt: function (r) { return h('b', { class: r.state === 'QUA' ? 'neg' : '' }, M(r.left)); } }],
       foot: function (rows) { var t = rows.reduce(function (a, r) { return a + r.left; }, 0); return h('tr', null, h('td', { colSpan: 8, style: 'text-align:right' }, 'Cộng ' + rows.length + ' khoản'), h('td', { class: 'r' }, h('b', null, M(t)))); },

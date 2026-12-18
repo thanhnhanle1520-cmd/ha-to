@@ -3,7 +3,7 @@
  * Dữ liệu: Google Sheet (script gắn trực tiếp vào file). Giao diện: Index.html
  * Chạy hàm setup() một lần để tạo các sheet, rồi Deploy > Web app.
  */
-const APP_VERSION = '1.131.0';
+const APP_VERSION = '1.132.0';
 const TZ = 'Asia/Ho_Chi_Minh';
 const PRICE_SHEETS = ['DuLieu_Chung', 'Trang tính1']; // sheet bảng giá (cập nhật trực tiếp trên trang tính)
 const CACHE_TTL = 600;      // giây (10 phút); keepWarm làm mới mỗi 5 phút nên cache luôn nóng
@@ -1870,6 +1870,7 @@ function payPlan_(u) {
     });
   });
   rows.forEach(function (r) {
+    r.id = r.key;                                   // bản 144: bảng chọn dòng theo id → mỗi khoản 1 id riêng (trước đây không có id nên tích 1 = chọn hết)
     r.gap = r.due_date ? dayGap_(r.due_date, td) : null;
     r.state = r.gap == null ? (r.kind === 'TRUOC' ? 'TRUOC' : 'CHUA') : r.gap < 0 ? 'QUA' : r.kind === 'TRUOC' ? 'TRUOC' : r.remind != null && r.gap <= r.remind ? 'SAP' : 'SAU';
     r.bucket = !r.due_date ? 'CHUA' : r.due_date < td ? 'QUA' : r.due_date <= weekEnd ? 'TUAN' : r.due_date <= monEnd ? 'THANG' : r.due_date <= mon2End ? 'THANG_SAU' : 'SAU';
