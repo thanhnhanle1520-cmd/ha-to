@@ -1645,7 +1645,10 @@ function lineEditor(o) {
   if (mode === 'delivery' && !hasSpec()) { cols = cols.filter(function (c) { return c[0] !== 'spec'; }); specHid = true; }
   if (specUser) specHid = true;
   var partHid = false;      // bản 131 (lần vẽ đầu tự ẩn nếu không có tủ): cột Phần giao (thân / cánh) chỉ hiện khi phiếu giao có tủ
-  function colsNow() { return colsAll.filter(function (c) { return !(specHid && c[0] === 'spec') && !(mdlHid && c[0] === 'model') && !(partHid && c[0] === 'part'); }); }
+  /* bản 152: đang xem (chỉ đọc) → ẩn cột Quy cách / Model / Thương hiệu / Xuất xứ khi mọi dòng trống, để thấy Thành tiền không phải cuộn ngang */
+  var RO_EMPTY = { spec: 1, model: 1, brand: 1, origin: 1 };
+  function roEmpty(k) { return !!(o.readOnly && RO_EMPTY[k] && !lines.some(function (l) { return String(l[k] == null ? '' : l[k]).trim(); })); }
+  function colsNow() { return colsAll.filter(function (c) { return !(specHid && c[0] === 'spec') && !(mdlHid && c[0] === 'model') && !(partHid && c[0] === 'part') && !roEmpty(c[0]); }); }
   cols = colsNow();
   function colCls(c) { var k = c[0], t = c[2]; return (t === 'ro' || t === 'src' ? ' le-ro' : '') + ((mode === 'doc' && (k === 'cost' || k === '_rs' || k === '_buy')) || (mode === 'quote' && k === 'cost') ? ' le-buy' : ''); }      // bản 82: ô tự tính xám, ô giá mua vàng nhạt
   function recalc(l, k) {      // giá mua / hệ số → đơn giá; đơn giá → hệ số
@@ -2013,7 +2016,7 @@ function lineEditor(o) {
   root.undoInfo = function () { return { undo: U.map(function (e) { return e.label; }), redo: R.map(function (e) { return e.label; }) }; };
   if (!o.readOnly) LE_ACTIVE = root;
   /* bản 104: chế độ xem chứng từ đã lưu — khóa / mở bảng dòng hàng (ẩn thanh thêm hàng, nút xóa dòng; hộp Chi tiết dòng chỉ xem) */
-  root.setReadOnly = function (b) { o.readOnly = !!b; root.classList.toggle('le-lock', !!b); if (b) { if (LE_ACTIVE === root) LE_ACTIVE = null; } else LE_ACTIVE = root; draw(); };
+  root.setReadOnly = function (b) { o.readOnly = !!b; root.classList.toggle('le-lock', !!b); if (b) { if (LE_ACTIVE === root) LE_ACTIVE = null; } else LE_ACTIVE = root; cols = colsNow(); var nh = mkHead(); leTable.replaceChild(nh, thead); thead = nh; draw(); };      // bản 152: vẽ lại tiêu đề (ẩn / hiện cột trống)
   root.setAllVat = function (v) { step('Đã đặt VAT ' + N(num(v)) + '% cho tất cả dòng', function () { lines.forEach(function (l) { l.vat_line = num(v); }); draw(); if (o.onChange) o.onChange(); }); };
   root.vatRates = function () { var m = {}; lines.forEach(function (l) { m[N(l.vat_line === '' || l.vat_line == null ? docVat() : num(l.vat_line))] = 1; }); return Object.keys(m); };
   root.applyCoef = function (c) { c = num(c); if (!(c > 0)) return 0; var n = 0; step(function () { return 'Đã áp hệ số ' + N(c) + ' cho ' + n + ' dòng'; }, function () { lines.forEach(function (l) { if (num(l.cost) > 0) { l.coef = c; l.price = coefPrice_(num(l.cost), c); n++;      /* bản 57: hàm cũ đã bỏ từ bản 44 → dùng công thức chung coefPrice_ */ } }); draw(); if (o.onChange) o.onChange(); }); return n; };
