@@ -106,9 +106,9 @@ const SHOT = process.env.SHOT_DIR || '/tmp';
   T('HĐ có 8 tab (bản 96: Điều khoản gộp vào Thông tin chung + Điều khoản thanh toán); link cũ /terms mở Điều khoản thanh toán', t.map(x => x.k).join() === 'info,lines,money,buy,giao,costs,report,files' && K(t, 'money').on, t);
   T('nội dung HĐ ở Thông tin chung, đợt thanh toán ở Điều khoản thanh toán', await E(`document.getElementById('pane-info').contains(document.getElementById('hdText'))&&document.getElementById('pane-money').contains(document.getElementById('hubTerms'))`));
   T('đợt thanh toán đủ 100% → không nhắc', K(t,'money').st !== 'need', K(t,'money'));
-  await E(`document.getElementById('btnTermAdd').click()`); await sleep(200);
-  await E(`(()=>{const i=document.querySelector('#hubTerms tr[data-term="1"] td:nth-child(3) input');i.value='20';i.dispatchEvent(new Event('input',{bubbles:true}))})()`); await sleep(250);
-  const pcts = await E(`[...document.querySelectorAll('#hubTerms tr[data-term] td:nth-child(3) input')].map(x=>Number(x.value))`);
+  await E(`document.getElementById('btnTermAdd').click()`); await sleep(250); await E(`document.querySelector('.spf.qp .qp-i[data-v=""]').click()`); await sleep(250);      // bản 147: + Thêm đợt là danh sách
+  await E(`(()=>{const i=document.querySelector('#hubTerms .pt-blk[data-term="1"] input[aria-label^="Tỷ lệ %"]');i.value='20';i.dispatchEvent(new Event('input',{bubbles:true}))})()`); await sleep(250);
+  const pcts = await E(`[...document.querySelectorAll('#hubTerms .pt-blk[data-term] input[aria-label^="Tỷ lệ %"]')].map(x=>Number(x.value))`);
   t = await tabs();
   T('thêm đợt, sửa đợt 1 = 20% → đợt cuối tự = phần còn lại, tổng 100%', pcts.length === 3 && pcts[0] === 20 && pcts[2] === 10 && pcts.reduce((a, x) => a + x, 0) === 100 && K(t,'money').st !== 'need', { pcts, t: K(t,'money') });
   await NOTOAST(); await pg.shot(SHOT + '/s87_3_hd_dieu_khoan.png');

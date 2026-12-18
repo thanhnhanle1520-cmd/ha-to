@@ -1413,6 +1413,36 @@ function tqPop(anchor, kind, cur, onDone) {
   if (first) { first.focus(); first.select(); }
   return box;
 }
+/* ---- Bản 147: ô mẫu chọn nhanh dạng danh sách (cùng kiểu bảng nhỏ bản 132): bấm ô / ▾ → bảng bật ra ngay dưới ô, bấm 1 dòng là chọn. ↑ ↓ Enter, Esc đóng.
+   items: [{ v, label, sub, on, dis }] ---- */
+function qpPop(anchor, title, items, onPick) {
+  var old = document.querySelector('.spf'); if (old && old._close) old._close();
+  var btns = [];
+  var box = h('div', { class: 'spf qp', role: 'dialog', 'aria-label': title }, h('div', { class: 'spf-h' }, h('b', null, title), h('span', { class: 'mut' }, '↑ ↓ Enter: chọn · Esc: đóng')),
+    h('div', { class: 'qp-l', role: 'listbox', 'aria-label': title }, items.map(function (it) {
+      var b = h('button', { type: 'button', class: 'qp-i' + (it.on ? ' on' : ''), role: 'option', 'aria-selected': it.on ? 'true' : 'false', disabled: !!it.dis, 'data-v': String(it.v), onclick: function () { close(true); onPick(it.v, it); } },
+        h('span', null, (it.on ? '✓ ' : '') + it.label), it.sub ? h('small', { class: 'mut' }, it.sub) : null);
+      if (!it.dis) btns.push(b); return b;
+    })));
+  function place() {
+    if (!anchor.isConnected) return close(true);
+    var r = anchor.getBoundingClientRect(), bw = box.offsetWidth, bh = box.offsetHeight, vw = window.innerWidth, vh = window.innerHeight;
+    var top = r.bottom + 4 + bh > vh - 8 && r.top - 4 - bh > 8 ? r.top - 4 - bh : Math.min(r.bottom + 4, Math.max(8, vh - bh - 8));
+    box.style.left = Math.max(8, Math.min(r.left, vw - bw - 8)) + 'px'; box.style.top = top + 'px';
+  }
+  function out(e) { if (!box.contains(e.target) && e.target !== anchor && !anchor.contains(e.target)) close(true); }
+  function close(keep) { if (!box.isConnected) return; document.removeEventListener('mousedown', out, true); window.removeEventListener('resize', place); window.removeEventListener('scroll', place, true); box.remove(); if (!keep && anchor.isConnected) anchor.focus(); }
+  box._close = close;
+  box.addEventListener('keydown', function (e) {
+    var i = btns.indexOf(document.activeElement), n = btns.length;
+    if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(); }
+    else if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && n) { e.preventDefault(); btns[i < 0 ? 0 : (i + (e.key === 'ArrowDown' ? 1 : n - 1)) % n].focus(); }
+  });
+  document.body.appendChild(box); place();
+  setTimeout(function () { document.addEventListener('mousedown', out, true); window.addEventListener('resize', place); window.addEventListener('scroll', place, true); }, 0);
+  var cur = btns.filter(function (b) { return b.classList.contains('on'); })[0] || btns[0]; if (cur) cur.focus();
+  return box;
+}
 function tqAttach(inp, kind) {      // gắn nút ▾ vào ô chữ có sẵn (form báo giá, HĐ)
   if (!inp || inp._tq) return; inp._tq = 1;
   var w = h('span', { class: 'tq-w' }); inp.parentNode.insertBefore(w, inp); w.appendChild(inp);
