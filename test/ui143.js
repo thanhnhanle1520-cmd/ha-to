@@ -21,9 +21,7 @@ const iso = d => new Date(d.getTime() - d.getTimezoneOffset() * 6e4).toISOString
 
   console.log('— 1. Nhắc ở Cần xử lý hôm nay');
   let TL = (await A('todayList', {})).data.items;
-  const it = TL.find(x => x.kind === 'invoice' && x.delivery_id === dl.id);
-  T('đợt giao Đã giao 3 ngày trước (≥ 2 ngày) chưa có hóa đơn → nhắc "Xuất hóa đơn đợt giao …"', it && it.title.includes(dl.code) && it.title.includes('PO-143/2026'), TL.filter(x => x.kind === 'invoice'));
-  T('đợt giao mới 1 ngày (< 2 ngày) chưa nhắc', !TL.some(x => x.kind === 'invoice' && x.delivery_id === dl2.id));
+  T('bản 150: không nhắc "Xuất hóa đơn" trong Cần xử lý hôm nay', !TL.some(x => x.kind === 'invoice'), TL.filter(x => x.kind === 'invoice'));
 
   console.log('— 2. Tin Zalo: chỉ thông tin giao hàng, không giá');
   const I = (await A('invoiceInfo', { delivery_id: dl.id })).data;
@@ -32,16 +30,9 @@ const iso = d => new Date(d.getTime() - d.getTimezoneOffset() * 6e4).toISOString
   T('SĐT Zalo chuẩn hóa +84 901 234 567 → 0901234567, có tên người nhận', I.phone === '0901234567' && I.person === 'Chị Lan kế toán', I);
 
   console.log('— 3. Giao diện');
-  await go('#/tasks', 3500);
-  T('Cần xử lý hôm nay: dòng "Xuất hóa đơn" có nút Gửi Zalo kế toán + Đã xuất…', await E(`(()=>{const r=[...document.querySelectorAll('tr.today-it[data-kind="invoice"]')].find(r=>r.textContent.includes(${JSON.stringify(dl.code)}));return !!r&&!!r.querySelector('button[aria-label="Gửi Zalo xuất hóa đơn"]')&&!!r.querySelector('button[aria-label="Ghi số hóa đơn"]')})()`));
-  await NOTOAST(); await pg.shot(SHOT + '/s143_1_can_xu_ly.png');
-  await E(`window.__cp='';window.__op='';copyText=function(t){window.__cp=t;return Promise.resolve(true)};window.open=function(u){window.__op=u;return null};[...document.querySelectorAll('tr.today-it[data-kind="invoice"]')].find(r=>r.textContent.includes(${JSON.stringify(dl.code)})).querySelector('button[aria-label="Gửi Zalo xuất hóa đơn"]').click();1`); await sleep(2500);
-  T('bấm Gửi Zalo kế toán → chép tin + mở https://zalo.me/0901234567', (await E(`window.__op`)) === 'https://zalo.me/0901234567' && (await E(`window.__cp`)).includes(dl.code), [await E(`window.__op`)]);
-  TL = (await A('todayList', {})).data.items;
-  T('đã nhắc → dòng ghi "đã nhắc kế toán dd/mm" (vẫn nhắc tới khi có số hóa đơn)', TL.some(x => x.kind === 'invoice' && x.delivery_id === dl.id && /đã nhắc kế toán/.test(x.title)));
   // tab Giao hàng của PO: dòng Hóa đơn VAT
   await go('#/doc/' + po.id + '/giao');
-  T('tab Giao hàng & hồ sơ: mỗi đợt Đã giao có dòng "Hóa đơn VAT" chưa xuất (vàng)', await E(`(()=>{const r=document.querySelector('tr[data-ref="invoice"]');return !!r&&r.classList.contains('hub-miss')&&/chưa xuất/.test(r.textContent)})()`));
+  T('tab Giao hàng & hồ sơ: mỗi đợt Đã giao có dòng "Hóa đơn VAT" chưa xuất (bản 150: không tô vàng, không nút Zalo)', await E(`(()=>{const r=document.querySelector('tr[data-ref="invoice"]');return !!r&&!r.classList.contains('hub-miss')&&/chưa xuất/.test(r.textContent)&&!/Zalo/.test(r.textContent)})()`));
   await E(`document.querySelector('tr[data-ref="invoice"] button[aria-label="Ghi số hóa đơn"]').click();1`); await sleep(800);
   await E(`(()=>{const o=[...document.querySelectorAll('#modals .ov')].pop();const i=[...o.querySelectorAll('label')].find(l=>/Số hóa đơn/.test(l.textContent)).querySelector('input');i.value='0001234';i.dispatchEvent(new Event('input',{bubbles:true}));document.getElementById('btnInvSave').click()})();1`); await sleep(2500);
   T('ghi số hóa đơn 0001234 → dòng hiện số, hết vàng', await E(`(()=>{const r=document.querySelector('tr[data-ref="invoice"]');return !!r&&!r.classList.contains('hub-miss')&&/0001234/.test(r.textContent)})()`));

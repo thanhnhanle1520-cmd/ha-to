@@ -78,7 +78,7 @@ const iso = d => new Date(d.getTime() - d.getTimezoneOffset() * 6e4).toISOString
   // thêm đợt + mẫu
   await E(`document.getElementById('paySel').click();1`); await sleep(250); await E(`document.querySelector('.spf.qp .qp-i[data-v="4"]').click();1`); await sleep(400);
   const rows4 = await E(`[...document.querySelectorAll('#hubTerms .pt-blk[data-term]')].map(r=>({n:r.querySelector('.pt-name').value,p:r.querySelector('input[aria-label^="Tỷ lệ %"]').value,b:(r.querySelector('select[aria-label^="Mốc tính hạn"]')||{}).value,rm:(r.querySelector('input[aria-label^="Nhắc trước"]')||{}).value}))`);
-  T('chọn mẫu "Tạm ứng 30% — 60% — 10%" → 3 đợt, tạm ứng mốc Ký HĐ nhắc 5 ngày, đợt khác nhắc 7', rows4.length === 3 && rows4[0].b === 'sign' && rows4[0].rm === '5' && rows4[1].b === 'deliv' && rows4[2].b === 'date' && rows4[2].rm === '7', rows4);
+  T('chọn mẫu "Tạm ứng 30% — 60% — 10%" → 3 đợt, tạm ứng mốc Ký HĐ (bản 150: bỏ ô Nhắc)', rows4.length === 3 && rows4[0].b === 'sign' && rows4[1].b === 'deliv' && rows4[2].b === 'date' && rows4.every(r => r.rm == null), rows4);
   T('đợt mới chưa lưu: nhắc "Lưu HĐ để đính kèm tệp / thêm bảo lãnh"', /Lưu HĐ để đính kèm/.test(await E(`document.querySelector('#docMoney .pt-sum').textContent`)));
   await go('#/doc/' + hd.id + '/money'); await sleep(300); await SUA();
 
@@ -110,7 +110,7 @@ const iso = d => new Date(d.getTime() - d.getTimezoneOffset() * 6e4).toISOString
   console.log('— 5. Cần xử lý hôm nay');
   await go('#/tasks', 3500);
   const td = await E(`[...document.querySelectorAll('.todaybox tr.today-it')].map(r=>({k:r.dataset.kind,t:r.textContent}))`);
-  T('có nhắc đợt 1 "Tạm ứng" đến hạn (còn 4 ngày) và bảo lãnh thực hiện HĐ hết hạn sau 10 ngày', td.some(x => x.k === 'pay' && /Đợt 1 "Tạm ứng"/.test(x.t) && /Còn 4 ngày/.test(x.t)) && td.some(x => x.k === 'guar' && /BL-TH\/26\/0102/.test(x.t) && /gia hạn hoặc xin giải tỏa/.test(x.t)), td);
+  T('bản 150: không nhắc đợt thu trong Công việc; vẫn nhắc bảo lãnh thực hiện HĐ hết hạn sau 10 ngày', !td.some(x => x.k === 'pay') && td.some(x => x.k === 'guar' && /BL-TH\/26\/0102/.test(x.t) && /gia hạn hoặc xin giải tỏa/.test(x.t)), td);
   T('bảo lãnh tạm ứng còn 87 ngày → chưa nhắc', !td.some(x => /BL-TU\/26\/0815/.test(x.t)));
   await NOTOAST(); await pg.shot(SHOT + '/s96_4_can_xu_ly.png');
 

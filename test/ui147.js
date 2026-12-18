@@ -70,7 +70,7 @@ const iso = d => new Date(d.getTime() - d.getTimezoneOffset() * 6e4).toISOString
   await pick('#paySel', 'P:C');
   T('chọn mẫu C → khối TU, DOT, QT, GL', (await blocks()).join(',') === 'TU,DOT,QT,GL', await blocks());
   const tg = await E(`[...document.querySelectorAll('#hubTerms .pt-blk[data-kind="QT"] .pt-tg')].map(b=>b.textContent)`);
-  T('quyết toán có lớp con: Không quá 90 ngày, BL bảo hành, Giá trị QT, Nhắc', /Không quá: 90 ngày/.test(tg.join('|')) && /BL bảo hành/.test(tg.join('|')) && /Giá trị QT/.test(tg.join('|')) && /Nhắc/.test(tg.join('|')), tg);
+  T('quyết toán có lớp con: Không quá 90 ngày, BL bảo hành, Giá trị QT (bản 150: bỏ Nhắc)', /Không quá: 90 ngày/.test(tg.join('|')) && /BL bảo hành/.test(tg.join('|')) && /Giá trị QT/.test(tg.join('|')) && !/Nhắc/.test(tg.join('|')), tg);
   await E(`document.querySelector('#hubTerms .pt-blk[data-kind="QT"] .pt-tg[data-tg="cap"]').click();1`); await sleep(200);
   T('mở "Không quá" → "tùy mốc nào đến trước"', /đến trước/.test(await E(`document.querySelector('#hubTerms .pt-blk[data-kind="QT"] .pt-sub[data-sub="cap"]').textContent`)));
   await NOTOAST(); await pg.shot(SHOT + '/s147_3_mau_C.png');

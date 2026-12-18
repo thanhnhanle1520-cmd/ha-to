@@ -28,7 +28,7 @@ H = A('docHub', { id: hd.id }).data;
 T('giao đủ 09/12 + 30 ngày → hạn 08/01/2027', H.money.terms[1].due_date === '2027-01-08', H.money.terms[1]);
 console.log('— 3. Nhắc ở Cần xử lý hôm nay (hôm nay 10/12)');
 let td = A('todayList', {}).data.items.filter(x => x.kind === 'pay');
-T('đợt 1 hạn 15/12, nhắc trước 5 ngày → có nhắc, link tab Điều khoản thanh toán', td.length === 1 && /Đợt 1 "Tạm ứng"/.test(td[0].title) && td[0].link.join('/') === 'doc/' + hd.id + '/money', td);
+T('bản 150: đợt 1 sắp đến hạn KHÔNG nhắc trong Công việc nữa', td.length === 0, td);
 T('HĐ dữ liệu cũ không nhắc', !td.some(x => x.ref.indexOf(old.id) >= 0));
 A('save', { table: 'advances', rec: { project_id: pj.id, doc_id: hd.id, term_index: 1, pct: 30, amount: 3300000, date: '2026-12-10' } });
 T('thu đủ đợt 1 → hết nhắc', !A('todayList', {}).data.items.some(x => x.kind === 'pay'));

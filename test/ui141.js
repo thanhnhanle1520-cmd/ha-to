@@ -38,12 +38,8 @@ const iso = d => new Date(d.getTime() - d.getTimezoneOffset() * 6e4).toISOString
 
   console.log('— 2. Cần xử lý hôm nay');
   const TL = (await A('todayList', {})).data.items;
-  T('nhắc đợt giao quá hạn: "Đợt giao GH… (HĐ …) quá hạn thanh toán"', TL.some(x => x.kind === 'pay' && x.title.includes(D1.code) && /quá hạn thanh toán/.test(x.title)), TL.map(x => x.title));
-  T('nhắc gửi hồ sơ thanh toán đợt giao 2 (hạn giao + 10 ngày đã qua)', TL.some(x => x.kind === 'paydoc' && x.title.includes(D2.code)), TL.filter(x => x.kind === 'paydoc'));
-  T('nhắc PO "thu trước khi giao"', TL.some(x => x.kind === 'pay' && /PO-?\S* .*trước khi giao|trước khi giao/.test(x.title) && x.title.includes(po.code)), TL.filter(x => x.kind === 'pay').map(x => x.title));
+  T('bản 150: không nhắc đợt giao quá hạn / hồ sơ thanh toán / thu trước giao trong Công việc', !TL.some(x => ['pay', 'paydoc', 'payweek'].includes(x.kind)), TL.map(x => x.kind + ':' + x.title));
   await A('delivPaydoc', { id: D2.id, date: addD(-1) });
-  const TL2 = (await A('todayList', {})).data.items;
-  T('ghi Đã gửi HS → hết nhắc hồ sơ', !TL2.some(x => x.kind === 'paydoc' && x.title.includes(D2.code)));
 
   console.log('— 3. Trang Kế hoạch thu tiền');
   T('bản 148: menu KHÔNG còn "Kế hoạch thu tiền"', await E(`!document.querySelector('#nav a[data-k="payplan"]')`));
