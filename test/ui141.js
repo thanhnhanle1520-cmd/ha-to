@@ -46,7 +46,7 @@ const iso = d => new Date(d.getTime() - d.getTimezoneOffset() * 6e4).toISOString
   T('ghi Đã gửi HS → hết nhắc hồ sơ', !TL2.some(x => x.kind === 'paydoc' && x.title.includes(D2.code)));
 
   console.log('— 3. Trang Kế hoạch thu tiền');
-  T('menu Kinh doanh có "Kế hoạch thu tiền"', await E(`!!document.querySelector('#nav a[data-k="payplan"]')`));
+  T('bản 148: menu KHÔNG còn "Kế hoạch thu tiền"', await E(`!document.querySelector('#nav a[data-k="payplan"]')`));
   await go('#/payplan', 3500);
   const kp = await E(`document.getElementById('ppKpi').textContent`);
   T('4 thẻ: Quá hạn · tuần này · tới hết tháng · tổng', /Quá hạn/.test(kp) && /tuần này/.test(kp) && /hết tháng/.test(kp) && /Tổng còn phải thu/.test(kp), kp);
