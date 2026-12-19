@@ -1,0 +1,25 @@
+// Bản 155: cột Khu vực (area) ở dòng BG / HĐ / PO / PLHĐ — lưu, mang theo khi chuyển BG → HĐ, phụ lục ghi khu vực mới; dòng cũ không có khu vực vẫn đọc được.
+const path = require('path'); const { makeEnv } = require('./harness2');
+let ok = 0, bad = 0; const T = (n, c, x) => { if (c) { ok++; console.log('  ✓', n); } else { bad++; console.log('  ✗ FAIL:', n, JSON.stringify(x === undefined ? '' : x).slice(0, 600)); } };
+const E = makeEnv(path.join(__dirname, '../src/Code.gs'), { now: new Date('2026-12-19T10:00:00+07:00') }), A = (a, p) => E.X.api(a, p);
+A('taskList', {});
+const cu = A('save', { table: 'customers', rec: { name: 'Khách 155' } }).data, pj = A('save', { table: 'projects', rec: { name: 'DA 155', customer_id: cu.id } }).data;
+const items = [{ area: '  Tầng hầm ', name: 'Đầu phun TY325', unit: 'Cái', qty: 10, price: 100000 }, { area: 'Khối B', name: 'Bình bột 4kg', unit: 'Bình', qty: 2, price: 300000 }, { name: 'Lăng phun D13', unit: 'Cái', qty: 1, price: 185000 }];
+const q = A('save', { table: 'quotes', rec: { project_id: pj.id, customer_id: cu.id }, items }).data.quote;
+const qi = A('get', { table: 'quotes', id: q.id }).data.items;
+T('BG lưu khu vực (bỏ khoảng trắng thừa), dòng không ghi = trống', JSON.stringify(qi.map(x => x.area)) === JSON.stringify(['Tầng hầm', 'Khối B', '']), qi.map(x => x.area));
+const cv = A('convertQuote', { quote_id: q.id, type: 'HD' }); const hd = A('get', { table: 'docs', id: cv.data.doc.id }).data;
+T('chuyển BG → HĐ: dòng HĐ mang theo khu vực', JSON.stringify(hd.items.map(x => x.area)) === JSON.stringify(['Tầng hầm', 'Khối B', '']), hd.items.map(x => x.area));
+const cv2 = A('convertQuote', { quote_id: q.id, type: 'PO' }); const po = cv2.data && A('get', { table: 'docs', id: cv2.data.doc.id }).data;
+T('chuyển BG → PO: mang theo khu vực', po && JSON.stringify(po.items.map(x => x.area)) === JSON.stringify(['Tầng hầm', 'Khối B', '']), po ? po.items.map(x => x.area) : cv2);
+const hd2 = A('save', { table: 'docs', rec: Object.assign({}, hd.doc), items: hd.items.map((x, i) => Object.assign({}, x, i === 2 ? { area: 'Mái' } : {})) }).data;
+const hi2 = A('get', { table: 'docs', id: hd.doc.id }).data.items;
+T('sửa HĐ: ghi khu vực cho dòng 3', hi2[2].area === 'Mái' && hi2[0].area === 'Tầng hầm', hi2.map(x => x.area));
+const pl = A('save', { table: 'docs', rec: { type: 'PLHD', parent_id: hd.doc.id, project_id: pj.id, customer_id: cu.id, sign_date: '2026-12-15', status: 'DA_KY' }, items: [Object.assign({}, hi2[0], { id: '', ref_item_id: hi2[0].id, area: 'Tầng 1', qty: 12 })] }).data;
+const bl = A('projectBundle', { id: pj.id }).data.lines.filter(l => l.id === hi2[0].id || l.ref_item_id === hi2[0].id);
+T('phụ lục đổi khu vực dòng HĐ → dòng tính theo phụ lục mang khu vực mới', bl.some(l => l.area === 'Tầng 1'), bl.map(l => [l.doc_code, l.area]));
+const pj2 = A('save', { table: 'projects', rec: { name: 'DA 155 cũ', customer_id: cu.id } }).data;
+const old = A('save', { table: 'docs', rec: { type: 'HD', project_id: pj2.id, customer_id: cu.id, sign_date: '2026-12-01' }, items: [{ name: 'Hàng cũ', unit: 'Cái', qty: 1, price: 1 }] }).data.doc;
+const oi = A('get', { table: 'docs', id: old.id }).data.items[0];
+T('dòng không gửi khu vực (máy bản cũ) → area trống, không lỗi', oi.area === '' && oi.name === 'Hàng cũ', oi);
+console.log(`\n${ok} đạt, ${bad} lỗi`); process.exit(bad ? 1 : 0);

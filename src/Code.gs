@@ -3,7 +3,7 @@
  * Dữ liệu: Google Sheet (script gắn trực tiếp vào file). Giao diện: Index.html
  * Chạy hàm setup() một lần để tạo các sheet, rồi Deploy > Web app.
  */
-const APP_VERSION = '1.142.0';
+const APP_VERSION = '1.143.0';
 const TZ = 'Asia/Ho_Chi_Minh';
 const PRICE_SHEETS = ['DuLieu_Chung', 'Trang tính1']; // sheet bảng giá (cập nhật trực tiếp trên trang tính)
 const CACHE_TTL = 600;      // giây (10 phút); keepWarm làm mới mỗi 5 phút nên cache luôn nóng
@@ -45,9 +45,9 @@ const TABLES = {
   CUSTOMERS: ['id', 'code', 'name', 'tax_code', 'address', 'contact', 'phone', 'email', 'status', 'created_at', 'updated_at', 'short_name', 'rep_name', 'rep_title', 'bank_account', 'terms_pref', 'rfq_maps'],
   PROJECTS: ['id', 'code', 'name', 'customer_id', 'owner_email', 'start_date', 'end_date', 'status', 'rep_name', 'rep_phone', 'receiver', 'note', 'created_by', 'created_at', 'updated_at', 'kind', 'archived', 'status_auto'],
   QUOTES: ['id', 'code', 'project_id', 'version', 'date', 'vat_pct', 'note', 'converted_to', 'created_by', 'created_at', 'updated_at', 'valid_days', 'valid_text', 'contact_name', 'contact_phone', 'contact_email', 'warranty_text', 'deliver_place', 'deliver_time', 'pay_method', 'coef', 'status', 'rfq_id', 'customer_id', 'disc_mode', 'disc_value', 'site'],
-  QUOTE_ITEMS: ['id', 'quote_id', 'line_no', 'code', 'name', 'model', 'brand', 'origin', 'unit', 'qty', 'price', 'cost', 'disc_pct', 'note', 'spec', 'coef', 'updated_at', 'src_rows', 'vat_line'],
+  QUOTE_ITEMS: ['id', 'quote_id', 'line_no', 'code', 'name', 'model', 'brand', 'origin', 'unit', 'qty', 'price', 'cost', 'disc_pct', 'note', 'spec', 'coef', 'updated_at', 'src_rows', 'vat_line', 'area'],      // bản 155: area = khu vực chia hàng (trống = không chia)
   DOCS: ['id', 'code', 'type', 'project_id', 'parent_id', 'doc_no', 'sign_date', 'delivery_date', 'pay_method', 'currency', 'vat_pct', 'terms', 'warranty_months', 'late_penalty', 'pay_docs', 'attached', 'source_quote_id', 'note', 'created_by', 'created_at', 'updated_at', 'ext', 'status', 'snap', 'customer_id'],
-  DOC_ITEMS: ['id', 'doc_id', 'line_no', 'ref_item_id', 'code', 'name', 'model', 'brand', 'origin', 'unit', 'qty', 'price_offer', 'price', 'cost', 'source', 'note', 'cost_list', 'spec', 'updated_at', 'vat_line', 'cost_src', 'skip_qty', 'skip_reason'],      // bản 98: skip_qty/skip_reason = phần đã ký nhưng KHÔNG GIAO (khách đổi thiết kế / không mua); trống = giao bình thường
+  DOC_ITEMS: ['id', 'doc_id', 'line_no', 'ref_item_id', 'code', 'name', 'model', 'brand', 'origin', 'unit', 'qty', 'price_offer', 'price', 'cost', 'source', 'note', 'cost_list', 'spec', 'updated_at', 'vat_line', 'cost_src', 'skip_qty', 'skip_reason', 'area'],      // bản 98: skip_qty/skip_reason = phần đã ký nhưng KHÔNG GIAO (khách đổi thiết kế / không mua); trống = giao bình thường
   DELIVERIES: ['id', 'code', 'project_id', 'date', 'status', 'deliverer', 'place', 'receiver', 'note', 'created_by', 'created_at', 'updated_at', 'copies', 'copies_a', 'copies_b', 'basis_type', 'basis_no', 'attached', 'eta_text', 'print_date', 'receiver_phone', 'paydoc_date'],      // bản 141: paydoc_date = ngày gửi bộ hồ sơ thanh toán của đợt giao
   DELIVERY_ITEMS: ['id', 'delivery_id', 'line_no', 'doc_id', 'doc_item_id', 'code', 'name', 'model', 'unit', 'qty', 'note', 'updated_at', 'part'],      // bản 131: part '' = cả hàng, THAN = thân tủ (tính đủ), CANH = cánh tủ giao sau (không tính KL / tiền / kho)
   COSTS: ['id', 'project_id', 'doc_id', 'date', 'type', 'amount', 'payer', 'note', 'file_url', 'created_by', 'created_at', 'delivery_id', 'updated_at', 'settle_id', 'settle_draft'],      // bản 120: settle_id = quyết toán chứa chi phí này (trống = chưa đưa vào QT, dữ liệu cũ)
@@ -731,7 +731,7 @@ function calcProject_(pid) {
   var idx = index_(), docs = (idx.docsByProject[pid] || []).slice();
   var res = { docs: {}, lines: [], value: 0, cost_goods: 0, delivered_value: 0, delivered_pct: 0, cost_hato: 0, cost_customer: 0 };
   function mk(d, it) {
-    return { vat: lineVat_(it, d), id: it.id, doc_id: d.id, doc_code: d.code, doc_no: d.doc_no || '', doc_type: d.type, code: it.code, name: it.name, model: it.model, brand: it.brand, origin: it.origin, unit: it.unit, qty: num_(it.qty), price: num_(it.price), cost: costEff_(it), cost_set: num_(it.cost), cost_plan: it.cost_src && num_(it.cost_list) > 0 ? num_(it.cost_list) : costEff_(it), source: it.source, line_no: num_(it.line_no), spec: it.spec || '', cost_list: it.cost_list, ref_item_id: it.ref_item_id || '', skip: num_(it.skip_qty), skip_reason: String(it.skip_reason || '') };
+    return { vat: lineVat_(it, d), id: it.id, doc_id: d.id, doc_code: d.code, doc_no: d.doc_no || '', doc_type: d.type, code: it.code, name: it.name, model: it.model, brand: it.brand, origin: it.origin, unit: it.unit, qty: num_(it.qty), price: num_(it.price), cost: costEff_(it), cost_set: num_(it.cost), cost_plan: it.cost_src && num_(it.cost_list) > 0 ? num_(it.cost_list) : costEff_(it), source: it.source, line_no: num_(it.line_no), spec: it.spec || '', area: it.area || '', cost_list: it.cost_list, ref_item_id: it.ref_item_id || '', skip: num_(it.skip_qty), skip_reason: String(it.skip_reason || '') };
   }
   function sumLines(ls) { var v = 0, c = 0, g = 0; ls.forEach(function (l) { v += l.qty * l.price; c += l.qty * l.cost; g += lineGross_(l.qty, l.price, l.vat); }); return { v: v, c: c, g: g }; }
   var hds = docs.filter(function (d) { return d.type === 'HD'; }), hd = hds[0];     // hồ sơ "theo khách" có thể có nhiều HĐ, dự án thường chỉ 1
@@ -754,7 +754,7 @@ function calcProject_(pid) {
         cdelta += num_(it.qty) * newCost - s.qty * s.cost;
         gdelta += lineGross_(it.qty, it.price, newVat) - lineGross_(s.qty, s.price, s.vat);
         s.qty = num_(it.qty); s.price = num_(it.price); s.cost = newCost; s.vat = newVat; if (costEff_(it) > 0) s.cost_plan = it.cost_src && num_(it.cost_list) > 0 ? num_(it.cost_list) : newCost;
-        ['code', 'name', 'spec', 'model', 'brand', 'origin', 'unit'].forEach(function (k) { var v = String(it[k] == null ? '' : it[k]).trim(); if (v) s[k] = it[k]; });      // bản 112: tên, quy cách… theo phụ lục (ô trống giữ HĐ)
+        ['code', 'name', 'spec', 'model', 'brand', 'origin', 'unit', 'area'].forEach(function (k) { var v = String(it[k] == null ? '' : it[k]).trim(); if (v) s[k] = it[k]; });      // bản 112: tên, quy cách… theo phụ lục (ô trống giữ HĐ)
         s.pl_id = pl.id; s.pl_code = pl.code; s.pl_no = pl.doc_no || '';
       } else {
         var l = mk(pl, it); nl.push(l); delta += l.qty * l.price; cdelta += l.qty * l.cost; gdelta += lineGross_(l.qty, l.price, l.vat);
@@ -2071,7 +2071,7 @@ ACTIONS.projectBundle = function (u, p) {
 function normItem_(it, i, extra) {
   var o = {
     id: it.id || '', line_no: i + 1, code: String(it.code || ''), name: String(it.name || '').trim(), model: String(it.model || ''),
-    brand: String(it.brand || ''), origin: String(it.origin || ''), unit: String(it.unit || ''), qty: num_(it.qty), note: String(it.note || ''), spec: String(it.spec || '').trim(),
+    brand: String(it.brand || ''), origin: String(it.origin || ''), unit: String(it.unit || ''), qty: num_(it.qty), note: String(it.note || ''), spec: String(it.spec || '').trim(), area: String(it.area || '').trim(),
     src_rows: String(it.src_rows || '')          // số dòng trong file Excel của khách (nhập từ Excel) — để điền giá ngược vào đúng dòng
   };
   if (!o.name) throw new Error('Dòng ' + (i + 1) + ': thiếu tên hàng.');
@@ -2936,12 +2936,12 @@ ACTIONS.convertQuote = function (u, p) {
     var type = p.type;
     var items = readTable_('QUOTE_ITEMS').filter(function (x) { return x.quote_id === q.id; }).sort(byLine_).map(function (x) {
       var net = netPrice_(x.price, x.disc_pct);
-      return { code: x.code, name: x.name, model: x.model, brand: x.brand, origin: x.origin, unit: x.unit, qty: x.qty, price_offer: x.price, price: net, cost: '', cost_list: x.cost, source: 'QUOTE', note: x.note, spec: x.spec, vat_line: lineVat_(x, q) };
+      return { code: x.code, name: x.name, model: x.model, brand: x.brand, origin: x.origin, unit: x.unit, qty: x.qty, price_offer: x.price, price: net, cost: '', cost_list: x.cost, source: 'QUOTE', note: x.note, spec: x.spec, area: x.area || '', vat_line: lineVat_(x, q) };
     });
     var bal = null;
     if (p.balance) {      // bản 38: cân chi phí vào đơn giá khi chuyển; báo giá gốc giữ nguyên dòng chi phí
       bal = costBalance_(quoteLines_(q.id), p.balance === true ? {} : p.balance);
-      items = bal.lines.map(function (x) { return { code: x.code, name: x.name, model: x.model, brand: x.brand, origin: x.origin, unit: x.unit, qty: x.qty, price_offer: x.price, price: num_(x.price), cost: '', cost_list: x.cost, source: 'QUOTE', note: x.note, spec: x.spec, vat_line: lineVat_(x, q) }; });
+      items = bal.lines.map(function (x) { return { code: x.code, name: x.name, model: x.model, brand: x.brand, origin: x.origin, unit: x.unit, qty: x.qty, price_offer: x.price, price: num_(x.price), cost: '', cost_list: x.cost, source: 'QUOTE', note: x.note, spec: x.spec, area: x.area || '', vat_line: lineVat_(x, q) }; });
     }
     var dsc = discIntoItems_(q, items, p.disc_round);      // bản 40: giảm giá tổng trừ vào đơn giá
     items = dsc.items;
@@ -3088,7 +3088,7 @@ ACTIONS.syncDocFromQuote = function (u, p) {    // Cập nhật PO / HĐ / PL đ
     var items = readTable_('QUOTE_ITEMS').filter(function (x) { return x.quote_id === q.id; }).sort(byLine_).map(function (x, i) {
       var net = netPrice_(x.price, x.disc_pct), o = old[i], same = o && String(o.name || '') === String(x.name || '');
       return { id: o ? o.id : '', ref_item_id: o ? o.ref_item_id || '' : '', code: x.code, name: x.name, model: x.model, brand: x.brand, origin: x.origin, unit: x.unit, qty: x.qty, price_offer: x.price, price: net,
-        cost: same ? o.cost : '', cost_src: same ? o.cost_src || '' : '', cost_list: x.cost, source: 'QUOTE', note: x.note, spec: x.spec, vat_line: lineVat_(x, q) };
+        cost: same ? o.cost : '', cost_src: same ? o.cost_src || '' : '', cost_list: x.cost, source: 'QUOTE', note: x.note, spec: x.spec, area: x.area || '', vat_line: lineVat_(x, q) };
     });
     if (!items.length) throw new Error('Báo giá chưa có dòng hàng.');
     items = discIntoItems_(q, items).items;        // bản 40: giảm giá tổng trừ vào đơn giá
@@ -3467,7 +3467,7 @@ ACTIONS.docCopyDraft = function (u, p) {
     ext: isHD && d.type === 'HD' && d.ext && !Array.isArray(d.ext) ? d.ext : null, note: d.note || '', source_quote_id: '' };
   var items = (idx.itemsByDoc[d.id] || []).slice().sort(byLine_).map(function (x) {
     var manual = costManual_(x);
-    return { id: '', ref_item_id: '', line_no: x.line_no, code: x.code || '', name: x.name, model: x.model || '', brand: x.brand || '', origin: x.origin || '', unit: x.unit || '', spec: x.spec || '', qty: num_(x.qty), price_offer: num_(x.price_offer), price: num_(x.price),
+    return { id: '', ref_item_id: '', line_no: x.line_no, code: x.code || '', name: x.name, model: x.model || '', brand: x.brand || '', origin: x.origin || '', unit: x.unit || '', spec: x.spec || '', area: x.area || '', qty: num_(x.qty), price_offer: num_(x.price_offer), price: num_(x.price),
       cost: manual ? num_(x.cost) : '', cost_list: num_(x.cost_list), cost_src: '', source: 'EXTRA', note: x.note || '', vat_line: x.vat_line == null ? '' : x.vat_line };
   });
   return { doc: doc, items: items, from: { id: d.id, code: d.code, type: d.type, project_id: d.project_id } };
