@@ -32,7 +32,7 @@ const SHOT = process.env.SHOT_DIR || '/tmp';
   r = await X('bbgh', dl1.id);
   T('BBGH (phiếu giao theo PO của HĐ) chưa chọn → máy chủ hỏi {a, b, hd}', r && r.ask && /Phú Hưng/.test(r.ask.a) && /UNICONS/.test(r.ask.b) && r.ask.hd === B.hd.id, r);
   r = await X('bbgh', dl1.id, 'B');
-  T('In cho B → BBGH: Bên nhận là B; không còn tên A', r && /BÊN NHẬN \(Bên B\):<\/b> CÔNG TY CỔ PHẦN XÂY DỰNG UNICONS/.test(r.html) && !/Công ty CP Đầu tư Xây dựng Phú Hưng/i.test(r.html), r && r.html && r.html.replace(/<style[\s\S]*?<\/style>/,'').replace(/<[^>]+>/g,' ').slice(0, 900));
+  T('In cho B → BBGH: Bên nhận là B; không còn tên A', r && /BÊN NHẬN \(Bên B\): (<\/b>)?CÔNG TY CỔ PHẦN XÂY DỰNG UNICONS/.test(r.html) && !/Công ty CP Đầu tư Xây dựng Phú Hưng/i.test(r.html), r && r.html && r.html.replace(/<style[\s\S]*?<\/style>/,'').replace(/<[^>]+>/g,' ').slice(0, 900));
   r = await X('bbgh', dl1.id, 'A');
   T('In cho A → như cũ', r && /Công ty CP Đầu tư Xây dựng Phú Hưng/i.test(r.html) && !/UNICONS/.test(r.html));
   r = await X('tbgh', dl1.id, 'B');

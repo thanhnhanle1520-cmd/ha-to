@@ -3,7 +3,7 @@
  * Dữ liệu: Google Sheet (script gắn trực tiếp vào file). Giao diện: Index.html
  * Chạy hàm setup() một lần để tạo các sheet, rồi Deploy > Web app.
  */
-const APP_VERSION = '1.141.0';
+const APP_VERSION = '1.142.0';
 const TZ = 'Asia/Ho_Chi_Minh';
 const PRICE_SHEETS = ['DuLieu_Chung', 'Trang tính1']; // sheet bảng giá (cập nhật trực tiếp trên trang tính)
 const CACHE_TTL = 600;      // giây (10 phút); keepWarm làm mới mỗi 5 phút nên cache luôn nóng
@@ -5467,7 +5467,8 @@ function letterhead_(big) {     // big (báo giá bản 36): logo + thông tin c
 function nationalHead_() { return '<div style="text-align:center"><b>CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM</b><br><b>Độc lập - Tự do - Hạnh phúc</b><br>---------------</div>'; }
 function bankBlock_() { var c = cfg_(); var b = [c.bank1, c.bank2].filter(Boolean); return b.length ? '<p class="small"><b>Thông tin thanh toán:</b><br>' + b.map(esc_).join('<br>') + '</p>' : ''; }
 /* bản 146: ô ký Ha To (bên giao / xác nhận báo giá) bên TRÁI, khách bên phải; HĐ / PLHĐ giữ thể thức Bên A trái. Thư 1 chữ ký (sigRight_) giữ bên phải theo NĐ 30 */
-function sigBlock_(l, r, rSub) { return '<table class="sig" width="100%"><tr><td width="50%"><b>' + esc_(l) + '</b><br><i>(Ký, ghi rõ họ tên)</i><br><br><br><br></td><td width="50%"><b>' + esc_(r) + '</b>' + (rSub === false ? '' : '<br><i>(Ký, ghi rõ họ tên)</i>') + '<br><br><br><br></td></tr></table>'; }
+/* bản 154: lName = tên in dưới ô ký bên trái (người giao), chừa 5 dòng (~28 mm) để ký + đóng dấu; bên phải không in tên */
+function sigBlock_(l, r, rSub, lName) { return '<table class="sig" width="100%"><tr><td width="50%"><b>' + esc_(l) + '</b><br><i>(Ký, ghi rõ họ tên)</i><br><br><br><br>' + (lName ? '<br><br><b>' + esc_(lName) + '</b>' : '') + '</td><td width="50%"><b>' + esc_(r) + '</b>' + (rSub === false ? '' : '<br><i>(Ký, ghi rõ họ tên)</i>') + '<br><br><br><br></td></tr></table>'; }
 function sigRight_(l, sub) { return '<table class="sig" width="100%"><tr><td width="55%"></td><td width="45%"><b>' + [].concat(l).map(esc_).join('<br>') + '</b>' + (sub === false ? '' : '<br><i>(Ký, ghi rõ họ tên)</i>') + '<br><br><br><br></td></tr></table>'; }
 function docAttOf_(dit) {      // chứng từ kèm theo khai báo ở HĐ / PO của các dòng giao
   var idx = index_(), seen = {}, out = [];
@@ -5485,15 +5486,17 @@ function dlTable_(rows) {
   rows.forEach(function (r, i) { h += '<tr><td class="c">' + (i + 1) + '</td><td>' + nameHtml_(r) + '</td>' + (sm ? '<td' + TDC_ + '>' + mdlHtml_(r.model) + '</td>' : '') + '<td' + TDC_ + '>' + boHtml_(r) + '</td><td class="c">' + esc_(r.unit) + '</td><td class="c">' + qty_(r.qty) + '</td>' + noteCell_(r) + '</tr>'; });
   return h + '</table>';
 }
+function prNamePrint_(pr) { pr = pr || {}; return pr.kind === 'LE' ? '' : String(pr.name || '').trim(); }     // bản 154: dự án "Theo khách – …" (kind LE) không in tên dự án / công trình
+function delivName_(dl) { return rcvSplit_(dl && dl.deliverer).name; }     // bản 154: ô Người giao ghi "Tên, SĐT" → chỉ lấy tên để in dưới chữ ký
 function bbHead_(title, dl, basis, pcx, cfg, place) {
   var cu = pcx.cu || {}, pr = pcx.pr || {};
   var rr = rcvSplit_(dl.receiver), rp = dl.receiver_phone || rr.phone;      // bản 105: Đại diện = tên người nhận, Điện thoại = SĐT người nhận (phiếu cũ tách từ ô Người nhận)
   var rep = (rp ? rr.name : dl.receiver) || (rp ? '' : pr.receiver) || pr.rep_name || cu.contact || '', repPhone = rp || pr.rep_phone || cu.phone || '';
   return nationalHead_() + '<h1>' + title + '</h1><p style="text-align:center;margin:2px 0 8px">Số: ' + esc_(dl.code) + '</p>' +
-    '<p style="margin:2px 0">' + esc_(basis) + '</p><p style="margin:2px 0 8px">Dự án: <b>' + esc_(pr.name || '') + '</b></p>' +
+    '<p style="margin:' + (prNamePrint_(pr) ? '2px 0' : '2px 0 8px') + '">' + esc_(basis) + '</p>' + (prNamePrint_(pr) ? '<p style="margin:2px 0 8px">Dự án: <b>' + esc_(prNamePrint_(pr)) + '</b></p>' : '') +
     '<p>Hôm nay, ' + esc_(dlDateLong_(dl)) + ', chúng tôi gồm:</p>' +
-    '<p><b>BÊN GIAO (Bên A):</b> ' + esc_(cfg.company_name) + '<br>Địa chỉ: ' + esc_(cfg.address || '') + '<br>Điện thoại: ' + esc_(cfg.phone || '') + '</p>' +
-    '<p><b>BÊN NHẬN (Bên B):</b> ' + esc_(cu.name || '') + '<br>Đại diện: ' + esc_(rep) + ' &nbsp;&nbsp;&nbsp;&nbsp; Điện thoại: ' + esc_(repPhone) + '<br>Địa chỉ nhận hàng: ' + esc_(place || '') + '</p>';
+    '<p><b>BÊN GIAO (Bên A): ' + esc_(cfg.company_name) + '</b><br>Địa chỉ: ' + esc_(cfg.address || '') + '<br>Điện thoại: ' + esc_(cfg.phone || '') + '</p>' +
+    '<p><b>BÊN NHẬN (Bên B): ' + esc_(cu.name || '') + '</b><br>Đại diện: ' + esc_(rep) + ' &nbsp;&nbsp;&nbsp;&nbsp; Điện thoại: ' + esc_(repPhone) + '<br>Địa chỉ nhận hàng: ' + esc_(place || '') + '</p>';
 }
 function bbCopies_(cfg, dl) {
   dl = dl || {};
@@ -5689,19 +5692,19 @@ function buildExport_(u, p) {
       var goods = cfg.goods_phrase || 'thiết bị PCCC', coName = cfg.company_name || '', short = 'Ha To';
       body = letterhead_() + '<h1>THÔNG BÁO GIAO HÀNG</h1><p style="text-align:center">Số: ' + esc_(dl.code) + ', ' + esc_(dlDateLong_(dl)) + '</p><p><b>Kính gửi:</b> ' + esc_(pcx.cu.name || '') + '</p>' +
         '<p>' + esc_(basis) + ' giữa ' + esc_(coName) + ' (' + short + ') và ' + esc_(pcx.cu.name || '') + ' về việc cung cấp ' + esc_(goods) + '.</p>' +
-        '<p>Công ty ' + short.toUpperCase() + ' xin thông báo kế hoạch giao hàng cho công trình <b>' + esc_(pcx.pr.name || '') + '</b> như sau:</p>' +
-        '<p>- Thời gian giao dự kiến: ' + esc_(dlEta_(dl)) + '<br>- Địa điểm: ' + esc_(dl.place || pcx.pr.name || '') + '<br>- Số lượng hàng và chủng loại như sau:</p>' +
+        '<p>Công ty ' + short.toUpperCase() + ' xin thông báo kế hoạch giao hàng' + (prNamePrint_(pcx.pr) ? ' cho công trình <b>' + esc_(prNamePrint_(pcx.pr)) + '</b>' : '') + ' như sau:</p>' +
+        '<p>- Thời gian giao dự kiến: ' + esc_(dlEta_(dl)) + '<br>- Địa điểm: ' + esc_(dl.place || prNamePrint_(pcx.pr)) + '<br>- Số lượng hàng và chủng loại như sau:</p>' +
         dlTable_(lines) + '<p>Đồng thời để thuận tiện cho quá trình giao nhận hàng hóa rất mong quý công ty chuẩn bị nhân sự, thiết bị, kho bãi sau khi nhận được thông báo này.</p><p>Rất mong nhận được sự hợp tác của Quý công ty.</p>' + sigRight_('ĐẠI DIỆN ' + String(coName).toUpperCase());
     } else if (kind === 'bbgh') {
       title = 'Biên bản giao nhận hàng ' + dl.code; fname = 'BBGH_' + dl.code;
       body = bbHead_('BIÊN BẢN GIAO NHẬN HÀNG HÓA', dl, basis, pcx, cfg, dl.place) + '<p>Cùng xác nhận việc giao nhận hàng hóa như sau:</p>' + dlTable_(lines) +
-        '<p>Hàng hóa được giao đúng số lượng, chủng loại, tình trạng bên ngoài nguyên vẹn.</p>' + bbCopies_(cfg, dl) + sigBlock_('ĐẠI DIỆN BÊN GIAO', 'ĐẠI DIỆN BÊN NHẬN');
+        '<p>Hàng hóa được giao đúng số lượng, chủng loại, tình trạng bên ngoài nguyên vẹn.</p>' + bbCopies_(cfg, dl) + sigBlock_('ĐẠI DIỆN BÊN GIAO', 'ĐẠI DIỆN BÊN NHẬN', true, delivName_(dl));
     } else {
       title = 'Biên bản giao nhận chứng từ ' + dl.code; fname = 'BBGNCT_' + dl.code;      // bản 105: tên file theo ký hiệu chứng từ
       var att = attNorm_(dl.attached); if (!att.length) att = docAttOf_(dit);       // phiếu giao có danh sách riêng thì dùng, không thì lấy theo HĐ / PO
       var tb = '<table><tr><th class="c" style="width:30px">STT</th><th>Tên chứng từ</th><th class="c" style="width:10%">Số lượng</th><th style="width:24%">Hình thức bản</th><th style="width:18%">Ghi chú</th></tr>' +
         (att.length ? att.map(function (a, i) { return '<tr><td class="c">' + (i + 1) + '</td><td>' + esc_(a.name) + '</td><td class="c">' + pad2_(a.qty) + ' bản</td><td' + TDC_ + '>' + esc_(a.form) + '</td><td>' + esc_(a.note) + '</td></tr>'; }).join('') : '<tr><td colspan="5" class="c"><i>(Chưa khai báo chứng từ kèm theo trong HĐ/PO)</i></td></tr>') + '</table>';
-      body = bbHead_('BIÊN BẢN GIAO NHẬN CHỨNG TỪ', dl, basis, pcx, cfg, dl.place) + '<p>Cùng xác nhận việc bàn giao các chứng từ kèm theo lô hàng như sau:</p>' + tb + bbCopies_(cfg, dl) + sigBlock_('ĐẠI DIỆN BÊN GIAO', 'ĐẠI DIỆN BÊN NHẬN');
+      body = bbHead_('BIÊN BẢN GIAO NHẬN CHỨNG TỪ', dl, basis, pcx, cfg, dl.place) + '<p>Cùng xác nhận việc bàn giao các chứng từ kèm theo lô hàng như sau:</p>' + tb + bbCopies_(cfg, dl) + sigBlock_('ĐẠI DIỆN BÊN GIAO', 'ĐẠI DIỆN BÊN NHẬN', true, delivName_(dl));
     }
     plain = true;
   } else if (kind === 'dntu' || kind === 'dntt') {
@@ -5743,7 +5746,7 @@ function buildExport_(u, p) {
     if (w.start_date && num_(w.months) > 0) { var d0 = new Date(w.start_date + 'T00:00:00'); d0.setMonth(d0.getMonth() + num_(w.months)); endD = Utilities.formatDate(d0, TZ, 'yyyy-MM-dd'); }
     title = 'Phiếu bảo hành ' + w.code; fname = 'BH_' + w.code;
     var wt = '<table><tr><th class="c" style="width:30px">STT</th><th>Tên hàng hóa</th><th style="width:18%">Model</th><th class="c" style="width:8%">SL</th><th style="width:26%">Ghi chú</th></tr>' + (w.items || []).map(function (x, i) { return '<tr><td class="c">' + (i + 1) + '</td><td>' + esc_(x.name) + '</td><td' + TDC_ + '>' + esc_(x.model) + '</td><td class="c">' + qty_(x.qty) + '</td><td>' + esc_(x.note || x.serial) + '</td></tr>'; }).join('') + '</table>';
-    body = letterhead_() + '<h1>PHIẾU BẢO HÀNH</h1><p style="text-align:center">Số: ' + esc_(w.code) + '</p><p><b>Khách hàng:</b> ' + esc_(pcw.cu.name || '') + '<br><b>Công trình:</b> ' + esc_(pcw.pr.name || '') + '<br><b>Thời hạn bảo hành:</b> ' + qty_(w.months) + ' tháng, từ ' + esc_(viDate_(w.start_date)) + (endD ? ' đến ' + esc_(viDate_(endD)) : '') + '</p>' + wt +
+    body = letterhead_() + '<h1>PHIẾU BẢO HÀNH</h1><p style="text-align:center">Số: ' + esc_(w.code) + '</p><p><b>Khách hàng:</b> ' + esc_(pcw.cu.name || '') + (prNamePrint_(pcw.pr) ? '<br><b>Công trình:</b> ' + esc_(prNamePrint_(pcw.pr)) : '') + '<br><b>Thời hạn bảo hành:</b> ' + qty_(w.months) + ' tháng, từ ' + esc_(viDate_(w.start_date)) + (endD ? ' đến ' + esc_(viDate_(endD)) : '') + '</p>' + wt +
       '<p class="small">Điều kiện bảo hành: bảo hành miễn phí lỗi do nhà sản xuất trong thời hạn nêu trên. Không áp dụng đối với hư hỏng do lắp đặt, sử dụng sai hướng dẫn, thiên tai, hỏa hoạn hoặc tự ý sửa chữa.</p>' + sigRight_('ĐẠI DIỆN ' + String(cfg_().company_name).toUpperCase());
     plain = true;
   } else if (kind === 'cnxx') {
