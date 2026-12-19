@@ -64,7 +64,7 @@ const tt = k => { const r = A('export', { kind: k, id: k === 'cnxx' ? cid + '#1'
 console.log('— 6. Cỡ chữ in theo NĐ 30/2020 (mọi mẫu dùng chung BASE_CSS)');
 const BB = A('export', { kind: 'bbgh', id: dl.id, format: 'html' }).data.html;
 T('nội dung 13pt, tên chứng từ 15pt, bảng 12pt (trước 13px ≈ 10pt)', /body\{font-size:13pt/.test(BB) && /h1\{font-size:15pt/.test(BB) && /th,td\{[^}]*font-size:12pt/.test(BB));
-T('lề BBGH giữ 20 · 15 · 20 · 30 mm', /padding:0 15mm 0 30mm/.test(BB) && /thead>tr>td\{height:20mm\}/.test(BB));
+T('lề BBGH 10 mm 4 cạnh (bản 153)', /padding:0 10mm 0 10mm/.test(BB) && /thead>tr>td\{height:10mm\}/.test(BB));
 T('chữ ký 13pt, (Ký, ghi rõ họ tên) 12pt', /\.sig td\{[^}]*font-size:13pt/.test(BB) && /\.sig td i\{font-size:12pt/.test(BB));
 const HD = A('export', { kind: 'hd', id: hd.id, format: 'html' }).data.html;
 T('HĐ/PO: bảng có tiền 11,5pt (class mn)', /<table class="mn"/.test(HD) && /table\.mn td[^{]*\{font-size:11\.5pt/.test(HD));

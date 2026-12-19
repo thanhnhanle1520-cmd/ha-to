@@ -58,7 +58,7 @@ const has = c => { try { cp.execSync('which ' + c, { stdio: 'ignore' }); return 
 
   console.log('— 1, 4. Mẫu in báo giá');
   const x = (await A('export', { kind: 'quote', id: q.id, format: 'html' })).data.html;
-  T('lề (bản 105): trái 25 · phải 15 · trên 20 · dưới 20 mm', /padding:0 15mm 0 25mm/.test(x) && /@page\{size:A4;margin:0\}/.test(x) && /thead>tr>td\{height:20mm\}/.test(x), (x.match(/@page\{[^@]{0,80}/) || [''])[0]);
+  T('lề (bản 153): 10 mm 4 cạnh', /padding:0 10mm 0 10mm/.test(x) && /@page\{size:A4;margin:0\}/.test(x) && /thead>tr>td\{height:10mm\}/.test(x), (x.match(/@page\{[^@]{0,80}/) || [''])[0]);
   T('giãn dòng 1,2; bảng hàng 11,5pt (bản 105), đệm ô 3pt, căn giữa dọc', /line-height:1\.2/.test(x) && /table\.it td\{font-size:11\.5pt;line-height:1\.2;padding:3pt;vertical-align:middle/.test(x));
   T('chân trang PDF: mã báo giá trong vùng lề dưới (lặp mỗi trang), không dùng lề của hộp thoại In', /<tfoot><tr><td><div class="pgft">BG\d{4}-001<\/div>/.test(x) && !/@bottom-right/.test(x));
   T('thông tin khách 2 cột: Khách hàng / Công trình bên trái, Số báo giá / Ngày / Người gửi bên phải', /Khách hàng:<\/td>.*Số báo giá:<\/td>/.test(x) && /Công trình:/.test(x) && /Ngày:<\/td>/.test(x));
@@ -86,7 +86,7 @@ const has = c => { try { cp.execSync('which ' + c, { stdio: 'ignore' }); return 
   T('logo nằm TRONG file (word/media), không còn thư mục "_files" bên ngoài', names.some(n => /^word\/media\/image1\.(png|jpeg)$/.test(n)) && !names.some(n => /_files|filelist|themedata/.test(n)), names);
   const dxml = z['word/document.xml'].toString('utf8');
   T('nội dung đầy đủ: tiêu đề, khách, dòng hàng, tổng tiền, chữ ký', /BÁO GIÁ/.test(dxml) && /Grand Mercure/.test(dxml) && /Bình chữa cháy khí CO2/.test(dxml) && /34\.628\.688/.test(dxml) && /XÁC NHẬN BÁO GIÁ/.test(dxml));
-  T('lề trang Word đúng 20/15/20/25 mm (bản 105)', /<w:pgMar w:top="1134" w:right="850" w:bottom="1134" w:left="1417"/.test(dxml), (dxml.match(/<w:pgMar[^>]*>/) || [''])[0]);
+  T('lề trang Word đúng 10 mm 4 cạnh (bản 153)', /<w:pgMar w:top="567" w:right="567" w:bottom="567" w:left="567"/.test(dxml), (dxml.match(/<w:pgMar[^>]*>/) || [''])[0]);
   T('bảng hàng là bảng Word thật (có viền, ô nền tiêu đề, gộp ô dòng tổng)', /<w:tbl>/.test(dxml) && /w:fill="EEF1F5"/.test(dxml) && /<w:gridSpan w:val="7"\/>/.test(dxml) && /<w:tblHeader\/>/.test(dxml));
   const ft = (z['word/footer1.xml'] || '').toString('utf8');
   T('chân trang Word: mã + Trang PAGE/NUMPAGES', /BG\d{4}-001 · Trang /.test(ft) && /NUMPAGES/.test(ft));

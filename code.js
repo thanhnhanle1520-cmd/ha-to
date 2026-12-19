@@ -3,7 +3,7 @@
  * Dữ liệu: Google Sheet (script gắn trực tiếp vào file). Giao diện: Index.html
  * Chạy hàm setup() một lần để tạo các sheet, rồi Deploy > Web app.
  */
-const APP_VERSION = '1.140.0';
+const APP_VERSION = '1.141.0';
 const TZ = 'Asia/Ho_Chi_Minh';
 const PRICE_SHEETS = ['DuLieu_Chung', 'Trang tính1']; // sheet bảng giá (cập nhật trực tiếp trên trang tính)
 const CACHE_TTL = 600;      // giây (10 phút); keepWarm làm mới mỗi 5 phút nên cache luôn nóng
@@ -5500,9 +5500,9 @@ function bbCopies_(cfg, dl) {
   var pick = function (v, d) { return num_(v) > 0 ? v : d; };
   return '<p>Biên bản được lập thành ' + pad2_(pick(dl.copies, cfg.bb_copies || 2)) + ' bản, Bên A giữ ' + pad2_(pick(dl.copies_a, cfg.bb_copies_a || 1)) + ' bản, Bên B giữ ' + pad2_(pick(dl.copies_b, cfg.bb_copies_b || 1)) + ' bản, có giá trị pháp lý như nhau.</p>';
 }
-var PAGE_MARGIN_ = '20mm 15mm 20mm 30mm';     // lề in theo Nghị định 30/2020/NĐ-CP: trên 20 · phải 15 · dưới 20 · trái 30 (mm), khổ A4
+var PAGE_MARGIN_ = [10, 10, 10, 10];     // bản 153: lề in mọi mẫu (và file Word) [trên, phải, dưới, trái] mm, khổ A4 — anh chọn 10 mm cho gọn; trước theo NĐ 30 [20, 15, 20, 30]
 function wrapHtml_(title, body, landscape, plain, print, opt) {
-  opt = opt || {}; var mg = opt.margin || [20, 15, 20, 30], MG = mg.map(function (x) { return x + 'mm'; }).join(' '), XC = opt.css || '';     // lề [trên, phải, dưới, trái] mm
+  opt = opt || {}; var mg = opt.margin || PAGE_MARGIN_, MG = mg.map(function (x) { return x + 'mm'; }).join(' '), XC = opt.css || '';     // lề [trên, phải, dưới, trái] mm
   body = String(body).replace(/<(h1|h2|h3)>/g, '<$1 style="font-family:' + FONT_.replace(/"/g, "'") + '">');   // Word/Google đôi khi bỏ qua CSS của tiêu đề
   body = String(body).replace(/<table(?![^>]*class=)([^>]*)>/g, '<table border="1" width="100%" cellspacing="0" cellpadding="4"$1>');   // viền bảng cho mọi trình đọc (Word, LibreOffice, PDF)
   var sz = landscape ? '29.7cm 21cm' : '21cm 29.7cm';
@@ -5526,7 +5526,7 @@ function projectCtx_(pid, cid) {
 }
 /* Mẫu báo giá (bản 36): lề trên 12 · phải 12 · dưới 12 · trái 15 mm; giãn dòng 1,15; các phần cách nhau 6pt;
    bảng hàng chữ 11pt, ô đệm 3pt, căn giữa dọc; chân trang "mã · Trang x/y". Mục tiêu 5–8 dòng hàng vừa 1 trang. */
-var QUOTE_MARGIN_ = [20, 15, 20, 25];     // bản 105: gần NĐ 30 (trái 25 để bảng giá đủ rộng); trước [12, 12, 12, 15]
+var QUOTE_MARGIN_ = PAGE_MARGIN_;     // bản 153: báo giá cùng lề các mẫu khác; trước [20, 15, 20, 25] (bản 105)
 var QUOTE_CSS_ = '.bq p,.bq td,.bq th,.bq div,.bq span{font-size:13pt;line-height:1.2}.bq p{margin:0}.bq h1{font-size:17pt;line-height:1.15;margin:5pt 0 4pt;text-align:center;letter-spacing:1pt}' +
   '.bq table.lh td{border:none;padding:0}.bq .lh1{font-size:13pt;font-weight:bold;color:#3a4a5c;margin:0 0 2pt}.bq .lh2,.bq .lh2 span{font-size:10pt;line-height:1.3;color:#333}.bq hr.lh{border:none;border-top:0.75pt solid #3a4a5c;margin:4pt 0 0;height:0}' +
   '.bq table.it{margin-top:6pt}.bq table.it th,.bq table.it td{font-size:11.5pt;line-height:1.2;padding:3pt;vertical-align:middle;border:0.75pt solid #000}.bq table.it th{background:#eef1f5;font-weight:bold;text-align:center}.bq table.it td.tot{text-align:right}.bq table.it td.r,.bq table.it td.c{white-space:nowrap}' +
@@ -5893,7 +5893,7 @@ ACTIONS.export = function (u, p) {
   else blob = Utilities.newBlob(html, 'application/msword', r.fname + '.doc');
   var out = { name: blob.getName(), mime: blob.getContentType(), base64: Utilities.base64Encode(blob.getBytes()) };
   if (fmt === 'doc') {     // bản 36: trình duyệt dựng file .docx thật từ bản HTML này (logo, chữ ký nằm trong file, không sinh thư mục "_files")
-    var po = r.opt || {}; out.docx = { name: r.fname + '.docx', html: html, margin: po.margin || [20, 15, 20, 30], landscape: !!r.landscape, footer: po.footer || '' };
+    var po = r.opt || {}; out.docx = { name: r.fname + '.docx', html: html, margin: po.margin || PAGE_MARGIN_, landscape: !!r.landscape, footer: po.footer || '' };
   }
   if (p.drive) {   // lưu thêm vào Drive để luôn có file mở lại được (trình duyệt có thể chặn tải xuống trong khung ứng dụng)
     try { var f = exportFolder_().createFile(blob); out.url = f.getUrl(); } catch (e) { logError_('export', 'Lưu Drive: ' + String((e && e.message) || e)); }

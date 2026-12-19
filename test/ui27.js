@@ -53,8 +53,8 @@ for f in sorted(glob.glob('/tmp/s27p-*.png')):
   print(rows[0],h-1-rows[-1],cols[0],w-1-cols[-1])
 "`).toString().trim().split('\n').map(l => l.split(' ').map(Number));
   console.log('    lề thực đo (mm) trên/dưới/trái/phải:', mg.map(m => m.map(v => mm(v).toFixed(1)).join(' / ')).join('  |  '));
-  T('trang 1: lề trên ≥ 20, trái ≈ 30, phải ≥ 15 mm', mm(mg[0][0]) >= 19.5 && Math.abs(mm(mg[0][2]) - 30) < 1.5 && mm(mg[0][3]) >= 14.5, mg[0]);
-  T('trang 2: vẫn có lề trên ≥ 20 và dưới ≥ 20 mm (lặp lại mỗi trang)', mm(mg[1][0]) >= 19.5 && mm(mg[0][1]) >= 19.5 && mm(mg[1][1]) >= 19.5, mg);
+  T('trang 1 (bản 153): lề trên ≥ 10, trái ≈ 10, phải ≥ 10 mm', mm(mg[0][0]) >= 9.5 && Math.abs(mm(mg[0][2]) - 10) < 1.5 && mm(mg[0][3]) >= 9.5, mg[0]);
+  T('trang 2: vẫn có lề trên ≥ 10 và dưới ≥ 10 mm (lặp lại mỗi trang)', mm(mg[1][0]) >= 9.5 && mm(mg[0][1]) >= 9.5 && mm(mg[1][1]) >= 9.5, mg);
   execSync('pdftoppm -r 60 -png -f 2 -l 2 /tmp/s27.pdf /tmp/s27_page2');
 
   const errs = await E('window.__errs || []');

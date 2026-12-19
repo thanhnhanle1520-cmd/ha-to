@@ -169,7 +169,7 @@ var DocxWrite = (function () {
 
   function pkg(bodyXml, media, o) {
     var mm = function (v) { return Math.round(v * 56.6929); };          // mm → twip
-    var mg = o.margin || [20, 15, 20, 30], land = !!o.landscape, W = land ? 16838 : 11906, H = land ? 11906 : 16838, ft = String(o.footer || '');
+    var mg = o.margin || [10, 10, 10, 10], land = !!o.landscape, W = land ? 16838 : 11906, H = land ? 11906 : 16838, ft = String(o.footer || '');
     var rels = '<Relationship Id="rIdSt" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/><Relationship Id="rIdSe" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/settings" Target="settings.xml"/>' +
       media.map(function (m, i) { return '<Relationship Id="rIdImg' + (i + 1) + '" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/' + m.name + '"/>'; }).join('') +
       (ft ? '<Relationship Id="rIdFt" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/footer" Target="footer1.xml"/>' : '');
@@ -206,7 +206,7 @@ var DocxWrite = (function () {
 
   function fromHtml(html, o) {
     o = o || {};
-    var mg = o.margin || [20, 15, 20, 30], pageW = o.landscape ? 297 : 210, wPx = Math.round((pageW - mg[1] - mg[3]) * 96 / 25.4);
+    var mg = o.margin || [10, 10, 10, 10], pageW = o.landscape ? 297 : 210, wPx = Math.round((pageW - mg[1] - mg[3]) * 96 / 25.4);
     var fr = document.createElement('iframe');
     fr.setAttribute('aria-hidden', 'true'); fr.tabIndex = -1;
     fr.style.cssText = 'position:fixed;left:-10000px;top:0;width:' + wPx + 'px;height:1200px;border:0;visibility:hidden';
