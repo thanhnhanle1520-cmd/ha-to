@@ -35,7 +35,8 @@ let ok = 0, bad = 0; const T = (n, c, x) => { if (c) { ok++; console.log('  ✓'
   T('tab Giao hàng & hồ sơ rộng tối đa 1100px (màn 1600px)', wGiao <= 1100 && wGiao > 600, wGiao);
   T('tab Dòng hàng không giới hạn rộng', wLines === '', wLines);
   await E(`document.querySelectorAll('details.fold').forEach(d=>d.open=true)`); await sleep(300);
-  const at = await E(`(()=>{const t=document.querySelector('#pane-giao table.le-fit');if(!t)return null;const i=t.querySelector('tbody input');return {tw:t.getBoundingClientRect().width,iw:i.getBoundingClientRect().width,cw:i.closest('td').getBoundingClientRect().width}})()`);
+  await E(`(document.querySelector('#docTabs .dtab[data-k="info"]')||{click(){}}).click()`); await sleep(300);
+  const at = await E(`(()=>{const t=document.querySelector('#pane-info #attFold table.le-fit');if(!t)return null;const i=t.querySelector('tbody input');return {tw:t.getBoundingClientRect().width,iw:i.getBoundingClientRect().width,cw:i.closest('td').getBoundingClientRect().width}})()`);
   T('bảng Chứng từ kèm theo co theo cột (< 950px), ô nhập lấp đầy ô bảng', at && at.tw < 950 && at.iw >= at.cw - 8, at);
   for (const k of ['costs', 'money']) { await go('#/doc/' + po.id + '/' + k, 2000); const w = await E(`document.getElementById('pane-${k}').getBoundingClientRect().width`); const mx = 1280;      // bản 152: Chi phí 1000 → 1280 (bảng không tràn ngang)
  T('tab ' + k + ' rộng tối đa ' + mx + 'px (bản 96: Điều khoản thanh toán 1280)', w <= mx && w > 500, w); }
@@ -88,9 +89,9 @@ let ok = 0, bad = 0; const T = (n, c, x) => { if (c) { ok++; console.log('  ✓'
   T('Bên B trống → dòng mới lấy theo dòng trên (6)', (await qtys())[3] === '6', await qtys());
 
   console.log('— 94. Chứng từ trong PO: thêm dòng lấy theo dòng trên');
-  await go('#/doc/' + po.id + '/giao'); await E(`document.querySelectorAll('details.fold').forEach(d=>d.open=true)`); await SUA();
-  await E(`[...document.querySelectorAll('#pane-giao button')].find(b=>/Thêm dòng/.test(b.textContent)).click()`); await sleep(200);
-  const pq = await E(`[...document.querySelectorAll('#pane-giao table.le-fit tbody tr')].map(t=>t.querySelectorAll('input')[1].value)`);
+  await go('#/doc/' + po.id); await SUA();      // bản 159: chứng từ ở Thông tin chung
+  await E(`[...document.querySelectorAll('#attFold button')].find(b=>/Thêm dòng/.test(b.textContent)).click()`); await sleep(200);
+  const pq = await E(`[...document.querySelectorAll('#attFold table.le-fit tbody tr')].map(t=>t.querySelectorAll('input')[1].value)`);
   T('PO có dòng 6 bản → dòng thêm mới = 6', JSON.stringify(pq) === '["6","6"]', pq);
 
   const errs = pg.logs.filter(x => !/ERR_TUNNEL|Failed to load resource|sheet bảng giá/.test(x));

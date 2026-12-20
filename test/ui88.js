@@ -57,7 +57,7 @@ const SHOT = process.env.SHOT_DIR || '/tmp';
   T('đợt nháp: xuất xưởng / bảo hành xám "chưa cần"', rows[8].c === 'hub-off' && rows[9].c === 'hub-off' && /chưa cần/.test(rows[8].t), rows.slice(5).map(r => r.c + ':' + r.t));
   T('mỗi mẫu có nút PDF / Word', await E(`document.querySelectorAll('#docDeliv button[aria-label^="PDF "]').length`) === 6 && await E(`!!document.querySelector('#docDeliv button[aria-label="Word BBGH ${dl1.code}"]')`));
   T('còn link mở phiếu giao đầy đủ; hàng còn lại đã nằm trong đợt nháp nên không hiện bảng nhập nhanh', await E(`!!document.getElementById('lnkDlFull')&&!document.getElementById('quickDeliv')`));
-  T('khối hồ sơ kèm theo vẫn ở tab này', await E(`document.getElementById('pane-giao').contains(document.getElementById('attFold'))`));
+  T('bản 159: khối hồ sơ kèm theo chuyển lên Thông tin chung', await E(`document.getElementById('pane-info').contains(document.getElementById('attFold'))`));
   await NOTOAST(); await pg.shot(SHOT + '/s88_1_giao_ho_so.png');
   await E(`document.querySelector('#docDeliv button[aria-label="PDF BBGH ${dl1.code}"]').click()`); await sleep(1500);
   T('bấm PDF → mở xem trước Biên bản giao hàng của đúng đợt', await E(`(()=>{const o=[...document.querySelectorAll('#modals .ov')].pop();return !!o&&!!o.querySelector('iframe')&&o.textContent.includes(${JSON.stringify(dl1.code)})})()`));

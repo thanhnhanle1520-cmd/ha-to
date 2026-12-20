@@ -1,0 +1,58 @@
+// Bản 159: Thông tin chung HĐ = Bên mua / Số và ngày (Sinh số, Mẫu HĐ, Số bản HĐ) / Giao hàng (ngày dự kiến tự tính) / Điều kiện thanh toán (nhập đợt) / Chứng từ (giao hàng | thanh toán).
+// Tab tiền chỉ theo dõi (không ô nhập), có link về Thông tin chung.
+const { launch, open } = require('./cdp'); const sleep = ms => new Promise(r => setTimeout(r, ms));
+let ok = 0, bad = 0; const T = (n, c, x) => { if (c) { ok++; console.log('  ✓', n); } else { bad++; console.log('  ✗ FAIL:', n, JSON.stringify(x === undefined ? '' : x).slice(0, 700)); } };
+const SHOT = process.env.SHOT_DIR || '/tmp';
+(async () => {
+  const c = await launch(); const pg = await open(c.port, 'http://127.0.0.1:8765/index.html?local=1'); await sleep(4500);
+  const E = s => pg.ev(s), A = (a, p) => E(`api(${JSON.stringify(a)},${JSON.stringify(p || {})})`);
+  for (let i = 0; i < 40; i++) { const r0 = await A('list', { table: 'customers' }); if (r0 && r0.ok) break; await sleep(500); }
+  await pg.send('Emulation.setDeviceMetricsOverride', { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false });
+  const NOPOP = () => E(`document.querySelectorAll('#modals .ov,#toasts .toast').forEach(x=>x.remove());1`);
+  const go = async (hash, ms) => { await E(`MEMO={};location.hash=${JSON.stringify(hash)}`); await sleep(ms || 3000); await NOPOP(); };
+  const edit = async () => { await E(`(()=>{const b=document.getElementById('btnEdit');if(b&&!b.hidden)b.click();return 1})()`); await sleep(600); };
+  const save = async () => { await E(`[...document.querySelectorAll('#acts button')].find(b=>/^\\s*Lưu/.test(b.textContent)&&!b.hidden).click();1`); await sleep(2500); await NOPOP(); };
+  const tab = async k => { await E(`(()=>{const b=document.querySelector('#docTabs .dtab[data-k="${k}"]');if(b)b.click();return 1})()`); await sleep(500); };
+  const vis = sel => E(`(()=>{const e=document.querySelector(${JSON.stringify(sel)});return !!e&&e.offsetParent!==null})()`);
+  const cu = (await A('save', { table: 'customers', rec: { name: 'Công ty CP Xây dựng 159', short_name: 'XD159' } })).data;
+  const pj = (await A('save', { table: 'projects', rec: { name: 'DA 159', customer_id: cu.id, status: 'Đang thực hiện' } })).data;
+  await E(`MEMO={};reloadLookups()`); await sleep(400);
+  const terms = [{ kind: 'TU', name: 'Tạm ứng', pct: 30, days: 7, base: 'sign' }, { kind: 'TRUOC', name: 'Còn lại', pct: 70, days: 0 }];
+  const hd = (await A('save', { table: 'docs', rec: { type: 'HD', project_id: pj.id, customer_id: cu.id, sign_date: '2026-12-20', doc_no: 'HĐ-159', pay_method: 'Chuyển khoản', terms, attached: [{ name: 'Biên bản giao nhận hàng hóa', qty: 4 }], ext: { pay_list: [{ name: 'Giấy đề nghị thanh toán', qty: 1 }] } }, items: [{ name: 'Tủ chữa cháy', unit: 'Cái', qty: 2, price: 5000000 }] })).data.doc;
+  console.log('— 1. Thông tin chung');
+  await go('#/doc/' + hd.id); await edit();
+  T('khối Điều kiện thanh toán ở Thông tin chung: có ô mẫu + 2 khối đợt có ô nhập', (await vis('#payCond #paySel')) && await E(`document.querySelectorAll('#payCond #payCondTerms .pt-blk[data-kind] input[aria-label^="Tỷ lệ %"]').length`) === 2);
+  T('khối Điều kiện thanh toán không có tiền đã thu / + Thu / 📎', await E(`!document.querySelector('#payCond .att-b')&&![...document.querySelectorAll('#payCond button')].some(b=>/\\+ Thu|Ghi tạm ứng|Bảo lãnh thực hiện/.test(b.textContent))`));
+  T('khối Chứng từ: 2 cột Chứng từ giao hàng | Chứng từ thanh toán, đúng dữ liệu', (await vis('#docChung #attFold')) && (await vis('#docChung #payDocs')) && await E(`document.querySelector('#attFold tbody input').value==='Biên bản giao nhận hàng hóa'&&document.querySelector('#payDocs tbody input').value==='Giấy đề nghị thanh toán'`));
+  T('thứ tự Thông tin chung: Thông tin HĐ → Giao hàng & nội dung HĐ → Điều kiện TT → Hình thức TT → Chứng từ', await E(`[...document.querySelectorAll('#pane-info > .card')].map(x=>x.id).join(',')`) === 'docHead,hdText,payCond,payWay,docChung', await E(`[...document.querySelectorAll('#pane-info > .card')].map(x=>x.id).join(',')`));
+  T('nút Sinh số nằm cạnh ô Số hợp đồng', await E(`(()=>{const b=document.getElementById('btnHdNo');return !!b&&document.getElementById('docHead').contains(b)&&!document.getElementById('hdParties').contains(b)})()`));
+  await E(`document.getElementById('btnHdNo').click()`); await sleep(200);
+  T('Sinh số → 20122026/HT-XD159', await E(`[...document.querySelectorAll('#docHead input')].some(i=>i.value==='20122026/HT-XD159')`));
+  T('Ngày giao dự kiến đứng trong nhóm Giao hàng (cạnh Thời gian giao hàng)', await E(`(()=>{const l=[...document.querySelectorAll('label')].find(x=>/Ngày giao dự kiến/.test(x.textContent));return !!l&&document.getElementById('hdText').contains(l)})()`));
+  await E(`(()=>{const l=[...document.querySelectorAll('#hdText label')].find(x=>/Thời gian giao hàng/.test(x.textContent));const i=l.querySelector('input');i.value='2-3 tuần kể từ ngày ký HĐ';i.dispatchEvent(new Event('input',{bubbles:true}));return 1})()`); await sleep(300);
+  const dd = await E(`(()=>{const l=[...document.querySelectorAll('label')].find(x=>/Ngày giao dự kiến/.test(x.textContent));return l.querySelector('input').value})()`);
+  T('gõ "2-3 tuần kể từ ngày ký HĐ" → Ngày giao dự kiến tự điền 10/01/2027', /2027-01-10|10\/01\/2027/.test(dd), dd);
+  T('ô Số bản HĐ trống = 4 (gợi ý), có ▾ chọn nhanh', await E(`(()=>{const l=[...document.querySelectorAll('#docHead label')].find(x=>/Số bản HĐ/.test(x.textContent));return !!l&&l.querySelector('input').placeholder==='4'&&!!l.querySelector('.qv-b')})()`));
+  await E(`(()=>{const l=[...document.querySelectorAll('#docHead label')].find(x=>/Số bản HĐ/.test(x.textContent));l.querySelector('.qv-b').click();return 1})()`); await sleep(250);
+  await E(`document.querySelector('.spf.qp .qp-i[data-v="2"]').click();1`); await sleep(200);
+  await E(`(()=>{const i=document.querySelector('#payCondTerms .pt-blk[data-kind="TU"] input[aria-label^="Tỷ lệ %"]');i.value='20';i.dispatchEvent(new Event('input',{bubbles:true}));return 1})()`); await sleep(200);
+  await pg.shot(SHOT + '/s159_1_thong_tin_chung.png');
+  await save();
+  const s = (await A('get', { table: 'docs', id: hd.id })).data.doc;
+  T('lưu: số bản 2, số HĐ sinh, ngày giao dự kiến, tạm ứng 20%', s.ext.copies === 2 && s.doc_no === '20122026/HT-XD159' && s.delivery_date === '2027-01-10' && s.terms[0].pct === 20, [s.ext.copies, s.doc_no, s.delivery_date, s.terms.map(t => t.pct)]);
+  console.log('— 2. Tab tiền chỉ theo dõi');
+  await go('#/doc/' + hd.id + '/money'); await edit();
+  T('tab tiền: không còn ô nhập % / ô mẫu, có link "Sửa điều kiện thanh toán ở Thông tin chung"', await E(`!document.querySelector('#docMoney input[aria-label^="Tỷ lệ %"]')&&!document.querySelector('#docMoney #paySel')&&!!document.getElementById('lnkPayCond')`));
+  T('tab tiền vẫn có + Ghi tạm ứng', await E(`[...document.querySelectorAll('#docMoney button')].some(b=>/Ghi tạm ứng/.test(b.textContent))`));
+  await E(`document.getElementById('lnkPayCond').click()`); await sleep(400);
+  T('bấm link → mở Thông tin chung tại khối Điều kiện thanh toán', await vis('#payCond'));
+  console.log('— 3. Mẫu khách hàng');
+  await E(`document.querySelector('#docHead .seg button[data-v="KH"]').click();1`); await sleep(200);
+  T('Mẫu khách: ẩn Số bản HĐ, vẫn có Điều kiện TT + Chứng từ', await E(`(()=>{const l=[...document.querySelectorAll('#docHead label')].find(x=>/Số bản HĐ/.test(x.textContent));return l.style.display==='none'})()`) && (await vis('#payCond')) && (await vis('#docChung')));
+  await pg.shot(SHOT + '/s159_2_mau_khach.png');
+  console.log('— 4. Điện thoại');
+  await pg.send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
+  await go('#/doc/' + hd.id); 
+  T('điện thoại: khối Chứng từ 1 cột, không tràn ngang', await E(`document.documentElement.scrollWidth<=392&&getComputedStyle(document.querySelector('#docChung .ch-grid')).gridTemplateColumns.split(' ').length===1`), await E(`document.documentElement.scrollWidth`));
+  console.log(`\n${ok} đạt, ${bad} lỗi`); await c.close?.(); process.exit(bad ? 1 : 0);
+})().catch(e => { console.error(e); process.exit(1); });
