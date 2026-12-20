@@ -239,14 +239,14 @@ function importProjects(done) {
 /* nhập dòng hàng vào bộ sửa dòng của báo giá / hợp đồng / PO */
 function importLines(le, mode) {
   importModal({
-    title: 'Nhập dòng hàng từ file', tpl: 'mau_dong_hang.csv', sample: { name: 'Tủ chữa cháy trong nhà', model: 'TCC-01', brand: 'Ha To', unit: 'Cái', qty: 5, price: 1500000, disc_pct: 0, note: '' },
+    title: 'Nhập dòng hàng từ file', tpl: 'mau_dong_hang.csv', sample: { area: 'Tầng hầm', name: 'Tủ chữa cháy trong nhà', model: 'TCC-01', brand: 'Ha To', unit: 'Cái', qty: 5, price: 1500000, disc_pct: 0, note: '' },
     hint: 'Dòng nhập được thêm vào cuối bảng, chưa lưu cho tới khi bạn bấm Lưu.',
-    fields: [{ k: 'name', label: 'Tên hàng', alias: ['Tên', 'Sản phẩm', 'Mô tả', 'Tên vật tư', 'Description', 'Item'], req: true }, { k: 'model', label: 'Model', alias: ['Mã hàng', 'Quy cách', 'Mã hiệu', 'Code'] }, { k: 'brand', label: 'Hãng', alias: ['Thương hiệu', 'Nhãn hiệu', 'Brand'] },
+    fields: [{ k: 'area', label: 'Khu vực', alias: ['Vị trí', 'Zone', 'Area', 'Location'] }, { k: 'name', label: 'Tên hàng', alias: ['Tên', 'Sản phẩm', 'Mô tả', 'Tên vật tư', 'Description', 'Item'], req: true }, { k: 'model', label: 'Model', alias: ['Mã hàng', 'Quy cách', 'Mã hiệu', 'Code'] }, { k: 'brand', label: 'Hãng', alias: ['Thương hiệu', 'Nhãn hiệu', 'Brand'] },
       { k: 'unit', label: 'ĐVT', alias: ['Đơn vị', 'Đơn vị tính', 'Unit', 'UOM'] }, { k: 'qty', label: 'SL', alias: ['Số lượng', 'Khối lượng', 'Qty', 'Quantity'], type: 'n' }, { k: 'price', label: 'Đơn giá', alias: ['Giá', 'Giá bán', 'Unit price', 'Price'], type: 'n' },
       { k: 'disc_pct', label: 'CK %', alias: ['Chiết khấu', 'CK'], type: 'n' }, { k: 'note', label: 'Ghi chú' }],
     onImport: function (objs) {
       le.batch(function () { objs.forEach(function (x) {      // bản 66: cả file = 1 bước hoàn tác
-        var l = { source: 'EXTRA', name: x.name, model: x.model, brand: x.brand, unit: x.unit, qty: x.qty || 1, price: x.price, note: x.note };
+        var l = { source: 'EXTRA', area: x.area || '', name: x.name, model: x.model, brand: x.brand, unit: x.unit, qty: x.qty || 1, price: x.price, note: x.note };
         if (mode === 'quote') l.disc_pct = x.disc_pct; else l.price_offer = x.price;
         le.add(l);
       }); }, 'Đã nhập ' + objs.length + ' dòng từ file');
@@ -257,8 +257,8 @@ function importLines(le, mode) {
 /* ===== Bản 54: Nhập hàng vào báo giá — B dán vùng ô từ Excel, A file mẫu HA TO; một màn xem trước, một bộ khớp mã (quoteMatchLines ở Code.gs) =====
    Không đoán dòng tổng; dòng không có SL ngay dưới dòng hàng → gộp làm thông số (bỏ gộp được); dòng đề mục (I., A., chữ hoa) → bỏ qua.
    Không thêm vào báo giá khi còn dòng "Cần chọn", trừ khi bấm "Thêm, để trống mã các dòng này". */
-var QI_ROLES = [['', 'Bỏ qua'], ['code', 'Mã / Model'], ['model', 'Model'], ['name', 'Tên hàng'], ['spec', 'Thông số'], ['brand', 'Hãng'], ['unit', 'ĐVT'], ['qty', 'SL'], ['price', 'Đơn giá'], ['note', 'Ghi chú']];
-var QI_TPL = ['STT', 'Mã HA TO', 'Model', 'Tên hàng', 'Hãng', 'ĐVT', 'SL', 'Đơn giá', 'Ghi chú'];     // bản 74: tách Model, thêm Đơn giá (file mẫu cũ 7 cột vẫn đọc được)
+var QI_ROLES = [['', 'Bỏ qua'], ['code', 'Mã / Model'], ['model', 'Model'], ['name', 'Tên hàng'], ['spec', 'Thông số'], ['brand', 'Hãng'], ['unit', 'ĐVT'], ['qty', 'SL'], ['price', 'Đơn giá'], ['note', 'Ghi chú'], ['area', 'Khu vực']];
+var QI_TPL = ['STT', 'Khu vực', 'Mã HA TO', 'Model', 'Tên hàng', 'Hãng', 'ĐVT', 'SL', 'Đơn giá', 'Ghi chú'];     // bản 155: thêm Khu vực (file mẫu cũ không có cột này vẫn đọc được); bản 74: tách Model, thêm Đơn giá (file mẫu cũ 7 cột vẫn đọc được)
 var QI_KEY = 'hatoQiRoles';
 function qiGuess(t) {      // tiêu đề cột → vai trò ('' = không nhận ra, '-' = STT/bỏ qua)
   var k = normKey(t); if (!k) return '';
@@ -266,6 +266,7 @@ function qiGuess(t) {      // tiêu đề cột → vai trò ('' = không nhận
   if (/^(sl|so luong|khoi luong|kl|qty|quantity)\b/.test(k)) return 'qty';
   if (/^(dvt|don vi|unit|uom)\b/.test(k)) return 'unit';
   if (/^(ghi chu|note|remark)/.test(k)) return 'note';
+  if (/^(khu vuc|vi tri lap|zone|area|location)\b/.test(k)) return 'area';      // bản 155
   if (/^(thong so|quy cach|dac tinh|spec)/.test(k)) return 'spec';
   if (/^(don gia|gia ban|gia chao|gia|unit price|price)\b/.test(k)) return 'price';      // bản 74
   if (/^(model|ky hieu|ma hieu|part)\b/.test(k)) return 'model';                          // bản 74: cột Model riêng
@@ -362,7 +363,7 @@ function qiPaste(t) {
   return rows;
 }
 function qiTemplate() {
-  XlsxWrite.download('Mau_nhap_hang_bao_gia.xlsx', [{ name: 'Hang bao gia', rows: [QI_TPL, [1, '', 'TY7126', 'Đầu phun sprinkler hướng lên 68°C', 'Tyco', 'Cái', 120, 95000, ''], [2, 'SP0004', '', 'Bình chữa cháy bột ABC 4kg', 'Mitsuboshi', 'Bình', 20, '', 'Giao kèm giá treo'], [3, '', '', 'Lăng phun D13', '', 'Cái', '', 185000, '']], widths: [6, 12, 16, 46, 16, 8, 8, 14, 30], boldRows: [0] }]);
+  XlsxWrite.download('Mau_nhap_hang_bao_gia.xlsx', [{ name: 'Hang bao gia', rows: [QI_TPL, [1, 'Tầng hầm', '', 'TY7126', 'Đầu phun sprinkler hướng lên 68°C', 'Tyco', 'Cái', 120, 95000, ''], [2, 'Tầng hầm', 'SP0004', '', 'Bình chữa cháy bột ABC 4kg', 'Mitsuboshi', 'Bình', 20, '', 'Giao kèm giá treo'], [3, 'Khối B', '', '', 'Lăng phun D13', '', 'Cái', '', 185000, '']], widths: [6, 14, 12, 16, 46, 16, 8, 8, 14, 30], boldRows: [0] }]);
 }
 function quoteImport(le, customerId) {
   var grid = [], hi = -1, roles = [], rows = [], sig = '', busy = false, canCat = !!(S.perms.pricelist && S.perms.pricelist.create);     // bản 74: hàng chưa có → thêm vào Bảng giá
@@ -480,12 +481,12 @@ function quoteImport(le, customerId) {
       le.batch(function () { items.forEach(function (r) {
         var qty = r.qty === '' ? 1 : r.qty, note = r.note || '', pf = r.price > 0 ? r.price : null, mdl = r.model || r.code || '';
         if (r.pick) {
-          var ex = { qty: qty, note: note, spec: [r.pick.spec, r.spec].filter(Boolean).join('; ') };
+          var ex = { qty: qty, note: note, spec: [r.pick.spec, r.spec].filter(Boolean).join('; '), area: r.area || '' };
           if (r.keepName && r.name) ex.name = r.name;
           if (pf != null) { ex.price = pf; ex.coef = num(r.pick.cost) > 0 ? coefOf_(pf, num(r.pick.cost)) : ''; }      // giá trong file thắng giá Bảng giá
           le.addCat(r.pick, ex); if (r.mem) pairs.push({ code: r.pick.code, name: r.name || '', code_in: r.code || r.model || '', brand: r.brand || '' });
-        } else if (byKey[r.row]) { nNew += byKey[r.row].existed ? 0 : 1; le.addCat({ code: byKey[r.row].code, name: r.name || mdl, model: mdl, brand: r.brand || '', unit: r.unit || '', cost: 0, price: pf || 0 }, { qty: qty, note: note, spec: r.spec || '', coef: '' }); }
-        else le.add({ source: 'EXTRA', name: r.name || mdl, model: mdl, brand: r.brand || '', unit: r.unit || '', qty: qty, price: pf || 0, note: note, spec: r.spec || '' });
+        } else if (byKey[r.row]) { nNew += byKey[r.row].existed ? 0 : 1; le.addCat({ code: byKey[r.row].code, name: r.name || mdl, model: mdl, brand: r.brand || '', unit: r.unit || '', cost: 0, price: pf || 0 }, { qty: qty, note: note, spec: r.spec || '', area: r.area || '', coef: '' }); }
+        else le.add({ source: 'EXTRA', name: r.name || mdl, model: mdl, brand: r.brand || '', unit: r.unit || '', qty: qty, price: pf || 0, note: note, spec: r.spec || '', area: r.area || '' });
         n++;
       }); });
       var done = function () { close(); toast('Đã thêm ' + n + ' dòng vào báo giá' + (nNew ? ', ' + nNew + ' mã mới vào Bảng giá' : '') + '. Bấm Lưu để ghi lại.'); };

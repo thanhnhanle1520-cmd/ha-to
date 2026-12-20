@@ -1627,8 +1627,8 @@ document.addEventListener('keydown', function (e) {      // Alt+↑ / Alt+↓ �
 function lineEditor(o) {
   var lines = o.lines, mode = o.mode, canPrice = S.perms.canPrice, root = h('div'), body = h('tbody'), foot = h('tfoot');
   var cols = {
-    quote: [['name', 'Tên hàng', 'text', 260], ['spec', 'Quy cách / kích thước', 'text', 170], ['model', 'Model', 'text', 80], ['brand', 'Thương hiệu', 'text', 100, 'brandList'], ['origin', 'Xuất xứ', 'text', 90, 'originList'], ['unit', 'ĐVT', 'text', 60, 'unitList'], ['qty', 'SL', 'n', 52], ['cost', 'Giá mua (nội bộ)', 'n', 100], ['coef', 'Hệ số', 'n', 50], ['price', 'Đơn giá', 'n', 100], ['disc_pct', 'CK %', 'n', 55], ['amount', 'Thành tiền', 'ro', 110], ['vat_line', 'VAT %', 'vat', 58], ['note', 'Ghi chú', 'text', 100]],
-    doc: [['name', 'Tên hàng', 'text', 260], ['spec', 'Quy cách / kích thước', 'text', 170], ['model', 'Model', 'text', 80], ['brand', 'Thương hiệu', 'text', 100, 'brandList'], ['origin', 'Xuất xứ', 'text', 90, 'originList'], ['unit', 'ĐVT', 'text', 60, 'unitList'], ['qty', 'SL', 'n', 56], ['price_offer', 'Đơn giá chào', 'ro', 100], ['price', 'Đơn giá chốt', 'n', 100], ['cost_list', 'Giá mua (bảng giá)', 'ro', 100], ['cost', 'Giá mua (chốt, sửa được)', 'n', 110], ['_rs', '', 'rs', 28], ['_buy', 'Đơn mua / TK', 'buy', 90], ['amount', 'Thành tiền', 'ro', 110], ['vat_line', 'VAT %', 'vat', 58], ['source', 'Nguồn', 'src', 80], ['note', 'Ghi chú', 'text', 90]],
+    quote: [['area', 'Khu vực', 'text', 100, 'areaList'], ['name', 'Tên hàng', 'text', 260], ['spec', 'Quy cách / kích thước', 'text', 170], ['model', 'Model', 'text', 80], ['brand', 'Thương hiệu', 'text', 100, 'brandList'], ['origin', 'Xuất xứ', 'text', 90, 'originList'], ['unit', 'ĐVT', 'text', 60, 'unitList'], ['qty', 'SL', 'n', 52], ['cost', 'Giá mua (nội bộ)', 'n', 100], ['coef', 'Hệ số', 'n', 50], ['price', 'Đơn giá', 'n', 100], ['disc_pct', 'CK %', 'n', 55], ['amount', 'Thành tiền', 'ro', 110], ['vat_line', 'VAT %', 'vat', 58], ['note', 'Ghi chú', 'text', 100]],
+    doc: [['area', 'Khu vực', 'text', 100, 'areaList'], ['name', 'Tên hàng', 'text', 260], ['spec', 'Quy cách / kích thước', 'text', 170], ['model', 'Model', 'text', 80], ['brand', 'Thương hiệu', 'text', 100, 'brandList'], ['origin', 'Xuất xứ', 'text', 90, 'originList'], ['unit', 'ĐVT', 'text', 60, 'unitList'], ['qty', 'SL', 'n', 56], ['price_offer', 'Đơn giá chào', 'ro', 100], ['price', 'Đơn giá chốt', 'n', 100], ['cost_list', 'Giá mua (bảng giá)', 'ro', 100], ['cost', 'Giá mua (chốt, sửa được)', 'n', 110], ['_rs', '', 'rs', 28], ['_buy', 'Đơn mua / TK', 'buy', 90], ['amount', 'Thành tiền', 'ro', 110], ['vat_line', 'VAT %', 'vat', 58], ['source', 'Nguồn', 'src', 80], ['note', 'Ghi chú', 'text', 90]],
     delivery: [['doc_code', 'Văn bản', 'ro', 150], ['name', 'Tên hàng', 'text', 260], ['spec', 'Quy cách / kích thước', 'text', 170], ['model', 'Model', 'text', 90], ['unit', 'ĐVT', 'text', 60, 'unitList'], ['part', 'Phần giao', 'part', 96], ['qty', 'SL giao', 'n', 80], ['note', 'Ghi chú', 'text', 120]]
   }[mode];
   if (mode === 'quote' && !lines.some(function (l) { return num(l.disc_pct); })) cols = cols.filter(function (c) { return c[0] !== 'disc_pct'; });   // bản 35: bỏ CK% (chỉ hiện với báo giá cũ đã có chiết khấu)
@@ -1644,11 +1644,16 @@ function lineEditor(o) {
   function hasSpec() { return lines.some(function (l) { return String(l.spec == null ? '' : l.spec).trim(); }); }
   if (mode === 'delivery' && !hasSpec()) { cols = cols.filter(function (c) { return c[0] !== 'spec'; }); specHid = true; }
   if (specUser) specHid = true;
+  /* bản 155: cột Khu vực (BG, HĐ/PO) — tự hiện khi chứng từ đã có khu vực; menu "Cột ▾" bật / tắt (nhớ trên máy). Gợi ý = các khu vực đã gõ trong bảng */
+  function hasArea() { return lines.some(function (l) { return String(l.area == null ? '' : l.area).trim(); }); }
+  var areaHid = LH.area_hide ? true : !(hasArea() || LH.area_show);
+  var areaDl = h('datalist', { id: 'areaList' });
+  function areaFill() { var seen = {}; areaDl.innerHTML = ''; lines.forEach(function (l) { var v = String(l.area == null ? '' : l.area).trim(); if (v && !seen[v.toLowerCase()]) { seen[v.toLowerCase()] = 1; areaDl.appendChild(h('option', { value: v })); } }); }
   var partHid = false;      // bản 131 (lần vẽ đầu tự ẩn nếu không có tủ): cột Phần giao (thân / cánh) chỉ hiện khi phiếu giao có tủ
   /* bản 152: đang xem (chỉ đọc) → ẩn cột Quy cách / Model / Thương hiệu / Xuất xứ khi mọi dòng trống, để thấy Thành tiền không phải cuộn ngang */
   var RO_EMPTY = { spec: 1, model: 1, brand: 1, origin: 1 }, userShow = {};      // userShow: anh tick hiện cột ở menu Cột → không tự ẩn
   function roEmpty(k) { return !!(o.readOnly && RO_EMPTY[k] && !userShow[k] && !lines.some(function (l) { return String(l[k] == null ? '' : l[k]).trim(); })); }
-  function colsNow() { return colsAll.filter(function (c) { return !(specHid && c[0] === 'spec') && !(mdlHid && c[0] === 'model') && !(partHid && c[0] === 'part') && !roEmpty(c[0]); }); }
+  function colsNow() { return colsAll.filter(function (c) { return !(areaHid && c[0] === 'area') && !(specHid && c[0] === 'spec') && !(mdlHid && c[0] === 'model') && !(partHid && c[0] === 'part') && !roEmpty(c[0]); }); }
   cols = colsNow();
   function colCls(c) { var k = c[0], t = c[2]; return (t === 'ro' || t === 'src' ? ' le-ro' : '') + ((mode === 'doc' && (k === 'cost' || k === '_rs' || k === '_buy')) || (mode === 'quote' && k === 'cost') ? ' le-buy' : ''); }      // bản 82: ô tự tính xám, ô giá mua vàng nhạt
   function recalc(l, k) {      // giá mua / hệ số → đơn giá; đơn giá → hệ số
@@ -1697,6 +1702,8 @@ function lineEditor(o) {
   var discOpen = false;
   function draw() {
     if (specHid && !specUser && hasSpec()) showSpec();
+    if (areaHid && colsAll.some(function (c) { return c[0] === 'area'; }) && !leHideGet().area_hide && hasArea()) { areaHid = false; cols = colsNow(); var nhA = mkHead(); leTable.replaceChild(nhA, thead); thead = nhA; }      // bản 155: vừa nhập / dán có khu vực → tự hiện cột
+    areaFill();
     if (mode === 'delivery') { var ph = !lines.some(partOk); if (ph !== partHid) { partHid = ph; cols = colsNow(); var nh0 = mkHead(); leTable.replaceChild(nh0, thead); thead = nh0; } }
     body.innerHTML = '';
     lines.forEach(function (l, i) {
@@ -1728,6 +1735,7 @@ function lineEditor(o) {
           td.appendChild(inp);
           if (k === 'brand') inp.addEventListener('change', function () { if (o.readOnly) return; var og = originAuto(l); if (og) { var oi = tr.querySelector('[data-k="origin"]'); if (oi) { oi.value = og; originFlash(oi); } if (o.onChange) o.onChange(); } });
           if (k === 'origin') inp.addEventListener('focus', function () { originListFor(inp, l.brand); });
+          if (k === 'area') inp.addEventListener('focus', areaFill);      // bản 155: gợi ý gồm cả khu vực vừa gõ ở dòng trên
           if (k === 'cost' && mode === 'doc' && !(num(l.cost) > 0) && num(l.cost_list) > 0 && !(o.buy && l.id && o.buy[l.id])) td.appendChild(h('div', { class: 'cl-hint', title: 'Giá mua trong Bảng giá — đang dùng tính giá vốn khi chưa chốt' }, 'Bảng giá: ' + M(l.cost_list)));
           if (multi) { inp.addEventListener('input', function () { taFit(inp); }); }
           else if (type === 'text' && GROW_COLS[k] && !sug) growCell(inp);      // bản 103: ô có gợi ý không mở khung nổi (khung nổi che danh sách gợi ý)
@@ -1870,7 +1878,7 @@ function lineEditor(o) {
       if (e.key === 'PageUp' && i > 0) { e.preventDefault(); commit(); i--; drawD(''); }
       else if (e.key === 'PageDown' && i < lines.length - 1) { e.preventDefault(); commit(); i++; drawD(''); }
     });
-    flush(); s0 = snap(); drawD();
+    flush(); s0 = snap(); drawD(matchMedia('(pointer: coarse)').matches ? undefined : 'leln_name');      // bản 155: ô Khu vực đứng trước, mở hộp con trỏ vẫn vào Tên hàng
     m = modal({ title: 'Chi tiết dòng hàng', wide: true, body: bx, onclose: function () { var id = commit(); if (id) note('Đã sửa chi tiết dòng ' + (i + 1), id); } });
     m.el.classList.add('tkln-md');
   }
@@ -1998,16 +2006,18 @@ function lineEditor(o) {
   function mkHead() { return h('thead', null, h('tr', null, h('th', null, '#'), cols.map(function (c) { var cc = colCls(c); return h('th', { class: (c[2] === 'n' || (c[2] === 'ro' && c[0] !== 'doc_code') ? 'r' : '') + (mode === 'quote' && (c[0] === 'cost' || c[0] === 'coef') ? ' hide-sm' : '') + cc, title: /le-buy/.test(cc) ? 'Ô vàng: giá mua nội bộ, không in cho khách' : /le-ro/.test(cc) ? 'Ô xám: máy tự tính, không cần nhập' : null, style: mode === 'delivery' ? ({ name: specHid ? 'width:46%' : 'width:30%', unit: 'width:80px', qty: 'width:110px', doc_code: 'width:120px' }[c[0]] || null) : null }, c[1]); }), h('th', { class: 'le-colth' }, colMenu())));      /* bản 105: nút Cột ▾ ở góc phải tiêu đề bảng */ }
   function colMenu() {
     var has = function (k) { return colsAll.some(function (c) { return c[0] === k; }); };
-    if (!has('model') && !has('spec')) return h('span', { class: 'vh' }, 'Xóa dòng');
-    return menuBtn('Cột', function () { return [{ head: 'Hiện cột (nhớ trên máy này)' }].concat([['spec', 'Quy cách / kích thước'], ['model', 'Model']].filter(function (x) { return has(x[0]); }).map(function (x) {
-      var hid = x[0] === 'model' ? mdlHid : specHid;
-      return { label: (hid ? '☐ ' : '☑ ') + x[1], id: 'miCol_' + x[0], fn: function () { if (x[0] === 'model') mdlHid = !mdlHid; else { specHid = !specHid; specUser = specHid; } userShow[x[0]] = x[0] === 'model' ? !mdlHid : !specHid; var p = leHideGet(); p[x[0]] = x[0] === 'model' ? mdlHid : specHid; leHideSet(p); cols = colsNow(); var nh = mkHead(); leTable.replaceChild(nh, thead); thead = nh; if (btnSpec && !specHid) btnSpec.remove(); draw(); } };
-    })); }, { class: 'mbtn mini le-no', id: 'btnLeCols', title: 'Ẩn / hiện cột Model, Quy cách khi nhập (khi in chọn ở In / Xuất)' });
+    if (!has('model') && !has('spec') && !has('area')) return h('span', { class: 'vh' }, 'Xóa dòng');
+    return menuBtn('Cột', function () { return [{ head: 'Hiện cột (nhớ trên máy này)' }].concat([['area', 'Khu vực'], ['spec', 'Quy cách / kích thước'], ['model', 'Model']].filter(function (x) { return has(x[0]); }).map(function (x) {
+      var hid = x[0] === 'model' ? mdlHid : x[0] === 'area' ? areaHid : specHid;
+      return { label: (hid ? '☐ ' : '☑ ') + x[1], id: 'miCol_' + x[0], fn: function () { var p = leHideGet();
+        if (x[0] === 'area') { areaHid = !areaHid; p.area_show = !areaHid; p.area_hide = areaHid; leHideSet(p); }      // bản 155
+        else { if (x[0] === 'model') mdlHid = !mdlHid; else { specHid = !specHid; specUser = specHid; } userShow[x[0]] = x[0] === 'model' ? !mdlHid : !specHid; p[x[0]] = x[0] === 'model' ? mdlHid : specHid; leHideSet(p); } cols = colsNow(); var nh = mkHead(); leTable.replaceChild(nh, thead); thead = nh; if (btnSpec && !specHid) btnSpec.remove(); draw(); } };
+    })); }, { class: 'mbtn mini le-no', id: 'btnLeCols', title: 'Ẩn / hiện cột Khu vực, Model, Quy cách khi nhập (khi in chọn ở In / Xuất)' });
   }
   var thead = mkHead(), leTable = h('table', { class: 'le' }, thead, body, foot);
   var btnSpec = specHid && !o.readOnly ? h('button', { type: 'button', class: 'mini', id: 'btnShowSpec', title: 'Hiện cột Quy cách để nhập', onclick: function () { showSpec(); draw(); } }, '+ Cột Quy cách') : null;
   function showSpec() { if (!specHid) return; specHid = false; cols = colsNow(); var nh = mkHead(); leTable.replaceChild(nh, thead); thead = nh; if (btnSpec) btnSpec.remove(); }
-  root.append(h('div', { class: 'tw' }, leTable),
+  root.append(areaDl, h('div', { class: 'tw' }, leTable),
     h('div', { class: 'bar2 le-add', style: 'margin-top:8px' }, fGroup, fBrand, h('div', { class: 'pick', style: 'flex:1;min-width:260px' }, q, dd), h('button', { onclick: function () { add({ source: 'EXTRA', price: 0 }); } }, '+ Dòng trống'), btnSpec, mode === 'delivery' ? null : mode === 'quote' ? h('button', { id: 'btnQImp', title: 'Nhập nhiều dòng hàng: dán vùng ô từ Excel hoặc chọn file mẫu HA TO, tự khớp mã Bảng giá', onclick: function () { quoteImport(root, o.getCustomer ? o.getCustomer() : ''); } }, 'Nhập hàng (Excel / dán)') : h('button', { onclick: function () { importLines(root, mode); } }, 'Nhập file')));
   root.histReload = function () { if (PH) PH.load(); };   // đổi khách → tra lại (bộ nhớ tạm theo khách)
   root.add = add; root.addCat = addCat; root.batch = batch; root.lines = function () { return lines; }; root.redraw = draw; root.total = total;
