@@ -1,0 +1,35 @@
+// Bản 160: in HĐ Mẫu Ha To 2 bản — gửi khách (kind 'hdk', bôi vàng Bên A + chứng từ Điều 2, Điều 3) / bản ký ('hd'); Điều 8 theo số bản (ext.copies).
+const path = require('path'); const { makeEnv } = require('./harness2');
+let ok = 0, bad = 0; const T = (n, c, x) => { if (c) { ok++; console.log('  ✓', n); } else { bad++; console.log('  ✗ FAIL:', n, JSON.stringify(x === undefined ? '' : x).slice(0, 700)); } };
+const E = makeEnv(path.join(__dirname, '../src/Code.gs'), { now: new Date('2026-12-20T10:00:00+07:00') }), A = (a, p) => E.X.api(a, p);
+A('taskList', {});
+const txt = s => s.replace(/<[^>]+>/g, ' ').replace(/&nbsp;/g, ' ').replace(/\s+/g, ' ');
+const HL = '<span style="background:#ffff00">';
+const cu = A('save', { table: 'customers', rec: { name: 'Khách 160', address: '12 Lê Lợi', phone: '0909' } }).data;
+const pj = A('save', { table: 'projects', rec: { name: 'DA 160', customer_id: cu.id } }).data;
+const q = A('save', { table: 'quotes', rec: { project_id: pj.id, customer_id: cu.id, vat_pct: 10 }, items: [{ name: 'Tủ chữa cháy', unit: 'Cái', qty: 2, price: 1000000 }] }).data.quote;
+const hd = A('get', { table: 'docs', id: A('convertQuote', { quote_id: q.id, type: 'HD' }).data.doc.id }).data.doc;
+const X = (k, id) => A('export', { kind: k, id: id || hd.id, format: 'html' });
+const xk = X('hdk'), xs = X('hd');
+T('in được bản gửi khách + bản ký', xk.ok && xs.ok, [xk.error, xs.error]);
+const K = xk.data.html, S = xs.data.html;
+T('bản ký không bôi vàng', S.indexOf(HL) < 0);
+T('bản gửi khách bôi vàng tên Bên A', K.indexOf(HL + 'KHÁCH 160</span>') > 0);
+T('Bên A ô trống (MST, tài khoản) vẫn in dòng bôi vàng để khách điền', /Mã số thuế<\/td><td>: <span style="background:#ffff00">…/.test(K) && /Tài khoản<\/td><td>: <span style="background:#ffff00">…/.test(K));
+T('bản ký: Bên A thiếu MST thì không in dòng MST', S.split('Mã số thuế').length === 2);      // chỉ Bên B (nếu có MST công ty) hoặc 0
+const i2 = K.indexOf('ĐIỀU 2'), i3 = K.indexOf('ĐIỀU 3'), i4 = K.indexOf('ĐIỀU 4');
+T('Điều 2: chứng từ giao hàng bôi vàng', K.slice(i2, i3).indexOf(HL + 'Biên bản giao nhận hàng hóa') > 0, K.slice(i2, i3).slice(0, 600));
+T('Điều 3: chứng từ thanh toán bôi vàng', K.slice(i3, i4).indexOf(HL + 'Giấy đề nghị thanh toán') > 0);
+T('Điều 3: {bh} đã thay', txt(S).indexOf('{bh}') < 0 && /Giấy cam kết bảo hành \S+ (tháng|ngày|tuần)/.test(txt(S)));
+T('Điều 8 mặc định 04 bản (02/02)', /làm thành 04 bản Tiếng Việt có giá trị như nhau, Bên A giữ 02 bản, Bên B giữ 02 bản/.test(txt(S).replace(/ {2,}/g, ' ')));
+const sv = c => A('save', { table: 'docs', rec: Object.assign({}, hd, { ext: Object.assign({}, hd.ext, { copies: c }) }), items: A('get', { table: 'docs', id: hd.id }).data.items }).data.doc;
+sv(2); T('số bản 2 → Điều 8: 02 bản, A 01, B 01', /làm thành 02 bản Tiếng Việt có giá trị như nhau, Bên A giữ 01 bản, Bên B giữ 01 bản/.test(txt(X('hd').data.html)));
+sv(3); T('số bản 3 → A 02, B 01', /làm thành 03 bản .*Bên A giữ 02 bản, Bên B giữ 01 bản/.test(txt(X('hd').data.html)));
+const hd2 = A('get', { table: 'docs', id: hd.id }).data.doc;
+A('save', { table: 'docs', rec: Object.assign({}, hd2, { attached: [] }), items: A('get', { table: 'docs', id: hd.id }).data.items });
+const K2 = X('hdk').data.html, S2 = X('hd').data.html;
+T('chưa khai báo chứng từ giao: bản gửi khách để dòng trống bôi vàng', K2.slice(K2.indexOf('ĐIỀU 2'), K2.indexOf('ĐIỀU 3')).indexOf(HL + '……') > 0);
+T('chưa khai báo chứng từ giao: bản ký không in câu giấy tờ kèm', S2.indexOf('giấy tờ sau kèm hàng hóa') < 0);
+const hk = A('save', { table: 'docs', rec: Object.assign({}, hd2, { ext: Object.assign({}, hd2.ext, { hd_form: 'KH' }) }), items: A('get', { table: 'docs', id: hd.id }).data.items }).data.doc;
+T('Mẫu khách: bản gửi khách cũng không in', !X('hdk', hk.id).ok);
+console.log(`\n${ok} đạt, ${bad} lỗi`); process.exit(bad ? 1 : 0);
