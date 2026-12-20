@@ -418,7 +418,7 @@ PAGES.doc = function (p, q) {
     if (doc.type === 'PLHD' || doc.type === 'PO') fields.splice(1, 0, { k: 'parent_id', label: doc.type === 'PLHD' ? 'Thuộc HĐ gốc' : 'Thuộc HĐ', type: 'select', opts: hdOpts(sibs), blank: doc.type === 'PLHD' ? '— chọn HĐ gốc —' : '— PO riêng (không thuộc HĐ) —', req: doc.type === 'PLHD' });
     fields.push({ k: 'note', label: 'Ghi chú', type: 'textarea', full: true, grow: true });
     /* bản 72: nhóm ô + độ rộng theo nội dung (Bên mua / Số và ngày / Thanh toán) */
-    var LAY = { project_id: ['l', 'Bên mua'], po_kind: ['l'], parent_id: ['l'], customer_id: ['l'], status: ['l'], doc_no: ['m', 'Số và ngày'], sign_date: ['s'], hd_form: ['m'], hd_copies: ['xs'], delivery_date: ['s'], vat_pct: ['xs'], currency: ['xs', 'Thanh toán'], pay_method: ['l'], late_penalty: ['m'] };
+    var LAY = { project_id: ['l', 'Bên mua'], po_kind: ['l'], parent_id: ['l'], customer_id: ['l'], status: ['l'], doc_no: ['m', 'Số và ngày'], sign_date: ['s'], hd_form: ['m'], hd_copies: ['s'], delivery_date: ['s'], vat_pct: ['xs'], currency: ['xs', 'Thanh toán'], pay_method: ['l'], late_penalty: ['m'] };
     fields.forEach(function (x) { var l = LAY[x.k]; if (!l) return; x.w = l[0]; if (l[1]) x.group = l[1]; });
     var f = form(fields, doc), le = lineEditor({ mode: 'doc', lines: lines, buy: d.buy || {}, getVat: function () { return f.inputs.vat_pct ? f.inputs.vat_pct.value : 10; } }), hdc = null;
     vatSync(f.inputs.vat_pct, le);
@@ -1367,7 +1367,7 @@ function payChkBox(doc, PL, key, lb, onChange) {
         if (onChange) onChange();
       });
     };
-    box.appendChild(h('label', { class: 'pchk-i' + (cur.indexOf(i) >= 0 ? ' on' : '') }, cb, ' ', a.name, h('span', { class: 'mut' }, ' · ' + pad2_(a.qty) + ' bản' + (a.form ? ' ' + String(a.form).toLowerCase() : ''))));
+    box.appendChild(h('label', { class: 'pchk-i' + (cur.indexOf(i) >= 0 ? ' on' : '') }, cb, ' ', a.name, h('span', { class: 'mut' }, ' · ' + pad2_(a.qty) + ' bản' + (a.form ? ' ' + String(a.form).toLowerCase().replace(/^bản\s*/, '') : ''))));
     cb.addEventListener('change', function () { cb.parentNode.classList.toggle('on', cb.checked); });
   });
   return box;
