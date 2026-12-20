@@ -38,20 +38,20 @@ const iso = d => new Date(d.getTime() - d.getTimezoneOffset() * 6e4).toISOString
   await E(`document.querySelector('#hubTerms .lot-r button[aria-label^="Đã gửi hồ sơ"]').click();1`); await sleep(1800);
   T('bấm Đã gửi HS → hiện nhãn "HS dd/mm"', /HS \d\d\/\d\d/.test(await E(`document.querySelector('#hubTerms .lot-r').textContent`)));
   // QT 90 < DOT 95 → báo lỗi
-  await E(`(()=>{const i=document.querySelector('#hubTerms .pt-blk[data-kind="QT"] input[aria-label^="Tỷ lệ %"]');i.value='90';i.dispatchEvent(new Event('input',{bubbles:true}));i.dispatchEvent(new Event('change',{bubbles:true}))})();1`); await sleep(500);
-  const tip = await E(`(document.querySelector('#docTabs .dtab[data-k="money"]')||{}).title||''`);
-  T('quyết toán 90% < từng đợt 95% → tab báo cần sửa', /Quyết toán/.test(tip), tip);
+  await E(`(()=>{const i=document.querySelector('#payCondTerms .pt-blk[data-kind="QT"] input[aria-label^="Tỷ lệ %"]');i.value='90';i.dispatchEvent(new Event('input',{bubbles:true}));i.dispatchEvent(new Event('change',{bubbles:true}))})();1`); await sleep(500);
+  const tip = await E(`(document.querySelector('#docTabs .dtab[data-k="info"]')||{}).title||''`);
+  T('quyết toán 90% < từng đợt 95% → tab Thông tin chung báo cần sửa (bản 159)', /Quyết toán/.test(tip), tip);
 
   console.log('— 2. HĐ mới: chọn mẫu B');
   await go('#/doc/new?type=HD&project=' + pj.id, 3200);
-  await E(`(()=>{const b=document.querySelector('#docTabs .dtab[data-k="money"]');if(b)b.click()})();1`); await sleep(500);
+  await E(`(()=>{const b=document.querySelector('#docTabs .dtab[data-k="info"]');if(b)b.click()})();1`); await sleep(500);
   await E(`document.getElementById('paySel').click();1`); await sleep(250);
   const opts = await E(`[...document.querySelectorAll('.spf.qp .qp-i')].map(o=>o.dataset.v)`);
   T('ô mẫu có mẫu cũ + mẫu mới (trước giao, A–D)', ['1', 'P:TRUOC', 'P:A', 'P:B', 'P:C', 'P:D'].every(v => opts.includes(v)), opts);
   await E(`document.querySelector('.spf.qp .qp-i[data-v="P:B"]').click();1`); await sleep(500);
-  const kb = await E(`[...document.querySelectorAll('#hubTerms .pt-blk[data-kind]')].map(b=>b.dataset.kind)`);
+  const kb = await E(`[...document.querySelectorAll('#payCondTerms .pt-blk[data-kind]')].map(b=>b.dataset.kind)`);
   T('chọn mẫu B → 2 đợt: Theo từng đợt giao 95% + Quyết toán 100%', kb.join(',') === 'DOT,QT', kb);
-  T('mẫu B: quyết toán có mốc kép "tùy điều kiện nào đến trước"', /đến trước/.test(await E(`document.querySelector('#hubTerms .pt-blk[data-kind="QT"] .pt-sub[data-sub="cap"]').textContent`)));
+  T('mẫu B: quyết toán có mốc kép "tùy điều kiện nào đến trước"', /đến trước/.test(await E(`document.querySelector('#payCondTerms .pt-blk[data-kind="QT"] .pt-sub[data-sub="cap"]').textContent`)));
   await NOTOAST(); await pg.shot(SHOT + '/s140_2_mau_B.png');
 
   console.log('— 3. PO riêng (không thuộc HĐ) có điều khoản');
@@ -60,7 +60,7 @@ const iso = d => new Date(d.getTime() - d.getTimezoneOffset() * 6e4).toISOString
   const po = (await A('save', { table: 'docs', rec: { type: 'PO', project_id: pj2.id, customer_id: cu2.id, sign_date: addD(-2), doc_no: 'PO-140', terms: [{ kind: 'TRUOC', name: 'Thanh toán 100% trước khi giao hàng', pct: 100 }] }, items: [{ name: 'Bình bột 4kg', unit: 'Bình', qty: 10, price: 300000, vat_line: 8 }] })).data.doc;
   T('PO riêng lưu giữ điều khoản TRUOC', (po.terms || []).length === 1 && po.terms[0].kind === 'TRUOC', po.terms);
   await go('#/doc/' + po.id + '/money'); await SUA();
-  T('PO riêng: tab Điều khoản thanh toán có khối đợt + ô mẫu', await E(`!!document.querySelector('#pane-money #hubTerms .pt-blk[data-term]')&&!!document.querySelector('#pane-money #paySel')`));
+  T('PO riêng: Thông tin chung có khối Điều kiện thanh toán + ô mẫu (bản 159)', await E(`!!document.querySelector('#pane-info #payCondTerms .pt-blk[data-term]')&&!!document.querySelector('#pane-info #paySel')`));
   const due = await E(`document.querySelector('#hubTerms .pt-blk[data-term="1"]').textContent`);
   T('đợt "Trước khi giao hàng": hạn ghi "trước khi giao"', /trước khi giao/i.test(due), due);
   await NOTOAST(); await pg.shot(SHOT + '/s140_3_po_rieng.png');

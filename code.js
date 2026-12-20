@@ -3,7 +3,7 @@
  * Dữ liệu: Google Sheet (script gắn trực tiếp vào file). Giao diện: Index.html
  * Chạy hàm setup() một lần để tạo các sheet, rồi Deploy > Web app.
  */
-const APP_VERSION = '1.146.0';
+const APP_VERSION = '1.147.0';
 const TZ = 'Asia/Ho_Chi_Minh';
 const PRICE_SHEETS = ['DuLieu_Chung', 'Trang tính1']; // sheet bảng giá (cập nhật trực tiếp trên trang tính)
 const CACHE_TTL = 600;      // giây (10 phút); keepWarm làm mới mỗi 5 phút nên cache luôn nóng
@@ -2391,6 +2391,17 @@ function saveDoc_(u, p) {
   return res113;
 }
 var ATT_FORMS_ = ['Bản gốc', 'Sao đơn vị nhập khẩu', 'Sao y công chứng', 'Sao y công ty'];
+/* bản 159: tách ô chữ "Hồ sơ thanh toán" của mẫu HĐ thành danh sách chứng từ (tên, số bản, hình thức). {bh} thay bằng thời gian bảo hành nếu có.
+   Dùng chung cho nút "Lấy theo mẫu HĐ" (giao diện) và HĐ mới chuyển từ báo giá. */
+function payDocsParse_(text, bh) {
+  return String(text || '').split('\n').map(function (l) {
+    var t = l.replace(/^[-•\s]+/, '').replace(/;\s*$/, ''), m = t.match(/^(.*?)\s*[–-]\s*\((\d+)\)\s*(.*)$/);
+    if (!t) return null;
+    var r = m ? { name: m[1].trim(), qty: +m[2] || 1, form: m[3].replace(/^bản\s*/i, '').trim() ? m[3].charAt(0).toUpperCase() + m[3].slice(1) : '' } : { name: t, qty: 1 };
+    r.name = (bh ? r.name.replace(/\{bh\}/g, bh) : r.name).replace(/\s+/g, ' ').trim();      // chưa có bảo hành: giữ {bh}, khi in tự thay
+    return r;
+  }).filter(Boolean);
+}
 function payDocsTxt_(list) {      // bản 96: "- Giấy đề nghị thanh toán – (01) bản gốc;" cùng kiểu văn bản mẫu
   return attNorm_(list).map(function (a) { return '- ' + a.name + ' – (' + pad2_(a.qty) + ') ' + (a.form ? a.form.charAt(0).toLowerCase() + a.form.slice(1) : 'bản') + (a.note ? ' (' + a.note + ')' : '') + ';'; }).join('\n');
 }
@@ -2950,6 +2961,11 @@ ACTIONS.convertQuote = function (u, p) {
     if (type !== 'HD' && !hdOfC && hdsC.length > 1) return askQ_({ key: 'parent_pick', title: (type === 'PO' ? 'PO' : 'Phụ lục') + ' thuộc Hợp đồng nào?', lines: ['Dự án có ' + hdsC.length + ' Hợp đồng của khách này:'], opts: hdsC.map(function (d, i) { return { label: hdLabel_(d), pri: !i, set: { parent_pick: d.id } }; }) });
     var rec = Object.assign({ type: type, project_id: q.project_id, customer_id: qc, parent_id: p.parent_id || (hdOfC ? hdOfC.id : ''), source_quote_id: q.id, vat_pct: q.vat_pct, sign_date: today_(), terms: type === 'HD' ? [{ name: 'Đợt 1', pct: 100, days: 30 }] : [], doc_no: p.doc_no || '' }, quoteDocTerms_(q, type, today_()));      // bản 133
     if (type === 'HD') rec.ext = Object.assign({}, rec.ext || {}, { hd_form: p.hd_form === 'KH' ? 'KH' : '' });      // bản 158: chọn mẫu HĐ khi chuyển
+    if (type === 'HD') {      // bản 159: HĐ mới điền sẵn chứng từ giao hàng + chứng từ thanh toán theo văn bản mẫu; Mẫu Ha To lấy luôn thông tin Bên A từ khách hàng
+      var ex9 = rec.ext, wv9 = num_(ex9.wvalue); rec.attached = attNorm_(HD_TPL.attached); ex9.pay_list = payDocsParse_(HD_TPL.pay_docs_text, wv9 > 0 ? qty_(wv9) + ' ' + (ex9.wunit || 'tháng') : '');
+      var c9 = readTable_('CUSTOMERS').filter(function (x) { return x.id === qc; })[0];
+      if (ex9.hd_form !== 'KH' && c9) ex9.a = { name: c9.name || '', address: c9.address || '', phone: c9.phone || '', tax_code: c9.tax_code || '', account: c9.bank_account || '', rep: c9.rep_name || '', title: c9.rep_title || '' };
+    }
     var res = saveDoc_(u, { rec: rec, items: items, hd2: p.hd2, parent_pick: p.parent_pick });
     if (res && res.askQ) return res;
     var q2 = Object.assign({}, q, { converted_to: (q.converted_to ? q.converted_to + ', ' : '') + res.doc.code, updated_at: now_() });
@@ -2979,10 +2995,16 @@ function quoteDocTerms_(q, type, sign) {
   if (w) { var wv = num_(w[1].replace(',', '.')), wu = w[2].toLowerCase(); if (wu === 'năm') { wv = wv * 12; wu = 'tháng'; }
     if (type === 'HD') o.ext = { wvalue: wv, wunit: wu }; else o.warranty_months = wu === 'tháng' ? wv : Math.round((wu === 'tuần' ? wv * 7 : wv) / 30 * 100) / 100; }
   if (type === 'HD') { o.ext = o.ext || {}; if (q.deliver_place) o.ext.place = String(q.deliver_place); if (q.deliver_time) o.ext.deliver_time = String(q.deliver_time); }
-  var t = String(q.deliver_time || '').match(/^\s*(\d+)(?:\s*[-–]\s*(\d+))?\s+(ngày|tuần|tháng)\s+kể từ\s+ngày\s+(ký hđ|xác nhận po|xác nhận đơn hàng)/i);
-  if (t && sign) { var n = num_(t[2] || t[1]), u = t[3].toLowerCase(), d0 = new Date(String(sign).slice(0, 10) + 'T00:00:00Z');
-    if (!isNaN(d0)) { d0.setUTCDate(d0.getUTCDate() + (u === 'tuần' ? n * 7 : u === 'tháng' ? n * 30 : n)); o.delivery_date = d0.toISOString().slice(0, 10); } }
+  var dd = deliverDate_(q.deliver_time, sign); if (dd) o.delivery_date = dd;
   return o;
+}
+/* "N(-M) ngày/tuần/tháng kể từ ngày ký HĐ / xác nhận PO" + ngày ký → ngày giao dự kiến (lấy số lớn). Không khớp mẫu → ''. Bản 159: dùng cả ở ô Thời gian giao hàng của HĐ. */
+function deliverDate_(text, sign) {
+  var t = String(text || '').match(/^\s*(\d+)(?:\s*[-–]\s*(\d+))?\s+(ngày|tuần|tháng)\s+kể từ\s+ngày\s+(ký hđ|ký hợp đồng|xác nhận po|xác nhận đơn hàng)/i);
+  if (!t || !sign) return '';
+  var n = num_(t[2] || t[1]), u = t[3].toLowerCase(), d0 = new Date(String(sign).slice(0, 10) + 'T00:00:00Z');
+  if (isNaN(d0)) return '';
+  d0.setUTCDate(d0.getUTCDate() + (u === 'tuần' ? n * 7 : u === 'tháng' ? n * 30 : n)); return d0.toISOString().slice(0, 10);
 }
 /* ===== Cân chi phí vào đơn giá (bản 38) =====
    Dòng chi phí (vận chuyển, chi phí ngoài…) được chia vào đơn giá các dòng hàng rồi bỏ khỏi bảng.
@@ -5590,7 +5612,8 @@ function hdClean_(x) {
   o.wvalue = Math.max(0, num_(e.wvalue)); o.wunit = ['ngày', 'tuần', 'tháng'].indexOf(e.wunit) >= 0 ? e.wunit : 'tháng';
   o.pay_list = attNorm_(e.pay_list);      // bản 96: chứng từ thanh toán chọn từ danh sách (tên, số bản, hình thức); trống thì Điều 3 dùng ô Hồ sơ thanh toán
   o.alt_cust = String(e.alt_cust || '').trim();     // bản 70: công ty nhận hồ sơ (in BBGH / hồ sơ thanh toán thay bên mua)
-  o.hd_form = e.hd_form === 'KH' ? 'KH' : '';      // bản 158: mẫu HĐ — '' = Mẫu Ha To (app in HĐ), 'KH' = Mẫu khách hàng (khách soạn HĐ, app không in)
+  o.hd_form = e.hd_form === 'KH' ? 'KH' : '';
+  o.copies = Math.max(0, Math.min(20, Math.round(num_(e.copies)))) || '';      // bản 159: số bản HĐ (trống = theo câu mẫu Điều 8, 04 bản)      // bản 158: mẫu HĐ — '' = Mẫu Ha To (app in HĐ), 'KH' = Mẫu khách hàng (khách soạn HĐ, app không in)
   return o;
 }
 function hdPartyB_() {
