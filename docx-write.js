@@ -29,7 +29,10 @@ var DocxWrite = (function () {
       if (st.fontStyle === 'italic') o += '<w:i/><w:iCs/>';
       var col = hex(st.color); if (col && col !== '000000') o += '<w:color w:val="' + col + '"/>';
       if (sz) o += '<w:sz w:val="' + sz + '"/><w:szCs w:val="' + sz + '"/>';
+      var bg = st.display === 'inline' ? hex(st.backgroundColor) : '';      // bản 160: chữ bôi màu (span nền vàng) → highlight / shd của Word
+      if (bg === 'FFFF00') o += '<w:highlight w:val="yellow"/>';
       if (/underline/.test(st.textDecorationLine || st.textDecoration || '')) o += '<w:u w:val="single"/>';
+      if (bg && bg !== 'FFFF00') o += '<w:shd w:val="clear" w:color="auto" w:fill="' + bg + '"/>';
       return o ? '<w:rPr>' + o + '</w:rPr>' : '';
     }
     function lineRule(st) {
