@@ -39,7 +39,7 @@ const iso = d => new Date(d.getTime() - d.getTimezoneOffset() * 6e4).toISOString
   console.log('— 1. HĐ còn 8 tab; Điều khoản gộp vào Thông tin chung');
   await go('#/doc/' + hd.id); await SUA();
   let t = await tabs();
-  T('8 tab: Thông tin chung · Dòng hàng · Điều khoản thanh toán · Mua hàng · Giao hàng & hồ sơ · Chi phí · Báo cáo · Hồ sơ tệp', t.map(x => x.t).join('|') === 'Thông tin chung|Dòng hàng|Điều khoản thanh toán|Mua hàng|Giao hàng & hồ sơ|Chi phí|Báo cáo|Hồ sơ tệp', t.map(x => x.t));
+  T('8 tab: Thông tin chung · Dòng hàng · Hồ sơ thanh toán · Mua hàng · Hồ sơ giao hàng · Chi phí · Báo cáo · Hồ sơ tệp', t.map(x => x.t).join('|') === 'Thông tin chung|Dòng hàng|Hồ sơ thanh toán|Mua hàng|Hồ sơ giao hàng|Chi phí|Báo cáo|Hồ sơ tệp', t.map(x => x.t));
   T('Thông tin chung có nội dung HĐ; Bên A/B và văn bản HĐ là khối gập (đang đóng)', await E(`(()=>{const p=document.getElementById('pane-info');return p.contains(document.getElementById('hdText'))&&!document.getElementById('hdParties').open&&!document.getElementById('hdText2').open&&p.contains(document.getElementById('docHead'))})()`));
   T('ô ngắn (địa điểm, thời gian giao, bảo hành) hiện sẵn, không phải mở khối', await E(`(()=>{const l=[...document.querySelectorAll('#hdText label')].find(x=>/Địa điểm giao hàng/.test(x.textContent));return !!l&&l.offsetParent!==null&&!l.closest('details')})()`));
   T('bản 159: ô mẫu Điều kiện thanh toán nằm ở Thông tin chung (khối #payCond)', await E(`!!document.querySelector('#pane-info #payCond #paySel')`));

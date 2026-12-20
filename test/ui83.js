@@ -71,7 +71,7 @@ let ok = 0, bad = 0; const T = (n, c, x) => { if (c) { ok++; console.log('  ✓'
   // HĐ/PO: cột gộp, ẩn ô VAT
   const po = (await A('convertQuote', { quote_id: qq.id, type: 'PO', doc_no: 'PO-83' })).data.doc;
   await E(`MEMO={};location.hash='#/doc/${po.id}'`); await sleep(2200); await SUA();
-  const dth = await E(`[...document.querySelector('#view table.le thead').querySelectorAll('th')].map(t=>t.textContent.trim())`);
+  const dth = await E(`[...document.querySelector('#docLines table.le thead').querySelectorAll('th')].map(t=>t.textContent.trim())`);
   T('bản 103 HĐ/PO: cột Thương hiệu, Xuất xứ riêng (bỏ cột gộp)', dth.includes('Thương hiệu') && dth.includes('Xuất xứ') && !dth.includes('Thương hiệu - Xuất xứ'), dth);
   T('HĐ/PO: ô VAT chung đã ẩn', await E(`(()=>{const l=[...document.querySelectorAll('#view .fg label')].find(x=>/^VAT/.test(x.textContent.trim()));return !l||l.offsetParent===null})()`));
   T('HĐ/PO: tên nhiều dòng hiện đủ', await E(`document.querySelector('#view table.le tbody textarea[data-k="name"]').value`) === 'Bình chữa cháy ABC 4kg\n- Bột ABC 4kg');

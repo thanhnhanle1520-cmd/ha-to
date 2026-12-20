@@ -1,0 +1,27 @@
+// Bản 161: tích chứng từ thanh toán theo đợt (DOCS.ext.pay_chk, action docPayChk); lưu HĐ không ghi đè dấu tích.
+const path = require('path'); const { makeEnv } = require('./harness2');
+let ok = 0, bad = 0; const T = (n, c, x) => { if (c) { ok++; console.log('  ✓', n); } else { bad++; console.log('  ✗ FAIL:', n, JSON.stringify(x === undefined ? '' : x).slice(0, 700)); } };
+const E = makeEnv(path.join(__dirname, '../src/Code.gs'), { now: new Date('2026-12-20T10:00:00+07:00') }), A = (a, p) => E.X.api(a, p);
+A('taskList', {});
+const cu = A('save', { table: 'customers', rec: { name: 'Khách 161' } }).data;
+const pj = A('save', { table: 'projects', rec: { name: 'DA 161', customer_id: cu.id } }).data;
+const q = A('save', { table: 'quotes', rec: { project_id: pj.id, customer_id: cu.id, vat_pct: 10, pay_method: 'Thanh toán 100% sau khi giao hàng trong vòng 30 ngày' }, items: [{ name: 'Tủ', unit: 'Cái', qty: 1, price: 1000000 }] }).data.quote;
+const hd = A('get', { table: 'docs', id: A('convertQuote', { quote_id: q.id, type: 'HD' }).data.doc.id }).data.doc;
+const tid = hd.terms[0].tid;
+T('HĐ mới: pay_chk rỗng', hd.ext.pay_chk && !Object.keys(hd.ext.pay_chk).length, hd.ext);
+const r1 = A('docPayChk', { id: hd.id, key: tid, list: [2, 0, 0, -1, 'x', 1] });
+T('docPayChk ghi danh sách đã lọc, sắp xếp', r1.ok && JSON.stringify(r1.data.list) === '[0,1,2]', r1);
+const g1 = A('get', { table: 'docs', id: hd.id }).data.doc;
+T('đọc lại: ext.pay_chk[tid] = [0,1,2]', JSON.stringify(g1.ext.pay_chk[tid]) === '[0,1,2]', g1.ext.pay_chk);
+const items = A('get', { table: 'docs', id: hd.id }).data.items;
+const s1 = A('save', { table: 'docs', rec: Object.assign({}, hd, { ext: Object.assign({}, hd.ext, { pay_chk: {} , place: 'Kho A' }) }), items }).data.doc;
+T('lưu HĐ với pay_chk cũ (máy khác) → vẫn giữ dấu tích trên máy chủ', JSON.stringify(s1.ext.pay_chk[tid]) === '[0,1,2]' && s1.ext.place === 'Kho A', s1.ext);
+A('docPayChk', { id: hd.id, key: tid, list: [] });
+T('bỏ hết tích → xóa khóa', !('' + tid in A('get', { table: 'docs', id: hd.id }).data.doc.ext.pay_chk));
+A('docPayChk', { id: hd.id, key: tid + '|DL1', list: [3] });
+T('khóa theo đợt giao (tid|phiếu giao)', JSON.stringify(A('get', { table: 'docs', id: hd.id }).data.doc.ext.pay_chk[tid + '|DL1']) === '[3]');
+const po = A('save', { table: 'docs', rec: { type: 'PO', project_id: pj.id, customer_id: cu.id, sign_date: '2026-12-20', doc_no: 'PO1' }, items: [{ name: 'Bình', unit: 'Cái', qty: 1, price: 100 }] }).data.doc;
+T('PO: docPayChk báo lỗi', !A('docPayChk', { id: po.id, key: 'x', list: [0] }).ok);
+const cp = A('save', { table: 'docs', rec: Object.assign({}, g1, { id: '', code: '', doc_no: 'HĐ copy', project_id: A('save', { table: 'projects', rec: { name: 'DA 161 b', customer_id: cu.id } }).data.id }), items: items.map(x => Object.assign({}, x, { id: '' })) });
+T('HĐ mới tạo từ dữ liệu có pay_chk → không mang dấu tích', cp.ok && !Object.keys(cp.data.doc.ext.pay_chk).length, cp.data && cp.data.doc.ext);
+console.log(`\n${ok} đạt, ${bad} lỗi`); process.exit(bad ? 1 : 0);

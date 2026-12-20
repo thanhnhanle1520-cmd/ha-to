@@ -28,7 +28,7 @@ const SHOT = process.env.SHOT_DIR || '/tmp';
   console.log('— 1. PO đã lưu: thanh tab, mặc định Thông tin chung');
   await go('#/doc/' + po.id); await SUA();
   let t = await tabs();
-  T('PO có 8 tab đúng thứ tự (bản 96: Thu tiền → Điều khoản thanh toán ở vị trí 3, Tệp → Hồ sơ tệp)', t.map(x => x.k).join() === 'info,lines,money,buy,giao,costs,report,files' && t.map(x => x.t).join('|') === 'Thông tin chung|Dòng hàng|Điều khoản thanh toán|Mua hàng|Giao hàng & hồ sơ|Chi phí|Báo cáo|Hồ sơ tệp', t);
+  T('PO có 8 tab đúng thứ tự (bản 96: Thu tiền → Điều khoản thanh toán ở vị trí 3, Tệp → Hồ sơ tệp)', t.map(x => x.k).join() === 'info,lines,money,buy,giao,costs,report,files' && t.map(x => x.t).join('|') === 'Thông tin chung|Dòng hàng|Hồ sơ thanh toán|Mua hàng|Hồ sơ giao hàng|Chi phí|Báo cáo|Hồ sơ tệp', t);
   T('thanh tab nằm ngay dưới thanh quy trình nhỏ', await E(`document.getElementById('salesMini').nextElementSibling===document.getElementById('docTabs')`), await E(`[...document.getElementById('view').children].map(x=>x.tagName+'#'+x.id+'.'+x.className).join(' ')`));
   T('mở trang thì tab Thông tin chung đang chọn (aria-selected)', t[0].on && t[0].sel === 'true' && t.filter(x => x.on).length === 1, t);
   T('chỉ thấy khối Thông tin, các khối khác ẩn', await vis('docHead') && !(await vis('docLines')) && !(await vis('docReport')) && !(await vis('docFiles')));

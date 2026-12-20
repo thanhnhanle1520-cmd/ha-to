@@ -3,7 +3,7 @@
  * Dữ liệu: Google Sheet (script gắn trực tiếp vào file). Giao diện: Index.html
  * Chạy hàm setup() một lần để tạo các sheet, rồi Deploy > Web app.
  */
-const APP_VERSION = '1.148.0';
+const APP_VERSION = '1.151.0';
 const TZ = 'Asia/Ho_Chi_Minh';
 const PRICE_SHEETS = ['DuLieu_Chung', 'Trang tính1']; // sheet bảng giá (cập nhật trực tiếp trên trang tính)
 const CACHE_TTL = 600;      // giây (10 phút); keepWarm làm mới mỗi 5 phút nên cache luôn nóng
@@ -652,6 +652,11 @@ function coefPrice_(cost, coef) { return round100_(num_(cost) * num_(coef)); }
 function coefOf_(price, cost) { return num_(cost) > 0 ? Math.round(num_(price) / num_(cost) * 100) / 100 : 0; }
 /* Tiền theo % (đợt thanh toán, tạm ứng) và ngược lại: % theo tiền, 2 số lẻ */
 function pctAmt_(total, pct) { return round_(num_(total) * num_(pct) / 100); }
+/* bản 163: tiền từng đợt (đợt không có loại): % × tổng, làm tròn; đợt cuối nhận phần lẻ khi các đợt đủ 100% — dùng chung cho tab thu tiền và bản in Điều 3 */
+function termSplit_(terms, total) {
+  var sum = terms.reduce(function (a, t) { return a + num_(t.pct); }, 0), acc = 0;
+  return terms.map(function (t, i) { var v = i === terms.length - 1 && Math.abs(sum - 100) < 0.01 ? round_(num_(total)) - acc : pctAmt_(total, t.pct); acc += v; return v; });
+}
 function pctOf_(amount, total) { return num_(total) ? Math.round(num_(amount) / num_(total) * 10000) / 100 : 0; }
 /* Giá trị có VAT từ giá trị trước thuế (khi văn bản chưa có tổng tính sẵn) */
 function withVat_(value, rate) { return round_(num_(value) * (1 + num_(rate) / 100)); }
@@ -1765,7 +1770,7 @@ function docHub_(d, u) {
 /* bản 140: Điều 3 tự sinh theo loại đợt (văn phong các HĐ công trình khách gửi). total gồm VAT, totalX chưa VAT. */
 var TERM_FROM_ = { sign: 'ngày ký hợp đồng', guar: 'ngày Bên A nhận được Bảo lãnh tạm ứng', docs: 'ngày Bên A nhận đầy đủ hồ sơ thanh toán', lot: 'ngày Bên B giao đủ hàng hóa của đợt tại công trường', deliv: 'ngày giao đợt hàng cuối cùng', acc: 'ngày Bên A nghiệm thu bàn giao công trình cho Chủ đầu tư', wend: 'ngày Bên B hoàn thành nghĩa vụ bảo hành theo Hợp đồng', date: 'ngày thỏa thuận' };
 function termsText_(terms, total, totalX) {
-  var gl = terms.filter(function (t) { return t.kind === 'GL'; })[0], out = ['Phương thức thanh toán: chuyển khoản.'];
+  var gl = terms.filter(function (t) { return t.kind === 'GL'; })[0], out = [];      // bản 163: bỏ câu "Phương thức thanh toán: chuyển khoản." — cuối Điều 3 đã in theo ô Hình thức thanh toán
   var from = function (b, n) { return n > 0 ? ' trong vòng ' + n + ' ngày kể từ ' + (TERM_FROM_[b] || 'ngày giao hàng') : ''; };
   terms.forEach(function (t, i) {
     var p = qty_(t.pct) + '%', cap = t.base2 && num_(t.days2) > 0 ? ' nhưng không quá ' + t.days2 + ' ngày kể từ ' + TERM_FROM_[t.base2] + ' (tùy điều kiện nào đến trước)' : '';
@@ -1810,11 +1815,11 @@ function payMoney_(d, ix, c, e, total, deliv) {
   var wm = num_(d.warranty_months) || num_(hdP && hdP.warranty_months);
   var dv = Object.assign({}, deliv, { guarTU: gTU, wend: lastD && deliv.left === 0 && wm > 0 ? addMonths_(lastD, wm) : '' });
   var hasBH = readTable_('GUARANTEES').some(function (g) { return g.doc_id === d.id && g.kind === 'BH'; });
-  var sumPct = terms.reduce(function (a, t) { return a + num_(t.pct); }, 0), acc = 0, lots = struct ? payLots_(d, ix, c) : [];
+  var split = struct ? [] : termSplit_(terms, total), lots = struct ? payLots_(d, ix, c) : [];
   var qtT = terms.filter(function (t) { return t.kind === 'QT'; })[0], qv = qtT ? num_(qtT.qt_value) : 0, Vq = qv > 0 ? round_(qv) : total;
   var rows = terms.map(function (t, i) {
     var o = { idx: i + 1, tid: t.tid || '', kind: t.kind || '', name: String(t.name || ('Đợt ' + (i + 1))), pct: num_(t.pct), days: num_(t.days), base: t.base || '', remind: t.remind === '' || t.remind == null ? null : num_(t.remind), due_date: '', due: 0, got: 0, need_guar: !!t.guar };
-    if (!struct) { o.due = i === terms.length - 1 && Math.abs(sumPct - 100) < 0.01 ? total - acc : pctAmt_(total, t.pct); acc += o.due; o.due_date = auto ? '' : termDue2_(t, d, dv); return o; }
+    if (!struct) { o.due = split[i]; o.due_date = auto ? '' : termDue2_(t, d, dv); return o; }
     o.base_val = t.on === 'excl' ? totalX : (t.kind === 'QT' || t.kind === 'GL') ? Vq : total; o.on = t.on || '';
     if (t.kind !== 'DOT' && t.kind !== 'QT') o.due = pctAmt_(o.base_val, t.pct);
     o.due_date = t.kind === 'DOT' ? '' : termDue2_(t, d, dv);
@@ -1958,6 +1963,22 @@ ACTIONS.docHub = function (u, p) {
 /* ---- Bản 98: dòng đã ký nhưng KHÔNG GIAO (khách đổi thiết kế / không mua). Ghi giá trị (không cộng dồn) → chạy lại an toàn.
    Giới hạn: 0 ≤ SL không giao ≤ SL hiện hành − đã giao. SL 0 = bỏ đánh dấu. ---- */
 var SKIP_REASONS_ = ['Đổi thiết kế', 'Khách không mua', 'Khác'];
+/* bản 161: tích chứng từ thanh toán đã có cho 1 đợt (tab Hồ sơ thanh toán). Ghi ngay, không cần bấm Lưu HĐ. */
+ACTIONS.docPayChk = function (u, p) {
+  need_(u, 'docs', 'edit');
+  return withLock_(function () {
+    var d = readTable_('DOCS').filter(function (x) { return x.id === p.id; })[0];
+    if (!d) throw new Error('Không tìm thấy hợp đồng.');
+    if (d.type !== 'HD') throw new Error('Chỉ hợp đồng có hồ sơ thanh toán theo đợt.');
+    var key = String(p.key || '').trim(); if (!key || key.length > 60) throw new Error('Thiếu đợt thanh toán.');
+    var ex = hdExt_(d), chk = payChkClean_(ex.pay_chk), one = payChkClean_({ k: p.list }).k || [];
+    if (one.length) chk[key] = one; else delete chk[key];
+    ex.pay_chk = chk;
+    upsert_('DOCS', Object.assign({}, d, { ext: ex, updated_at: now_() }));
+    audit_(u, 'Hồ sơ thanh toán', 'DOCS', d.id, d.project_id, (d.doc_no || d.code) + ' · đợt ' + key + ' · ' + one.length + ' chứng từ đã có');
+    return { id: d.id, key: key, list: one };
+  });
+};
 ACTIONS.docItemSkip = function (u, p) {
   need_(u, 'docs', 'edit');
   return withLock_(function () {
@@ -2324,6 +2345,7 @@ function saveDoc_(u, p) {
   out.attached = attNorm_(out.attached);
   out.warranty_months = num_(out.warranty_months);
   out.ext = out.type === 'HD' ? hdClean_(out.ext) : out.type === 'PO' && pk === 'own' ? { po_kind: 'own' } : [];
+  if (out.type === 'HD') out.ext.pay_chk = rec && rec.type === 'HD' ? payChkClean_(hdExt_(rec).pay_chk) : {};      // bản 161: tích chứng từ ghi riêng (docPayChk) — lưu HĐ không ghi đè
   if (out.type === 'HD' && out.ext.alt_cust) {     // bản 70: công ty nhận hồ sơ phải có trong danh mục khách và khác bên mua
     if (out.ext.alt_cust === custOfDoc_(out)) out.ext.alt_cust = '';
     else if (!readTable_('CUSTOMERS').some(function (c) { return c.id === out.ext.alt_cust; })) throw new Error('Công ty nhận hồ sơ không có trong danh mục khách hàng. Chọn lại hoặc bỏ trống.');
@@ -5614,6 +5636,16 @@ function hdClean_(x) {
   o.alt_cust = String(e.alt_cust || '').trim();     // bản 70: công ty nhận hồ sơ (in BBGH / hồ sơ thanh toán thay bên mua)
   o.hd_form = e.hd_form === 'KH' ? 'KH' : '';      // bản 158: mẫu HĐ — '' = Mẫu Ha To (app in HĐ), 'KH' = Mẫu khách hàng (khách soạn HĐ, app không in)
   o.copies = Math.max(0, Math.min(20, Math.round(num_(e.copies)))) || '';      // bản 159: số bản HĐ (trống = theo câu mẫu Điều 8, 04 bản)
+  o.pay_chk = payChkClean_(e.pay_chk);      // bản 161: chứng từ thanh toán đã có, theo đợt — ghi riêng qua docPayChk (lưu HĐ giữ bản trên máy chủ)
+  return o;
+}
+function payChkClean_(x) {      // { tid đợt: [số thứ tự chứng từ trong pay_list đã có] }
+  var o = {}; if (!x || typeof x !== 'object' || Array.isArray(x)) return o;
+  Object.keys(x).slice(0, 200).forEach(function (k) {
+    var a = Array.isArray(x[k]) ? x[k] : [], seen = {};
+    a = a.map(function (v) { return Math.round(num_(v)); }).filter(function (v) { if (v < 0 || v > 99 || seen[v]) return false; seen[v] = 1; return true; }).sort(function (p, q) { return p - q; });
+    if (a.length && String(k).length <= 60) o[String(k)] = a;
+  });
   return o;
 }
 function hdPartyB_() {
@@ -5668,8 +5700,9 @@ function hdBody_(dc, items, o) {
   });
   [['TỔNG', sub, 0]].concat((gsH.length ? gsH : [{ rate: vat, base: sub, vat: 0 }]).map(function (g) { return ['VAT ' + qty_(g.rate) + '%' + (gsH.length > 1 ? ' (trên ' + money_(g.base) + ')' : ''), g.vat, 0]; }), [['TỔNG CỘNG (ĐÃ GỒM VAT)', total, 1]]).forEach(function (x) { tb += '<tr><td colspan="' + (sm ? 7 : 6) + '" style="text-align:right">' + (x[2] ? '<b>' + x[0] + '</b>' : x[0]) + '</td><td class="r">' + (x[2] ? '<b>' + money_(x[1]) + '</b>' : money_(x[1])) + '</td><td></td></tr>'; });
   tb += '</table>';
-  var terms = dc.terms || [], payTxt = String(ex.pay_text || '').trim() ? ex.pay_text : termStruct_(terms) || terms.some(function (t) { return t.kind; }) ? termsText_(terms, total, sub) : ('Chia làm ' + pad2_(terms.length || 1) + ' đợt thanh toán như sau:\n' + (terms.length ? terms : [{ name: 'Thanh toán', pct: 100, days: 30 }]).map(function (t, i) {
-    return '- Đợt ' + (i + 1) + ' "' + (t.name || '') + '": ' + qty_(t.pct) + '% giá trị hợp đồng, tương ứng ' + money_(pctAmt_(total, t.pct)) + ' đồng (đã gồm VAT)' + (num_(t.days) ? ', trong vòng ' + t.days + ' ngày' : '') + '.';
+  var terms = dc.terms || [], payTxt = String(ex.pay_text || '').trim() ? ex.pay_text : termStruct_(terms) || terms.some(function (t) { return t.kind; }) ? termsText_(terms, total, sub) : ('Chia làm ' + pad2_(terms.length || 1) + ' đợt thanh toán như sau:\n' + (function (ts) { var sp = termSplit_(ts, total); return ts.map(function (t, i) { return [t, sp[i]]; }); })(terms.length ? terms : [{ name: 'Thanh toán', pct: 100, days: 30 }]).map(function (x, i) {
+    var t = x[0];      // bản 163: tiền từng đợt theo termSplit_ (đợt cuối nhận phần lẻ, như tab thu tiền)
+    return '- Đợt ' + (i + 1) + ' "' + (t.name || '') + '": ' + qty_(t.pct) + '% giá trị hợp đồng, tương ứng ' + money_(x[1]) + ' đồng (đã gồm VAT)' + (num_(t.days) ? ', trong vòng ' + t.days + ' ngày' : '') + '.';
   }).join('\n'));      // bản 140: đợt có loại → câu theo văn phong HĐ công trình (termsText_)
   var att = attNorm_(dc.attached).map(function (a) { return a.name + ' : ' + pad2_(a.qty) + ' bản' + (a.form ? ' (' + a.form.toLowerCase() + ')' : ''); });
   if (!att.length && hl) att = [''];      // bản gửi khách: chưa khai báo → để dòng trống bôi vàng cho khách điền
