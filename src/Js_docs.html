@@ -503,9 +503,20 @@ PAGES.doc = function (p, q) {
     var showMoney = doc.type === 'HD' || ownPO || canMoney, TM = doc.type === 'HD' || ownPO ? { terms: terms, edit: canEdit, paySel: hdc ? hdc.paySel : function () { return termPresetSel(terms, '', function () { drawT(); }); } } : null;
     if (showMoney && (TM || !isNew)) { hubMoney = h('div', { class: 'card', id: 'docMoney' }, h('div', { class: 'mut' }, 'Đang tải điều khoản thanh toán…')); v.appendChild(hubMoney); }
     if (hdc) { var payC = hdc.payDocsCard(); if (!canEdit) payC.querySelectorAll('input,select,textarea,button').forEach(function (e) { e.disabled = true; }); v.appendChild(payC); }
+    /* bản 157: HĐ đã có đợt thanh toán → ô Hình thức thanh toán + Phạt chậm chuyển sang tab Điều khoản thanh toán (cùng ô, cùng dữ liệu, in như cũ: Điều 3 "Phương thức thanh toán: …");
+       Tiền tệ VND thì ẩn (in "Đồng Việt Nam"). HĐ chưa có đợt: khối Thanh toán ở Thông tin chung như cũ. */
+    var payWayC = null;
+    if (doc.type === 'HD' && f.inputs.currency && terms.length > 0) {
+      var lbOf = function (k) { return f.inputs[k] ? f.inputs[k].closest('label') : null; }, curL = lbOf('currency'), grpE = curL && curL.previousElementSibling;
+      payWayC = h('div', { class: 'card fg fg12', id: 'payWay' }, h('div', { class: 'fgrp full' }, 'Hình thức thanh toán và phạt chậm'), h('div', { class: 'full mut' }, 'Hình thức thanh toán + tiền tệ in ở Điều 3 hợp đồng. Phạt chậm: hợp đồng in theo câu có sẵn trong "Nội dung văn bản HĐ".'));
+      ['pay_method', 'late_penalty'].forEach(function (k) { var L = lbOf(k); if (L) payWayC.appendChild(L); });
+      if (grpE && grpE.classList.contains('fgrp')) grpE.style.display = 'none';
+      if (String(f.inputs.currency.value || 'VND').trim().toUpperCase() === 'VND') curL.style.display = 'none'; else payWayC.appendChild(curL);
+      v.appendChild(payWayC);
+    }
     var drawT = function () { if (hubMoney && (TM || HUB)) docMoneyFill(hubMoney, doc, HUB, loadHub, TM); };
     drawT();
-    var TABOF = { docHead: 'info', docLines: 'lines', hdText: 'info', payDocs: 'money', docDeliv: 'giao', attFold: 'giao', docStock: 'giao', docCosts: 'costs', docMoney: 'money', docBuy: 'buy', docReport: 'report', docFiles: 'files' }, grp = {};
+    var TABOF = { docHead: 'info', docLines: 'lines', hdText: 'info', payDocs: 'money', payWay: 'money', docDeliv: 'giao', attFold: 'giao', docStock: 'giao', docCosts: 'costs', docMoney: 'money', docBuy: 'buy', docReport: 'report', docFiles: 'files' }, grp = {};
     [].slice.call(v.children).forEach(function (e) { if (e === mini) return; var k = TABOF[e.id] || 'info'; (grp[k] = grp[k] || []).push(e); });
     var TDEF = [{ k: 'info', t: 'Thông tin chung' }, { k: 'lines', t: 'Dòng hàng' }, showMoney ? { k: 'money', t: 'Điều khoản thanh toán', w: 1280, empty: 'Lưu văn bản trước rồi mới ghi tạm ứng / thanh toán.' } : null,
       canCost ? { k: 'buy', t: 'Mua hàng', empty: 'Lưu văn bản trước rồi mới tạo đơn mua.' } : null,
