@@ -1,0 +1,28 @@
+// Bản 158: 2 mẫu HĐ — Mẫu Ha To (app in HĐ) / Mẫu khách hàng (ext.hd_form 'KH', app không in HĐ). Chọn khi chuyển BG → HĐ; HĐ cũ = Mẫu Ha To.
+const path = require('path'); const { makeEnv } = require('./harness2');
+let ok = 0, bad = 0; const T = (n, c, x) => { if (c) { ok++; console.log('  ✓', n); } else { bad++; console.log('  ✗ FAIL:', n, JSON.stringify(x === undefined ? '' : x).slice(0, 700)); } };
+const E = makeEnv(path.join(__dirname, '../src/Code.gs'), { now: new Date('2026-12-20T10:00:00+07:00') }), A = (a, p) => E.X.api(a, p);
+A('taskList', {});
+const cu = A('save', { table: 'customers', rec: { name: 'Khách 158' } }).data;
+const pj = A('save', { table: 'projects', rec: { name: 'DA 158', customer_id: cu.id } }).data;
+const pj2 = A('save', { table: 'projects', rec: { name: 'DA 158 b', customer_id: cu.id } }).data;
+const q = p => A('save', { table: 'quotes', rec: { project_id: p.id, customer_id: cu.id, vat_pct: 10, pay_method: 'Thanh toán 100% sau khi giao hàng trong vòng 30 ngày' }, items: [{ name: 'Tủ chữa cháy', unit: 'Cái', qty: 2, price: 1000000 }] }).data.quote;
+const conv = (qt, o) => { const r = A('convertQuote', Object.assign({ quote_id: qt.id, type: 'HD' }, o)); return A('get', { table: 'docs', id: r.data.doc.id }).data.doc; };
+const hk = conv(q(pj), { hd_form: 'KH' });
+T('chuyển BG → HĐ chọn Mẫu khách hàng: ext.hd_form = KH', hk.ext && hk.ext.hd_form === 'KH', hk.ext);
+T('Mẫu khách vẫn giữ điều khoản thanh toán từ BG (bản 133)', (hk.terms || []).length === 1 && hk.terms[0].pct === 100, hk.terms);
+const xk = A('export', { kind: 'hd', id: hk.id, format: 'html' });
+T('Mẫu khách: in HĐ báo lỗi tiếng Việt, không ra file', !xk.ok && /mẫu của khách hàng/.test(xk.error || xk.message || JSON.stringify(xk)), xk);
+const hh = conv(q(pj2), {});
+T('không chọn → Mẫu Ha To (hd_form trống)', hh.ext && !hh.ext.hd_form, hh.ext);
+T('Mẫu Ha To in được HĐ', A('export', { kind: 'hd', id: hh.id, format: 'html' }).ok);
+const s1 = A('save', { table: 'docs', rec: Object.assign({}, hh, { ext: Object.assign({}, hh.ext, { hd_form: 'KH' }) }), items: A('get', { table: 'docs', id: hh.id }).data.items }).data.doc;
+T('đổi mẫu khi lưu HĐ: Ha To → khách', s1.ext.hd_form === 'KH', s1.ext);
+const s2 = A('save', { table: 'docs', rec: Object.assign({}, s1, { ext: Object.assign({}, s1.ext, { hd_form: 'xyz' }) }), items: A('get', { table: 'docs', id: hh.id }).data.items }).data.doc;
+T('giá trị lạ → về Mẫu Ha To', s2.ext.hd_form === '', s2.ext);
+const pj3 = A('save', { table: 'projects', rec: { name: 'DA 158 c', customer_id: cu.id } }).data;
+const old = A('save', { table: 'docs', rec: { type: 'HD', project_id: pj3.id, customer_id: cu.id, sign_date: '2026-12-01', doc_no: 'HĐ cũ', ext: { place: 'Kho' } }, items: [{ name: 'Bình', unit: 'Cái', qty: 1, price: 100 }] }).data.doc;
+T('HĐ cũ (không có hd_form) = Mẫu Ha To, in được', !old.ext.hd_form && A('export', { kind: 'hd', id: old.id, format: 'html' }).ok);
+const po = A('convertQuote', { quote_id: q(pj).id, type: 'PO', hd_form: 'KH', parent_id: hh.id });
+T('PO: không nhận hd_form', po.ok && !(po.data.doc.ext && po.data.doc.ext.hd_form), po.data && po.data.doc.ext);
+console.log(`\n${ok} đạt, ${bad} lỗi`); process.exit(bad ? 1 : 0);

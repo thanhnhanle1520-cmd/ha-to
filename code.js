@@ -3,7 +3,7 @@
  * Dữ liệu: Google Sheet (script gắn trực tiếp vào file). Giao diện: Index.html
  * Chạy hàm setup() một lần để tạo các sheet, rồi Deploy > Web app.
  */
-const APP_VERSION = '1.145.0';
+const APP_VERSION = '1.146.0';
 const TZ = 'Asia/Ho_Chi_Minh';
 const PRICE_SHEETS = ['DuLieu_Chung', 'Trang tính1']; // sheet bảng giá (cập nhật trực tiếp trên trang tính)
 const CACHE_TTL = 600;      // giây (10 phút); keepWarm làm mới mỗi 5 phút nên cache luôn nóng
@@ -2949,6 +2949,7 @@ ACTIONS.convertQuote = function (u, p) {
     var hdOfC = hdsC.filter(function (d) { return d.id === (p.parent_id || p.parent_pick); })[0] || (hdsC.length === 1 ? hdsC[0] : null);      // bản 139: nhiều HĐ → hỏi chọn
     if (type !== 'HD' && !hdOfC && hdsC.length > 1) return askQ_({ key: 'parent_pick', title: (type === 'PO' ? 'PO' : 'Phụ lục') + ' thuộc Hợp đồng nào?', lines: ['Dự án có ' + hdsC.length + ' Hợp đồng của khách này:'], opts: hdsC.map(function (d, i) { return { label: hdLabel_(d), pri: !i, set: { parent_pick: d.id } }; }) });
     var rec = Object.assign({ type: type, project_id: q.project_id, customer_id: qc, parent_id: p.parent_id || (hdOfC ? hdOfC.id : ''), source_quote_id: q.id, vat_pct: q.vat_pct, sign_date: today_(), terms: type === 'HD' ? [{ name: 'Đợt 1', pct: 100, days: 30 }] : [], doc_no: p.doc_no || '' }, quoteDocTerms_(q, type, today_()));      // bản 133
+    if (type === 'HD') rec.ext = Object.assign({}, rec.ext || {}, { hd_form: p.hd_form === 'KH' ? 'KH' : '' });      // bản 158: chọn mẫu HĐ khi chuyển
     var res = saveDoc_(u, { rec: rec, items: items, hd2: p.hd2, parent_pick: p.parent_pick });
     if (res && res.askQ) return res;
     var q2 = Object.assign({}, q, { converted_to: (q.converted_to ? q.converted_to + ', ' : '') + res.doc.code, updated_at: now_() });
@@ -5589,6 +5590,7 @@ function hdClean_(x) {
   o.wvalue = Math.max(0, num_(e.wvalue)); o.wunit = ['ngày', 'tuần', 'tháng'].indexOf(e.wunit) >= 0 ? e.wunit : 'tháng';
   o.pay_list = attNorm_(e.pay_list);      // bản 96: chứng từ thanh toán chọn từ danh sách (tên, số bản, hình thức); trống thì Điều 3 dùng ô Hồ sơ thanh toán
   o.alt_cust = String(e.alt_cust || '').trim();     // bản 70: công ty nhận hồ sơ (in BBGH / hồ sơ thanh toán thay bên mua)
+  o.hd_form = e.hd_form === 'KH' ? 'KH' : '';      // bản 158: mẫu HĐ — '' = Mẫu Ha To (app in HĐ), 'KH' = Mẫu khách hàng (khách soạn HĐ, app không in)
   return o;
 }
 function hdPartyB_() {
@@ -5703,6 +5705,7 @@ function buildExport_(u, p) {
     need_(u, 'docs', 'view');
     var dcn = readTable_('DOCS').filter(function (x) { return x.id === id; })[0]; if (!dcn) throw new Error('Không tìm thấy hợp đồng.');
     if (dcn.type !== 'HD') throw new Error('Chỉ in mẫu cho Hợp đồng (HĐ).');
+    if (hdExt_(dcn).hd_form === 'KH') throw new Error('Hợp đồng ' + (dcn.doc_no || dcn.code) + ' theo mẫu của khách hàng: app không in hợp đồng. File HĐ của khách đính kèm ở tab Hồ sơ tệp.');      // bản 158
     var dit2 = readTable_('DOC_ITEMS').filter(function (x) { return x.doc_id === id; }).sort(byLine_);
     title = 'Hợp đồng ' + (dcn.doc_no || dcn.code); fname = 'HopDong_' + String(dcn.code || 'HD').replace(/[^A-Za-z0-9_-]/g, ''); body = hdBody_(dcn, dit2); plain = true;
   } else if (kind === 'tbgh' || kind === 'bbgh' || kind === 'bbct') {
