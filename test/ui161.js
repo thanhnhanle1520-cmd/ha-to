@@ -1,0 +1,40 @@
+// Bản 161: tab "Hồ sơ thanh toán" (đổi tên "Điều khoản thanh toán") — mỗi đợt tích chứng từ thanh toán đã có (ghi ngay), thiếu thì tab chấm vàng; In ĐNTT ngay ở đợt.
+const { launch, open } = require('./cdp'); const sleep = ms => new Promise(r => setTimeout(r, ms));
+let ok = 0, bad = 0; const T = (n, c, x) => { if (c) { ok++; console.log('  ✓', n); } else { bad++; console.log('  ✗ FAIL:', n, JSON.stringify(x === undefined ? '' : x).slice(0, 700)); } };
+const SHOT = process.env.SHOT_DIR || '/tmp';
+(async () => {
+  const c = await launch(); const pg = await open(c.port, 'http://127.0.0.1:8765/index.html?local=1'); await sleep(4500);
+  const E = s => pg.ev(s), A = (a, p) => E(`api(${JSON.stringify(a)},${JSON.stringify(p || {})})`);
+  for (let i = 0; i < 40; i++) { const r0 = await A('list', { table: 'customers' }); if (r0 && r0.ok) break; await sleep(500); }
+  await pg.send('Emulation.setDeviceMetricsOverride', { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false });
+  const NOPOP = () => E(`document.querySelectorAll('#modals .ov,#toasts .toast').forEach(x=>x.remove());1`);
+  const go = async (hash, ms) => { await E(`MEMO={};location.hash=${JSON.stringify(hash)}`); await sleep(ms || 3000); await NOPOP(); };
+  const tabs = () => E(`[...document.querySelectorAll('#docTabs .dtab')].map(b=>({k:b.dataset.k,t:b.querySelector('.dt-t').textContent,st:['ok','need','off'].find(c=>b.classList.contains(c))||'',n:b.querySelector('.dt-n').textContent,tip:b.title||''}))`);
+  const K = (t, k) => t.find(x => x.k === k) || {};
+  const cu = (await A('save', { table: 'customers', rec: { name: 'Công ty HSTT 161' } })).data;
+  const pj = (await A('save', { table: 'projects', rec: { name: 'DA 161', customer_id: cu.id } })).data;
+  const hd = (await A('save', { table: 'docs', rec: { type: 'HD', project_id: pj.id, customer_id: cu.id, sign_date: '2026-12-01', doc_no: 'HĐ 161', terms: [{ tid: 'T161a', name: 'Thanh toán đợt 1', pct: 100, days: 30, base: 'sign', remind: 7 }], ext: { pay_list: [{ name: 'Giấy đề nghị thanh toán', qty: 1, form: 'Bản gốc' }, { name: 'Hóa đơn GTGT', qty: 1, form: 'Bản gốc' }] } }, items: [{ name: 'Tủ', unit: 'Cái', qty: 1, price: 1000000 }] })).data.doc;
+  await E(`MEMO={};reloadLookups()`); await sleep(400);
+  await go('#/doc/' + hd.id + '/money', 3500);
+  let t = await tabs();
+  T('tab tên "Hồ sơ thanh toán"', K(t, 'money').t === 'Hồ sơ thanh toán', t.map(x => x.t));
+  T('tiêu đề thẻ "Hồ sơ thanh toán"', await E(`document.querySelector('#pane-money h3').textContent`) === 'Hồ sơ thanh toán');
+  T('đợt có hạn mà chưa tích chứng từ → tab chấm vàng "Thiếu chứng từ"', K(t, 'money').st === 'need' && /Thiếu chứng từ/.test(K(t, 'money').n) && /0\/2/.test(K(t, 'money').tip), K(t, 'money'));
+  const tg = `document.querySelector('#hubTerms .pt-blk[data-term="1"] .pt-tg[data-tg="chk"]')`;
+  T('đợt có nút "Chứng từ TT: 0/2"', await E(`${tg}&&${tg}.textContent`) === '▸ Chứng từ TT: 0/2', await E(`${tg}&&${tg}.textContent`));
+  await E(`${tg}.click()`); await sleep(200);
+  T('mở ra 2 ô tích theo bảng chứng từ thanh toán', await E(`document.querySelectorAll('#hubTerms .pchk input[type=checkbox]').length`) === 2);
+  await E(`document.querySelectorAll('#hubTerms .pchk input')[0].click()`); await sleep(1500);
+  T('tích 1 → ghi ngay (không cần Lưu): ext.pay_chk = [0]', JSON.stringify(((await A('get', { table: 'docs', id: hd.id })).data.doc.ext.pay_chk || {}).T161a) === '[0]');
+  T('nút hiện 1/2', /Chứng từ TT: 1\/2/.test(await E(`${tg}.textContent`)));
+  await E(`document.querySelectorAll('#hubTerms .pchk input')[1].click()`); await sleep(1500);
+  t = await tabs();
+  T('tích đủ → nút ✓, tab hết "Thiếu chứng từ"', /2\/2 ✓/.test(await E(`${tg}.textContent`)) && !/Thiếu chứng từ/.test(K(t, 'money').n), [await E(`${tg}.textContent`), K(t, 'money')]);
+  await pg.shot(SHOT + '/s161_1_ho_so_thanh_toan.png');
+  await go('#/docs', 1500); await go('#/doc/' + hd.id + '/money', 3500);
+  T('mở lại trang: dấu tích giữ', await E(`[...document.querySelectorAll('#hubTerms .pchk input')].filter(x=>x.checked).length`) === 2 && /2\/2 ✓/.test(await E(`${tg}.textContent`)));
+  await E(`call('save',${JSON.stringify({ table: 'payments', rec: { project_id: pj.id, doc_id: hd.id, date: '2026-12-15', amount: 500000, term_index: 1, kind: 'PHAI_THU' } })}).then(()=>1)`); await sleep(500);
+  await go('#/docs', 1500); await go('#/doc/' + hd.id + '/money', 3500);
+  T('đã ghi thu cho đợt → có nút In ĐNTT ngay ở đợt', await E(`!!document.querySelector('#hubTerms .pt-blk[data-term="1"] .pt-dntt button')`));
+  console.log(`\n${ok} đạt, ${bad} lỗi`); await c.close?.(); process.exit(bad ? 1 : 0);
+})().catch(e => { console.error(e); process.exit(1); });

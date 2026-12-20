@@ -79,7 +79,7 @@ const SHOT = process.env.SHOT_DIR || '/tmp';
   await go('#/doc/' + hd.id + '/giao');
   g = await tab('giao');
   T('khai hồ sơ kèm theo ở HĐ → hết nhắc (còn hàng chưa giao nên chưa ✓)', g.st === '' && /còn 1 dòng|Còn 1 dòng/.test(g.tip), g);
-  T('BBGNCT ghi "theo HĐ" khi đợt giao không khai riêng', await E(`document.querySelectorAll('#docDeliv tbody tr')[2].textContent.includes('(theo HĐ)')`));
+  T('BBGNCT nhãn "theo HĐ" khi đợt giao không khai riêng (bản 162: nhãn + Sửa riêng đợt)', await E(`document.querySelectorAll('#docDeliv tbody tr')[2].textContent.includes('theo HĐ')&&!!document.querySelectorAll('#docDeliv tbody tr')[2].querySelector('.att-src .badge')`));
 
   console.log('— 4. Tab Thu tiền');
   await click('money'); await sleep(300);
