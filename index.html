@@ -5477,7 +5477,7 @@ function docMoneyFill(card, doc, H, reload, TM, mode) {
     };
     var state = only ? null : r && r.kind === 'QT' && r.wait ? h('span', { class: 'mut', title: 'Quyết toán tính khi giao đủ hàng hoặc khi ghi giá trị quyết toán' }, 'chờ giao đủ / giá trị QT')
       : r && r.kind === 'TRUOC' ? h('span', { class: r.left > 0 ? 'neg' : 'pos' }, r.left > 0 ? 'chưa thu' : 'đã thu')
-      : r && r.due_date ? h('span', { class: r.left > 0 && dayDiff(r.due_date, today()) <= (r.remind == null ? -1 : r.remind) ? 'neg' : '' }, 'hạn ' + D(r.due_date) + (r.left > 0 ? ' · ' + dueTxt(r.due_date) : ''))
+      : r && r.due_date ? h('span', { class: r.left > 0 && dayDiff(r.due_date, today()) <= (r.remind == null ? -1 : r.remind) ? 'neg' : '' }, 'hạn ' + D(r.due_date) + (r.left > 0 ? ' · ' + dueTxt(r.due_date) : ''), r.due_date0 ? h('small', { class: 'mut qt-due0', title: 'Theo điều khoản: ' + D(r.due_date0) + ' — sớm hơn hạn khoản đợt giao cuối nên lấy hạn đợt giao cuối' }, ' (theo hạn đợt giao cuối)') : null)      // bản 170
       : k === 'DOT' ? null : h('span', { class: 'mut' }, t.base === 'deliv' ? 'chờ giao đủ' : t.base === 'sign' ? 'chờ ngày ký' : t.base === 'guar' ? 'chờ BL tạm ứng' : t.base === 'wend' ? 'chờ hết bảo hành' : k === 'TRUOC' ? '' : t.base ? 'chưa có ngày mốc' : 'chưa chọn mốc');
     var amt = h('b', { class: 'pt-amt' }, amtOf(t, r)); amtEl[i] = amt;
     var fields = k === 'DOT' ? ['đến ', numIn('pct', 'Tỷ lệ %'), '% giá trị mỗi đợt giao (gồm VAT)', terms.some(function (x) { return x.kind === 'TU' && num(x.ded) > 0; }) ? h('small', { class: 'mut' }, ' trừ khấu trừ tạm ứng') : null].concat(due())
@@ -5533,7 +5533,8 @@ function docMoneyFill(card, doc, H, reload, TM, mode) {
       isSaved ? attBtn(fileN[tKey] || 0, 'đợt ' + (i + 1), function () { attModal(doc, 'term', tKey, 'DNTT', doc.code + '-D' + (i + 1), 'Đợt ' + (i + 1) + ' · ' + t.name, reload); }) : null,
       r && !done && k !== 'DOT' && (canA || canP) && !(TM && m && m.auto) ? h('button', { type: 'button', class: 'mini', title: k === 'TU' ? 'Ghi tạm ứng (rồi in đề nghị tạm ứng)' : 'Ghi thu cho đợt này', 'aria-label': 'Ghi thu đợt ' + (i + 1), onclick: function () { newRec(t, r); } }, k === 'TU' ? '+ Ghi tạm ứng' : '+ Thu') : null,
       null];
-    var money = r && r.due > 0 ? h('span', { class: 'pt-m' }, 'đã thu ' + M(r.got) + ' · còn ', done ? h('span', { class: 'pos' }, '0 ✓') : h('b', null, M(r.left))) : null;
+    var money = r && r.due > 0 ? h('span', { class: 'pt-m' }, 'đã thu ' + M(r.got), r.from_dot ? h('small', { class: 'mut', title: 'Phần thu dư của các đợt giao chuyển sang' }, ' (gồm ' + M(r.from_dot) + ' dư từ đợt giao)') : null, ' · còn ', done ? h('span', { class: 'pos' }, '0 ✓') : h('b', null, M(r.left))) : null;      // bản 170
+    if (r && r.over > 0 && money) money.appendChild(h('span', { class: 'neg pt-over', title: 'Đã ghi thu nhiều hơn phải thu của mọi đợt giao và quyết toán. Xem lại phiếu thu (có thể nhập trùng).' }, ' · thu thừa ' + M(r.over)));
     var late = r && r.left > 0 && r.due_date && dayDiff(r.due_date, today()) < 0;
     var blk = h('div', { class: 'pt-blk' + (done ? ' done' : late ? ' late' : r && r.got > 0 ? ' hub-part' : ''), 'data-term': i + 1, 'data-kind': k },
       h('div', { class: 'pt-h' }, h('div', { class: 'pt-t' }, h('b', null, k ? TERM_KIND_[k] : 'Đợt ' + (i + 1)),
@@ -5561,7 +5562,7 @@ function docMoneyFill(card, doc, H, reload, TM, mode) {
   } }, '+ Thêm đợt') : null;
   card.appendChild(h('div', { class: 'pt-sum' }, addBtn,
     canG ? h('button', { type: 'button', id: 'btnGuarThhd', class: 'mini', title: 'Bảo lãnh thực hiện HĐ: không gắn đợt thanh toán', onclick: function () { newGuar({ kind: 'THHD' }); } }, '+ Bảo lãnh thực hiện HĐ') : null,
-    TM && (only || !TM.toInfo) ? sumEl : null, m ? h('span', { class: 'mut' }, '· Đã thu ' + M(m.got) + ' · còn ' + M(m.left)) : null,
+    TM && (only || !TM.toInfo) ? sumEl : null, m ? h('span', { class: 'mut' }, '· Đã thu ' + M(m.got) + ' · ', m.left < 0 ? h('b', { class: 'neg', id: 'payOver', title: 'Đã thu nhiều hơn giá trị văn bản. Xem lại phiếu thu (có thể nhập trùng).' }, 'thu thừa ' + M(-m.left)) : 'còn ' + M(m.left)) : null,      // bản 170
     m && (canA || canP) && (!terms.length || m.auto || !TM) ? h('button', { type: 'button', id: 'btnHubPay', class: 'mini', onclick: function () { entityModal(canP ? 'payments' : 'advances', doc.project_id, { doc_id: doc.id }, reload); } }, '+ Ghi thu') : null,
     edit && terms.some(function (t) { return !t.tid || !saved[t.tid]; }) ? h('span', { class: 'mut' }, '· Lưu HĐ để đính kèm tệp / thêm bảo lãnh cho đợt mới') : null));
   showSum();
@@ -5625,7 +5626,7 @@ function lotDiv(doc, t, r, l, canP, reload) {
     '↳ ', h('a', { href: '#/delivery/' + l.delivery_id }, l.code), ' giao ' + D(l.date) + ' · phải thu ',
     h('b', { title: 'Giá trị đợt gồm VAT ' + M(l.v) + ' × ' + N(t.pct) + '% = ' + M(l.pct_amt) + (l.deduct ? ' − trừ tạm ứng ' + M(l.deduct) : '') }, M(l.due)), l.deduct ? h('span', { class: 'mut' }, ' (' + M(l.pct_amt) + ' − TƯ ' + M(l.deduct) + ')') : null,
     ' · ', l.due_date ? h('span', { class: late ? 'neg' : '' }, 'hạn ' + D(l.due_date) + (l.left > 0 ? ' · ' + dueTxt(l.due_date) : '')) : h('span', { class: 'mut' }, 'chưa có hạn'), ' · ', pd,
-    ' · đã thu ' + M(l.got) + ' · còn ', paid ? h('span', { class: 'pos' }, '0 ✓') : h('b', null, M(l.left)), ' ',
+    ' · đã thu ' + M(l.got), l.over ? h('small', { class: 'mut lot-over', title: 'Phiếu thu gắn đợt này nhiều hơn phải thu; phần dư chuyển sang đợt khác / quyết toán' }, ' (ghi ' + M(l.got + l.over) + ', dư ' + M(l.over) + ' chuyển đi)') : l.from_over ? h('small', { class: 'mut' }, ' (gồm ' + M(l.from_over) + ' dư từ đợt khác)') : null, /* bản 170 */ ' · còn ', paid ? h('span', { class: 'pos' }, '0 ✓') : h('b', null, M(l.left)), ' ',
     !paid && canP ? h('button', { type: 'button', class: 'mini', 'aria-label': 'Ghi thu ' + l.code, title: 'Ghi thanh toán cho đợt giao này', onclick: function () { entityModal('payments', doc.project_id, { doc_id: doc.id, term_index: r.idx, delivery_id: l.delivery_id, amount: l.left }, reload); } }, '+ Thu') : null);
 }
 function dueTxt(d) { var n = dayDiff(d, today()); return n < 0 ? 'quá ' + (-n) + ' ngày' : n === 0 ? 'hôm nay' : 'còn ' + n + ' ngày'; }

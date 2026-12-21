@@ -3,7 +3,7 @@
  * Dữ liệu: Google Sheet (script gắn trực tiếp vào file). Giao diện: Index.html
  * Chạy hàm setup() một lần để tạo các sheet, rồi Deploy > Web app.
  */
-const APP_VERSION = '1.157.0';
+const APP_VERSION = '1.158.0';
 const TZ = 'Asia/Ho_Chi_Minh';
 const PRICE_SHEETS = ['DuLieu_Chung', 'Trang tính1']; // sheet bảng giá (cập nhật trực tiếp trên trang tính)
 const CACHE_TTL = 600;      // giây (10 phút); keepWarm làm mới mỗi 5 phút nên cache luôn nóng
@@ -1864,12 +1864,27 @@ function payMoney_(d, ix, c, e, total, deliv) {
   readTable_('ADVANCES').forEach(function (x) { if (x.doc_id === d.id) add('advances', x); });
   readTable_('PAYMENTS').forEach(function (x) { if (x.kind !== 'PHAI_TRA' && (x.doc_id === d.id || (struct && fam[x.doc_id] && x.delivery_id))) add('payments', x); });
   recs.sort(function (a, b) { return String(a.date).localeCompare(String(b.date)) || String(a.code).localeCompare(String(b.code)); });
-  var got = recs.reduce(function (a, x) { return a + x.amount; }, 0);
+  var got = recs.reduce(function (a, x) { return a + x.amount; }, 0), over = 0;
+  /* bản 170: đợt giao thu dư (vd ghi thu 90% cả HĐ vào 1 đợt) → phần dư bù các đợt giao còn thiếu (sớm trước), rồi sang Quyết toán; còn nữa = thu thừa.
+     Trước đây mỗi đợt hiện cả số đã ghi ("đã thu 302 tr · còn 0 ✓") còn Quyết toán "đã thu 0". Chỉ chia lại để hiển thị, không sửa phiếu thu. */
+  if (struct) {
+    var dotR = rows.filter(function (q) { return q.kind === 'DOT'; })[0], qtR = rows.filter(function (q) { return q.kind === 'QT'; })[0];
+    if (dotR && dotR.lots && dotR.lots.length) {
+      var pool = 0;
+      dotR.lots.forEach(function (l) { var x = round_(l.got - l.due); if (x > 0) { pool += x; l.got = l.due; l.over = x; } });
+      dotR.lots.forEach(function (l) { if (pool <= 0) return; var k = Math.min(pool, Math.max(0, l.due - l.got)); if (k > 0) { l.got += k; l.from_over = k; pool -= k; } });
+      if (pool > 0 && qtR && !qtR.wait) { var kq = Math.min(pool, Math.max(0, qtR.due - qtR.got)); if (kq > 0) { qtR.got += kq; qtR.from_dot = round_(kq); pool -= kq; } }
+      dotR.got = dotR.lots.reduce(function (a, l) { return a + l.got; }, 0);
+      if (pool > 0) { dotR.over = round_(pool); over += pool; }
+    }
+    /* bản 170: hạn Quyết toán không sớm hơn hạn khoản đợt giao cuối (điều khoản QT ngắn ngày hơn đợt giao → QT "quá hạn" trước cả các đợt) */
+    if (qtR && qtR.due_date && dotR && dotR.lots && dotR.lots.length) { var lastDue = dotR.lots.reduce(function (a, l) { return l.due_date > a ? l.due_date : a; }, ''); if (lastDue > qtR.due_date) { qtR.due_date0 = qtR.due_date; qtR.due_date = lastDue; } }
+  }
   rows.forEach(function (r) {
     r.left = round_(r.due - r.got);
     if (r.lots) { r.lots.forEach(function (l) { l.left = round_(l.due - l.got); }); var open = r.lots.filter(function (l) { return l.left > 0; }); r.due_date = open.length ? open[0].due_date : ''; }
   });
-  return { auto: auto, struct: struct, follow: follow, terms: rows, other: round_(other), got: round_(got), left: round_(total - got), recs: recs, total_x: totalX, qt_value: Vq };
+  return { auto: auto, struct: struct, follow: follow, terms: rows, other: round_(other), got: round_(got), left: round_(total - got), over: round_(Math.max(over, got - total)), recs: recs, total_x: totalX, qt_value: Vq };
 }
 /* ===== Bản 141: kế hoạch thu tiền — mọi khoản còn phải thu của HĐ / PO riêng (có điều khoản), mỗi đợt giao "theo từng đợt" là 1 khoản.
    state: QUA quá hạn · SAP tới lúc nhắc · SAU chưa tới lúc nhắc · TRUOC thu trước khi giao (hạn = ngày giao dự kiến gần nhất) · CHUA chưa có hạn.
