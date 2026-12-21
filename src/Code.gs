@@ -3,7 +3,7 @@
  * Dữ liệu: Google Sheet (script gắn trực tiếp vào file). Giao diện: Index.html
  * Chạy hàm setup() một lần để tạo các sheet, rồi Deploy > Web app.
  */
-const APP_VERSION = '1.158.0';
+const APP_VERSION = '1.159.0';
 const TZ = 'Asia/Ho_Chi_Minh';
 const PRICE_SHEETS = ['DuLieu_Chung', 'Trang tính1']; // sheet bảng giá (cập nhật trực tiếp trên trang tính)
 const CACHE_TTL = 600;      // giây (10 phút); keepWarm làm mới mỗi 5 phút nên cache luôn nóng
@@ -2449,6 +2449,7 @@ function payDocsParse_(text, bh) {
     return r;
   }).filter(Boolean);
 }
+var ADV_DOCS_TPL_ = '- Giấy đề nghị tạm ứng – (01) bản gốc;\n- Bảo lãnh tạm ứng – (01) bản gốc;';      // bản 171: mẫu hồ sơ tạm ứng ("Lấy theo mẫu")
 function payDocsTxt_(list) {      // bản 96: "- Giấy đề nghị thanh toán – (01) bản gốc;" cùng kiểu văn bản mẫu
   return attNorm_(list).map(function (a) { return '- ' + a.name + ' – (' + pad2_(a.qty) + ') ' + (a.form ? a.form.charAt(0).toLowerCase() + a.form.slice(1) : 'bản') + (a.note ? ' (' + a.note + ')' : '') + ';'; }).join('\n');
 }
@@ -5658,6 +5659,7 @@ function hdClean_(x) {
     ['name', 'address', 'phone', 'tax_code', 'account', 'rep', 'title'].forEach(function (k) { o[s][k] = String(v[k] == null ? '' : v[k]).trim(); });
   });
   o.wvalue = Math.max(0, num_(e.wvalue)); o.wunit = ['ngày', 'tuần', 'tháng'].indexOf(e.wunit) >= 0 ? e.wunit : 'tháng';
+  o.adv_list = attNorm_(e.adv_list);      // bản 171: hồ sơ tạm ứng (tên, số bản, hình thức); trống = HĐ cũ, như trước
   o.pay_list = attNorm_(e.pay_list);      // bản 96: chứng từ thanh toán chọn từ danh sách (tên, số bản, hình thức); trống thì Điều 3 dùng ô Hồ sơ thanh toán
   o.alt_cust = String(e.alt_cust || '').trim();     // bản 70: công ty nhận hồ sơ (in BBGH / hồ sơ thanh toán thay bên mua)
   o.hd_form = e.hd_form === 'KH' ? 'KH' : '';      // bản 158: mẫu HĐ — '' = Mẫu Ha To (app in HĐ), 'KH' = Mẫu khách hàng (khách soạn HĐ, app không in)
@@ -5747,6 +5749,7 @@ function hdBody_(dc, items, o) {
   var att = attNorm_(dc.attached).map(function (a) { return a.name + ' : ' + pad2_(a.qty) + ' bản' + (a.form ? ' (' + a.form.toLowerCase() + ')' : ''); });
   if (!att.length && hl) att = [''];      // bản gửi khách: chưa khai báo → để dòng trống bôi vàng cho khách điền
   var payDocs = hdFill_(String(payDocsTxt_(ex.pay_list) || tpl('pay_docs_text')), V).split('\n').filter(function (l) { return l.trim(); });
+  var advDocs = hdFill_(payDocsTxt_(ex.adv_list), V).split('\n').filter(function (l) { return l.trim(); });      // bản 171: hồ sơ tạm ứng (trống = không in, như HĐ cũ)
   var out = nationalHead_() + '<h1>HỢP ĐỒNG KINH TẾ</h1><p style="text-align:center;margin:2px 0 6px"><b>Số: ' + esc_(dc.doc_no || dc.code) + '</b></p>' +
     (ex.project_name ? '<p style="text-align:center;margin:0 0 6px">Dự án / Công trình: <b>' + esc_(ex.project_name) + '</b></p>' : '') +
     hdParas_(String(tpl('basis')).split('\n').map(function (l) { return '- ' + l.replace(/^-\s*/, ''); }).join('\n'), V) +
@@ -5757,7 +5760,7 @@ function hdBody_(dc, items, o) {
     '<p style="margin:10px 0 3px"><b>ĐIỀU 2: PHƯƠNG THỨC GIAO NHẬN</b></p>' +
     hdParas_('- Địa điểm giao hàng: ' + (ex.place || 'Tại chân công trình') + '\n- Người nhận hàng: ' + (ex.receiver || '') + '\n- Thời gian giao hàng: ' + (ex.deliver_time || ''), V) +
     hdParas_(tpl('time_note'), V) + (att.length ? hdParas_('- Bên B cung cấp đầy đủ các giấy tờ sau kèm hàng hóa:', V) + hdListParas_(att, hl) : '') + hdParas_(tpl('delivery_text'), V) +
-    '<p style="margin:10px 0 3px"><b>ĐIỀU 3: PHƯƠNG THỨC THANH TOÁN</b></p>' + hdParas_(payTxt, V) + hdParas_('- Chứng từ thanh toán bao gồm:', V) + hdListParas_(payDocs.length ? payDocs : [''], hl) +
+    '<p style="margin:10px 0 3px"><b>ĐIỀU 3: PHƯƠNG THỨC THANH TOÁN</b></p>' + hdParas_(payTxt, V) + (advDocs.length ? hdParas_('- Hồ sơ tạm ứng bao gồm:', V) + hdListParas_(advDocs, hl) : '') + hdParas_('- ' + (advDocs.length ? 'Hồ sơ' : 'Chứng từ') + ' thanh toán bao gồm:', V) + hdListParas_(payDocs.length ? payDocs : [''], hl) +
     hdParas_('Các hồ sơ thanh toán của Bên B nộp cho Bên A tại địa chỉ: ' + (A.address || '……') + ' và khi bàn giao Bên B có trách nhiệm yêu cầu Bên A ký xác nhận vào Biên bản bàn giao hồ sơ thanh toán.\n- Số tiền thanh toán sẽ được Bên A chuyển cho Bên B vào tài khoản số: ' + (B.account || '') + '\n- Phương thức thanh toán: ' + (payWayOk_(dc.pay_method) ? String(dc.pay_method).trim() : 'chuyển khoản') + '.\n- Đồng tiền thanh toán: ' + (!dc.currency || dc.currency === 'VND' ? 'Đồng Việt Nam' : dc.currency) + '.', V) +
     hdParas_(hdLate_(hdCopies_(tpl('clauses'), ex.copies), dc.late_penalty), V) +
     '<table class="sig" width="100%"><tr><td width="50%" align="center"><b>ĐẠI DIỆN BÊN A</b><br><i>(Ký tên, đóng dấu)</i><br><br><br><br><br></td><td width="50%" align="center"><b>ĐẠI DIỆN BÊN B</b><br><i>(Ký tên, đóng dấu)</i><br><br><br><br><br></td></tr></table>';
