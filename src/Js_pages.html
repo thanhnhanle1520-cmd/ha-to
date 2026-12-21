@@ -26,7 +26,12 @@ function dashDelta(cur, prev, kind, what) {      // kind: 'money' | 'count' | 'p
   if (!prev) return h('div', { class: 'dd' }, cur ? what.charAt(0).toUpperCase() + what.slice(1) + ' chưa có' : 'Như ' + what);
   var diff = cur - prev, pc = Math.round(diff / Math.abs(prev) * 100), txt = kind === 'money' ? dashShort(Math.abs(diff)) : N(Math.abs(diff));
   if (!diff) return h('div', { class: 'dd' }, 'Bằng ' + what);
-  return h('div', { class: 'dd ' + (diff > 0 ? 'up' : 'down') }, (diff > 0 ? '▲ ' : '▼ ') + Math.abs(pc).toLocaleString('vi-VN') + '% (' + (diff > 0 ? '+' : '−') + txt + ') so với ' + what);
+  var cls = 'dd ' + (diff > 0 ? 'up' : 'down'), sg = (diff > 0 ? '▲ +' : '▼ −') + txt;
+  if (Math.abs(pc) > 100) {      // % chỉ hiện khi ≤ 100%; tăng mạnh ghi "gấp N lần", đổi dấu (âm ↔ dương) chỉ ghi số chênh
+    if (diff > 0 && prev > 0) { var x = cur / prev; return h('div', { class: cls }, sg + ' · gấp ' + (x < 10 ? Math.round(x * 10) / 10 : Math.round(x)).toLocaleString('vi-VN') + ' lần ' + what); }
+    return h('div', { class: cls }, sg + ' so với ' + what);
+  }
+  return h('div', { class: cls }, (diff > 0 ? '▲ ' : '▼ ') + Math.abs(pc).toLocaleString('vi-VN') + '% (' + (diff > 0 ? '+' : '−') + txt + ') so với ' + what);
 }
 function dashTile(o) {      // o: {label, value, sub, delta, href, neg}
   var inner = [h('div', { class: 'l' }, o.label), h('div', { class: 'v' + (o.neg ? ' neg' : '') }, o.value), o.sub ? h('div', { class: 'l' }, o.sub) : null, o.delta];

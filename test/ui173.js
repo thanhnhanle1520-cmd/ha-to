@@ -1,0 +1,42 @@
+// Bản 173: Dashboard — phần trăm so kỳ trước không vượt 100%; tăng hơn 100% ghi "gấp N lần", đổi dấu chỉ ghi số chênh.
+const { launch, open } = require('./cdp'); const sleep = ms => new Promise(r => setTimeout(r, ms));
+let ok = 0, bad = 0; const T = (n, c, x) => { if (c) { ok++; console.log('  ✓', n); } else { bad++; console.log('  ✗ FAIL:', n, JSON.stringify(x === undefined ? '' : x).slice(0, 700)); } };
+const SHOT = process.env.SHOT_DIR || '/tmp';
+(async () => {
+  const c = await launch(); const pg = await open(c.port, 'http://127.0.0.1:8765/index.html?local=1'); await sleep(4500);
+  const E = s => pg.ev(s), A = (a, p) => E(`api(${JSON.stringify(a)},${JSON.stringify(p || {})})`);
+  for (let i = 0; i < 40; i++) { const r0 = await A('list', { table: 'customers' }); if (r0 && r0.ok) break; await sleep(500); }
+  await pg.send('Emulation.setDeviceMetricsOverride', { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false });
+  console.log('— dashDelta: các ca');
+  const D = (cur, prev, kind) => E(`(()=>{const e=dashDelta(${cur},${prev},'${kind}','quý trước');return e?e.textContent:null})()`);
+  T('tăng 553% → ghi số chênh + gấp 6,5 lần, không còn %', await D(4351169100, 666000000, 'money') === '▲ +3,7 tỷ · gấp 6,5 lần quý trước', await D(4351169100, 666000000, 'money'));
+  T('báo giá 1 → 27: ▲ +26 · gấp 27 lần', await D(27, 1, 'count') === '▲ +26 · gấp 27 lần quý trước', await D(27, 1, 'count'));
+  T('tăng đúng 100% vẫn ghi % như cũ', await D(2, 1, 'count') === '▲ 100% (+1) so với quý trước', await D(2, 1, 'count'));
+  T('tăng 50% như cũ', await D(150, 100, 'count') === '▲ 50% (+50) so với quý trước', await D(150, 100, 'count'));
+  T('tăng 101% → gấp 2 lần', await D(201, 100, 'count') === '▲ +101 · gấp 2 lần quý trước', await D(201, 100, 'count'));
+  T('giảm 35% như cũ', await D(65, 100, 'count') === '▼ 35% (−35) so với quý trước', await D(65, 100, 'count'));
+  T('giảm về 0: ▼ 100%', await D(0, 100, 'count') === '▼ 100% (−100) so với quý trước', await D(0, 100, 'count'));
+  T('lãi từ dương sang âm (−300%): chỉ ghi số chênh, không %', await D(-200000000, 100000000, 'money') === '▼ −300 tr so với quý trước', await D(-200000000, 100000000, 'money'));
+  T('lãi từ âm sang dương: chỉ ghi số chênh, không "gấp"', await D(300000000, -100000000, 'money') === '▲ +400 tr so với quý trước', await D(300000000, -100000000, 'money'));
+  T('lỗ ít hơn 50%: ▲ 50% như cũ', await D(-50, -100, 'count') === '▲ 50% (+50) so với quý trước', await D(-50, -100, 'count'));
+  T('kỳ trước 0 / bằng nhau / điểm % giữ như cũ', await D(5, 0, 'count') === 'Quý trước chưa có' && await D(5, 5, 'count') === 'Bằng quý trước' && await D(0.556, 0.778, 'pct') === '▼ -22,2 điểm % so với quý trước');
+  T('gấp 9,96 lần → 10 (làm tròn 1 số lẻ), gấp 12,6 → 13', await D(996, 100, 'count') === '▲ +896 · gấp 10 lần quý trước' && await D(1260, 100, 'count') === '▲ +1.160 · gấp 13 lần quý trước');
+  const all = await E(`(()=>{const out=[];for(let i=0;i<2000;i++){const p=Math.round((Math.random()-0.3)*1e6),c=Math.round((Math.random()-0.3)*5e6);const e=dashDelta(c,p,'money','kỳ trước');const t=e?e.textContent:'';const m=t.match(/([\\d.]+)%/);if(m&&Number(m[1].replace(/\\./g,''))>100)out.push([c,p,t])}return out})()`);
+  T('2.000 cặp số ngẫu nhiên: không ô nào ghi quá 100%', all.length === 0, all.slice(0, 5));
+  console.log('— trang Dashboard thật');
+  const td = await E('today()');
+  const cu = (await A('save', { table: 'customers', rec: { name: 'Công ty 173' } })).data;
+  const pj = (await A('save', { table: 'projects', rec: { name: 'DA 173', customer_id: cu.id, status: 'Đang thực hiện' } })).data;
+  const prevQ = await E(`(()=>{const d=new Date(today()+'T00:00:00');d.setDate(1);d.setMonth(d.getMonth()-3);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-05'})()`);
+  const Q = date => A('save', { table: 'quotes', rec: { project_id: pj.id, vat_pct: 8, status: 'Đã gửi', date, valid_days: 30 }, items: [{ name: 'Bình ABC 4kg', unit: 'Bình', qty: 10, price: 360000 }] });
+  await Q(prevQ); for (let i = 0; i < 5; i++) await Q(td);
+  await E(`localStorage.setItem('hatoDashPeriod',JSON.stringify({period:'quarter'}));MEMO={};location.hash='#/tasks';1`); await sleep(800);
+  await E(`location.hash='#/dashboard'`); await sleep(2500);
+  const tiles = await E(`[...document.querySelectorAll('.dkpis .kpi')].map(x=>x.textContent)`);
+  const bq = tiles.find(t => /^Báo giá/.test(t)) || '';
+  T('ô Báo giá: 5 (quý trước 1) → ▲ +4 · gấp 5 lần quý trước', /▲ \+4 · gấp 5 lần quý trước/.test(bq), tiles);
+  T('không ô nào trên Dashboard ghi quá 100%', !tiles.some(t => { const m = t.match(/([\d.]+)% \(/); return m && Number(m[1].replace(/\./g, '')) > 100; }), tiles);
+  T('không lỗi console', pg.logs.length === 0, pg.logs);
+  await pg.shot(SHOT + '/s173_1_dashboard.png');
+  console.log(`\nKẾT QUẢ ui173: ${ok} đạt, ${bad} lỗi`); await c.close?.(); process.exit(bad ? 1 : 0);
+})().catch(e => { console.error(e); process.exit(1); });
