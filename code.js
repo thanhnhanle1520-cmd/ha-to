@@ -3,7 +3,7 @@
  * Dữ liệu: Google Sheet (script gắn trực tiếp vào file). Giao diện: Index.html
  * Chạy hàm setup() một lần để tạo các sheet, rồi Deploy > Web app.
  */
-const APP_VERSION = '1.159.0';
+const APP_VERSION = '1.160.0';
 const TZ = 'Asia/Ho_Chi_Minh';
 const PRICE_SHEETS = ['DuLieu_Chung', 'Trang tính1']; // sheet bảng giá (cập nhật trực tiếp trên trang tính)
 const CACHE_TTL = 600;      // giây (10 phút); keepWarm làm mới mỗi 5 phút nên cache luôn nóng
@@ -1984,6 +1984,25 @@ ACTIONS.docHub = function (u, p) {
   need_(u, 'docs', 'view');
   var d = index_().docById[p.id]; if (!d) throw new Error('Không tìm thấy văn bản.');
   return docHub_(d, u);
+};
+/* bản 172: chép điều kiện thanh toán + chứng từ từ HĐ khác — danh sách HĐ (trừ HĐ đang mở), cùng khách lên đầu ở phía máy khách.
+   Chỉ trả phần chép được: các đợt (bỏ tid / ngày hạn riêng), mẫu ĐKTT, phạt chậm, hình thức, chứng từ giao hàng, hồ sơ tạm ứng / thanh toán. Không tiền đã thu, tích, bảo lãnh. */
+function payCopyTerms_(terms) { return (Array.isArray(terms) ? terms : []).map(function (t) { var o = Object.assign({}, t); delete o.tid; delete o.due; delete o.ref; return o; }); }
+function payCopySum_(terms) { return (terms || []).map(function (t) { return (t.kind ? TERM_KIND_[t.kind] : t.name || 'Đợt') + ' ' + qty_(num_(t.pct)) + '%'; }).join(' / '); }
+ACTIONS.payCopyList = function (u, p) {
+  need_(u, 'docs', 'view');
+  var cus = mapBy_(readTable_('CUSTOMERS'), 'id'), pjs = mapBy_(readTable_('PROJECTS'), 'id'), out = [];
+  readTable_('DOCS').forEach(function (d) {
+    if (d.type !== 'HD' || d.id === p.id) return;
+    var e = d.ext && !Array.isArray(d.ext) ? d.ext : {}, terms = payCopyTerms_(d.terms);
+    var o = { id: d.id, code: d.code || '', doc_no: d.doc_no || '', sign_date: String(d.sign_date || '').slice(0, 10), customer_id: d.customer_id || (pjs[d.project_id] || {}).customer_id || '',
+      project: (pjs[d.project_id] || {}).name || '', terms: terms, sum: payCopySum_(terms), pay_tpl: String(e.pay_tpl || ''), late_penalty: d.late_penalty || '', pay_method: payWayOk_(d.pay_method) ? d.pay_method : '',
+      attached: attNorm_(d.attached), pay_list: attNorm_(e.pay_list), adv_list: attNorm_(e.adv_list) };
+    o.customer = ((cus[o.customer_id] || {}).short_name || (cus[o.customer_id] || {}).name || '');
+    if (o.terms.length || o.attached.length || o.pay_list.length || o.adv_list.length) out.push(o);
+  });
+  out.sort(function (a, b) { return a.sign_date < b.sign_date ? 1 : a.sign_date > b.sign_date ? -1 : 0; });
+  return out;
 };
 /* ---- Bản 98: dòng đã ký nhưng KHÔNG GIAO (khách đổi thiết kế / không mua). Ghi giá trị (không cộng dồn) → chạy lại an toàn.
    Giới hạn: 0 ≤ SL không giao ≤ SL hiện hành − đã giao. SL 0 = bỏ đánh dấu. ---- */

@@ -1,0 +1,26 @@
+// Bản 172: chép điều kiện thanh toán + chứng từ từ HĐ khác (ACTIONS.payCopyList). Chỉ đọc, không đổi dữ liệu.
+const path = require('path'); const { makeEnv } = require('./harness2');
+let ok = 0, bad = 0; const T = (n, c, x) => { if (c) { ok++; console.log('  ✓', n); } else { bad++; console.log('  ✗ FAIL:', n, JSON.stringify(x === undefined ? '' : x).slice(0, 900)); } };
+const E = makeEnv(path.join(__dirname, '../src/Code.gs'), { now: new Date('2026-12-21T10:00:00+07:00') }), A = (a, p) => E.X.api(a, p);
+A('taskList', {});
+const cu = A('save', { table: 'customers', rec: { name: 'Khách 172' } }).data, cu2 = A('save', { table: 'customers', rec: { name: 'Khách khác 172' } }).data;
+const terms = [{ kind: 'TU', name: 'Tạm ứng', pct: 20, days: 15, base: 'sign' }, { kind: 'DOT', name: 'Hàng kỳ', pct: 90, days: 90, base: 'lot' }, { kind: 'QT', name: 'Quyết toán', pct: 100, days: 45, base: 'deliv' }];
+const mk = (n, c, rec) => { const pj = A('save', { table: 'projects', rec: { name: 'DA 172 ' + n, customer_id: c.id } }).data; return A('save', { table: 'docs', rec: Object.assign({ type: 'HD', project_id: pj.id, customer_id: c.id, doc_no: 'HD-' + n, sign_date: '2026-12-0' + n.length }, rec), items: [{ name: 'Tủ', unit: 'Cái', qty: 1, price: 1000000 }] }).data.doc; };
+const src = mk('a', cu, { terms, late_penalty: 'chịu phạt 0,05%/ngày', pay_method: 'Chuyển khoản', attached: [{ name: 'Biên bản giao nhận', qty: 4 }], ext: { pay_tpl: 'P:A', pay_list: [{ name: 'Giấy đề nghị thanh toán', qty: 1, form: 'Bản gốc' }], adv_list: [{ name: 'Bảo lãnh tạm ứng', qty: 1, form: 'Bản gốc' }] } });
+const bad1 = mk('bb', cu2, { terms: [{ name: 'Đợt 1', pct: 100, days: 30 }], pay_method: 'Tạm ứng 30% trong vòng 7 ngày' });
+const empty = mk('ccc', cu, {});
+const cur = mk('dddd', cu, {});
+A('save', { table: 'docs', rec: { type: 'PO', project_id: src.project_id, customer_id: cu.id, doc_no: 'PO-x', terms }, items: [{ name: 'Tủ', unit: 'Cái', qty: 1, price: 1 }] });
+const r = A('payCopyList', { id: cur.id }); T('gọi được', r.ok, r); const L = r.data || [];
+T('bỏ HĐ đang mở, bỏ HĐ trống, bỏ PO', !L.some(x => x.id === cur.id || x.id === empty.id) && L.length === 2, L.map(x => x.code + ' ' + x.doc_no));
+const a = L.find(x => x.id === src.id);
+T('đợt TT chép đủ, KHÔNG có tid', a && a.terms.length === 3 && a.terms.every(t => !t.tid) && a.terms[0].kind === 'TU' && a.terms[1].days === 90, a && a.terms);
+T('tóm tắt "Tạm ứng 20% / Theo từng đợt giao 90% / Quyết toán 100%"', a.sum === 'Tạm ứng 20% / Theo từng đợt giao 90% / Quyết toán 100%', a.sum);
+T('mẫu ĐKTT, phạt chậm, hình thức', a.pay_tpl === 'P:A' && a.late_penalty === 'chịu phạt 0,05%/ngày' && a.pay_method === 'Chuyển khoản', a);
+T('chứng từ giao hàng + hồ sơ tạm ứng / thanh toán', a.attached.length === 1 && a.pay_list.length === 1 && a.adv_list[0].name === 'Bảo lãnh tạm ứng', a);
+T('tên khách + dự án để chọn', a.customer === 'Khách 172' && a.customer_id === cu.id && a.project === 'DA 172 a', a);
+const b = L.find(x => x.id === bad1.id);
+T('hình thức là câu điều kiện (HĐ cũ) → không chép', b && b.pay_method === '', b);
+T('không có tiền đã thu / tích / bảo lãnh', !('pay_chk' in a) && !('payments' in a) && !('guarantees' in a));
+T('mới ký lên trước', L[0].sign_date >= L[1].sign_date, L.map(x => x.sign_date));
+console.log(`\n${ok} đạt, ${bad} lỗi`); process.exit(bad ? 1 : 0);

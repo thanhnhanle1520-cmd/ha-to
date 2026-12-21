@@ -1,0 +1,54 @@
+// Bản 172: nút "⧉ Chép từ HĐ khác ▾" ở tiêu đề khối Điều kiện thanh toán (Thông tin chung HĐ, khi sửa): cùng khách lên đầu, gõ tìm,
+// chọn phần chép (ĐKTT / chứng từ giao hàng / hồ sơ TƯ + TT) → ghi đè (hỏi lại nếu đã có), bấm Lưu mới ghi. Không đổi cấu trúc dữ liệu.
+const { launch, open } = require('./cdp'); const sleep = ms => new Promise(r => setTimeout(r, ms));
+let ok = 0, bad = 0; const T = (n, c, x) => { if (c) { ok++; console.log('  ✓', n); } else { bad++; console.log('  ✗ FAIL:', n, JSON.stringify(x === undefined ? '' : x).slice(0, 700)); } };
+const SHOT = process.env.SHOT_DIR || '/tmp';
+(async () => {
+  const c = await launch(); const pg = await open(c.port, 'http://127.0.0.1:8765/index.html?local=1'); await sleep(4500);
+  const E = s => pg.ev(s), A = (a, p) => E(`api(${JSON.stringify(a)},${JSON.stringify(p || {})})`);
+  for (let i = 0; i < 40; i++) { const r0 = await A('list', { table: 'customers' }); if (r0 && r0.ok) break; await sleep(500); }
+  await pg.send('Emulation.setDeviceMetricsOverride', { width: 1366, height: 900, deviceScaleFactor: 1, mobile: false });
+  const NOPOP = () => E(`document.querySelectorAll('#modals .ov,#toasts .toast').forEach(x=>x.remove());1`);
+  const go = async (hash, ms) => { await E(`MEMO={};location.hash=${JSON.stringify(hash)}`); await sleep(ms || 2500); await NOPOP(); };
+  const edit = async () => { await E(`(()=>{const b=document.getElementById('btnEdit');if(b&&!b.hidden)b.click();return 1})()`); await sleep(500); };
+  const save = async () => { await E(`[...document.querySelectorAll('#acts button')].find(b=>/^\\s*Lưu/.test(b.textContent)&&!b.hidden).click();1`); await sleep(2500); await NOPOP(); };
+  const cu = (await A('save', { table: 'customers', rec: { name: 'Công ty Apec 172' } })).data, cu2 = (await A('save', { table: 'customers', rec: { name: 'Công ty Khác 172' } })).data;
+  const pj = n => A('save', { table: 'projects', rec: { name: 'Dự án ' + n, customer_id: (n === 'K' ? cu2 : cu).id } }).then(r => r.data);
+  const pA = await pj('S2'), pB = await pj('K'), pC = await pj('S3');
+  await E(`MEMO={};reloadLookups()`); await sleep(400);
+  const terms = [{ kind: 'TU', name: 'Tạm ứng', pct: 20, days: 15, base: 'sign' }, { kind: 'DOT', name: 'Hàng kỳ', pct: 90, days: 90, base: 'lot' }, { kind: 'QT', name: 'Quyết toán', pct: 100, days: 45, base: 'deliv' }];
+  const mk = (p, c2, rec) => A('save', { table: 'docs', rec: Object.assign({ type: 'HD', project_id: p.id, customer_id: c2.id, sign_date: '2026-06-30' }, rec), items: [{ name: 'Tủ', unit: 'Cái', qty: 1, price: 1000000 }] }).then(r => r.data.doc);
+  const src = await mk(pA, cu, { doc_no: '012-S2-APEC', terms, late_penalty: 'chịu phạt 0,05%/ngày trên số tiền chậm trả', attached: [{ name: 'Biên bản giao nhận hàng hóa', qty: 14 }, { name: 'Phiếu xuất xưởng', qty: 12 }], ext: { pay_list: [{ name: 'Giấy đề nghị thanh toán', qty: 1, form: 'Bản gốc' }, { name: 'Hóa đơn GTGT', qty: 1, form: 'Bản gốc' }], adv_list: [{ name: 'Giấy đề nghị tạm ứng', qty: 1, form: 'Bản gốc' }, { name: 'Bảo lãnh tạm ứng', qty: 1, form: 'Bản gốc' }] } });
+  await mk(pB, cu2, { doc_no: 'KHAC-01', terms: [{ name: 'Đợt 1', pct: 100, days: 30 }] });
+  const cur = await mk(pC, cu, { doc_no: '019-S3-APEC', terms: [{ name: 'Đợt 1', pct: 100, days: 30 }] });
+  await go('#/doc/' + cur.id, 3500);
+  T('đang xem (chưa Sửa): không có nút chép', await E(`!document.getElementById('btnPayCopy')`));
+  await edit();
+  T('khi Sửa: nút "⧉ Chép từ HĐ khác ▾" ở tiêu đề Điều kiện thanh toán', await E(`(()=>{const b=document.querySelector('#payCond #btnPayCopy');return !!b&&/Chép từ HĐ khác/.test(b.textContent)})()`));
+  await E(`document.getElementById('btnPayCopy').click()`); await sleep(1200);
+  const groups = await E(`[...document.querySelectorAll('.pc .pc-g')].map(x=>x.textContent).join('|')`);
+  T('bảng chọn: "Cùng khách: Công ty Apec 172" lên đầu, rồi Khách khác', /^Cùng khách: Công ty Apec 172\|Khách khác/.test(groups), groups);
+  T('không có HĐ đang mở trong danh sách', await E(`![...document.querySelectorAll('#pcList .qp-i')].some(b=>b.dataset.id===${JSON.stringify(cur.id)})`));
+  T('dòng HĐ nguồn có tóm tắt đợt', await E(`/Tạm ứng 20% \\/ Theo từng đợt giao 90% \\/ Quyết toán 100%/.test(document.querySelector('#pcList .qp-i').textContent)`), await E(`document.querySelector('#pcList .qp-i').textContent`));
+  await E(`(()=>{const q=document.getElementById('pcQ');q.value='khac';q.dispatchEvent(new Event('input'));return 1})()`); await sleep(200);
+  T('gõ "khac" (không dấu) → chỉ còn HĐ khách khác', await E(`[...document.querySelectorAll('#pcList .qp-i')].map(b=>b.textContent).join('|')`).then(v => /KHAC-01/.test(v) && !/012-S2/.test(v)));
+  await E(`(()=>{const q=document.getElementById('pcQ');q.value='';q.dispatchEvent(new Event('input'));return 1})()`); await sleep(200);
+  T('nút Chép mờ khi chưa chọn HĐ', await E(`document.getElementById('btnPcGo').disabled`));
+  await E(`document.querySelector('#pcList .qp-i[data-id=${JSON.stringify(src.id)}]').click()`); await sleep(200);
+  await pg.shot(SHOT + '/s172_1_chon_hd.png');
+  await E(`document.getElementById('btnPcGo').click()`); await sleep(500);
+  T('HĐ đang có đợt → hỏi lại trước khi ghi đè', await E(`/Ghi đè bằng phần của/.test((document.querySelector('#modals')||{}).textContent||'')`));
+  await E(`[...document.querySelectorAll('#modals button')].find(b=>b.textContent.trim()==='Ghi đè').click()`); await sleep(800);
+  T('đã chép 3 đợt vào khối Điều kiện thanh toán', await E(`document.querySelectorAll('#payCondTerms .pt-blk').length`) === 3, await E(`document.querySelectorAll('#payCondTerms .pt-blk').length`));
+  T('đã chép chứng từ giao hàng 2 + hồ sơ TƯ 2 + hồ sơ TT 2', await E(`[document.querySelectorAll('#attFold tbody tr').length,document.querySelectorAll('#advDocs tbody tr').length,document.querySelectorAll('#payDocs tbody tr').length].join()`) === '2,2,2', await E(`[document.querySelectorAll('#attFold tbody tr').length,document.querySelectorAll('#advDocs tbody tr').length,document.querySelectorAll('#payDocs tbody tr').length].join()`));
+  const d0 = (await A('get', { table: 'docs', id: cur.id })).data.doc;
+  T('chưa Lưu: dữ liệu trên máy chủ chưa đổi', d0.terms.length === 1);
+  await E(`document.getElementById('payCond').scrollIntoView({block:'start'})`); await sleep(300);
+  await pg.shot(SHOT + '/s172_2_da_chep.png');
+  await save();
+  const d = (await A('get', { table: 'docs', id: cur.id })).data.doc, s0 = (await A('get', { table: 'docs', id: src.id })).data.doc;
+  T('Lưu: 3 đợt, mã đợt mới (không trùng HĐ nguồn)', d.terms.length === 3 && d.terms.every((t, i) => t.tid && t.tid !== s0.terms[i].tid) && d.terms[1].kind === 'DOT', d.terms);
+  T('Lưu: phạt chậm + chứng từ + hồ sơ TƯ/TT', d.late_penalty === src.late_penalty && d.attached.length === 2 && d.ext.adv_list.length === 2 && d.ext.pay_list.length === 2, d);
+  const errs = pg.logs.filter(l => /^EXC|error/i.test(l)); T('không lỗi console', !errs.length, errs);
+  console.log(ok + ' đạt, ' + bad + ' lỗi'); c.proc && c.proc.kill(); process.exit(bad ? 1 : 0);
+})().catch(e => { console.log('CRASH', e); process.exit(1); });
