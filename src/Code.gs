@@ -3,7 +3,7 @@
  * Dữ liệu: Google Sheet (script gắn trực tiếp vào file). Giao diện: Index.html
  * Chạy hàm setup() một lần để tạo các sheet, rồi Deploy > Web app.
  */
-const APP_VERSION = '1.151.0';
+const APP_VERSION = '1.152.0';
 const TZ = 'Asia/Ho_Chi_Minh';
 const PRICE_SHEETS = ['DuLieu_Chung', 'Trang tính1']; // sheet bảng giá (cập nhật trực tiếp trên trang tính)
 const CACHE_TTL = 600;      // giây (10 phút); keepWarm làm mới mỗi 5 phút nên cache luôn nóng
@@ -912,6 +912,10 @@ function buyTot_(lines) {
 var PART_LB_ = { THAN: 'Thân', CANH: 'Cánh' };
 function partOf_(x) { return PART_LB_[x && x.part] ? x.part : ''; }
 function dq_(x) { return partOf_(x) === 'CANH' ? 0 : num_(x.qty); }
+/* Bản 164: phiếu "Cả tủ" (part '') giao cả thân lẫn cánh → trừ vào cả 2 phần. delivered = cả tủ + thân (đã gồm trong deliveredMap_), than = riêng thân, canh = riêng cánh.
+   Cánh đã giao = canh + phần cả tủ; cánh còn = SL − không giao − cánh đã giao. */
+function canhDone_(delivered, than, canh) { return num_(canh) + Math.max(0, num_(delivered) - num_(than)); }
+function canhLeft_(qty, skip, delivered, than, canh) { return Math.max(0, num_(qty) - num_(skip) - canhDone_(delivered, than, canh)); }
 function canhMap_(pid, excludeId) {      // { doc_id|doc_item_id: { canh: số cánh đã giao, than: số thân đã giao } } — phiếu Đã giao
   var idx = index_(), m = {};
   (idx.delByProject[pid] || []).forEach(function (d) {
@@ -1447,7 +1451,7 @@ ACTIONS.deliverable = function (u, p) {
   return c.lines.map(function (l) {
     var d = dm[l.doc_id + '|' + l.id] || 0;
     var cm = cmx[l.doc_id + '|' + l.id] || {};
-    return { doc_id: l.doc_id, doc_code: l.doc_code, doc_no: l.doc_no || '', pl_code: l.pl_code || '', pl_no: l.pl_no || '', doc_type: l.doc_type, doc_item_id: l.id, code: l.code, name: l.name, model: l.model, unit: l.unit, qty: l.qty, delivered: d, skip: lSkip_(l), remaining: l.qty - d - lSkip_(l), split: cmx[l.doc_id + '|' + l.id] ? 1 : 0, canh: cm.canh || 0, canh_left: Math.max(0, l.qty - lSkip_(l) - (cm.canh || 0)), customer_id: l.customer_id, customer_name: customerName_(l.customer_id) };
+    return { doc_id: l.doc_id, doc_code: l.doc_code, doc_no: l.doc_no || '', pl_code: l.pl_code || '', pl_no: l.pl_no || '', doc_type: l.doc_type, doc_item_id: l.id, code: l.code, name: l.name, model: l.model, unit: l.unit, qty: l.qty, delivered: d, skip: lSkip_(l), remaining: l.qty - d - lSkip_(l), split: cmx[l.doc_id + '|' + l.id] ? 1 : 0, than: cm.than || 0, canh: canhDone_(d, cm.than, cm.canh), canh_left: canhLeft_(l.qty, lSkip_(l), d, cm.than, cm.canh), customer_id: l.customer_id, customer_name: customerName_(l.customer_id) };      // bản 164: cả tủ trừ cả cánh
   });
 };
 
@@ -1456,7 +1460,7 @@ ACTIONS.deliveryStats = function (u, p) {
   need_(u, 'deliveries', 'view');
   var idx = index_(), c = calcProject_(p.project_id);
   var dels = (idx.delByProject[p.project_id] || []).slice().sort(function (a, b) { return String(a.date).localeCompare(String(b.date)) || String(a.code).localeCompare(String(b.code)); });
-  var per = {}, perC = {};
+  var per = {}, perC = {}, cmS = canhMap_(p.project_id, null);      // bản 164: thân riêng để tính cánh đã giao gồm phiếu cả tủ
   dels.forEach(function (d) { (idx.delItems[d.id] || []).forEach(function (it) { var k = it.doc_id + '|' + it.doc_item_id; (per[k] = per[k] || {})[d.id] = (per[k][d.id] || 0) + dq_(it); if (partOf_(it) === 'CANH') (perC[k] = perC[k] || {})[d.id] = (perC[k][d.id] || 0) + num_(it.qty); }); });
   var docOrder = { HD: 0, PLHD: 1, PO: 2 }, docs = Object.keys(c.docs).map(function (id) { return c.docs[id].doc; }).sort(function (a, b) { return (docOrder[a.type] - docOrder[b.type]) || String(a.code).localeCompare(String(b.code)); });
   var out = docs.map(function (d) {
@@ -1467,7 +1471,7 @@ ACTIONS.deliveryStats = function (u, p) {
       var sk = lSkip_(l); tv += (l.qty - sk) * l.price; dv += Math.min(done, l.qty - sk) * l.price;
       var pc = perC[d.id + '|' + l.id], cd = 0; if (pc) dels.forEach(function (x) { if (x.status === 'DA_GIAO') cd += pc[x.id] || 0; });
       return { id: l.id, line_no: l.line_no, code: l.code || '', name: l.name, model: l.model, brand: l.brand || '', origin: l.origin || '', unit: l.unit, qty: l.qty, per: pm, delivered: done, skip: sk, skip_reason: l.skip_reason || '', remaining: l.qty - done - sk,
-        split: l.split ? 1 : 0, canh: l.split ? cd : 0, canh_per: pc || {}, canh_left: l.split ? Math.max(0, l.qty - sk - cd) : 0 };      // bản 131
+        split: l.split ? 1 : 0, canh: l.split ? canhDone_(done, (cmS[d.id + '|' + l.id] || {}).than, cd) : 0, canh_per: pc || {}, canh_left: l.split ? canhLeft_(l.qty, sk, done, (cmS[d.id + '|' + l.id] || {}).than, cd) : 0 };      // bản 131, 164
     });
     return { id: d.id, code: d.code, type: d.type, doc_no: d.doc_no, rows: rows, pct: tv > 0 ? dv / tv : 0 };
   });
@@ -2536,8 +2540,9 @@ function saveDelivery_(u, p) {
     var c = calcProject_(out.project_id), dm = deliveredMap_(out.project_id, out.id), line = {}, warn = [], add = {};
     c.lines.forEach(function (l) { line[l.doc_id + '|' + l.id] = l; });
     var cm = canhMap_(out.project_id, out.id), addC = {};
-    recs.forEach(function (x) { if (x.doc_item_id) { var k = x.doc_id + '|' + x.doc_item_id; if (partOf_(x) === 'CANH') addC[k] = (addC[k] || 0) + x.qty; else add[k] = (add[k] || 0) + x.qty; } });
-    Object.keys(addC).forEach(function (k) { var l = line[k]; if (!l) return; var rc = l.qty - lSkip_(l) - ((cm[k] || {}).canh || 0); if (addC[k] > rc + 1e-9) warn.push(l.name + ' (' + l.doc_code + '): giao cánh ' + addC[k] + ' > cánh còn lại ' + rc); });
+    var spl = {}; recs.forEach(function (x) { if (x.doc_item_id && partOf_(x)) spl[x.doc_id + '|' + x.doc_item_id] = 1; });
+    recs.forEach(function (x) { if (x.doc_item_id) { var k = x.doc_id + '|' + x.doc_item_id, pt = partOf_(x); if (pt === 'CANH' || (!pt && (cm[k] || spl[k]))) addC[k] = (addC[k] || 0) + x.qty; if (pt !== 'CANH') add[k] = (add[k] || 0) + x.qty; } });      // bản 164: cả tủ ở dòng có tách cũng tiêu cánh
+    Object.keys(addC).forEach(function (k) { var l = line[k]; if (!l) return; var c0 = cm[k] || {}, rc = canhLeft_(l.qty, lSkip_(l), dm[k] || 0, c0.than, c0.canh); if (addC[k] > rc + 1e-9) warn.push(l.name + ' (' + l.doc_code + '): giao cánh ' + addC[k] + ' > cánh còn lại ' + rc); });
     Object.keys(add).forEach(function (k) {
       var l = line[k]; if (!l) return;
       var rem = l.qty - (dm[k] || 0) - lSkip_(l);
