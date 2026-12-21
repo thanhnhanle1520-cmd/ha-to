@@ -1460,6 +1460,13 @@ function qpPop(anchor, title, items, onPick) {
   var cur = btns.filter(function (b) { return b.classList.contains('on'); })[0] || btns[0]; if (cur) cur.focus();
   return box;
 }
+/* bản 169: ô chữ có danh sách câu mẫu (Hình thức thanh toán, Phạt chậm): nút ▾ cùng kiểu chọn nhanh, chọn → điền câu, vẫn gõ tay được */
+function listAttach(inp, id, title, list) {
+  if (!inp || inp._tq) return; inp._tq = 1;
+  var w = h('span', { class: 'tq-w' }); inp.parentNode.insertBefore(w, inp); w.appendChild(inp);
+  w.appendChild(h('button', { type: 'button', class: 'spf-b tq-b', id: id, title: title + ': chọn nhanh', 'aria-label': title + ' chọn nhanh', onclick: function () { if (inp.disabled || inp.readOnly) return;
+    qpPop(inp, title, list.map(function (v) { return { v: v, label: v, on: String(inp.value).trim() === v }; }), function (v) { inp.value = v; inp.dispatchEvent(new Event('input', { bubbles: true })); inp.dispatchEvent(new Event('change', { bubbles: true })); inp.focus(); }); } }, '▾'));
+}
 function tqAttach(inp, kind) {      // gắn nút ▾ vào ô chữ có sẵn (form báo giá, HĐ)
   if (!inp || inp._tq) return; inp._tq = 1;
   var w = h('span', { class: 'tq-w' }); inp.parentNode.insertBefore(w, inp); w.appendChild(inp);

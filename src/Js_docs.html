@@ -407,7 +407,7 @@ PAGES.doc = function (p, q) {
     if (doc.type === 'PLHD') { if (!isNew && !doc.status) doc.status = 'DA_KY'; fields.splice(2, 0, { k: 'status', label: 'Trạng thái phụ lục', type: 'select', opts: [['NHAP', 'Nháp — chưa tính vào giá trị HĐ'], ['DA_KY', 'Đã ký — tính vào giá trị HĐ'], ['HUY', 'Hủy / Thay thế — không tính']] }); }
     if (doc.type === 'HD') { doc.hd_form = hdFormOf(doc); doc.hd_copies = (doc.ext && !Array.isArray(doc.ext) && doc.ext.copies) || '';
       fields.splice(fields.indexOf(fields.filter(function (x) { return x.k === 'sign_date'; })[0]) + 1, 0, { k: 'hd_form', label: 'Mẫu hợp đồng', type: 'seg', opts: HD_FORMS }, { k: 'hd_copies', label: 'Số bản HĐ', type: 'number', unit: 'bản', min: 1, max: 20 }); }      // bản 158; bản 159: số bản HĐ
-    if (doc.type === 'HD') fields.push({ k: 'currency', label: 'Tiền tệ' }, { k: 'pay_method', label: 'Hình thức thanh toán' }, { k: 'late_penalty', label: 'Phạt chậm' }, { k: 'pay_docs', label: 'Ghi chú chứng từ thanh toán (cũ)', full: true });
+    if (doc.type === 'HD') fields.push({ k: 'currency', label: 'Tiền tệ' }, { k: 'pay_method', label: 'Hình thức thanh toán' }, { k: 'late_penalty', label: 'Phạt chậm thanh toán' }, { k: 'pay_docs', label: 'Ghi chú chứng từ thanh toán (cũ)', full: true });
     /* HĐ gốc: Phụ lục HĐ luôn thuộc 1 HĐ; PO của hồ sơ "theo khách" chọn HĐ hoặc để đứng riêng */
     var pjOf = function (id) { return (S.projects || []).filter(function (x) { return x.id === id; })[0] || {}; };
     var hdLatest = function (list, me) { var l = list.filter(function (x) { return x.type === 'HD' && x.id !== me; }).sort(function (a, b) { return String(b.sign_date || '').localeCompare(String(a.sign_date || '')); }); return l[0] ? l[0].id : ''; };
@@ -422,14 +422,17 @@ PAGES.doc = function (p, q) {
     fields.forEach(function (x) { var l = LAY[x.k]; if (!l) return; x.w = l[0]; if (l[1]) x.group = l[1]; });
     var f = form(fields, doc), le = lineEditor({ mode: 'doc', lines: lines, buy: d.buy || {}, getVat: function () { return f.inputs.vat_pct ? f.inputs.vat_pct.value : 10; } }), hdc = null;
     vatSync(f.inputs.vat_pct, le);
-    if (f.inputs.pay_method) tqAttach(f.inputs.pay_method, 'pay');      // bản 132
+    /* bản 169: Hình thức thanh toán của HĐ = cách trả tiền (chuyển khoản / tiền mặt), không phải điều kiện thanh toán (đã nhập ở khối Điều kiện thanh toán).
+       HĐ cũ lỡ chép câu điều kiện của BG vào ô này → để trống (in "chuyển khoản"); Phạt chậm có câu mẫu, trống = in câu sẵn trong mẫu HĐ (Điều 5). */
+    if (f.inputs.pay_method) { if (doc.type === 'HD' && !payWayOk_(f.inputs.pay_method.value)) { f.inputs.pay_method.value = ''; } f.inputs.pay_method.placeholder = 'Chuyển khoản'; listAttach(f.inputs.pay_method, 'lsPayWay', 'Hình thức thanh toán', PAY_WAYS_); }
+    if (f.inputs.late_penalty) { f.inputs.late_penalty.placeholder = 'Trống = in câu có sẵn ở Điều 5 mẫu HĐ'; listAttach(f.inputs.late_penalty, 'lsLate', 'Phạt chậm thanh toán', LATE_PRESETS_); }
     if (f.inputs.hd_copies) {      // bản 159: số bản HĐ — trống = theo câu mẫu Điều 8 (04 bản); chọn nhanh 2 / 4; Mẫu khách hàng không cần
       var cpI = f.inputs.hd_copies, cpL = cpI.closest('label'); cpI.placeholder = '4'; cpI.title = 'Trống = 4 bản như văn bản mẫu. Bên A, Bên B mỗi bên giữ một nửa.'; cpI.parentNode.appendChild(qvBtn(cpI, [2, 4], 'Số bản HĐ: chọn nhanh'));
       var cpSync = function () { cpL.style.display = f.inputs.hd_form && f.inputs.hd_form.value === 'KH' ? 'none' : ''; }; if (f.inputs.hd_form) f.inputs.hd_form.addEventListener('change', cpSync); cpSync();
     }
     if (f.inputs.vat_pct) f.inputs.vat_pct.closest('label').style.display = 'none';      // bản 83
     if (f.inputs.pay_docs && !String(doc.pay_docs || '').trim()) f.inputs.pay_docs.closest('label').style.display = 'none';
-    if (f.inputs.late_penalty && !String(doc.late_penalty || '').trim()) f.inputs.late_penalty.closest('label').style.display = 'none';      // bản 163: Phạt chậm không in ở đâu (HĐ in Điều 5 theo văn bản mẫu) — chỉ hiện khi HĐ cũ đã ghi      // bản 96: chứng từ thanh toán chọn ở tab Điều khoản thanh toán; ô chữ cũ chỉ hiện khi HĐ cũ đã ghi
+    /* bản 169: ô Phạt chậm luôn hiện với HĐ (in vào Điều 5); bản 163 ẩn khi trống vì chưa in ở đâu */      // bản 96: chứng từ thanh toán chọn ở tab Điều khoản thanh toán; ô chữ cũ chỉ hiện khi HĐ cũ đã ghi
     if (f.inputs.parent_id) {
       var pWrap = f.inputs.parent_id.closest('label');
       var setParent = function (list, pid) { var cur = f.inputs.parent_id.value, o = hdOpts(list); if (doc.type === 'PLHD' && !cur && o.length === 1) cur = o[0][0];
@@ -528,8 +531,8 @@ PAGES.doc = function (p, q) {
     var payWayC = null;
     if (doc.type === 'HD' && f.inputs.currency && terms.length > 0) {
       var lbOf = function (k) { return f.inputs[k] ? f.inputs[k].closest('label') : null; }, curL = lbOf('currency'), grpE = curL && curL.previousElementSibling;
-      payWayC = h('div', { class: 'card fg fg12', id: 'payWay' }, h('div', { class: 'fgrp full' }, 'Hình thức thanh toán và phạt chậm'), h('div', { class: 'full mut' }, 'Hình thức thanh toán + tiền tệ in ở Điều 3 hợp đồng. Phạt chậm: hợp đồng in theo câu có sẵn trong "Nội dung văn bản HĐ".'));
-      ['pay_method', 'late_penalty'].forEach(function (k) { var L = lbOf(k); if (L) payWayC.appendChild(L); });
+      payWayC = h('div', { class: 'card fg fg12', id: 'payWay' }, h('div', { class: 'fgrp full' }, 'Phạt chậm thanh toán'), h('div', { class: 'full mut' }, 'Phạt chậm in ở Điều 5 (trống = câu có sẵn trong mẫu HĐ). Hình thức (chuyển khoản / tiền mặt) + tiền tệ in ở Điều 3. Điều kiện thanh toán nhập ở khối trên.'));      // bản 169
+      ['late_penalty', 'pay_method'].forEach(function (k) { var L = lbOf(k); if (L) payWayC.appendChild(L); });
       if (grpE && grpE.classList.contains('fgrp')) grpE.style.display = 'none';
       if (String(f.inputs.currency.value || 'VND').trim().toUpperCase() === 'VND') curL.style.display = 'none'; else payWayC.appendChild(curL);
       v.insertBefore(payWayC, chungC);
