@@ -663,9 +663,11 @@ function numErr(e) {      // lời nhắc cho ô số sai (dùng chung: ô trong
   return '';
 }
 function numMark(e) { var m = numErr(e); e.classList.toggle('nbad', !!m); if (m) { e.setAttribute('aria-invalid', 'true'); e.title = m; } else { e.removeAttribute('aria-invalid'); if (e.title && /^(Chỉ nhập số|Không nhập số âm|Nhỏ nhất|Lớn nhất)/.test(e.title)) e.title = ''; } return m; }
-function N(n) { n = Number(n) || 0; return n.toLocaleString('vi-VN', { maximumFractionDigits: 3 }); }
-function M(n) { return Math.round(Number(n) || 0).toLocaleString('vi-VN'); }
-function P(x) { return (Math.round((Number(x) || 0) * 1000) / 10).toLocaleString('vi-VN') + '%'; }
+/* bản 166: dùng chung 1 bộ định dạng số (toLocaleString tạo bộ mới mỗi lần gọi → chậm khi trang có nhiều số). Kết quả giữ y như cũ. */
+var NF3_ = new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 3 });
+function N(n) { n = Number(n) || 0; return NF3_.format(n); }
+function M(n) { return NF3_.format(Math.round(Number(n) || 0)); }
+function P(x) { return NF3_.format(Math.round((Number(x) || 0) * 1000) / 10) + '%'; }
 function D(s) { s = String(s || '').slice(0, 10); if (!s) return ''; var a = s.split('-'); return a.length === 3 ? a[2] + '/' + a[1] + '/' + a[0] : s; }
 function today() { var d = new Date(); return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
 function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
@@ -737,6 +739,11 @@ function perfNote(a, tot, ms, ms0) {
   if (!el) { el = h('div', { id: 'perfst', style: 'position:fixed;right:14px;bottom:36px;font-size:11px;z-index:40;pointer-events:none' }); document.body.appendChild(el); }
   el.textContent = '⏱ ' + a + ': ' + (tot / 1000).toFixed(1) + 's' + (ms != null ? ' (máy chủ ' + (ms / 1000).toFixed(1) + 's, khởi tạo ' + ((ms0 || 0) / 1000).toFixed(1) + 's)' : '');
 }
+/* bản 165: Nhật ký tốc độ (lõi ở store.js). Lệnh chậm ≥ 300 ms: ghi tên lệnh + thời gian máy chủ (tính toán) để biết chậm do tính hay do chờ */
+var SPD_API = 300, SPD_PAGE = 300;
+function spdOn() { return typeof window.hatoSpeed === 'function'; }
+function spdApi(action, tot, r) { if (spdOn() && tot >= SPD_API) hatoSpeed('lenh', tot, action + (r && r.ms != null ? ' (tính ' + r.ms + ' ms)' : '')); }
+document.addEventListener('click', function (e) { if (!spdOn() || !window.hatoSpeedLast) return; var b = e.target && e.target.closest && e.target.closest('button,a,[role=tab]'); if (b) hatoSpeedLast('bấm "' + String(b.getAttribute('aria-label') || b.textContent || b.title || '').trim().slice(0, 40) + '"'); }, true);
 var busyN = 0;
 function busy(d) { busyN += d; var l = $('#loading'); l.style.transform = busyN > 0 ? 'scaleX(.7)' : 'scaleX(1)'; if (busyN <= 0) { busyN = 0; setTimeout(function () { l.style.transform = 'scaleX(0)'; }, 250); } /* bản 47: chạy bằng transform, không đổi width */ }
 /* ---- Gọi máy chủ + bộ nhớ đệm phía trình duyệt (mở trang tức thì, tự cập nhật ngầm) ---- */
@@ -749,7 +756,7 @@ function raw(action, payload, quiet) {
     if (!quiet) busy(1);
     var t0 = Date.now();
     google.script.run
-      .withSuccessHandler(function (r) { if (!quiet) { busy(-1); perfNote(action, Date.now() - t0, r && r.ms, r && r.ms0); } if (r && r.ok) { if (r.notes) r.notes.forEach(function (w) { toast(w); }); if (r.warns) r.warns.forEach(function (w) { toast(w, true); }); res(r.data); } else { var m = (r && r.error) || 'Lỗi không xác định', er = new Error(m); if (!quiet) toast(m, true); er.shown = !quiet; rej(er); } })
+      .withSuccessHandler(function (r) { if (!quiet) { busy(-1); perfNote(action, Date.now() - t0, r && r.ms, r && r.ms0); spdApi(action, Date.now() - t0, r); } if (r && r.ok) { if (r.notes) r.notes.forEach(function (w) { toast(w); }); if (r.warns) r.warns.forEach(function (w) { toast(w, true); }); res(r.data); } else { var m = (r && r.error) || 'Lỗi không xác định', er = new Error(m); if (!quiet) toast(m, true); er.shown = !quiet; rej(er); } })
       .withFailureHandler(function (e) { if (!quiet) busy(-1); var m = (e && e.message) || 'Mất kết nối máy chủ', er = new Error(m); if (!quiet) toast(m, true); er.shown = !quiet; rej(er); })
       .api(action, payload || {});
   });
@@ -788,16 +795,16 @@ function clone(x) { return x === undefined ? x : JSON.parse(JSON.stringify(x)); 
 function typing() { var a = document.activeElement; return !!(a && a.closest && a.closest('#view') && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)); }
 function safeToRefresh() { var hs = location.hash; return !document.querySelector('#modals .ov') && !/^#\/(quote|doc|delivery|purchase)\//.test(hs); }
 /* Vẽ lại trang khi có dữ liệu mới (bản 23): đang gõ trong ô lọc / tìm kiếm thì đợi gõ xong mới vẽ lại */
-var refreshT; function softRefresh() { clearTimeout(refreshT); refreshT = setTimeout(function () { if (!safeToRefresh()) return; if (typing()) return softRefresh(); route(); }, typing() ? 2500 : 200); }
+var refreshT; function softRefresh(why) { if (why) S.spdWhy = why; clearTimeout(refreshT); refreshT = setTimeout(function () { if (!safeToRefresh()) return; if (typing()) return softRefresh(); route(); }, typing() ? 2500 : 200); }
 /* Có dữ liệu mới trên máy chủ: chỉ vẽ lại nếu dữ liệu của chính trang đang xem thay đổi */
 function refreshIfPageChanged() {
   var keys = S.pageKeys || {}, ks = Object.keys(keys);
-  if (!ks.length) { MEMO = {}; return softRefresh(); }
+  if (!ks.length) { MEMO = {}; return softRefresh('có dữ liệu mới'); }
   Promise.all(ks.map(function (k) { return raw(keys[k][0], keys[k][1], true).then(function (d) { return [k, d]; }, function () { return [k, undefined]; }); })).then(function (rs) {
     var changed = false;
     rs.forEach(function (x) { if (x[1] === undefined) return; var sd = JSON.stringify(x[1]), m = MEMO[x[0]]; if (!m || m.s !== sd) changed = true; MEMO[x[0]] = { t: Date.now(), s: sd, d: x[1] }; });
     Object.keys(MEMO).forEach(function (k) { if (!keys[k]) delete MEMO[k]; });       // dữ liệu trang khác: tải lại khi mở
-    if (changed) softRefresh();
+    if (changed) softRefresh('dữ liệu từ Drive/máy khác làm trang đang xem thay đổi');
   });
 }
 function call(action, payload) {
@@ -808,7 +815,7 @@ function call(action, payload) {
   if (m && age < MEMO_TTL) {
     if (age > REVAL_AFTER && !m.rv) {            // có bản cũ → hiện ngay, hỏi lại máy chủ ngầm
       m.rv = 1;
-      raw(action, payload, true).then(function (d) { var sd = JSON.stringify(d); if (MEMO[key] !== m) return; MEMO[key] = { t: Date.now(), s: sd, d: d }; if (sd !== m.s) softRefresh(); }, function () { m.rv = 0; });
+      raw(action, payload, true).then(function (d) { var sd = JSON.stringify(d); if (MEMO[key] !== m) return; MEMO[key] = { t: Date.now(), s: sd, d: d }; if (sd !== m.s) softRefresh('dữ liệu cũ trên màn hình đã khác (' + action + ')'); }, function () { m.rv = 0; });
     }
     return Promise.resolve(clone(m.d));
   }
@@ -1291,17 +1298,27 @@ function dateInput(v) {
     /* bản 124: flatpickr chỉ chèn ô hiển thị dd/mm/yyyy (altInput) khi ô gốc đã nằm trong trang. Ô tạo trước rồi mới gắn vào bảng/hàng
        (hàng thêm chi phí HĐ, lọc ngày, nhập nhanh đợt giao…) thì ô hiển thị không có → tự chèn ngay khi ô gốc được gắn vào trang. */
     var fp = el._flatpickr;
-    if (fp && fp.altInput && !fp.altInput.parentNode && window.MutationObserver) {
-      var mo = new MutationObserver(function () {
-        if (!el.parentNode) return;
-        if (!fp.altInput.parentNode) el.parentNode.insertBefore(fp.altInput, el.nextSibling);
-        if (!fp.altInput.getAttribute('aria-label') && el.getAttribute('aria-label')) fp.altInput.setAttribute('aria-label', el.getAttribute('aria-label'));
-        mo.disconnect(); clearTimeout(tm);
-      }), tm = setTimeout(function () { mo.disconnect(); }, 60000);      // ô không bao giờ được gắn vào trang: thôi theo dõi
-      mo.observe(document.documentElement, { childList: true, subtree: true });
-    }
+    if (fp && fp.altInput && !fp.altInput.parentNode && window.MutationObserver) diWatch(el, fp);
+
   } catch (e) { console.warn('[HATO] dateInput', e); }
   return el;
+}
+/* bản 166: MỘT bộ theo dõi chung cho mọi ô ngày đang chờ gắn vào trang (trước: mỗi ô một bộ theo dõi cả trang trong 60 giây → mỗi lần trang đổi phải chạy hàng chục bộ). */
+var DI_WAIT = [], DI_MO = null;
+function diFix(x) {
+  if (!x.el.parentNode) return false;
+  if (!x.fp.altInput.parentNode) x.el.parentNode.insertBefore(x.fp.altInput, x.el.nextSibling);
+  if (!x.fp.altInput.getAttribute('aria-label') && x.el.getAttribute('aria-label')) x.fp.altInput.setAttribute('aria-label', x.el.getAttribute('aria-label'));
+  return true;
+}
+function diScan() {
+  var now = Date.now();
+  DI_WAIT = DI_WAIT.filter(function (x) { return !diFix(x) && now - x.t < 60000; });      // ô không bao giờ được gắn vào trang: thôi theo dõi sau 60 giây
+  if (!DI_WAIT.length && DI_MO) { DI_MO.disconnect(); DI_MO = null; }
+}
+function diWatch(el, fp) {
+  DI_WAIT.push({ el: el, fp: fp, t: Date.now() });
+  if (!DI_MO) { DI_MO = new MutationObserver(diScan); DI_MO.observe(document.documentElement, { childList: true, subtree: true }); }
 }
 function setVal(e, v) { v = v == null ? '' : v; if (e._flatpickr) e._flatpickr.setDate(v || null, false); else e.value = v; }
 /* Ô vừa chọn vừa gõ: bấm ▾ hiện cả danh sách, gõ chữ thì lọc; chữ không có trong danh sách vẫn được nhận như giá trị mới. */
@@ -1538,7 +1555,7 @@ function tabSet(defs, cur, o) {
   function show(k, user) {
     if (!T[k]) k = keys[0]; now = k;
     keys.forEach(function (x) { var on = x === k; T[x].p.hidden = !on; T[x].b.classList.toggle('on', on); T[x].b.setAttribute('aria-selected', on ? 'true' : 'false'); T[x].b.tabIndex = on ? 0 : -1; });
-    requestAnimationFrame(function () { [].forEach.call(T[k].p.querySelectorAll('textarea.lta'), taFit); });     // ô nhiều dòng đo lại chiều cao khi hiện ra
+    requestAnimationFrame(function () { taFitAll(T[k].p.querySelectorAll('textarea.lta')); });     // ô nhiều dòng đo lại chiều cao khi hiện ra
     if (o.onShow) o.onShow(k, !!user);
   }
   function set(k, st, badge, tip) {
@@ -2110,6 +2127,13 @@ function specPop(anchor, cur, onDone) {
   return box;
 }
 function taFit(t) { if (!t || !t.isConnected) return; t.style.height = 'auto'; t.style.height = (t.scrollHeight + 2) + 'px'; }
+/* bản 166: đo nhiều ô một lượt — đặt 'auto' cho tất cả, đọc chiều cao một lần, rồi mới gán (trước: mỗi ô bắt trình duyệt tính lại bố cục cả trang) */
+function taFitAll(list) {
+  var a = [].filter.call(list || [], function (t) { return t && t.isConnected; }); if (!a.length) return;
+  a.forEach(function (t) { t.style.height = 'auto'; });
+  var hs = a.map(function (t) { return t.scrollHeight; });
+  a.forEach(function (t, i) { t.style.height = (hs[i] + 2) + 'px'; });
+}
 /* bản 103: Thương hiệu, Xuất xứ, ĐVT là 3 cột riêng, mỗi cột có danh sách gợi ý (Code.gs lineSuggest: Bảng giá + BG / HĐ cũ), tải 1 lần mỗi lần mở app */
 var LE_UNITS = ['Bộ', 'Cái', 'Bình', 'Chiếc', 'Cuộn', 'Mét', 'Kg', 'Hộp', 'Thùng', 'Lít'];
 var SUG_LOADED = 0, BRAND_ORIGIN = {}, ORIGIN_ALL = [];
@@ -2347,7 +2371,7 @@ function lineEditor(o) {
     if (!lines.length) body.appendChild(h('tr', null, h('td', { colspan: cols.length + 2, class: 'mut c', style: 'padding:14px' }, 'Chưa có dòng hàng. Tìm hàng trong bảng giá bên dưới hoặc thêm dòng trống.')));
     drawFoot();
     if (PH) { PH.fill(); PH.load(); }
-    requestAnimationFrame(function () { [].forEach.call(body.querySelectorAll('textarea.lta'), taFit); });
+    requestAnimationFrame(function () { taFitAll(body.querySelectorAll('textarea.lta')); });
   }
   var PH = mode === 'quote' && o.getCustomer ? priceHist(o, lines, body, function (l, e, i) {     // bản 71: "Dùng giá này" = 1 bước hoàn tác
     step('Đã dùng giá ' + M(e.price) + ' (' + e.code + ') cho dòng ' + (i + 1), function () { l.price = e.price; if (num(l.disc_pct)) l.disc_pct = 0; recalc(l, 'price'); draw(); if (o.onChange) o.onChange(); });
@@ -2846,9 +2870,17 @@ function route() {
   S.lastHash = location.hash;
   if (!same) { window.scrollTo(0, 0); $('#main').scrollTop = 0; }
   else if (keepY) restoreScroll(keepY);
-  Promise.resolve(fn(p, r.q)).then(function () { v.style.minHeight = ''; if (keepY) restoreScroll(keepY); }).catch(function (e) { v.innerHTML = ''; v.appendChild(h('div', { class: 'card neg' }, 'Lỗi: ' + (e && e.message))); });
+  var spdT0 = performance.now(), spdWhy = S.spdWhy || ''; S.spdWhy = ''; if (spdOn() && window.hatoSpeedLast) hatoSpeedLast((same ? 'vẽ lại ' : 'mở ') + page);
+  Promise.resolve(fn(p, r.q)).then(function () { v.style.minHeight = ''; if (keepY) restoreScroll(keepY); spdPageDone(spdT0, page, same, spdWhy); }).catch(function (e) { v.innerHTML = ''; v.appendChild(h('div', { class: 'card neg' }, 'Lỗi: ' + (e && e.message))); });
 }
 window.addEventListener('hashchange', route);
+/* bản 165: thời gian mở / vẽ lại trang = tới khi trang vẽ xong lên màn hình (sau khung hình kế tiếp) */
+function spdPageDone(t0, page, same, why) {
+  if (!spdOn()) return;
+  var done = function () { var ms = performance.now() - t0; if (ms >= SPD_PAGE || why) hatoSpeed(same ? 'velai' : 'trang', ms, (same ? 'Vẽ lại trang ' : 'Mở trang ') + page + (why ? ' — ' + why : '')); };
+  if (document.hidden) return done();
+  requestAnimationFrame(function () { setTimeout(done, 0); });
+}
 function restoreScroll(y) { var m = $('#main'), n = 0; (function t() { m.scrollTop = y; if (Math.abs(window.scrollY - y) > 2) window.scrollTo(0, y); if (Math.max(m.scrollTop, window.scrollY) < y - 2 && n++ < 10) setTimeout(t, 80); })(); }
 
 /* ================= Trang ================= */
@@ -5939,9 +5971,42 @@ PAGES.config = function () {
     v.appendChild(h('div', { class: 'card' }, h('h3', null, 'Người dùng & vai trò'),
       table({ rows: d.users, cols: [{ k: 'email', label: 'Email' }, { k: 'name', label: 'Tên' }, { k: 'role', label: 'Vai trò', fmt: function (r) { return d.roles[r.role] || r.role; } }, { k: 'active', label: 'Trạng thái', fmt: function (r) { return h('span', { class: 'badge ' + (r.active ? 'b-ok' : 'b-bad') }, r.active ? 'Hoạt động' : 'Đã khóa'); } }], onRow: ed ? function (r) { userModal(r, d.roles); } : null,
         tools: ed ? [h('button', { onclick: function () { userModal({ active: 1, role: 'KD' }, d.roles); } }, '+ Người dùng')] : [] })));
-    v.appendChild(h('div', { class: 'card' }, h('h3', null, 'Hệ thống'), h('p', null, 'Phiên bản dữ liệu: ' + d.version), ed ? h('button', { onclick: function () { safe(call('backup')).then(function (r) { if (r) toast('Đã sao lưu: ' + r.name); }); } }, 'Sao lưu ngay') : null, ed ? h('button', { style: 'margin-left:8px', onclick: function () { safe(call('errorLog')).then(function (rows) { if (!rows) return; modal({ title: 'Nhật ký lỗi máy chủ (100 dòng gần nhất)', wide: true, body: rows.length ? table({ rows: rows, pageSize: 25, cols: [{ k: 'ts', label: 'Lúc' }, { k: 'user', label: 'Người dùng' }, { k: 'action', label: 'Thao tác' }, { k: 'message', label: 'Nội dung lỗi' }] }) : h('p', { class: 'mut' }, 'Chưa có lỗi nào được ghi.'), buttons: [], closeLabel: 'Đóng' }); }); } }, 'Xem nhật ký lỗi') : null, h('p', { class: 'mut' }, 'Sao lưu tự động mỗi ngày (giữ 14 bản gần nhất) sau khi chạy hàm setup() một lần.')));
+    v.appendChild(h('div', { class: 'card' }, h('h3', null, 'Hệ thống'), h('p', null, 'Phiên bản dữ liệu: ' + d.version), ed ? h('button', { onclick: function () { safe(call('backup')).then(function (r) { if (r) toast('Đã sao lưu: ' + r.name); }); } }, 'Sao lưu ngay') : null, h('button', { id: 'btnSpeed', style: 'margin-left:8px', onclick: function () { speedModal(); } }, 'Nhật ký tốc độ'), ed ? h('button', { style: 'margin-left:8px', onclick: function () { safe(call('errorLog')).then(function (rows) { if (!rows) return; modal({ title: 'Nhật ký lỗi máy chủ (100 dòng gần nhất)', wide: true, body: rows.length ? table({ rows: rows, pageSize: 25, cols: [{ k: 'ts', label: 'Lúc' }, { k: 'user', label: 'Người dùng' }, { k: 'action', label: 'Thao tác' }, { k: 'message', label: 'Nội dung lỗi' }] }) : h('p', { class: 'mut' }, 'Chưa có lỗi nào được ghi.'), buttons: [], closeLabel: 'Đóng' }); }); } }, 'Xem nhật ký lỗi') : null, h('p', { class: 'mut' }, 'Sao lưu tự động mỗi ngày (giữ 14 bản gần nhất) sau khi chạy hàm setup() một lần.')));
   });
 };
+/* ================= Bản 165: Nhật ký tốc độ ================= */
+var SPD_LB = { lenh: 'Lệnh chậm', trang: 'Mở trang chậm', velai: 'Vẽ lại trang', dung: 'Đứng màn hình', bam: 'Bấm/gõ phản hồi chậm', dongbo: 'Đồng bộ Drive', dangnhap: 'Gia hạn đăng nhập', moapp: 'Mở app' };
+function spdMs(ms) { return ms >= 1000 ? N(Math.round(ms / 100) / 10) + ' s' : N(ms) + ' ms'; }
+function spdWhen(t) { var d = new Date(t); return ('0' + d.getDate()).slice(-2) + '/' + ('0' + (d.getMonth() + 1)).slice(-2) + ' ' + ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2) + ':' + ('0' + d.getSeconds()).slice(-2); }
+function spdDevice() {
+  var pf = null; try { pf = window.HatoStore && HatoStore.perf ? HatoStore.perf() : null; } catch (e) { console.warn('[HATO] Không đọc được dung lượng dữ liệu:', e); }
+  return 'Bản ' + APP_VERSION + ' · máy ' + (navigator.hardwareConcurrency || '?') + ' nhân' + (navigator.deviceMemory ? ', RAM ' + navigator.deviceMemory + ' GB' : '') + (/Mobi|Android|iPhone/i.test(navigator.userAgent) ? ' · điện thoại' : '') +
+    (pf ? ' · dữ liệu ' + N(Math.round(pf.total / 1024)) + ' KB' + (pf.sizes && pf.sizes[0] ? ' (lớn nhất ' + pf.sizes[0].name + ' ' + N(Math.round(pf.sizes[0].bytes / 1024)) + ' KB)' : '') : '');
+}
+function spdSummary(a) {      // mỗi loại: số lần, trung vị, lâu nhất
+  var g = {}; a.forEach(function (x) { (g[x.k] = g[x.k] || []).push(x.ms); });
+  return Object.keys(SPD_LB).filter(function (k) { return g[k]; }).map(function (k) { var v = g[k].slice().sort(function (x, y) { return x - y; }); return { k: k, n: v.length, med: v[Math.floor(v.length / 2)], max: v[v.length - 1] }; });
+}
+function spdText(a) {
+  var L = ['NHẬT KÝ TỐC ĐỘ HA TO — ' + spdWhen(Date.now()), spdDevice(), '', 'TÓM TẮT:'];
+  spdSummary(a).forEach(function (s) { L.push('- ' + SPD_LB[s.k] + ': ' + s.n + ' lần, thường ' + spdMs(s.med) + ', lâu nhất ' + spdMs(s.max)); });
+  L.push('', 'CHI TIẾT (mới nhất trước):');
+  a.slice().reverse().forEach(function (x) { L.push(spdWhen(x.t) + ' | ' + (SPD_LB[x.k] || x.k) + ' | ' + spdMs(x.ms) + ' | ' + x.p + (x.m ? ' | ' + x.m : '')); });
+  return L.join('\n');
+}
+function speedModal() {
+  var a = window.hatoSpeedList ? hatoSpeedList() : [], rows = a.slice().reverse();
+  var sum = spdSummary(a);
+  var body = h('div', { id: 'spdBox' },
+    h('p', { class: 'mut', style: 'margin:0 0 6px' }, spdDevice()),
+    h('p', { style: 'margin:0 0 8px' }, 'App tự ghi lại trên máy này những lúc chậm: lệnh/mở trang từ 0,3 giây, đứng màn hình từ 0,2 giây, bấm/gõ phản hồi chậm, mỗi lần đồng bộ Drive, vẽ lại trang và gia hạn đăng nhập. Dùng bình thường 1 ngày rồi bấm "Chép gửi Claude" và dán vào khung chat.'),
+    sum.length ? h('div', { class: 'bar2', id: 'spdSum', style: 'flex-wrap:wrap;gap:6px;margin-bottom:8px' }, sum.map(function (s) { return h('span', { class: 'badge' + (s.k === 'dung' || s.k === 'bam' ? ' b-warn' : ''), title: 'Thường ' + spdMs(s.med) + ', lâu nhất ' + spdMs(s.max) }, SPD_LB[s.k] + ': ' + s.n + ' lần · lâu nhất ' + spdMs(s.max)); })) : null,
+    rows.length ? table({ rows: rows, pageSize: 25, cols: [{ k: 't', label: 'Lúc', fmt: function (r) { return spdWhen(r.t); } }, { k: 'k', label: 'Loại', fmt: function (r) { return SPD_LB[r.k] || r.k; } }, { k: 'ms', label: 'Thời gian', cls: 'r', fmt: function (r) { return r.k === 'velai' && !r.ms ? '' : spdMs(r.ms); } }, { k: 'p', label: 'Trang' }, { k: 'm', label: 'Chi tiết' }] })
+      : h('p', { class: 'mut', id: 'spdEmpty' }, 'Chưa ghi nhận lúc nào chậm trên máy này.'));
+  modal({ title: 'Nhật ký tốc độ (máy này)', wide: true, body: body, closeLabel: 'Đóng', buttons: [
+    { label: 'Chép gửi Claude', cls: 'pri', id: 'btnSpdCopy', fn: function () { var txt = spdText(a); copyText(txt).then(function (ok) { if (ok) toast('Đã chép ' + a.length + ' dòng. Dán vào khung chat gửi Claude.'); else toast('Trình duyệt không cho chép. Thử lại sau khi bấm vào trang.', true); }); } },
+    { label: 'Xóa nhật ký', id: 'btnSpdClear', fn: function (c) { if (window.hatoSpeedClear) hatoSpeedClear(); c(); toast('Đã xóa Nhật ký tốc độ.'); } }] });
+}
 function userModal(u, roles) {
   var f = form([{ k: 'email', label: 'Email Google', req: true, disabled: !!u.name }, { k: 'name', label: 'Tên hiển thị' }, { k: 'phone', label: 'Số điện thoại (in trên báo giá)' }, { k: 'role', label: 'Vai trò', type: 'select', opts: Object.keys(roles).map(function (k) { return [k, roles[k]]; }) }, { k: 'active', label: 'Trạng thái', type: 'select', opts: [['1', 'Hoạt động'], ['0', 'Khóa']] }], Object.assign({}, u, { active: String(u.active ? 1 : 0) }));
   modal({ title: 'Người dùng', body: f.el, buttons: [{ label: 'Lưu người dùng', cls: 'pri', fn: function (c) { var o = f.get(); o.active = num(o.active); safe(call('saveUser', { rec: o })).then(function (r) { if (r) { c(); route(); } }); } }] });

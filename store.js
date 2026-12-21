@@ -13,6 +13,21 @@
   var NS = nsOf(location.pathname); window.__hatoNS = NS; window.__hatoNsOf = nsOf;
   var ROOT_NAME = NS ? 'HA TO TEST' : 'HA TO', DATA_NAME = 'data', BACKUP_NAME = 'Sao lưu', DBN = (LOCAL ? 'hato_local' : 'hato_app') + NS;
   var CLIENT_ID = (window.HATO_CLIENT_ID || '') || localStorage.getItem('hato_client_id') || '';
+  /* bản 165: NHẬT KÝ TỐC ĐỘ — ghi trên máy này (localStorage) những lúc app chậm khi dùng thật: thao tác / mở trang chậm, đứng màn hình,
+     bấm/gõ phản hồi chậm, đồng bộ Drive, vẽ lại trang do dữ liệu mới, gia hạn đăng nhập. Giữ 400 dòng gần nhất. Xem ở Cấu hình → Nhật ký tốc độ. */
+  var SPD_KEY = 'hato_speed' + NS, SPD_MAX = 400, spd = null, spdT = null, spdLast = '', netN = 0;
+  function spdLoad() { if (spd) return spd; try { spd = JSON.parse(localStorage.getItem(SPD_KEY) || '[]'); if (!Array.isArray(spd)) spd = []; } catch (e) { console.warn('[HATO] Nhật ký tốc độ hỏng, bắt đầu lại:', e); spd = []; } return spd; }
+  function spdPage() { return String(location.hash || '#/').replace(/[?&].*$/, '').replace(/\/[A-Za-z]{1,4}[0-9a-f]{6,}\b/g, '/…'); }      // bỏ mã bản ghi: chỉ giữ loại trang
+  function spdSave() { clearTimeout(spdT); spdT = setTimeout(function () { try { localStorage.setItem(SPD_KEY, JSON.stringify(spd.slice(-SPD_MAX))); } catch (e) { console.warn('[HATO] Không ghi được Nhật ký tốc độ (bộ nhớ trình duyệt đầy?):', e); } }, 1500); }
+  function hatoSpeed(k, ms, m) { var a = spdLoad(); a.push({ t: Date.now(), k: k, ms: Math.round(ms || 0), p: spdPage(), m: String(m || '').slice(0, 200) }); if (a.length > SPD_MAX + 50) spd = a.slice(-SPD_MAX); spdSave(); }
+  window.hatoSpeed = hatoSpeed;
+  window.hatoSpeedLast = function (x) { spdLast = String(x || ''); };      // thao tác vừa làm (để biết đứng màn hình lúc nào)
+  window.hatoSpeedList = function () { return spdLoad().slice(); };
+  window.hatoSpeedClear = function () { spd = []; clearTimeout(spdT); try { localStorage.removeItem(SPD_KEY); } catch (e) { console.warn('[HATO] Không xóa được Nhật ký tốc độ:', e); } };
+  if (window.PerformanceObserver) {
+    try { new PerformanceObserver(function (l) { l.getEntries().forEach(function (e) { if (e.duration >= 200) hatoSpeed('dung', e.duration, spdLast ? 'sau: ' + spdLast : ''); }); }).observe({ type: 'longtask', buffered: true }); } catch (e) { console.warn('[HATO] Trình duyệt không đo được lúc đứng màn hình:', e.message); }
+    try { new PerformanceObserver(function (l) { l.getEntries().forEach(function (e) { if (e.duration < 300 || !/^(click|pointerdown|pointerup|keydown|keyup|input|change|mousedown)$/.test(e.name)) return; var t = e.target, lb = t ? (t.getAttribute && (t.getAttribute('aria-label') || t.getAttribute('title')) || String(t.textContent || '').trim().slice(0, 40) || t.tagName) : ''; hatoSpeed('bam', e.duration, e.name + (lb ? ' · ' + lb : '')); }); }).observe({ type: 'event', durationThreshold: 104, buffered: true }); } catch (e) { console.warn('[HATO] Trình duyệt không đo được độ trễ khi bấm/gõ:', e.message); }
+  }
   var env = GasShim.create({ email: localStorage.getItem('hato_email') || '' }), wb = env.wb;
   Object.keys(env.globals).forEach(function (k) { window[k] = env.globals[k]; });
 
@@ -45,6 +60,7 @@
   }
   /* Gọi fetch có giới hạn thời gian. o.read(r): đọc thân (json/text…) trong cùng giới hạn. o.ok(r): trạng thái nào coi là được (mặc định r.ok). */
   function timedFetch(fetchFn, url, opts, o) {
+    if (typeof netN === 'number') netN++;      // bản 165: đếm lượt gọi Drive cho Nhật ký tốc độ (đoạn này còn được test drive43 chạy riêng)
     o = o || {}; var lim = o.timeout || DRIVE_CFG.timeout, ac = typeof AbortController !== 'undefined' ? new AbortController() : null, timer;
     var limit = new Promise(function (_, rej) { timer = setTimeout(function () { if (ac) ac.abort(); rej(driveErr(0, 'quá ' + Math.max(1, Math.round(lim / 1000)) + ' giây không trả lời')); }, lim); });
     var go = Promise.resolve().then(function () { return fetchFn(url, Object.assign({}, opts || {}, ac ? { signal: ac.signal } : {})); }).then(function (r) {
@@ -147,6 +163,7 @@
   function silentToken() {
     if (renewing) return renewing;
     if (!gsiReady()) return Promise.reject(new Error('Chưa tải được thư viện đăng nhập Google.'));
+    var tA = Date.now();
     renewing = new Promise(function (res, rej) {
       var hint = meta.email || localStorage.getItem('hato_email') || '';
       var tc = google.accounts.oauth2.initTokenClient({ client_id: CLIENT_ID, scope: SCOPE, prompt: '', login_hint: hint, hint: hint,
@@ -158,7 +175,7 @@
         },
         error_callback: function (e) { rej(new Error('Không mở được cửa sổ đăng nhập Google' + (e && e.type ? ' (' + e.type + ')' : '') + '.')); } });
       tc.requestAccessToken({ prompt: '', login_hint: hint });
-    }).then(function () { renewing = null; renewFailAt = 0; logEv('auth', 'Đã gia hạn đăng nhập Google'); setState({ needLogin: false }); }, function (e) { renewing = null; renewFailAt = Date.now(); logEv('error', 'Gia hạn đăng nhập: ' + e.message); throw e; });
+    }).then(function () { renewing = null; renewFailAt = 0; logEv('auth', 'Đã gia hạn đăng nhập Google'); hatoSpeed('dangnhap', Date.now() - tA, 'Gia hạn đăng nhập Google (cửa sổ Google tự mở rồi đóng)'); setState({ needLogin: false }); }, function (e) { renewing = null; renewFailAt = Date.now(); logEv('error', 'Gia hạn đăng nhập: ' + e.message); hatoSpeed('dangnhap', Date.now() - tA, 'Gia hạn đăng nhập lỗi: ' + e.message); throw e; });
     return renewing;
   }
   function renewOnGesture() {
@@ -448,7 +465,7 @@
   function doSync(attempt) {
     attempt = typeof attempt === 'number' ? attempt : 0;
     if (state.conflict) return Promise.resolve();
-    var ts = Date.now(); if (Object.keys(meta.dirty).length) setState({ phase: 'syncing' });     // hỏi Drive định kỳ không làm nhấp nháy biểu tượng
+    var ts = Date.now(), net0 = netN; if (Object.keys(meta.dirty).length) setState({ phase: 'syncing' });     // hỏi Drive định kỳ không làm nhấp nháy biểu tượng
     var merged = [], pulled = false, bad = [], pushed = [], got = [], stale = [], ctx = { pulled: false, trash: [], bad: bad };
     return signIn(false).then(function () { return Drive.init(); }).then(function () { return Drive.list(); }).then(function (remote) { return fixDupes(remote, ctx); }).then(function (remote) {
       if (ctx.pulled) pulled = true;
@@ -482,7 +499,7 @@
         });
       });
     }).then(function () {
-      if (pulled) { env.resetCache(); try { if (typeof refreshIfPageChanged === 'function') refreshIfPageChanged(); else if (typeof softRefresh === 'function') softRefresh(); if (window.refreshReminders) refreshReminders(); } catch (e) { } }     // bản 39: hỏi lại dữ liệu trang đang xem (không dùng bản nhớ cũ)
+      if (pulled) { hatoSpeed('velai', 0, 'Có dữ liệu mới từ Drive (' + got.concat(merged).join(', ') + ') → hỏi lại trang đang xem'); env.resetCache(); try { if (typeof refreshIfPageChanged === 'function') refreshIfPageChanged(); else if (typeof softRefresh === 'function') softRefresh(); if (window.refreshReminders) refreshReminders(); } catch (e) { } }     // bản 39: hỏi lại dữ liệu trang đang xem (không dùng bản nhớ cũ)
       return tombDetect(Object.keys(meta.dirty));
     }).then(function () {          // dòng đã xóa (ở đâu đó) mà máy này vẫn còn (tab cũ, máy cũ) → bỏ trước khi gửi
       var fixed = [];
@@ -521,6 +538,7 @@
       if (tr.length) return Promise.all(tr.map(function (x) { return Drive.trash(x.id); })).then(function () { logEv('merge', 'Đã bỏ ' + tr.length + ' tệp trùng tên vào thùng rác Drive: ' + tr.map(function (x) { return FILE(x.n); }).join(', ')); });
     }).then(function () {
       PERF.syncs = PERF.syncs.concat([{ t: Date.now(), ms: Date.now() - ts, n: got.length + merged.length + pushed.length }]).slice(-20);
+      if (pushed.length || got.length || merged.length || Date.now() - ts >= 3000) hatoSpeed('dongbo', Date.now() - ts, (pushed.length ? 'Gửi: ' + pushed.join(', ') + '. ' : '') + (got.length ? 'Nhận: ' + got.join(', ') + '. ' : '') + (merged.length ? 'Gộp: ' + merged.join(', ') + '. ' : '') + (netN - net0) + ' lượt gọi Drive');
       return IDB.set('meta', clone(meta)).then(maybeBackup);
     }).then(function () { setState({ phase: 'idle', needLogin: false, msg: bad.length ? 'Tệp lỗi trên Drive: ' + bad.join(', ') : '', err: false, bad: bad }); }, function (e) {
       if (e === LOCKED) { setState({ phase: 'idle' }); return; }
@@ -646,6 +664,7 @@
     isReady = true; hideGate(); readyResolve(); drawChip(); syncNow();
     if (!LOCAL) loadGsi().catch(function (e) { logEv('error', e.message); });     // bản 59: tải sẵn để gia hạn đăng nhập ngay trong lần bấm
     PERF.ready = Math.round(performance.now() - T0);
+    hatoSpeed('moapp', PERF.ready, PERF.firstLoad ? 'Mở app lần đầu (tải từ Drive)' : 'Mở app (dữ liệu có sẵn trong máy)');
   }
   function perfInfo() {               // dung lượng từng bảng + thời gian mở app / đồng bộ
     var sizes = Object.keys(wb.sheets).map(function (n) { var len = 0; try { len = JSON.stringify(wb.sheets[n].exportRows()).length; } catch (e) { } return { name: n, bytes: len, rows: Math.max(0, wb.sheets[n].exportRows().length - 1) }; }).sort(function (a, b) { return b.bytes - a.bytes; });

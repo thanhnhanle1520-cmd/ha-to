@@ -33,9 +33,42 @@ PAGES.config = function () {
     v.appendChild(h('div', { class: 'card' }, h('h3', null, 'Người dùng & vai trò'),
       table({ rows: d.users, cols: [{ k: 'email', label: 'Email' }, { k: 'name', label: 'Tên' }, { k: 'role', label: 'Vai trò', fmt: function (r) { return d.roles[r.role] || r.role; } }, { k: 'active', label: 'Trạng thái', fmt: function (r) { return h('span', { class: 'badge ' + (r.active ? 'b-ok' : 'b-bad') }, r.active ? 'Hoạt động' : 'Đã khóa'); } }], onRow: ed ? function (r) { userModal(r, d.roles); } : null,
         tools: ed ? [h('button', { onclick: function () { userModal({ active: 1, role: 'KD' }, d.roles); } }, '+ Người dùng')] : [] })));
-    v.appendChild(h('div', { class: 'card' }, h('h3', null, 'Hệ thống'), h('p', null, 'Phiên bản dữ liệu: ' + d.version), ed ? h('button', { onclick: function () { safe(call('backup')).then(function (r) { if (r) toast('Đã sao lưu: ' + r.name); }); } }, 'Sao lưu ngay') : null, ed ? h('button', { style: 'margin-left:8px', onclick: function () { safe(call('errorLog')).then(function (rows) { if (!rows) return; modal({ title: 'Nhật ký lỗi máy chủ (100 dòng gần nhất)', wide: true, body: rows.length ? table({ rows: rows, pageSize: 25, cols: [{ k: 'ts', label: 'Lúc' }, { k: 'user', label: 'Người dùng' }, { k: 'action', label: 'Thao tác' }, { k: 'message', label: 'Nội dung lỗi' }] }) : h('p', { class: 'mut' }, 'Chưa có lỗi nào được ghi.'), buttons: [], closeLabel: 'Đóng' }); }); } }, 'Xem nhật ký lỗi') : null, h('p', { class: 'mut' }, 'Sao lưu tự động mỗi ngày (giữ 14 bản gần nhất) sau khi chạy hàm setup() một lần.')));
+    v.appendChild(h('div', { class: 'card' }, h('h3', null, 'Hệ thống'), h('p', null, 'Phiên bản dữ liệu: ' + d.version), ed ? h('button', { onclick: function () { safe(call('backup')).then(function (r) { if (r) toast('Đã sao lưu: ' + r.name); }); } }, 'Sao lưu ngay') : null, h('button', { id: 'btnSpeed', style: 'margin-left:8px', onclick: function () { speedModal(); } }, 'Nhật ký tốc độ'), ed ? h('button', { style: 'margin-left:8px', onclick: function () { safe(call('errorLog')).then(function (rows) { if (!rows) return; modal({ title: 'Nhật ký lỗi máy chủ (100 dòng gần nhất)', wide: true, body: rows.length ? table({ rows: rows, pageSize: 25, cols: [{ k: 'ts', label: 'Lúc' }, { k: 'user', label: 'Người dùng' }, { k: 'action', label: 'Thao tác' }, { k: 'message', label: 'Nội dung lỗi' }] }) : h('p', { class: 'mut' }, 'Chưa có lỗi nào được ghi.'), buttons: [], closeLabel: 'Đóng' }); }); } }, 'Xem nhật ký lỗi') : null, h('p', { class: 'mut' }, 'Sao lưu tự động mỗi ngày (giữ 14 bản gần nhất) sau khi chạy hàm setup() một lần.')));
   });
 };
+/* ================= Bản 165: Nhật ký tốc độ ================= */
+var SPD_LB = { lenh: 'Lệnh chậm', trang: 'Mở trang chậm', velai: 'Vẽ lại trang', dung: 'Đứng màn hình', bam: 'Bấm/gõ phản hồi chậm', dongbo: 'Đồng bộ Drive', dangnhap: 'Gia hạn đăng nhập', moapp: 'Mở app' };
+function spdMs(ms) { return ms >= 1000 ? N(Math.round(ms / 100) / 10) + ' s' : N(ms) + ' ms'; }
+function spdWhen(t) { var d = new Date(t); return ('0' + d.getDate()).slice(-2) + '/' + ('0' + (d.getMonth() + 1)).slice(-2) + ' ' + ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2) + ':' + ('0' + d.getSeconds()).slice(-2); }
+function spdDevice() {
+  var pf = null; try { pf = window.HatoStore && HatoStore.perf ? HatoStore.perf() : null; } catch (e) { console.warn('[HATO] Không đọc được dung lượng dữ liệu:', e); }
+  return 'Bản ' + APP_VERSION + ' · máy ' + (navigator.hardwareConcurrency || '?') + ' nhân' + (navigator.deviceMemory ? ', RAM ' + navigator.deviceMemory + ' GB' : '') + (/Mobi|Android|iPhone/i.test(navigator.userAgent) ? ' · điện thoại' : '') +
+    (pf ? ' · dữ liệu ' + N(Math.round(pf.total / 1024)) + ' KB' + (pf.sizes && pf.sizes[0] ? ' (lớn nhất ' + pf.sizes[0].name + ' ' + N(Math.round(pf.sizes[0].bytes / 1024)) + ' KB)' : '') : '');
+}
+function spdSummary(a) {      // mỗi loại: số lần, trung vị, lâu nhất
+  var g = {}; a.forEach(function (x) { (g[x.k] = g[x.k] || []).push(x.ms); });
+  return Object.keys(SPD_LB).filter(function (k) { return g[k]; }).map(function (k) { var v = g[k].slice().sort(function (x, y) { return x - y; }); return { k: k, n: v.length, med: v[Math.floor(v.length / 2)], max: v[v.length - 1] }; });
+}
+function spdText(a) {
+  var L = ['NHẬT KÝ TỐC ĐỘ HA TO — ' + spdWhen(Date.now()), spdDevice(), '', 'TÓM TẮT:'];
+  spdSummary(a).forEach(function (s) { L.push('- ' + SPD_LB[s.k] + ': ' + s.n + ' lần, thường ' + spdMs(s.med) + ', lâu nhất ' + spdMs(s.max)); });
+  L.push('', 'CHI TIẾT (mới nhất trước):');
+  a.slice().reverse().forEach(function (x) { L.push(spdWhen(x.t) + ' | ' + (SPD_LB[x.k] || x.k) + ' | ' + spdMs(x.ms) + ' | ' + x.p + (x.m ? ' | ' + x.m : '')); });
+  return L.join('\n');
+}
+function speedModal() {
+  var a = window.hatoSpeedList ? hatoSpeedList() : [], rows = a.slice().reverse();
+  var sum = spdSummary(a);
+  var body = h('div', { id: 'spdBox' },
+    h('p', { class: 'mut', style: 'margin:0 0 6px' }, spdDevice()),
+    h('p', { style: 'margin:0 0 8px' }, 'App tự ghi lại trên máy này những lúc chậm: lệnh/mở trang từ 0,3 giây, đứng màn hình từ 0,2 giây, bấm/gõ phản hồi chậm, mỗi lần đồng bộ Drive, vẽ lại trang và gia hạn đăng nhập. Dùng bình thường 1 ngày rồi bấm "Chép gửi Claude" và dán vào khung chat.'),
+    sum.length ? h('div', { class: 'bar2', id: 'spdSum', style: 'flex-wrap:wrap;gap:6px;margin-bottom:8px' }, sum.map(function (s) { return h('span', { class: 'badge' + (s.k === 'dung' || s.k === 'bam' ? ' b-warn' : ''), title: 'Thường ' + spdMs(s.med) + ', lâu nhất ' + spdMs(s.max) }, SPD_LB[s.k] + ': ' + s.n + ' lần · lâu nhất ' + spdMs(s.max)); })) : null,
+    rows.length ? table({ rows: rows, pageSize: 25, cols: [{ k: 't', label: 'Lúc', fmt: function (r) { return spdWhen(r.t); } }, { k: 'k', label: 'Loại', fmt: function (r) { return SPD_LB[r.k] || r.k; } }, { k: 'ms', label: 'Thời gian', cls: 'r', fmt: function (r) { return r.k === 'velai' && !r.ms ? '' : spdMs(r.ms); } }, { k: 'p', label: 'Trang' }, { k: 'm', label: 'Chi tiết' }] })
+      : h('p', { class: 'mut', id: 'spdEmpty' }, 'Chưa ghi nhận lúc nào chậm trên máy này.'));
+  modal({ title: 'Nhật ký tốc độ (máy này)', wide: true, body: body, closeLabel: 'Đóng', buttons: [
+    { label: 'Chép gửi Claude', cls: 'pri', id: 'btnSpdCopy', fn: function () { var txt = spdText(a); copyText(txt).then(function (ok) { if (ok) toast('Đã chép ' + a.length + ' dòng. Dán vào khung chat gửi Claude.'); else toast('Trình duyệt không cho chép. Thử lại sau khi bấm vào trang.', true); }); } },
+    { label: 'Xóa nhật ký', id: 'btnSpdClear', fn: function (c) { if (window.hatoSpeedClear) hatoSpeedClear(); c(); toast('Đã xóa Nhật ký tốc độ.'); } }] });
+}
 function userModal(u, roles) {
   var f = form([{ k: 'email', label: 'Email Google', req: true, disabled: !!u.name }, { k: 'name', label: 'Tên hiển thị' }, { k: 'phone', label: 'Số điện thoại (in trên báo giá)' }, { k: 'role', label: 'Vai trò', type: 'select', opts: Object.keys(roles).map(function (k) { return [k, roles[k]]; }) }, { k: 'active', label: 'Trạng thái', type: 'select', opts: [['1', 'Hoạt động'], ['0', 'Khóa']] }], Object.assign({}, u, { active: String(u.active ? 1 : 0) }));
   modal({ title: 'Người dùng', body: f.el, buttons: [{ label: 'Lưu người dùng', cls: 'pri', fn: function (c) { var o = f.get(); o.active = num(o.active); safe(call('saveUser', { rec: o })).then(function (r) { if (r) { c(); route(); } }); } }] });
