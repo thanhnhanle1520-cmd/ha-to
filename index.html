@@ -2261,7 +2261,7 @@ function lineEditor(o) {
   var specHid = false;
   function hasSpec() { return lines.some(function (l) { return String(l.spec == null ? '' : l.spec).trim(); }); }
   if (mode === 'delivery' && !hasSpec()) { cols = cols.filter(function (c) { return c[0] !== 'spec'; }); specHid = true; }
-  if (specUser) specHid = true;
+  if (specUser && !hasSpec()) specHid = true;      // bản 168: chứng từ đã có quy cách thì luôn hiện cột (máy nhớ "ẩn" chỉ áp khi mọi dòng trống)
   /* bản 155: cột Khu vực (BG, HĐ/PO) — tự hiện khi chứng từ đã có khu vực; menu "Cột ▾" bật / tắt (nhớ trên máy). Gợi ý = các khu vực đã gõ trong bảng */
   function hasArea() { return lines.some(function (l) { return String(l.area == null ? '' : l.area).trim(); }); }
   var areaHid = LH.area_hide ? true : !(hasArea() || LH.area_show);
@@ -2633,8 +2633,8 @@ function lineEditor(o) {
     })); }, { class: 'mbtn mini le-no', id: 'btnLeCols', title: 'Ẩn / hiện cột Khu vực, Model, Quy cách khi nhập (khi in chọn ở In / Xuất)' });
   }
   var thead = mkHead(), leTable = h('table', { class: 'le' }, thead, body, foot);
-  var btnSpec = specHid && !o.readOnly ? h('button', { type: 'button', class: 'mini', id: 'btnShowSpec', title: 'Hiện cột Quy cách để nhập', onclick: function () { showSpec(); draw(); } }, '+ Cột Quy cách') : null;
-  function showSpec() { if (!specHid) return; specHid = false; cols = colsNow(); var nh = mkHead(); leTable.replaceChild(nh, thead); thead = nh; if (btnSpec) btnSpec.remove(); }
+  var btnSpec = specHid && !o.readOnly ? h('button', { type: 'button', class: 'mini', id: 'btnShowSpec', title: 'Hiện cột Quy cách để nhập', onclick: function () { showSpec(true); draw(); } }, '+ Cột Quy cách') : null;
+  function showSpec(keep) { if (!specHid) return; specHid = false; if (keep) { specUser = false; userShow.spec = true; var p = leHideGet(); p.spec = false; leHideSet(p); } /* bản 168: bấm nút → nhớ chung mọi chứng từ (trước chỉ hiện tạm, lưu xong lại ẩn) */ cols = colsNow(); var nh = mkHead(); leTable.replaceChild(nh, thead); thead = nh; if (btnSpec) btnSpec.remove(); }
   root.append(areaDl, h('div', { class: 'tw' }, leTable),
     h('div', { class: 'bar2 le-add', style: 'margin-top:8px' }, fGroup, fBrand, h('div', { class: 'pick', style: 'flex:1;min-width:260px' }, q, dd), h('button', { onclick: function () { add({ source: 'EXTRA', price: 0 }); } }, '+ Dòng trống'), btnSpec, mode === 'delivery' ? null : mode === 'quote' ? h('button', { id: 'btnQImp', title: 'Nhập nhiều dòng hàng: dán vùng ô từ Excel hoặc chọn file mẫu HA TO, tự khớp mã Bảng giá', onclick: function () { quoteImport(root, o.getCustomer ? o.getCustomer() : ''); } }, 'Nhập hàng (Excel / dán)') : h('button', { onclick: function () { importLines(root, mode); } }, 'Nhập file')));
   root.histReload = function () { if (PH) PH.load(); };   // đổi khách → tra lại (bộ nhớ tạm theo khách)
@@ -5338,6 +5338,7 @@ function docDelivFill(card, doc, H, reload) {
         h('td', null, iv && iv.no ? '✓ đã xuất' : ''), h('td', { style: 'white-space:nowrap' }, S.perms.payments.edit ? invMarkBtn(dl.id, iv, reload) : null))); }      // bản 150: bỏ nút nhắc kế toán + nền vàng
     var fn = (H.file_n || {})[dl.id] || 0;      // bản 96: 📎 tệp của đợt giao (BBGH ký, ảnh…) — tự vào Hồ sơ tệp
     rows[0].insertBefore(h('th', { rowspan: rows.length, class: 'hub-dot', scope: 'rowgroup' }, h('b', null, 'Đợt ' + (n + 1)), h('br'), h('span', { class: 'mut' }, D(dl.date)), h('br'), h('span', { class: 'mut' }, dl.n_lines + ' dòng'), h('br'),
+      dl.via && dl.via.length ? h('span', { class: 'badge b-info dl-via', title: 'Phiếu giao theo PO / phụ lục thuộc HĐ này' }, 'theo ' + dl.via.join(', ')) : null, dl.via && dl.via.length ? h('br') : null,      // bản 168
       S.perms.files.view ? attBtn(fn, 'đợt giao ' + dl.code, function () { attModal(doc, 'delivery', dl.id, 'BBGH', dl.code, 'Đợt ' + (n + 1) + ' · ' + dl.code, reload); }) : null), rows[0].firstChild);
     rows.forEach(function (r) { tb.appendChild(r); });
   });

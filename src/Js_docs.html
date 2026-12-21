@@ -1120,6 +1120,7 @@ function docDelivFill(card, doc, H, reload) {
         h('td', null, iv && iv.no ? '✓ đã xuất' : ''), h('td', { style: 'white-space:nowrap' }, S.perms.payments.edit ? invMarkBtn(dl.id, iv, reload) : null))); }      // bản 150: bỏ nút nhắc kế toán + nền vàng
     var fn = (H.file_n || {})[dl.id] || 0;      // bản 96: 📎 tệp của đợt giao (BBGH ký, ảnh…) — tự vào Hồ sơ tệp
     rows[0].insertBefore(h('th', { rowspan: rows.length, class: 'hub-dot', scope: 'rowgroup' }, h('b', null, 'Đợt ' + (n + 1)), h('br'), h('span', { class: 'mut' }, D(dl.date)), h('br'), h('span', { class: 'mut' }, dl.n_lines + ' dòng'), h('br'),
+      dl.via && dl.via.length ? h('span', { class: 'badge b-info dl-via', title: 'Phiếu giao theo PO / phụ lục thuộc HĐ này' }, 'theo ' + dl.via.join(', ')) : null, dl.via && dl.via.length ? h('br') : null,      // bản 168
       S.perms.files.view ? attBtn(fn, 'đợt giao ' + dl.code, function () { attModal(doc, 'delivery', dl.id, 'BBGH', dl.code, 'Đợt ' + (n + 1) + ' · ' + dl.code, reload); }) : null), rows[0].firstChild);
     rows.forEach(function (r) { tb.appendChild(r); });
   });
