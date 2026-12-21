@@ -16,7 +16,7 @@ let ok = 0, bad = 0; const T = (n, c, x) => { if (c) { ok++; console.log('  ✓'
   let q = await mk({ pay_method: 'Tạm ứng 30% khi ký HĐ / xác nhận PO; thanh toán 70% còn lại trong vòng 15 ngày sau khi giao hàng', warranty_text: '24 tháng kể từ ngày giao hàng hoặc 30 tháng kể từ ngày giao hàng cuối cùng, tùy điều kiện nào đến trước', deliver_place: 'Nơi phương tiện có thể dừng, đỗ được', deliver_time: '2-3 tuần kể từ ngày ký HĐ' });
   let d = await conv(q, 'HD');
   T('2 đợt: Tạm ứng 30% (từ ngày ký) + còn lại 70% sau giao 15 ngày', d.terms.length === 2 && d.terms[0].pct === 30 && d.terms[0].base === 'sign' && d.terms[1].pct === 70 && d.terms[1].days === 15 && d.terms[1].base === 'deliv', d.terms);
-  T('Hình thức thanh toán = câu của BG', d.pay_method === q.pay_method);
+  T('bản 169: Hình thức thanh toán KHÔNG chép câu điều kiện của BG (in "chuyển khoản")', !d.pay_method, d.pay_method);
   T('bảo hành 24 tháng (lấy vế đầu)', d.ext.wvalue === 24 && d.ext.wunit === 'tháng' && Number(d.warranty_months) === 24, [d.ext.wvalue, d.warranty_months]);
   T('nội dung HĐ: địa điểm + thời gian giao theo BG', d.ext.place === 'Nơi phương tiện có thể dừng, đỗ được' && d.ext.deliver_time === '2-3 tuần kể từ ngày ký HĐ', d.ext);
   T('hạn giao = ngày ký + 3 tuần (số lớn)', String(d.delivery_date).slice(0, 10) === plus(21), [d.delivery_date, plus(21)]);

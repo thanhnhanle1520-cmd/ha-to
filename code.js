@@ -3,7 +3,7 @@
  * Dữ liệu: Google Sheet (script gắn trực tiếp vào file). Giao diện: Index.html
  * Chạy hàm setup() một lần để tạo các sheet, rồi Deploy > Web app.
  */
-const APP_VERSION = '1.156.0';
+const APP_VERSION = '1.157.0';
 const TZ = 'Asia/Ho_Chi_Minh';
 const PRICE_SHEETS = ['DuLieu_Chung', 'Trang tính1']; // sheet bảng giá (cập nhật trực tiếp trên trang tính)
 const CACHE_TTL = 600;      // giây (10 phút); keepWarm làm mới mỗi 5 phút nên cache luôn nóng
@@ -3017,7 +3017,7 @@ function quoteDocTerms_(q, type, sign) {
   var o = {}, pm = String(q.pay_method || '').trim(), m;
   var adv = (m = pm.match(/tạm ứng\s+(\d+(?:[.,]\d+)?)\s*%/i)) ? num_(m[1].replace(',', '.')) : 0, after = /sau khi giao/i.test(pm), days = (m = pm.match(/trong vòng\s+(\d+)\s+ngày/i)) ? num_(m[1]) : 0;
   if ((type === 'HD' || type === 'PO') && pm) {      // bản 140: PO riêng cũng nhận đợt (PO thuộc HĐ bỏ đi khi lưu, thu theo HĐ)
-    if (type === 'HD') o.pay_method = pm;
+    /* bản 169: không chép câu điều kiện của BG vào ô Hình thức thanh toán của HĐ (Điều 3 in lặp); điều kiện đã thành các đợt bên dưới */
     if (/^(thanh toán 100%|tạm ứng)/i.test(pm) && adv >= 0 && adv < 100) {
       var rest = { name: (adv > 0 ? 'Thanh toán còn lại ' : 'Thanh toán 100% ') + (after ? 'sau khi giao hàng' : 'trước khi giao hàng'), pct: 100 - adv, days: after ? days : 0, base: after ? 'deliv' : '' };
       if (!after) rest.kind = 'TRUOC';
@@ -5664,6 +5664,20 @@ function hdPartyB_() {
   return { name: c.company_name || '', address: c.address || '', phone: c.phone || '', tax_code: c.tax_code || '', account: c.bank2 || c.bank1 || '', rep: c.director || '', title: 'Giám đốc' };
 }
 ACTIONS.hdDefaults = function (u) { need_(u, 'docs', 'view'); return { tpl: HD_TPL, b: hdPartyB_() }; };
+/* bản 169: Hình thức thanh toán (Điều 3) = cách trả tiền. Ô cũ chứa câu điều kiện (có %, "tạm ứng", "trong vòng … ngày") → coi như trống, in "chuyển khoản". */
+var PAY_WAYS_ = ['Chuyển khoản', 'Tiền mặt', 'Chuyển khoản hoặc tiền mặt'];
+var LATE_PRESETS_ = ['phạt 0,5% giá trị phần chậm thanh toán/mỗi tuần chậm thanh toán nhưng không vượt quá 8% tổng giá trị hợp đồng',
+  'phạt 0,05% giá trị phần chậm thanh toán/mỗi ngày chậm nhưng không vượt quá 8% giá trị phần chậm thanh toán',
+  'trả lãi chậm trả trên số tiền chậm thanh toán theo lãi suất cho vay của ngân hàng tại thời điểm thanh toán'];
+function payWayOk_(pm) { var t = String(pm == null ? '' : pm).trim(); return !!t && !/%|tạm ứng|trong vòng|\d+\s*ngày|đợt/i.test(t); }
+/* bản 169: ô Phạt chậm của HĐ thay câu "Bên A chậm thanh toán …" ở Điều 5 (trống = giữ câu mẫu). Không có câu đó → thêm ngay dưới tiêu đề Điều 5. */
+function hdLate_(text, lp) {
+  lp = String(lp == null ? '' : lp).trim().replace(/[.;]+$/, ''); if (!lp) return text;
+  var line = '- Trong trường hợp Bên A chậm thanh toán thì Bên A phải ' + (/^(chịu|trả|bị)(\s|$)/i.test(lp) ? '' : 'chịu ') + lp + '.';
+  var t = String(text || ''), re = /^[ \t]*-?[ \t]*Trong trường hợp Bên A chậm thanh toán[^\n]*$/m;
+  if (re.test(t)) return t.replace(re, line);
+  return t.replace(/^([ \t]*ĐIỀU 5[^\n]*)$/m, '$1\n' + line);
+}
 function hdFill_(text, vars) { return String(text || '').replace(/\{(\w+)\}/g, function (m0, k) { return vars[k] != null ? vars[k] : m0; }); }
 function hdParas_(text, vars) {
   return String(hdFill_(text, vars)).split('\n').map(function (l) { return l.trim(); }).filter(Boolean).map(function (l) {
@@ -5729,8 +5743,8 @@ function hdBody_(dc, items, o) {
     hdParas_('- Địa điểm giao hàng: ' + (ex.place || 'Tại chân công trình') + '\n- Người nhận hàng: ' + (ex.receiver || '') + '\n- Thời gian giao hàng: ' + (ex.deliver_time || ''), V) +
     hdParas_(tpl('time_note'), V) + (att.length ? hdParas_('- Bên B cung cấp đầy đủ các giấy tờ sau kèm hàng hóa:', V) + hdListParas_(att, hl) : '') + hdParas_(tpl('delivery_text'), V) +
     '<p style="margin:10px 0 3px"><b>ĐIỀU 3: PHƯƠNG THỨC THANH TOÁN</b></p>' + hdParas_(payTxt, V) + hdParas_('- Chứng từ thanh toán bao gồm:', V) + hdListParas_(payDocs.length ? payDocs : [''], hl) +
-    hdParas_('Các hồ sơ thanh toán của Bên B nộp cho Bên A tại địa chỉ: ' + (A.address || '……') + ' và khi bàn giao Bên B có trách nhiệm yêu cầu Bên A ký xác nhận vào Biên bản bàn giao hồ sơ thanh toán.\n- Số tiền thanh toán sẽ được Bên A chuyển cho Bên B vào tài khoản số: ' + (B.account || '') + '\n- Phương thức thanh toán: ' + (dc.pay_method || 'chuyển khoản') + '.\n- Đồng tiền thanh toán: ' + (!dc.currency || dc.currency === 'VND' ? 'Đồng Việt Nam' : dc.currency) + '.', V) +
-    hdParas_(hdCopies_(tpl('clauses'), ex.copies), V) +
+    hdParas_('Các hồ sơ thanh toán của Bên B nộp cho Bên A tại địa chỉ: ' + (A.address || '……') + ' và khi bàn giao Bên B có trách nhiệm yêu cầu Bên A ký xác nhận vào Biên bản bàn giao hồ sơ thanh toán.\n- Số tiền thanh toán sẽ được Bên A chuyển cho Bên B vào tài khoản số: ' + (B.account || '') + '\n- Phương thức thanh toán: ' + (payWayOk_(dc.pay_method) ? String(dc.pay_method).trim() : 'chuyển khoản') + '.\n- Đồng tiền thanh toán: ' + (!dc.currency || dc.currency === 'VND' ? 'Đồng Việt Nam' : dc.currency) + '.', V) +
+    hdParas_(hdLate_(hdCopies_(tpl('clauses'), ex.copies), dc.late_penalty), V) +
     '<table class="sig" width="100%"><tr><td width="50%" align="center"><b>ĐẠI DIỆN BÊN A</b><br><i>(Ký tên, đóng dấu)</i><br><br><br><br><br></td><td width="50%" align="center"><b>ĐẠI DIỆN BÊN B</b><br><i>(Ký tên, đóng dấu)</i><br><br><br><br><br></td></tr></table>';
   return out;
 }
