@@ -3,7 +3,7 @@
  * Dữ liệu: Google Sheet (script gắn trực tiếp vào file). Giao diện: Index.html
  * Chạy hàm setup() một lần để tạo các sheet, rồi Deploy > Web app.
  */
-const APP_VERSION = '1.160.0';
+const APP_VERSION = '1.161.0';
 const TZ = 'Asia/Ho_Chi_Minh';
 const PRICE_SHEETS = ['DuLieu_Chung', 'Trang tính1']; // sheet bảng giá (cập nhật trực tiếp trên trang tính)
 const CACHE_TTL = 600;      // giây (10 phút); keepWarm làm mới mỗi 5 phút nên cache luôn nóng
@@ -5542,18 +5542,18 @@ function moneyWords_(n) {
 var FONT_ = '"Times New Roman",Times,serif';
 var BASE_CSS = 'tr.kv td{background:#eef2f7;background-color:#eef2f7}' +      // bản 156: dòng tiêu đề khu vực
   '*{font-family:"Times New Roman",Times,serif}body,h1,h2,h3,p,div,span,table,th,td,b,i,u{font-family:"Times New Roman",Times,serif}body{font-size:13pt;line-height:1.25;color:#000}h1{font-size:15pt;text-align:center;margin:10pt 0 3pt}h2{font-size:13pt;margin:8pt 0 3pt}table{border-collapse:collapse;width:100%}th,td{border:1px solid #000;padding:3pt 4pt;vertical-align:top;word-break:normal;overflow-wrap:break-word;font-size:12pt;line-height:1.2}table.mn th,table.mn td,table.it th,table.it td{font-size:11.5pt}table.mn th{font-size:10.5pt}th{word-break:normal;overflow-wrap:normal}td.r,table.mn td.c{white-space:nowrap}th{background:#fff}td.r{text-align:right}td.c,th.c{text-align:center}.nb td{border:none;padding:2px 4px}.sig{width:100%;margin-top:12pt}.sig td{border:none;text-align:center;width:50%;font-size:13pt}.sig td i{font-size:12pt}.hd{width:100%}.hd td{border:none;vertical-align:top;font-size:13pt}.small,.small b{font-size:11pt}';     // bản 105: cỡ chữ theo NĐ 30/2020 — nội dung 13pt, bảng 12pt (bảng có tiền .mn 11,5pt), tên chứng từ 15pt
-function letterhead_(big) {     // big (báo giá bản 36): logo + thông tin công ty 1 hàng, chữ canh trái, kẻ mảnh bên dưới
+function letterhead_(big) {     // bản 174: đầu trang in không ghi Email (ô Email ở Cấu hình vẫn giữ); big (báo giá bản 36): logo + thông tin công ty 1 hàng, chữ canh trái, kẻ mảnh bên dưới
   var img = images_('logo'), c = cfg_(), col = '#3a4a5c';
   var l2 = [c.phone ? 'ĐT: ' + esc_(c.phone) : '', c.tax_code ? 'MST: ' + esc_(c.tax_code) : '', c.website ? esc_(c.website) : ''].filter(Boolean).join(' &nbsp;|&nbsp; ');
   if (big) {
     var tb = '<div class="lh1">' + esc_(String(c.company_name || '').toUpperCase()) + '</div>' +
-      '<div class="lh2">' + (c.address ? esc_(c.address) + '<br>' : '') + l2 + (c.email ? (l2 ? ' &nbsp;|&nbsp; ' : '') + 'Email: ' + esc_(c.email) : '') + '</div>';
+      '<div class="lh2">' + (c.address ? esc_(c.address) + '<br>' : '') + l2 + '</div>';
     return '<table class="hd lh" width="100%" cellspacing="0" cellpadding="0"><tr>' + (img ? '<td width="21%" valign="middle" style="vertical-align:middle"><img src="' + img + '" width="124" height="45" alt=""></td>' : '') +
       '<td valign="middle" style="vertical-align:middle">' + tb + '</td></tr></table><hr class="lh">';
   }
   var cnm = String(c.company_name || ''), cfs = cnm.length > 48 ? 11 : cnm.length > 42 ? 12 : 12.5;      // bản 107: tên công ty luôn 1 dòng (tên dài thì chữ nhỏ lại)
   var txt = '<div style="font-size:' + cfs + 'pt;font-weight:bold;white-space:nowrap;color:' + col + ';margin-bottom:5px">' + esc_(String(c.company_name || '').toUpperCase()) + '</div>' +
-    '<div style="font-size:10.5pt;line-height:1.5">' + (c.address ? esc_(c.address) + '<br>' : '') + l2 + (c.email ? '<br>Email: ' + esc_(c.email) : '') + '</div>';
+    '<div style="font-size:10.5pt;line-height:1.5">' + (c.address ? esc_(c.address) + '<br>' : '') + l2 + '</div>';
   return '<table class="hd" width="100%" cellspacing="0" cellpadding="2"><tr>' + (img ? '<td width="22%" valign="middle"><img src="' + img + '" width="130" height="47" alt=""></td>' : '') + '<td valign="middle" align="center" style="text-align:center">' + txt + '</td></tr></table><hr style="border:1px solid ' + col + ';margin:2px 0 8px">';
 }
 function nationalHead_() { return '<div style="text-align:center"><b>CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM</b><br><b>Độc lập - Tự do - Hạnh phúc</b><br>---------------</div>'; }
