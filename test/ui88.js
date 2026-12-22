@@ -24,9 +24,9 @@ const SHOT = process.env.SHOT_DIR || '/tmp';
     items: [{ name: 'Bình chữa cháy ABC 4kg', unit: 'Bình', qty: 10, price: 333333, vat_line: 10 }, { name: 'Tủ chữa cháy', unit: 'Cái', qty: 3, price: 1500000, vat_line: 8 }] })).data.doc;
   const its = (await A('get', { table: 'docs', id: hd.id })).data.items;
   const binh = its.find(x => /Bình/.test(x.name)), tu = its.find(x => /Tủ/.test(x.name));
-  const sd1 = await A('save', { table: 'deliveries', force: true, rec: { project_id: pj.id, date: '2026-12-04', status: 'DA_GIAO' }, items: [{ doc_id: hd.id, doc_item_id: binh.id, name: binh.name, unit: binh.unit, qty: 10 }] });
+  const sd1 = await A('save', { table: 'deliveries', force: true, rec: { att_mode: 'RIENG', project_id: pj.id, date: '2026-12-04', status: 'DA_GIAO' }, items: [{ doc_id: hd.id, doc_item_id: binh.id, name: binh.name, unit: binh.unit, qty: 10 }] });
   const dl1 = sd1.data.delivery;
-  const dl2 = (await A('save', { table: 'deliveries', force: true, rec: { project_id: pj.id, date: '2026-12-08', status: 'NHAP' }, items: [{ doc_id: hd.id, doc_item_id: tu.id, name: tu.name, unit: tu.unit, qty: 3 }] })).data.delivery;
+  const dl2 = (await A('save', { table: 'deliveries', force: true, rec: { att_mode: 'RIENG', project_id: pj.id, date: '2026-12-08', status: 'NHAP' }, items: [{ doc_id: hd.id, doc_item_id: tu.id, name: tu.name, unit: tu.unit, qty: 3 }] })).data.delivery;
 
   console.log('— 1. Code.gs docHub_: đợt giao và thu tiền');
   let H = (await A('docHub', { id: hd.id })).data;
