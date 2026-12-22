@@ -1,0 +1,44 @@
+// Bản 175: phiếu giao — ô "Tách BBGNCT riêng", menu In / Xuất, tab Hồ sơ giao hàng, In hàng loạt theo lựa chọn chung / tách.
+const { launch, open } = require('./cdp'); const sleep = ms => new Promise(r => setTimeout(r, ms));
+let ok = 0, bad = 0; const T = (n, c, x) => { if (c) { ok++; console.log('  ✓', n); } else { bad++; console.log('  ✗ FAIL:', n, JSON.stringify(x === undefined ? '' : x).slice(0, 700)); } };
+const SHOT = process.env.SHOT_DIR || '/tmp';
+(async () => {
+  const c = await launch(); const pg = await open(c.port, 'http://127.0.0.1:8765/index.html?local=1'); await sleep(4500);
+  const E = s => pg.ev(s), A = (a, p) => E(`api(${JSON.stringify(a)},${JSON.stringify(p || {})})`);
+  for (let i = 0; i < 40; i++) { const r0 = await A('list', { table: 'customers' }); if (r0 && r0.ok) break; await sleep(500); }
+  await pg.send('Emulation.setDeviceMetricsOverride', { width: 1366, height: 900, deviceScaleFactor: 1, mobile: false });
+  const NOPOP = () => E(`document.querySelectorAll('#modals .ov,#toasts .toast,.pop').forEach(x=>x.remove());1`);
+  const go = async (hash, ms) => { await E(`MEMO={};location.hash='#/docs'`); await sleep(800); await E(`location.hash=${JSON.stringify(hash)}`); await sleep(ms || 2800); await NOPOP(); };
+  const btn = t => E(`(()=>{const b=[...document.querySelectorAll('button')].find(x=>x.offsetParent&&x.textContent.trim()===${JSON.stringify(t)});if(!b)return false;b.click();return true})()`);
+  const cu = (await A('save', { table: 'customers', rec: { name: 'Công ty CP Xây dựng Minh Long' } })).data;
+  const pj = (await A('save', { table: 'projects', rec: { name: 'Khu nhà ở Minh Long', customer_id: cu.id } })).data;
+  await E(`MEMO={};reloadLookups()`); await sleep(400);
+  const hd = (await A('save', { table: 'docs', rec: { type: 'HD', project_id: pj.id, customer_id: cu.id, doc_no: 'HĐ-175', sign_date: '2026-12-01', attached: [{ name: 'Phiếu chứng nhận xuất xưởng & chất lượng', qty: 8, form: 'Bản gốc' }] }, items: [{ name: 'Tủ chữa cháy trong nhà', unit: 'Cái', qty: 80, price: 1000000 }] })).data.doc;
+  const it = (await A('get', { table: 'docs', id: hd.id })).data.items[0];
+  const mk = async m => (await A('save', { table: 'deliveries', force: true, rec: { att_mode: m, project_id: pj.id, date: '2026-12-22', status: 'DA_GIAO' }, items: [{ doc_id: hd.id, doc_item_id: it.id, name: it.name, unit: it.unit, qty: 10 }] })).data.delivery;
+  const d1 = await mk('CHUNG'), d2 = await mk('RIENG');
+  await go('#/delivery/new?project=' + pj.id, 3500);
+  T('phiếu mới: ô Tách BBGNCT riêng không tích', await E(`document.getElementById('dlAttSep').checked`) === false);
+  await E(`if(S.draftCtl){S.draftCtl.clear();S.draftCtl=null}1`);
+  await go('#/delivery/' + d1.id, 3500);
+  const menu = async () => { await E(`document.getElementById('btnDlPrint').click()`); await sleep(300); const r = await E(`({b:!!document.getElementById('miBBCTpdf'),t:[...document.querySelectorAll('.pop')].map(x=>x.textContent).join(' ')})`); await NOPOP(); return r; };
+  let m = await menu(); T('in chung: menu In không có BBCT, ghi "in chung trong BBGH"', !m.b && /in chung trong BBGH/.test(m.t), m);
+  T('tiêu đề mục ghi "in chung trong BBGH"', await E(`/in chung trong BBGH/.test(document.getElementById('attCard').textContent)`));
+  await btn('Sửa'); await sleep(500);
+  await E(`(()=>{const d=document.querySelector('#attCard details')||document.getElementById('attCard');d.open=true;const c=document.getElementById('dlAttSep');c.scrollIntoView({block:'center'});return 1})()`); await sleep(300);
+  await pg.shot(SHOT + '/s175_1_o_tach_rieng.png');
+  await E(`document.getElementById('dlAttSep').click()`); await sleep(200);
+  T('tích ô → tiêu đề đổi "tách BBGNCT riêng"', await E(`/· tách BBGNCT riêng/.test(document.getElementById('attCard').textContent)`));
+  await btn('Lưu'); await sleep(2500);
+  T('lưu → RIENG', (await A('get', { table: 'deliveries', id: d1.id })).data.delivery.att_mode === 'RIENG');
+  await go('#/delivery/' + d1.id, 3500); m = await menu(); T('tách riêng: menu có lại BBCT', m.b && !/in chung/.test(m.t), m);
+  T('mở lại: ô vẫn tích', await E(`document.getElementById('dlAttSep').checked`));
+  await btn('Sửa'); await sleep(400); await E(`document.getElementById('dlAttSep').click()`); await btn('Lưu'); await sleep(2500);
+  T('bỏ tích, lưu → CHUNG', (await A('get', { table: 'deliveries', id: d1.id })).data.delivery.att_mode === 'CHUNG');
+  await go('#/doc/' + hd.id + '/giao', 3500);
+  const hub = await E(`({p:[...document.querySelectorAll('#docDeliv button[aria-label^="PDF BBGNCT"]')].map(x=>x.getAttribute('aria-label')),t:[...document.querySelectorAll('#docDeliv tbody tr')].filter(r=>/in chung trong BBGH/.test(r.textContent)).length})`);
+  T('tab Hồ sơ giao hàng: chỉ đợt tách có nút in BBGNCT, đợt chung ghi "in chung"', hub.p.join() === 'PDF BBGNCT ' + d2.code && hub.t === 1, hub);
+  const jobs = await E(`call('docHub',{id:${JSON.stringify(hd.id)}}).then(H=>bulkPrintJobs(${JSON.stringify({ id: hd.id, type: 'HD', code: hd.code })},H,{${JSON.stringify(d1.id)}:1,${JSON.stringify(d2.id)}:1},{bbgh:1,bbct:1},false).map(j=>j.kind+':'+j.id))`);
+  T('In hàng loạt: BBGH cả 2 đợt, BBGNCT chỉ đợt tách', jobs.join() === ['bbgh:' + d1.id, 'bbgh:' + d2.id, 'bbct:' + d2.id].join(), jobs);
+  console.log(ok + ' đạt, ' + bad + ' lỗi'); c.proc && c.proc.kill(); process.exit(bad ? 1 : 0);
+})().catch(e => { console.log('LỖI', e); process.exit(1); });

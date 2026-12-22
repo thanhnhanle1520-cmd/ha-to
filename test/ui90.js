@@ -23,9 +23,9 @@ const SHOT = process.env.SHOT_DIR || '/tmp';
   const hd = (await A('save', { table: 'docs', rec: { type: 'HD', project_id: pj.id, customer_id: cu.id, sign_date: '2026-12-01', doc_no: 'HĐ 90' },
     items: [{ code: 'BCC-4', name: 'Bình chữa cháy ABC 4kg', unit: 'Bình', qty: 10, price: 400000, vat_line: 10 }, { name: 'Tủ chữa cháy', unit: 'Cái', qty: 4, price: 1500000, vat_line: 10 }] })).data.doc;
   const its = (await A('get', { table: 'docs', id: hd.id })).data.items, binh = its.find(x => /Bình/.test(x.name)), tu = its.find(x => /Tủ/.test(x.name));
-  const dl1 = (await A('save', { table: 'deliveries', force: true, rec: { project_id: pj.id, date: '2026-12-05', status: 'DA_GIAO' }, items: [{ doc_id: hd.id, doc_item_id: binh.id, name: binh.name, unit: 'Bình', qty: 10 }] })).data.delivery;
-  const dl2 = (await A('save', { table: 'deliveries', force: true, rec: { project_id: pj.id, date: '2026-12-08', status: 'DA_GIAO' }, items: [{ doc_id: hd.id, doc_item_id: tu.id, name: tu.name, unit: 'Cái', qty: 2 }] })).data.delivery;
-  const dl3 = (await A('save', { table: 'deliveries', force: true, rec: { project_id: pj.id, date: '2026-12-09', status: 'NHAP' }, items: [{ doc_id: hd.id, doc_item_id: tu.id, name: tu.name, unit: 'Cái', qty: 2 }] })).data.delivery;
+  const dl1 = (await A('save', { table: 'deliveries', force: true, rec: { att_mode: 'RIENG', project_id: pj.id, date: '2026-12-05', status: 'DA_GIAO' }, items: [{ doc_id: hd.id, doc_item_id: binh.id, name: binh.name, unit: 'Bình', qty: 10 }] })).data.delivery;
+  const dl2 = (await A('save', { table: 'deliveries', force: true, rec: { att_mode: 'RIENG', project_id: pj.id, date: '2026-12-08', status: 'DA_GIAO' }, items: [{ doc_id: hd.id, doc_item_id: tu.id, name: tu.name, unit: 'Cái', qty: 2 }] })).data.delivery;
+  const dl3 = (await A('save', { table: 'deliveries', force: true, rec: { att_mode: 'RIENG', project_id: pj.id, date: '2026-12-09', status: 'NHAP' }, items: [{ doc_id: hd.id, doc_item_id: tu.id, name: tu.name, unit: 'Cái', qty: 2 }] })).data.delivery;
   const cr = await A('save', { table: 'certs', rec: { project_id: pj.id, doc_id: hd.id, delivery_id: dl1.id, issue_date: '2026-12-05' } });
   const wr = await A('save', { table: 'warranties', rec: { project_id: pj.id, doc_id: hd.id, delivery_id: dl1.id, start_date: '2026-12-05', months: 12 } });
   T('chuẩn bị: 3 đợt giao (2 Đã giao, 1 Nháp), đợt 1 có xuất xưởng + bảo hành', dl1 && dl2 && dl3 && cr.ok && wr.ok, [cr, wr]);

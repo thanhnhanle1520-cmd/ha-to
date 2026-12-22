@@ -19,7 +19,7 @@ const NOTOAST = pg => pg.ev(`document.querySelectorAll('.toast').forEach(x=>x.re
   const it = (name, model, unit, qty, price, cost, vat_line) => ({ name, model, unit, qty, price, cost, disc_pct: 0, vat_line });
   const po = (await A('save', { table: 'docs', rec: { type: 'PO', project_id: pj.id, doc_no: 'PO-MP-0091', vat_pct: 10, sign_date: '2026-11-20' }, items: [it('Bình chữa cháy bột ABC 4kg', 'MFZL4', 'Bình', 20, 360000, 250000), it('Đầu báo khói quang', 'SLR-24', 'Cái', 10, 650000, 400000, 8), it('Ống thép tráng kẽm DN50', 'DN50', 'm', 30, 120000, 90000, 8)] })).data.doc;
   const pi = (await A('get', { table: 'docs', id: po.id })).data.items;
-  const DL = (extra) => A('save', { table: 'deliveries', rec: Object.assign({ project_id: pj.id, date: '2026-11-22', status: 'NHAP', place: 'KCN Tân Bình' }, extra || {}), items: pi.slice(0, 2).map(x => ({ doc_id: po.id, doc_item_id: x.id, name: x.name, model: x.model, unit: x.unit, qty: 2 })) });
+  const DL = (extra) => A('save', { table: 'deliveries', rec: Object.assign({ project_id: pj.id, date: '2026-11-22', att_mode: 'RIENG', status: 'NHAP', place: 'KCN Tân Bình' }, extra || {}), items: pi.slice(0, 2).map(x => ({ doc_id: po.id, doc_item_id: x.id, name: x.name, model: x.model, unit: x.unit, qty: 2 })) });
 
   console.log('— 1. Phiếu giao cũ (chưa có 2 cột mới): in như cũ, thời gian dự kiến để chỗ chấm');
   const d0 = (await DL()).data.delivery;

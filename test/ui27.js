@@ -12,7 +12,7 @@ const txt = h => String(h || '').replace(/<[^>]+>/g, ' ').replace(/&nbsp;/g, ' '
   const items = []; for (let i = 1; i <= 45; i++) items.push({ name: 'Bình chữa cháy loại ' + i, model: 'SH.' + i, brand: 'Sông Hồng', unit: 'Bình', qty: i, price: 100000, cost: 60000 });
   const po = (await A('save', { table: 'docs', rec: { type: 'PO', project_id: pj.id, doc_no: 'CCDCAKH00004', vat_pct: 10, sign_date: '2026-11-21' }, items })).data.doc;
   const its = (await A('get', { table: 'docs', id: po.id })).data.items;
-  const dl = (await A('save', { table: 'deliveries', rec: { project_id: pj.id, date: '2026-11-21', status: 'NHAP', place: 'Thôn Vĩnh Xuân, Vĩnh Thái, Nha Trang' }, items: its.map(x => ({ doc_id: po.id, doc_item_id: x.id, name: x.name, model: x.model, unit: x.unit, qty: x.qty })) })).data.delivery;
+  const dl = (await A('save', { table: 'deliveries', rec: { project_id: pj.id, date: '2026-11-21', att_mode: 'RIENG', status: 'NHAP', place: 'Thôn Vĩnh Xuân, Vĩnh Thái, Nha Trang' }, items: its.map(x => ({ doc_id: po.id, doc_item_id: x.id, name: x.name, model: x.model, unit: x.unit, qty: x.qty })) })).data.delivery;
 
   console.log('— Nội dung BBGH / BBCT');
   for (const k of ['bbgh', 'bbct']) {
