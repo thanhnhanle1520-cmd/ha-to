@@ -396,7 +396,7 @@ function previewExport(kind, id) {
     modal({
       title: r.title, wide: true, body: pvBody,
       buttons: [
-        { label: 'In', cls: 'pri', fn: function () { try { fr.contentWindow.focus(); fr.contentWindow.print(); } catch (e) { toast('Trình duyệt chặn in, hãy bấm Tải PDF.', true); } } },
+        { label: 'In', cls: 'pri', fn: function () { try { hatoPrint(fr.contentWindow); } catch (e) { toast('Trình duyệt chặn in, hãy bấm Tải PDF.', true); } } },
         { label: 'Tải PDF', fn: function () { safe(call('export', { kind: kind, id: id, format: 'pdf', drive: 1, party: r._party || '' })).then(function (x) { if (x) { dl(x.name, x.mime, x.base64); exportDone(x); } }); } }
       ], closeLabel: 'Đóng'
     });

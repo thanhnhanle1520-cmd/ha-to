@@ -23,10 +23,19 @@
   window.hatoSpeed = hatoSpeed;
   window.hatoSpeedLast = function (x) { spdLast = String(x || ''); };      // thao tác vừa làm (để biết đứng màn hình lúc nào)
   window.hatoSpeedList = function () { return spdLoad().slice(); };
+  /* bản 178: lúc hộp in của trình duyệt đang mở, trang dừng chờ (print() chặn) — không tính là "đứng màn hình" / "bấm chậm" */
+  var PRINTS = [];
+  function inPrint(e) { var a = e.startTime, b = e.startTime + e.duration; return PRINTS.some(function (r) { return a < r[1] + 200 && b > r[0] - 200; }); }
+  window.hatoPrint = function (w) {
+    var r = [performance.now(), 0], done = function () { r[1] = Math.max(r[1], performance.now()); };
+    PRINTS.push(r); if (PRINTS.length > 20) PRINTS.shift();
+    try { w.addEventListener('afterprint', done, { once: true }); } catch (e) { console.warn('[HATO] Không theo dõi được lúc đóng hộp in:', e.message); }
+    w.focus(); try { w.print(); } finally { done(); if (r[1] - r[0] >= 1000) hatoSpeed('in', r[1] - r[0], 'Hộp in mở (thời gian anh chọn máy in/lưu PDF, không tính là đứng)'); }
+  };
   window.hatoSpeedClear = function () { spd = []; clearTimeout(spdT); try { localStorage.removeItem(SPD_KEY); } catch (e) { console.warn('[HATO] Không xóa được Nhật ký tốc độ:', e); } };
   if (window.PerformanceObserver) {
-    try { new PerformanceObserver(function (l) { l.getEntries().forEach(function (e) { if (e.duration >= 200) hatoSpeed('dung', e.duration, spdLast ? 'sau: ' + spdLast : ''); }); }).observe({ type: 'longtask', buffered: true }); } catch (e) { console.warn('[HATO] Trình duyệt không đo được lúc đứng màn hình:', e.message); }
-    try { new PerformanceObserver(function (l) { l.getEntries().forEach(function (e) { if (e.duration < 300 || !/^(click|pointerdown|pointerup|keydown|keyup|input|change|mousedown)$/.test(e.name)) return; var t = e.target, lb = t ? (t.getAttribute && (t.getAttribute('aria-label') || t.getAttribute('title')) || String(t.textContent || '').trim().slice(0, 40) || t.tagName) : ''; hatoSpeed('bam', e.duration, e.name + (lb ? ' · ' + lb : '')); }); }).observe({ type: 'event', durationThreshold: 104, buffered: true }); } catch (e) { console.warn('[HATO] Trình duyệt không đo được độ trễ khi bấm/gõ:', e.message); }
+    try { new PerformanceObserver(function (l) { l.getEntries().forEach(function (e) { if (e.duration >= 200 && !inPrint(e)) hatoSpeed('dung', e.duration, spdLast ? 'sau: ' + spdLast : ''); }); }).observe({ type: 'longtask', buffered: true }); } catch (e) { console.warn('[HATO] Trình duyệt không đo được lúc đứng màn hình:', e.message); }
+    try { new PerformanceObserver(function (l) { l.getEntries().forEach(function (e) { if (e.duration < 300 || inPrint(e) || !/^(click|pointerdown|pointerup|keydown|keyup|input|change|mousedown)$/.test(e.name)) return; var t = e.target, lb = t ? (t.getAttribute && (t.getAttribute('aria-label') || t.getAttribute('title')) || String(t.textContent || '').trim().slice(0, 40) || t.tagName) : ''; hatoSpeed('bam', e.duration, e.name + (lb ? ' · ' + lb : '')); }); }).observe({ type: 'event', durationThreshold: 104, buffered: true }); } catch (e) { console.warn('[HATO] Trình duyệt không đo được độ trễ khi bấm/gõ:', e.message); }
   }
   var env = GasShim.create({ email: localStorage.getItem('hato_email') || '' }), wb = env.wb;
   Object.keys(env.globals).forEach(function (k) { window[k] = env.globals[k]; });
@@ -209,7 +218,8 @@
         readText: function (id) { return all().then(function (m) { return m.files[id].text; }); },
         read: function (id) { return all().then(function (m) { return JSON.parse(m.files[id].text); }); },
         version: function (id) { return all().then(function (m) { return m.files[id] ? String(m.files[id].v) : null; }); },
-        write: function (name, obj, existing) { return all().then(function (m) { var id = existing || ('data/' + name); m.files[id] = { text: JSON.stringify(obj), v: (m.files[id] ? m.files[id].v : 0) + 1 }; return save().then(function () { return { id: id, version: String(m.files[id].v) }; }); }); },
+        meta: function (id) { return all().then(function (m) { var f = m.files[id]; return f ? sha256(f.text).then(function (h) { return { version: String(f.v), sha: h }; }) : { version: null, sha: '' }; }); },
+        write: function (name, obj, existing) { return all().then(function (m) { var id = existing || ('data/' + name), txt = JSON.stringify(obj); m.files[id] = { text: txt, v: (m.files[id] ? m.files[id].v : 0) + 1 }; return Promise.all([save(), sha256(txt)]).then(function (x) { return { id: id, version: String(m.files[id].v), sha: x[1] }; }); }); },
         upload: function (path, blob) { return all().then(function (m) { m.n++; var id = 'files/' + m.n + '/' + blob.getName(), bb = null; try { bb = new Uint8Array(blob.getBytes()).buffer; } catch (e) { } m.files[id] = { text: '(tệp thử)', bin: bb, v: 1 };      /* bản 108: giữ nội dung để xem thử */ return save().then(function () { return { id: id, url: 'https://local.invalid/' + encodeURIComponent(id) }; }); }); },
         trash: function (id) { return all().then(function (m) { if (String(id).indexOf('data/') === 0 && m.files[id]) { delete m.files[id]; return save(); } }); }, backup: function (name, obj) { return all().then(function (m) { m.files['backup/' + name] = { text: JSON.stringify(obj), v: 1, t: Date.now() }; return save(); }); }, pruneBackups: function () { return Promise.resolve(); },
         putBlob: function (segs, name, blob) { return all().then(function (m) { return blob.arrayBuffer().then(function (ab) { m.n++; var id = 'files/' + m.n + '/' + name; m.files[id] = { text: '', bin: ab, v: 1 }; return save().then(function () { return { id: id, url: 'https://local.invalid/' + encodeURIComponent(id) }; }); }); }); },
@@ -251,7 +261,8 @@
       readText: function (id) { return f(API + 'files/' + id + '?alt=media', null, false, rd('text')); },
       read: function (id) { return f(API + 'files/' + id + '?alt=media', null, false, rd('json')); },
       version: function (id) { return j(API + 'files/' + id + '?fields=version').then(function (r) { return r.version == null ? null : String(r.version); }); },
-      write: function (name, obj, existing) { return multipart(existing ? {} : { name: name, parents: [dataFolder], mimeType: 'application/json' }, JSON.stringify(obj), 'application/json', existing).then(function (r) { return { id: r.id, version: String(r.version) }; }); },
+      meta: function (id) { return j(API + 'files/' + id + '?fields=version,sha256Checksum').then(function (r) { return { version: r.version == null ? null : String(r.version), sha: String(r.sha256Checksum || '').toLowerCase() }; }); },     // bản 177: số phiên bản + mã kiểm tra nội dung
+      write: function (name, obj, existing) { var txt = JSON.stringify(obj); return Promise.all([multipart(existing ? {} : { name: name, parents: [dataFolder], mimeType: 'application/json' }, txt, 'application/json', existing), sha256(txt)]).then(function (x) { return { id: x[0].id, version: String(x[0].version), sha: x[1] }; }); },     // bản 177: nhớ mã kiểm tra bản vừa gửi
       uploadBig: function (path, file) {       // tải lên dạng "resumable", từng khúc 8MB (file lớn đến 50MB)
         var segs = path.slice(); if (segs[0] === 'HATO ERP') segs[0] = ROOT_NAME;
         var CH = 8 * 1024 * 1024, mime = file.type || 'application/octet-stream';
@@ -438,6 +449,15 @@
   }
   function saveBase(n, p) { return n === '_props' || n === TOMB ? Promise.resolve() : IDB.set('base:' + n, { rows: (p && p.rows) || [] }); }
   function seq(list, fn) { return list.reduce(function (p, x) { return p.then(function () { return fn(x); }); }, Promise.resolve()); }
+  /* bản 177: chạy nhiều bảng cùng lúc (tối đa lim lượt gọi Drive song song); chờ tất cả xong rồi mới báo lỗi (ưu tiên lỗi thật hơn lỗi "thử lại") */
+  var PAR_MAX = 4;
+  function par(list, fn, lim) {
+    var i = 0, errs = [];
+    function next() { if (i >= list.length) return Promise.resolve(); var x = list[i++]; return Promise.resolve().then(function () { return fn(x); }).catch(function (e) { errs.push(e); }).then(next); }
+    var w = []; for (var k = 0; k < Math.min(lim || PAR_MAX, list.length); k++) w.push(next());
+    return Promise.all(w).then(function () { if (errs.length) throw errs.filter(function (e) { return e === LOCKED; })[0] || errs.filter(function (e) { return e !== RETRY; })[0] || errs[0]; });
+  }
+  function tombFirst(list, isTomb, fn) { var t = list.filter(isTomb), o = list.filter(function (x) { return !isTomb(x); }); return seq(t, fn).then(function () { return par(o, fn); }); }     // danh sách đã xóa luôn đi trước, rồi các bảng khác cùng lúc
   var RETRY = { retry: true }, LOCKED = { locked: true }, staleN = {};
   function nameOf(x) { return x.name.replace(/\.json$/, ''); }
   /* bản 41: Drive có 2 tệp cùng tên (vd hai cửa sổ cùng tạo TASKS.json khi bảng còn trống) → app nhận xen kẽ hai tệp, dữ liệu lúc ẩn lúc hiện.
@@ -473,24 +493,25 @@
       remote.forEach(function (x) {
         var n = x.name.replace(/\.json$/, ''), known = meta.versions[n];
         if (known && known.version === x.version && known.id === x.id) return;             // Drive không đổi
+        if (known && known.id === x.id && known.sha && x.sha256Checksum && known.sha === String(x.sha256Checksum).toLowerCase()) { known.version = x.version; return; }     // bản 177: Drive tự tăng số phiên bản sau khi ghi, nội dung vẫn đúng bản máy này đã có → không tải lại
         if (bad.indexOf(n) >= 0) return;
         tasks.push({ n: n, x: x, merge: !!meta.dirty[n] });
       });
       tasks.sort(function (a, b) { return (b.n === TOMB) - (a.n === TOMB); });          // nhận danh sách đã xóa trước khi gộp các bảng
-      return seq(tasks, function (t) {
+      return tombFirst(tasks, function (t) { return t.n === TOMB; }, function (t) {
         var sk = t.n + '@' + t.x.version, sha = (staleN[sk] || 0) >= 5 ? '' : t.x.sha256Checksum;      // đã thử 5 lần vẫn lệch mã → nhận (tránh kẹt mãi)
         return readChecked(t.n, t.x.id, sha).then(function (p) {
           delete staleN[sk];
           if (t.n === '_props' && checkSchema(p.props)) throw LOCKED;                 // bản 41: dữ liệu đã lên bản mới hơn máy này
-          if (t.n === TOMB) { tombUnion(p); meta.versions[t.n] = { id: t.x.id, version: t.x.version }; return IDB.set('meta', clone(meta)); }
+          if (t.n === TOMB) { tombUnion(p); meta.versions[t.n] = { id: t.x.id, version: t.x.version, sha: String(t.x.sha256Checksum || '').toLowerCase() }; return IDB.set('meta', clone(meta)); }
           var dirtyNow = !!(meta.dirty[t.n] || (wb.dirty && wb.dirty[t.n]));     // bản 39: xét lại lúc dữ liệu về — người dùng có thể vừa lưu trong lúc đang tải từ Drive
           if (dirtyNow && !t.merge) { t.merge = true; logEv('merge', t.n + ': có thay đổi mới trong lúc đang tải từ Drive → gộp, không ghi đè'); }
-          if (!t.merge) { applyPayload(t.n, p); meta.versions[t.n] = { id: t.x.id, version: t.x.version }; pulled = true; got.push(t.n); return saveBase(t.n, p).then(function () { return persistLocal([t.n]); }); }
-          if (t.n === '_props') { wb.props = Object.assign({}, p.props || {}, wb.props || {}); meta.versions[t.n] = { id: t.x.id, version: t.x.version }; pulled = true; return persistLocal([t.n]); }
+          if (!t.merge) { applyPayload(t.n, p); meta.versions[t.n] = { id: t.x.id, version: t.x.version, sha: String(t.x.sha256Checksum || '').toLowerCase() }; pulled = true; got.push(t.n); return saveBase(t.n, p).then(function () { return persistLocal([t.n]); }); }
+          if (t.n === '_props') { wb.props = Object.assign({}, p.props || {}, wb.props || {}); meta.versions[t.n] = { id: t.x.id, version: t.x.version, sha: String(t.x.sha256Checksum || '').toLowerCase() }; pulled = true; return persistLocal([t.n]); }
           return IDB.get('base:' + t.n).then(function (b) {
             var loc = wb.sheets[t.n] ? wb.sheets[t.n].exportRows() : [];
             applyPayload(t.n, { rows: mergeRows(t.n, b && b.rows, loc, p.rows || [], tombOf(t.n)) });
-            meta.versions[t.n] = { id: t.x.id, version: t.x.version }; pulled = true; merged.push(t.n); return persistLocal([t.n]);
+            meta.versions[t.n] = { id: t.x.id, version: t.x.version, sha: String(t.x.sha256Checksum || '').toLowerCase() }; pulled = true; merged.push(t.n); return persistLocal([t.n]);
           });
         }, function (e) {
           if (e === LOCKED) throw e;
@@ -512,15 +533,16 @@
     }).then(function () {
       var names = Object.keys(meta.dirty).filter(function (n) { return (n === '_props' || n === TOMB || wb.sheets[n]) && bad.indexOf(n) < 0 && stale.indexOf(n) < 0; });     // bản 41: bảng nhận về chưa khớp mã → chưa gửi (tránh ghi đè bằng dữ liệu cũ)
       names.sort(function (a, b) { return (b === TOMB) - (a === TOMB); });              // gửi danh sách đã xóa trước   // bảng có tệp lỗi: không ghi đè, chờ xử lý
-      return seq(names, function (n) {
+      return tombFirst(names, function (n) { return n === TOMB; }, function (n) {
         var k = meta.versions[n], pl;
         return (n !== '_props' && n !== TOMB && merged.indexOf(n) < 0 && k && k.id ? IDB.get('base:' + n) : Promise.resolve(null)).then(function (b) {
           pl = sheetPayload(n);                                                              // bản 39: chụp dữ liệu ngay lúc gửi (không phải trước khi đọc bản nền)
           if (b && JSON.stringify(b.rows) === JSON.stringify(pl.rows)) { delete meta.dirty[n]; return IDB.set('meta', clone(meta)); }   // giống bản đã đồng bộ → khỏi ghi lên Drive
           meta.dirty[n] = 2;                                                                  // đang gửi; nếu trong lúc gửi có sửa thêm thì onChange đặt lại = 1
-          return (k && k.id ? Drive.version(k.id) : Drive.list().then(function (rm) { return rm.some(function (x) { return x.name === FILE(n); }) ? 'exists' : null; })).then(function (v) {
+          return (k && k.id ? Drive.meta(k.id) : Drive.list().then(function (rm) { return rm.some(function (x) { return x.name === FILE(n); }) ? 'exists' : null; })).then(function (v) {
             if (!(k && k.id) && v === 'exists') { meta.dirty[n] = 1; throw RETRY; }   // bản 41: thiết bị khác vừa tạo tệp này → gộp vào tệp đó, không tạo tệp thứ hai
-            if (k && k.id && v != null && String(v) !== String(k.version)) { meta.dirty[n] = 1; throw RETRY; }   // thiết bị khác vừa ghi: gộp lại trước khi ghi
+            var ver = v && typeof v === 'object' ? v.version : v, same = v && typeof v === 'object' && k.sha && v.sha && v.sha === k.sha;     // bản 177: chỉ đổi số phiên bản, nội dung = bản máy này đã có → ghi luôn
+            if (k && k.id && ver != null && String(ver) !== String(k.version) && !same) { meta.dirty[n] = 1; throw RETRY; }   // thiết bị khác vừa ghi: gộp lại trước khi ghi
             return Drive.write(FILE(n), pl, k && k.id);
           }).then(function (r) {
             meta.versions[n] = r; if (meta.dirty[n] === 2) delete meta.dirty[n]; pushed.push(n);
@@ -650,7 +672,7 @@
   }
   function firstLoad(interactive) {
     signIn(interactive).then(function () { showGate([el('p', null, 'Đang tải dữ liệu từ Drive…')]); return Drive.init(); }).then(function () { return Drive.list(); }).then(function (remote) {
-      return Promise.all(remote.map(function (x) { var n = x.name.replace(/\.json$/, ''); return readChecked(n, x.id).catch(function (e) { throw new Error('Tệp ' + x.name + ' trên Drive ' + e.message + '. Hãy khôi phục từ thư mục "HA TO/Sao lưu".'); }).then(function (p) { applyPayload(n, p); meta.versions[n] = { id: x.id, version: x.version }; return saveBase(n, p).then(function () { return n; }); }); }));
+      return Promise.all(remote.map(function (x) { var n = x.name.replace(/\.json$/, ''); return readChecked(n, x.id).catch(function (e) { throw new Error('Tệp ' + x.name + ' trên Drive ' + e.message + '. Hãy khôi phục từ thư mục "HA TO/Sao lưu".'); }).then(function (p) { applyPayload(n, p); meta.versions[n] = { id: x.id, version: x.version, sha: String(x.sha256Checksum || "").toLowerCase() }; return saveBase(n, p).then(function () { return n; }); }); }));
     }).then(function (names) { return persistLocal(names); }).then(function () { PERF.firstLoad = Math.round(performance.now() - T0); start(); }).catch(function (e) { askLogin('Không đăng nhập được: ' + e.message); });
   }
   function start() {
