@@ -165,9 +165,15 @@
   }
   /* Bản 59: giữ đăng nhập. Vé Google (kiểu không có máy chủ) chỉ dùng được 1 giờ. Còn dưới 10 phút (hoặc đã hết) thì ở lần bấm chuột kế tiếp
      xin vé mới bằng cửa sổ Google tự đóng (prompt rỗng: không hỏi gì nếu trình duyệt còn đăng nhập Google), không tải lại trang.
-     Phải gọi ngay trong lúc bấm (trình duyệt chặn cửa sổ mở sau) → thư viện GSI tải sẵn khi mở app. Thất bại: ghi nhật ký, 1 phút sau mới thử lại. */
-  var RENEW_BEFORE = 10 * 60000, RENEW_WAIT = 60000, renewing = null, renewFailAt = 0;
+     Phải gọi ngay trong lúc bấm (trình duyệt chặn cửa sổ mở sau) → thư viện GSI tải sẵn khi mở app. Thất bại: ghi nhật ký, 1 phút sau mới thử lại.
+     Bản 179: có lúc Google trả lại vé cũ chỉ còn vài phút (24/12: còn 6 phút) → vé ngắn (short) dùng tới khi còn dưới 1 phút mới xin vé khác,
+     và hai lần mở cửa sổ cách nhau ít nhất 1 phút dù lần trước thành công; trước đây mỗi lần bấm lại mở cửa sổ Google. */
+  var RENEW_BEFORE = 10 * 60000, RENEW_WAIT = 60000, TOKEN_MIN = 60000, renewing = null, renewFailAt = 0, renewOkAt = 0;
   function gsiReady() { return !!(window.google && google.accounts && google.accounts.oauth2 && google.accounts.oauth2.initTokenClient); }
+  function newToken(v, sec) {           // vé vừa nhận từ Google: ghi nhớ trong máy
+    var ms = (+sec || 3600) * 1000; token = { v: v, exp: Date.now() + ms, short: ms <= RENEW_BEFORE };
+    try { localStorage.setItem('hato_token', JSON.stringify(token)); } catch (e) { console.warn('[HATO] Không lưu được vé đăng nhập vào máy:', e); }
+  }
   function tokenLeft() { return token.v ? token.exp - Date.now() : 0; }
   function silentToken() {
     if (renewing) return renewing;
@@ -178,19 +184,18 @@
       var tc = google.accounts.oauth2.initTokenClient({ client_id: CLIENT_ID, scope: SCOPE, prompt: '', login_hint: hint, hint: hint,
         callback: function (r) {
           if (!r || !r.access_token) return rej(new Error('Google không cấp vé đăng nhập mới' + (r && r.error ? ' (' + r.error + ')' : '') + '.'));
-          token = { v: r.access_token, exp: Date.now() + (+r.expires_in || 3600) * 1000 };
-          try { localStorage.setItem('hato_token', JSON.stringify(token)); } catch (e) { }
-          res();
+          newToken(r.access_token, r.expires_in); res();
         },
         error_callback: function (e) { rej(new Error('Không mở được cửa sổ đăng nhập Google' + (e && e.type ? ' (' + e.type + ')' : '') + '.')); } });
       tc.requestAccessToken({ prompt: '', login_hint: hint });
-    }).then(function () { renewing = null; renewFailAt = 0; logEv('auth', 'Đã gia hạn đăng nhập Google'); hatoSpeed('dangnhap', Date.now() - tA, 'Gia hạn đăng nhập Google (cửa sổ Google tự mở rồi đóng)'); setState({ needLogin: false }); }, function (e) { renewing = null; renewFailAt = Date.now(); logEv('error', 'Gia hạn đăng nhập: ' + e.message); hatoSpeed('dangnhap', Date.now() - tA, 'Gia hạn đăng nhập lỗi: ' + e.message); throw e; });
+    }).then(function () { renewing = null; renewFailAt = 0; renewOkAt = Date.now(); logEv('auth', 'Đã gia hạn đăng nhập Google'); hatoSpeed('dangnhap', Date.now() - tA, 'Gia hạn đăng nhập Google (cửa sổ Google tự mở rồi đóng)'); setState({ needLogin: false }); }, function (e) { renewing = null; renewFailAt = Date.now(); logEv('error', 'Gia hạn đăng nhập: ' + e.message); hatoSpeed('dangnhap', Date.now() - tA, 'Gia hạn đăng nhập lỗi: ' + e.message); throw e; });
     return renewing;
   }
   function renewOnGesture() {
     if ((LOCAL && !window.__hatoAuthTest) || !isReady || renewing || Date.now() - renewFailAt < RENEW_WAIT) return;
     if (!token.v) { try { var st = JSON.parse(localStorage.getItem('hato_token') || 'null'); if (st && st.v) token = st; } catch (e) { } }
-    if (!state.needLogin && tokenLeft() > RENEW_BEFORE) return;
+    if (token.v && Date.now() - renewOkAt < RENEW_WAIT) return;                      // vừa xin được vé
+    if (!state.needLogin && tokenLeft() > (token.short ? TOKEN_MIN : RENEW_BEFORE)) return;
     silentToken().then(function () { syncNow(); }, function () { });
   }
   document.addEventListener('pointerdown', renewOnGesture, true);
@@ -203,8 +208,7 @@
     history.replaceState(null, '', location.pathname + location.search);
     if (q.error) { authErr = 'Google từ chối: ' + q.error; return; }
     if (q.state !== sessionStorage.getItem('hato_state')) { authErr = 'Phiên đăng nhập không khớp, hãy thử lại.'; return; }
-    token = { v: q.access_token, exp: Date.now() + (+q.expires_in || 3600) * 1000 };
-    try { localStorage.setItem('hato_token', JSON.stringify(token)); } catch (e) { }
+    newToken(q.access_token, q.expires_in);
   })();
 
   var Drive = (function () {
