@@ -245,7 +245,7 @@ PAGES.quote = function (p, q) {
       !isNew && S.perms.quotes.edit && { sep: true },
       !isNew && S.perms.quotes.edit && { label: 'Xóa báo giá', id: 'miDelete', cls: 'dng', fn: function () { quoteDelete(qt, d.versions || []); } }].filter(Boolean);
     if (mNew.length) acts.push(menuBtn('Tạo từ báo giá', mNew, { id: 'btnQNew', title: 'Phiên bản mới, copy, báo giá cho khách khác, chuyển thành HĐ / PO' }));
-    acts.push(menuBtn('⋯ Thêm', mMore, { id: 'btnQMore', title: 'Phân tích nội bộ, kiểm tra, cân chi phí, xuất Excel / Word, xóa', 'aria-label': 'Thêm thao tác' }, true));
+    acts.push(menuBtn('⋯', mMore, { id: 'btnQMore', title: 'Phân tích nội bộ, kiểm tra, cân chi phí, xuất Excel / Word, xóa', 'aria-label': 'Thêm thao tác' }, true));
     if (convOut || canSync) acts.push(h('span', { class: 'qsep', 'aria-hidden': 'true' }));
     if (convOut) acts.push(h('button', { id: 'btnConvert', title: 'Báo giá đã gửi khách: chuyển thành HĐ / PO / Phụ lục HĐ', onclick: function () { convertModal(qt); } }, 'Chuyển thành HĐ / PO'));
     if (canSync) acts.push(h('button', { id: 'btnSyncDoc', title: 'Đưa dòng hàng, giá, VAT của báo giá này sang văn bản đã chuyển', onclick: doSync }, syncLabel));
@@ -528,7 +528,7 @@ PAGES.doc = function (p, q) {
     if (!isNew && S.perms.deliveries.create && (doc.type !== 'PLHD' || doc.status === 'DA_KY')) more.push({ label: 'Tạo phiếu giao (trang đầy đủ)', id: 'miDeliver', title: 'Mở phiếu giao mới, điền sẵn hàng còn lại của ' + doc.code + ' (nhập nhanh ở tab Hồ sơ giao hàng)', fn: function () { go('delivery/new?project=' + doc.project_id + '&doc=' + doc.id); } });
     if (!isNew && S.perms.docs.create && doc.type === 'HD') more.push({ label: 'Tạo PO từ HĐ', id: 'miPoFromHd', title: 'PO mới lấy hạng mục từ ' + doc.code + ', số lượng điền sẵn phần chưa ra PO', fn: function () { go(poNewUrl(doc.project_id, doc.id)); } });
     if (!isNew && S.perms.docs.create && (doc.type === 'HD' || doc.type === 'PO')) more.push({ label: 'Nhân bản', id: 'miDocCopy', title: 'Tạo HĐ / PO mới chép dòng hàng, giá bán, điều khoản từ ' + doc.code, fn: function () { docCopyModal(doc, sibs); } });
-    if (!isNew && S.perms.docs.edit) more.push({ sep: true }, { label: 'Xóa ' + (TYPE_LB[doc.type] || 'văn bản'), id: 'miDocDel', cls: 'dng', fn: function () { confirmBox('Xóa ' + ({ HD: 'hợp đồng', PLHD: 'phụ lục HĐ', PO: 'PO' }[doc.type] || 'văn bản') + ' ' + doc.code + '? Mất ' + lines.length + ' dòng hàng, điều khoản và các đợt thanh toán của văn bản. Tệp đính kèm vẫn giữ ở dự án.', function () { safe(call('remove', { table: 'docs', id: doc.id })).then(function (r) { if (r) backToList('docs'); }); }, 'Xóa ' + doc.code); } });
+    if (!isNew && S.perms.docs.edit) more.push({ sep: true }, { label: 'Xóa ' + ({ HD: 'hợp đồng', PLHD: 'phụ lục HĐ', PO: 'PO' }[doc.type] || 'văn bản'), id: 'miDocDel', cls: 'dng', fn: function () { confirmBox('Xóa ' + ({ HD: 'hợp đồng', PLHD: 'phụ lục HĐ', PO: 'PO' }[doc.type] || 'văn bản') + ' ' + doc.code + '? Mất ' + lines.length + ' dòng hàng, điều khoản và các đợt thanh toán của văn bản. Tệp đính kèm vẫn giữ ở dự án.', function () { safe(call('remove', { table: 'docs', id: doc.id })).then(function (r) { if (r) backToList('docs'); }); }, 'Xóa ' + doc.code); } });
     if (more.length) acts.push(menuBtn('⋯', more, { id: 'btnDocMore', title: 'Thêm: tạo đơn mua, phiếu giao, PO, nhân bản, xóa', 'aria-label': 'Thêm thao tác' }, true));
     setTitle(title, acts);
     if (d.from) v.appendChild(h('div', { class: 'card tkchk warn', id: 'copyNote' }, 'Bản sao của ' + d.from.code + ', chưa lưu. Kiểm tra số văn bản, ngày ký, dòng hàng rồi bấm "Lưu" (mã mới cấp khi lưu). Giá mua từ đơn mua / tờ khai không chép.'));
@@ -585,7 +585,7 @@ PAGES.doc = function (p, q) {
             if (busy.length) confirmBox('HĐ này đã có ' + busy.join(', ') + '. Ghi đè bằng phần của ' + src.code + '? (Chưa lưu: bấm Hủy sửa để bỏ.)', run, 'Ghi đè'); else run();
           });
         });
-      } }, '⧉ Chép từ HĐ khác ▾');
+      } }, 'Chép từ HĐ khác ▾');
     };
     if (TM) TM.onChk = function () { if (typeof tsLater === 'function') tsLater(); };      // bản 161: tích chứng từ → cập nhật chấm vàng tab
     if (TM) TM.toInfo = function () { TS.show('info', true); setTimeout(function () { payCondC.scrollIntoView({ block: 'start' }); }, 30); };
@@ -1015,7 +1015,7 @@ PAGES.delivery = function (p, q) {
     if (!isNew && S.perms.files.create) acts.push(photoBtn({ id: 'btnPhotoTop', label: 'Chụp BBGH', kind: 'BBGH', code: dv.code, where: function () { return { project_id: dv.project_id, ref_type: 'delivery', ref_id: dv.id, kind: 'BBGH' }; }, after: function () { if (filesBox && filesBox._load) filesBox._load(); } }));
     acts.push(h('button', { id: 'btnDlMsg', title: 'Tin báo lịch giao hàng để dán Zalo / email (chỉ sao chép, không tự gửi)', onclick: function () { if (!lines.some(function (l) { return l.name; })) return toast('Phiếu giao chưa có dòng hàng', true); msgModal('Tin báo lịch giao hàng', deliveryMsgText(Object.assign({}, dv, f.get()), lines)); } }, 'Tin Zalo'));
     if (canEdit) acts.push(h('button', { class: 'pri', onclick: function () { save(false); } }, 'Lưu'));
-    if (!isNew && S.perms.deliveries.edit) acts.push(h('button', { class: 'dng', onclick: function () { confirmBox('Xóa phiếu giao hàng ' + (dv.code || '') + '? Mất ' + lines.length + ' dòng hàng của đợt giao, số còn phải giao tính lại. Tệp đính kèm vẫn giữ ở dự án.', function () { safe(call('remove', { table: 'deliveries', id: dv.id })).then(function (r) { if (r) backToList('deliveries'); }); }, 'Xóa ' + (dv.code || 'phiếu giao hàng')); } }, 'Xóa'));
+    if (!isNew && S.perms.deliveries.edit) acts.push(h('button', { class: 'dng', onclick: function () { confirmBox('Xóa phiếu giao hàng ' + (dv.code || '') + '? Mất ' + lines.length + ' dòng hàng của đợt giao, số còn phải giao tính lại. Tệp đính kèm vẫn giữ ở dự án.', function () { safe(call('remove', { table: 'deliveries', id: dv.id })).then(function (r) { if (r) backToList('deliveries'); }); }, 'Xóa ' + (dv.code || 'phiếu giao hàng')); } }, 'Xóa phiếu giao'));
     setTitle(isNew ? 'Phiếu giao hàng mới' : 'Giao hàng ' + dv.code, acts);
     /* bản 72: Thông tin → Hàng giao (chọn văn bản ngay trên bảng) → Thông tin in biên bản (gập) → Chứng từ kèm theo (gập) → Tệp đính kèm cuối */
     var mb = f.el.querySelector('details.fmore');
@@ -1120,7 +1120,7 @@ function docFilesCard(doc, isNew, pending, o) {
   var inp = h('input', { type: 'file', multiple: true, accept: '.pdf,.jpg,.jpeg,.png,.heic,.doc,.docx,.xls,.xlsx,.zip,.rar' });
   card.id = 'docFiles'; card.appendChild(h('h3', null, 'Hồ sơ tệp', h('span', { class: 'ttl-n' }, 'mọi tệp của ' + (TYPE_LB[doc.type] || 'văn bản') + ': hợp đồng, PO, BBGH, bảo lãnh, đề nghị thanh toán…')));
   if (isNew) {
-    var draw0 = function () { list.innerHTML = ''; pending.forEach(function (f0, i) { list.appendChild(h('div', { class: 'bar2' }, '📄 ' + f0.name + ' · ' + fileSize(f0.size), h('button', { class: 'dng', onclick: function (ev) { delAsk(ev, 'Bỏ tệp ' + f0.name + ' khỏi danh sách tải lên?', function () { pending.splice(i, 1); draw0(); }, { label: 'Bỏ tệp' }); } }, 'Bỏ'))); }); if (!pending.length) list.appendChild(h('div', { class: 'mut' }, 'Chọn tệp, sẽ tải lên khi lưu văn bản.')); };
+    var draw0 = function () { list.innerHTML = ''; pending.forEach(function (f0, i) { list.appendChild(h('div', { class: 'bar2' }, f0.name + ' · ' + fileSize(f0.size), h('button', { class: 'dng', onclick: function (ev) { delAsk(ev, 'Bỏ tệp ' + f0.name + ' khỏi danh sách tải lên?', function () { pending.splice(i, 1); draw0(); }, { label: 'Bỏ tệp' }); } }, 'Bỏ'))); }); if (!pending.length) list.appendChild(h('div', { class: 'mut' }, 'Chọn tệp, sẽ tải lên khi lưu văn bản.')); };
     inp.onchange = function () { Array.prototype.slice.call(inp.files).forEach(function (f0) { if (f0.size > FILE_MAX) toast(f0.name + ': quá 50MB', true); else pending.push(f0); }); inp.value = ''; draw0(); };
     if (S.perms.files.create) card.appendChild(h('div', { class: 'bar2' }, inp, photoBtn({ label: 'Chụp ảnh', kind: doc.type, code: 'moi', onFiles: function (fs) { fs.forEach(function (f0) { pending.push(f0); }); draw0(); } })));
     card.appendChild(list); draw0(); return card;
@@ -1235,7 +1235,7 @@ function termBaseOpts(kind) {
 var TERM_KIND_DEF = { TU: { base: 'sign', remind: 5 }, TRUOC: { base: '', days: 0, remind: '' }, DOT: { base: 'lot', days: 45, remind: 7 }, QT: { base: 'acc', days: 60, remind: 7 }, GL: { base: 'wend', days: 30, remind: 15 } };
 var TERM_REMIND = function (t) { return /tạm ứng/i.test(t.name || '') ? 5 : 7; };
 function newTid() { return 'T' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
-function attBtn(n, label, open) { return h('button', { type: 'button', class: 'mini att-b', title: (n ? n + ' tệp · ' : 'Chưa có tệp · ') + 'bấm để xem / đính kèm ' + label, 'aria-label': 'Tệp đính kèm ' + label + (n ? ' (' + n + ')' : ''), onclick: open }, '📎' + (n ? ' ' + n : ' +')); }
+function attBtn(n, label, open) { return h('button', { type: 'button', class: 'mini att-b', title: (n ? n + ' tệp · ' : 'Chưa có tệp · ') + 'bấm để xem / đính kèm ' + label, 'aria-label': 'Tệp đính kèm ' + label + (n ? ' (' + n + ')' : ''), onclick: open }, icx('clip'), n ? ' ' + n : ' +'); }
 function attModal(doc, refType, refId, kind, code, title, reload) {      // tệp của 1 đợt thanh toán / bảo lãnh / đợt giao — cũng hiện ở tab Hồ sơ tệp
   modal({ title: 'Tệp đính kèm · ' + title, body: refFilesCard(doc.project_id, refType, refId, kind, code, refType === 'delivery' ? '' : doc.id), wide: true, onclose: reload });
 }

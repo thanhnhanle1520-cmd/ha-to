@@ -91,7 +91,7 @@ PAGES.rfq = function (p, q) {
     if (!isNew) ps.disabled = true;
     var fi = h('input', { type: 'file', accept: '.xlsx,.xls,.xlsm', onchange: function () { var f = fi.files[0]; if (f) openFile(f); } });
     srcCard.appendChild(h('h3', null, '1. Dự án và file Excel của khách'));
-    srcCard.appendChild(h('div', { class: 'bar2' }, h('label', null, 'Dự án ', ps), R.file_name ? h('span', null, '📄 ', h('b', null, R.file_name)) : null, isNew ? h('label', null, R.file_name ? 'Đổi file ' : 'File khách ', fi) : null, R.file_url ? h('a', { href: R.file_url, target: '_blank' }, 'Mở file gốc trên Drive') : null));
+    srcCard.appendChild(h('div', { class: 'bar2' }, h('label', null, 'Dự án ', ps), R.file_name ? h('span', null, icx('quotes'), ' ', h('b', null, R.file_name)) : null, isNew ? h('label', null, R.file_name ? 'Đổi file ' : 'File khách ', fi) : null, R.file_url ? h('a', { href: R.file_url, target: '_blank' }, 'Mở file gốc trên Drive') : null));
     if (!R.rows.length) { srcCard.appendChild(h('p', { class: 'mut' }, 'Chọn file .xlsx / .xls khách gửi. HA TO tự tìm dòng tiêu đề và ghép cột; bạn kiểm tra rồi chọn các dòng cần báo giá. File gốc được lưu lên Drive của dự án.')); return; }
     var bar = h('div', { class: 'bar2' });
     if (R.sheets.length > 1) bar.appendChild(h('label', null, 'Trang tính ', sel(R.sheets.map(function (n) { return [n, n]; }), R.sheet, function (e) { pickSheet(e.target.value); })));
@@ -139,7 +139,7 @@ PAGES.rfq = function (p, q) {
     var srch = h('input', { type: 'search', placeholder: 'Tìm trong file…', value: qtext, oninput: debounce(function (e) { qtext = e.target.value; page = 1; drawRows(); var s2 = rowCard.querySelector('input[type=search]'); if (s2) { s2.focus(); s2.setSelectionRange(s2.value.length, s2.value.length); } }, 250) });
     rowCard.appendChild(h('div', { class: 'bar2' }, srch, sel([['all', 'Tất cả dòng'], ['item', 'Chỉ dòng hàng'], ['in', 'Đã đưa vào báo giá'], ['out', 'Dòng hàng chưa đưa vào']], filt, function (e) { filt = e.target.value; page = 1; drawRows(); }),
       h('span', { class: 'mut' }, nChk ? 'Đang chọn ' + nChk + ' dòng:' : 'Tích chọn dòng (giữ Shift để chọn một dải), rồi:'),
-      h('button', { class: 'pri', disabled: nChk < 2, onclick: doMerge, title: 'Nhiều dòng thành 1 hạng mục trọn gói' }, '⧉ Gộp thành 1 hạng mục'),
+      h('button', { class: 'pri', disabled: nChk < 2, onclick: doMerge, title: 'Nhiều dòng thành 1 hạng mục trọn gói' }, 'Gộp thành 1 hạng mục'),
       h('button', { disabled: !nChk, onclick: doAddEach }, '+ Đưa vào báo giá (mỗi dòng 1 hạng mục)'),
       h('button', { disabled: !nChk, onclick: doRemove }, '− Loại khỏi báo giá'),
       h('button', { disabled: !nChk, onclick: function () { chk = {}; drawRows(); } }, 'Bỏ chọn'),
@@ -202,7 +202,7 @@ PAGES.rfq = function (p, q) {
   }
   function drawActs() {
     actBar.innerHTML = ''; if (!R.rows.length) return;
-    [h('button', { onclick: function () { doSave(false); } }, '💾 Lưu bản nhập'),
+    [h('button', { onclick: function () { doSave(false); } }, 'Lưu bản nhập'),
       h('button', { class: 'pri', disabled: !R.groups.length, onclick: function () { doSave(true); } }, 'Tạo báo giá từ ' + R.groups.length + ' hạng mục →'),
       R.quote_id ? h('a', { href: '#/quote/' + R.quote_id, style: 'margin-left:8px' }, 'Mở báo giá đã tạo') : null,
       !isNew && S.perms.quotes.edit ? h('button', { class: 'dng', onclick: function () { confirmBox('Xóa bản nhập ' + (R.code || '') + '? (báo giá đã tạo vẫn giữ nguyên)', function () { safe(call('rfqRemove', { id: R.id })).then(function (r) { if (r) go('rfqs'); }); }, 'Xóa bản nhập'); } }, 'Xóa bản nhập') : null].forEach(function (x) { if (x) actBar.appendChild(x); });

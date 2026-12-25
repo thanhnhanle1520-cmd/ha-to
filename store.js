@@ -129,7 +129,7 @@
     else { txt = 'Đã lưu'; full = 'Đã lưu lên Google Drive'; }
     chip.style.color = '#374151';
     chip.appendChild(el('span', { class: 'dot', style: 'background:' + col + ';width:8px;height:8px;border-radius:50%;display:inline-block' }));
-    chip.appendChild(el('span', { class: 'tx' }, '☁ ' + txt));
+    chip.appendChild(el('span', { class: 'tx' }, txt));
     if (state.needLogin) chip.appendChild(el('button', { style: 'border:0;background:#0b5ca8;color:#fff;border-radius:6px;padding:2px 9px;cursor:pointer', onclick: function () { signIn(true).then(function () { return syncNow(); }); } }, 'Đăng nhập'));
     if (state.conflict) chip.appendChild(el('button', { style: 'border:0;background:#dc2626;color:#fff;border-radius:6px;padding:2px 9px;cursor:pointer', onclick: resolveConflict }, 'Xử lý'));
     chip.title = full + (state.msg && state.msg !== full ? '\n' + state.msg : '') + '\nBấm để mở menu Dữ liệu và đồng bộ'; chip.setAttribute('aria-label', full); chip.style.cursor = 'pointer';

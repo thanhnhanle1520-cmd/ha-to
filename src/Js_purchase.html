@@ -179,7 +179,7 @@ PAGES.purchase = function (p, q) {
     function codeCell(l, i) {
       var nm = h('div', { class: 'mut', style: 'font-size:11px;max-width:170px' }, l.code_name || '', l.code_bad ? h('span', { class: 'badge b-bad', style: 'font-size:10px' }, 'mã không có trong Bảng giá') : null, l._dirty ? h('span', { class: 'badge b-warn', style: 'margin-left:4px;font-size:10px', title: 'Bấm "Lưu" để ghi' }, 'chưa lưu') : null);
       var ci = h('input', { type: 'text', value: l.code || '', placeholder: 'mã hàng', style: 'width:84px', 'aria-label': 'Mã hàng dòng ' + (i + 1), oninput: function () { l.code = ci.value.trim().toUpperCase(); l.code_name = ''; l.code_bad = false; l._dirty = 1; nm.innerHTML = ''; nm.appendChild(h('span', { class: 'badge b-warn', style: 'font-size:10px' }, 'chưa lưu')); } });
-      var pick = h('button', { type: 'button', class: 'mini', title: 'Tìm mã trong Bảng giá', 'aria-label': 'Tìm mã hàng dòng ' + (i + 1), onclick: function () { catPick(l.model || l.name, function (t) { setCodes([{ l: l, code: t.code, name: t.name }]); }); } }, '🔍');
+      var pick = h('button', { type: 'button', class: 'mini', title: 'Tìm mã trong Bảng giá', 'aria-label': 'Tìm mã hàng dòng ' + (i + 1), onclick: function () { catPick(l.model || l.name, function (t) { setCodes([{ l: l, code: t.code, name: t.name }]); }); } }, icx('search'));
       return h('td', { class: 'pucode' }, h('div', { style: 'display:flex;gap:3px;align-items:center' }, ci, canEdit ? pick : null), nm,
         !l.code && l.suggest ? h('div', { class: 'tksug' }, (l.suggest.by === 'hd' ? 'Theo HĐ/PO: ' : 'Gợi ý: '), h('b', null, l.suggest.code), ' ', l.suggest.name || '', canEdit ? h('button', { type: 'button', class: 'mini', style: 'display:block;margin-top:3px', onclick: function () { setCodes([{ l: l, code: l.suggest.code, name: l.suggest.name }]); } }, 'Gán') : null) : null,
         canEdit && canCat && !l.code ? h('button', { type: 'button', class: 'mini pucat', title: 'Hàng chưa có trong Bảng giá: thêm mã mới (điền sẵn theo dòng đơn mua)', onclick: function () { puCatAdd([l], setCodes); } }, '+ Bảng giá') : null);
@@ -224,7 +224,7 @@ PAGES.purchase = function (p, q) {
     draw();
     /* hàng về theo đợt */
     if (!isNew) v.appendChild(receiptsCard(pu, d));
-    if (!isNew && S.perms.files.view) { var fpid = (lines[0] || {}).project_id; v.appendChild(fpid ? refFilesCard(fpid, 'purchase', pu.id, 'DM', pu.code) : h('div', { class: 'card mut' }, '📎 Tệp đính kèm: cần ít nhất 1 dòng hàng (tệp lưu theo dự án của dòng đầu).')); }
+    if (!isNew && S.perms.files.view) { var fpid = (lines[0] || {}).project_id; v.appendChild(fpid ? refFilesCard(fpid, 'purchase', pu.id, 'DM', pu.code) : h('div', { class: 'card mut' }, 'Tệp đính kèm: cần ít nhất 1 dòng hàng (tệp lưu theo dự án của dòng đầu).')); }
     if (!canEdit) v.querySelectorAll('.card input, .card select, .card textarea').forEach(function (e) { if (!e.closest('.rcard') && !e.closest('.refiles')) e.disabled = true; });
     function save() {
       if (!f.check()) return;
@@ -242,11 +242,11 @@ PAGES.purchase = function (p, q) {
         } else next();
       });
     }
-    var acts = [h('button', { onclick: function () { go('purchases'); } }, 'Danh sách')];
+    var acts = [];
     if (canEdit) acts.push(h('button', { class: 'pri', onclick: save }, 'Lưu'));
     if (lines.length || !isNew) acts.push(h('button', { id: 'btnPuMsg', title: 'Tin gửi nhà cung cấp để dán Zalo / email (chỉ sao chép, không tự gửi)', onclick: function () { var sp = sups.filter(function (s) { return s.id === f.inputs.supplier_id.value; })[0]; msgModal('Tin gửi nhà cung cấp', purchaseMsgText(Object.assign({ code: pu.code }, f.get()), sp ? sp.name : '', lines)); } }, 'Tin gửi NCC'));
     if (!isNew && S.perms.purchases.create) acts.push(h('button', { id: 'btnPuCopy', title: 'Tạo đơn mua mới (Nháp) chép NCC, dòng hàng, giá mua từ ' + pu.code, onclick: function () { confirmBox('Tạo đơn mua mới (Nháp) chép từ ' + pu.code + '? Không chép đợt hàng về, ngày dự kiến về.', function () { safe(call('copyPurchase', { id: pu.id })).then(function (r) { if (r) { MEMO = {}; toast('Đã tạo ' + r.code + ' (Nháp)'); go('purchase/' + r.id); } }); }, 'Nhân bản'); } }, 'Nhân bản'));
-    if (!isNew && S.perms.purchases.edit) acts.push(h('button', { class: 'dng', onclick: function () { confirmBox('Xóa đơn mua ' + pu.code + '? Mất ' + lines.length + ' dòng hàng đã đặt, HĐ / PO báo lại các dòng này là chưa đặt mua.', function () { safe(call('purchaseRemove', { id: pu.id })).then(function (x) { if (x) { toast('Đã xóa'); go('purchases'); } }); }, 'Xóa ' + pu.code); } }, 'Xóa'));
+    if (!isNew && S.perms.purchases.edit) acts.push(h('button', { class: 'dng', onclick: function () { confirmBox('Xóa đơn mua ' + pu.code + '? Mất ' + lines.length + ' dòng hàng đã đặt, HĐ / PO báo lại các dòng này là chưa đặt mua.', function () { safe(call('purchaseRemove', { id: pu.id })).then(function (x) { if (x) { toast('Đã xóa'); go('purchases'); } }); }, 'Xóa ' + pu.code); } }, 'Xóa đơn mua'));
     setTitle(isNew ? 'Tạo đơn mua' : 'Đơn mua ' + pu.code + (pu.supplier_name ? ' · ' + pu.supplier_name : ''), acts);
     /* bản 104: đơn mua đã lưu → chế độ xem; đợt hàng về vẫn ghi như cũ */
     if (canEdit && !isNew) { var can0 = canEdit; viewLock({ parts: [head, tblWrap.closest('.card')], onToggle: function (lk) { canEdit = can0 && !lk; draw(); } }); }
@@ -292,7 +292,7 @@ function receiptsCard(pu, d) {
     var acts = S.perms.purchases.edit ? h('span', { class: 'rc-acts' },
       h('button', { type: 'button', class: 'sm', title: 'Sửa số lượng / ngày của đợt này', onclick: function () { receiptModal(pu, d, r); } }, 'Sửa'),
       h('button', { type: 'button', class: 'sm dng', title: 'Xóa đợt này (ví dụ hàng lỗi trả lại nhà cung cấp) — số đặt giữ nguyên, phần này quay lại "Còn chờ về"', onclick: function () { confirmBox('Xóa đợt hàng về ' + r.code + '? Số lượng của đợt này sẽ quay lại "Còn chờ về", số đặt giữ nguyên.', function () { safe(call('receiptRemove', { id: r.id })).then(function (x) { if (x) { toast('Đã xóa ' + r.code); route(); } }); }, 'Xóa ' + r.code); } }, 'Xóa')) : null;
-    card.appendChild(h('div', { class: 'rc-blk', 'data-id': r.id }, h('div', { class: 'rc-h' }, h('b', null, '🔒 ' + r.code), h('span', null, ' · ngày ' + D(r.date)), r.note ? h('span', { class: 'mut' }, ' · ' + r.note) : null, r.created_by ? h('span', { class: 'mut', style: 'font-size:12px' }, ' · ' + r.created_by) : null, acts),
+    card.appendChild(h('div', { class: 'rc-blk', 'data-id': r.id }, h('div', { class: 'rc-h' }, h('b', null, icx('lock'), ' ' + r.code), h('span', null, ' · ngày ' + D(r.date)), r.note ? h('span', { class: 'mut' }, ' · ' + r.note) : null, r.created_by ? h('span', { class: 'mut', style: 'font-size:12px' }, ' · ' + r.created_by) : null, acts),
       h('table', { class: 't tgrid' }, h('tbody', null, r.items.map(function (x) { return h('tr', null, h('td', null, name[x.purchase_item_id] || '?'), h('td', { class: 'r', style: 'width:140px' }, N(x.qty) + ' ' + (unit[x.purchase_item_id] || ''))); })))));
   });
   return card;

@@ -126,7 +126,7 @@ PAGES.payplan = function () {
     var v = $('#view'); v.innerHTML = '';
     var wk = P.rows.filter(function (r) { return r.bucket === 'QUA' || r.bucket === 'TUAN'; });
     var copyWk = function (rows, title) { copyText(payPlanText(rows, title)).then(function (ok) { toast(ok ? 'Đã chép ' + rows.length + ' khoản. Dán vào Zalo.' : 'Trình duyệt chặn chép.', !ok); }); };
-    setTitle('Kế hoạch thu tiền', [h('button', { id: 'btnPpCopy', title: 'Chép danh sách quá hạn + đến hạn tuần này (theo khách) để dán Zalo', disabled: !wk.length, onclick: function () { copyWk(wk, 'KẾ HOẠCH THU TIỀN đến ' + D(P.week_end)); } }, '📋 Chép tin tuần này')]);
+    setTitle('Kế hoạch thu tiền', [h('button', { id: 'btnPpCopy', title: 'Chép danh sách quá hạn + đến hạn tuần này (theo khách) để dán Zalo', disabled: !wk.length, onclick: function () { copyWk(wk, 'KẾ HOẠCH THU TIỀN đến ' + D(P.week_end)); } }, 'Chép tin tuần này')]);
     var kpi = function (lb, val, cls, sub) { return h('div', { class: 'card pp-k', style: 'flex:1;min-width:170px;margin:0' }, h('div', { class: 'mut', style: 'font-size:12.5px' }, lb), h('div', { style: 'font-size:20px;font-weight:600', class: cls || '' }, M(val) + ' đ'), sub ? h('div', { class: 'mut', style: 'font-size:12px' }, sub) : null); };
     var nq = P.rows.filter(function (r) { return r.bucket === 'QUA'; }).length;
     v.appendChild(h('div', { id: 'ppKpi', style: 'display:flex;gap:10px;flex-wrap:wrap;margin-bottom:10px' },
@@ -136,7 +136,7 @@ PAGES.payplan = function () {
       filters: [{ label: 'Mọi thời gian', name: 'Thời gian', opts: PP_BK, get: function (r) { return r.bucket; }, chips: false },
         { label: 'Mọi trạng thái', opts: Object.keys(PP_ST).map(function (k) { return [k, PP_ST[k][1]]; }), get: function (r) { return r.state; }, chips: false },
         { label: 'Mọi khách hàng', opts: P.rows.map(function (r) { return r.customer; }).filter(function (x, i, a) { return x && a.indexOf(x) === i; }).sort().map(function (x) { return [x, x]; }), get: function (r) { return r.customer; }, chips: false }],
-      select: { actions: [{ label: '📋 Chép tin Zalo', fn: function (rows) { copyWk(rows, 'KẾ HOẠCH THU TIỀN'); } }] },
+      select: { actions: [{ label: 'Chép tin Zalo', fn: function (rows) { copyWk(rows, 'KẾ HOẠCH THU TIỀN'); } }] },
       cols: [{ k: 'due_date', label: 'Hạn', fmt: function (r) { return r.due_date ? h('span', null, D(r.due_date), r.kind === 'TRUOC' ? h('div', { class: 'mut', style: 'font-size:12px' }, 'giao dự kiến') : null) : h('span', { class: 'mut' }, '—'); } },
         { k: 'state', label: 'Trạng thái', val: function (r) { return (PP_ST[r.state] || [])[1]; }, fmt: function (r) { var s = PP_ST[r.state] || ['', r.state]; return h('span', { class: 'badge ' + s[0] }, s[1] + (r.state === 'QUA' ? ' ' + (-r.gap) + ' ngày' : r.state === 'SAP' ? ' · còn ' + r.gap + ' ngày' : '')); } },
         { k: 'customer', label: 'Khách hàng', max: 34 }, { k: 'project', label: 'Dự án', max: 30 },
@@ -409,7 +409,7 @@ PAGES.customers = function () {
       xls: 'Danh_sach_khach_hang', xlsCols: [['code', 'Mã KH'], ['name', 'Tên khách hàng'], ['short_name', 'Tên viết tắt'], ['tax_code', 'MST'], ['address', 'Địa chỉ'], ['rep_name', 'Người đại diện'], ['rep_title', 'Chức vụ'], ['contact', 'Người liên hệ'], ['phone', 'Điện thoại'], ['email', 'Email'], ['bank_account', 'Tài khoản ngân hàng'], ['project_count', 'Số dự án'], ['status', 'Trạng thái']].map(function (c) { return { k: c[0], label: c[1] }; }),
       filters: [{ label: 'Mọi trạng thái', opts: [['Hoạt động', 'Hoạt động'], ['Ngừng', 'Ngừng']], get: function (r) { return r.status; } }],
       cols: [{ k: 'code', label: 'Mã KH' },
-        { k: 'name', label: 'Tên khách hàng', max: 60, maxw: '460px', fmt: function (r) { return h('span', { title: r.name + (r.address ? '\n📍 ' + r.address : '') }, r.name); } },
+        { k: 'name', label: 'Tên khách hàng', max: 60, maxw: '460px', fmt: function (r) { return h('span', { title: r.name + (r.address ? '\nĐịa chỉ: ' + r.address : '') }, r.name); } },
         { k: 'tax_code', label: 'MST', fmt: function (r) { return dash(r.tax_code); } }, { k: 'contact', label: 'Người liên hệ', fmt: function (r) { return dash(r.contact); } },
         { k: 'phone', label: 'Điện thoại', fmt: function (r) { return r.phone ? h('a', { href: 'tel:' + String(r.phone).replace(/[^\d+]/g, ''), onclick: function (e) { e.stopPropagation(); } }, r.phone) : dash(''); } },
         { k: 'project_count', label: 'Số dự án', cls: 'r', val: function (r) { return num(r.project_count); } },
@@ -464,7 +464,7 @@ PAGES.customer = function (p) {
         filters: [{ label: 'Mọi loại', opts: [['HD', 'Hợp đồng'], ['PO', 'PO'], ['PLHD', 'Phụ lục HĐ']], get: function (r) { return r.type; } }],
         cols: [{ k: 'code', label: 'Mã' }, { k: 'type', label: 'Loại', fmt: function (r) { return h('span', { class: 'badge b-info' }, TYPE_LB[r.type] || r.type); } }, { k: 'doc_no', label: 'Số văn bản', fmt: function (r) { return dash(r.doc_no); } },
           { k: 'sign_date', label: 'Ngày ký', fmt: function (r) { return D(r.sign_date); } }, { k: 'project_name', label: 'Dự án' }, { k: 'value', label: 'Giá trị (chưa VAT)', cls: 'r', fmt: function (r) { return M(r.value); } },
-          { k: 'n_files', label: '📎', cls: 'c', fmt: function (r) { return r.n_files ? '📎' + r.n_files : ''; } }] }));
+          { k: 'n_files', label: 'Tệp', cls: 'c', fmt: function (r) { return r.n_files ? h('span', null, icx('clip'), r.n_files) : ''; } }] }));
     } else {
       var IC = { quote: ['Báo giá', 'b-info'], doc: ['Ký', 'b-ok'], delivery: ['Giao hàng', 'b-warn'], pay: ['Thu tiền', 'b-ok'] };
       host.appendChild(table({ rows: b.events, search: function (r) { return r.title + ' ' + r.sub; }, onRow: function (r) { if (r.link) go(r.link); }, empty: 'Chưa có giao dịch.', pageSize: 100,

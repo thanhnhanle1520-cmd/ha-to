@@ -119,7 +119,7 @@ function noteBell() {
   var bar = document.getElementById('bar'); if (!bar) return;
   var b = document.getElementById('btnNotif');
   if (!b) {
-    b = h('button', { id: 'btnNotif', type: 'button', class: 'ic', onclick: noteOpen }, h('span', { 'aria-hidden': 'true' }, '🔔'), h('span', { class: 'cnt' }));
+    b = h('button', { id: 'btnNotif', type: 'button', class: 'ic', onclick: noteOpen }, icx('bell'), h('span', { class: 'cnt' }));
     var acts = document.getElementById('acts'); bar.insertBefore(b, acts ? acts.nextSibling : null);
   }
   var seen = +(localStorage.getItem(NOTE_SEEN) || 0), n = noteList().filter(function (x) { return x.e && x.t > seen; }).length, c = b.querySelector('.cnt');
@@ -288,7 +288,7 @@ function fileKindOf(r) {
 function fileNameCell(r, list) {
   var open = function (e) { if (e && (e.ctrlKey || e.metaKey || e.shiftKey || e.button === 1)) return; if (e) e.preventDefault(); fileView(list || [r], (list || [r]).indexOf(r)); };
   return h('span', { class: 'fncell', style: 'display:inline-flex;gap:6px;align-items:center' },
-    h('button', { type: 'button', class: 'mini fview', title: 'Xem tệp ngay trong app', 'aria-label': 'Xem ' + r.name, onclick: open }, '👁'),
+    h('button', { type: 'button', class: 'mini fview', title: 'Xem tệp ngay trong app', 'aria-label': 'Xem ' + r.name, onclick: open }, icx('eye')),
     h('a', { href: r.url || '#', target: '_blank', rel: 'noopener', title: 'Bấm để xem · Ctrl+bấm: mở trên Drive', onclick: open }, r.name));
 }
 function fileView(list, idx) {
@@ -307,7 +307,7 @@ function fileView(list, idx) {
   function show(k) {
     if (k < 0 || k >= list.length) return; i = k; z = 1; rot = 0; cur = null;
     var r = list[i], id = fileDriveId(r.url), kd = fileKindOf(r);
-    md.querySelector('.mh b').textContent = '👁 ' + r.name;
+    md.querySelector('.mh b').textContent = r.name;
     info.textContent = [r.kind_label, fileSize(r.size), r.created_by ? 'Người tải: ' + r.created_by : '', r.created_at ? 'Lúc: ' + r.created_at : ''].filter(Boolean).join(' · ');
     pos.textContent = (i + 1) + ' / ' + list.length; prev.disabled = i === 0; next.disabled = i === list.length - 1;
     drv.href = r.url || '#'; drv.style.display = /^https:\/\/(drive|docs)\.google\.com\//.test(r.url || '') ? '' : 'none';
@@ -333,7 +333,7 @@ function fileView(list, idx) {
   var md = null;
   var onKey = function (e) { if (!document.getElementById('fvBody')) return document.removeEventListener('keydown', onKey); if (/^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement || {}).tagName)) return; if (e.key === 'ArrowLeft') { e.preventDefault(); show(i - 1); } else if (e.key === 'ArrowRight') { e.preventDefault(); show(i + 1); } };
   document.addEventListener('keydown', onKey);
-  var ctl = modal({ title: '👁', wide: true, body: h('div', { id: 'fileView' }, h('div', { class: 'bar2', style: 'margin-bottom:4px' }, prev, pos, next, tools, h('span', { class: 'sp' }), dlBtn, drv), info, body),
+  var ctl = modal({ title: 'Xem tệp', wide: true, body: h('div', { id: 'fileView' }, h('div', { class: 'bar2', style: 'margin-bottom:4px' }, prev, pos, next, tools, h('span', { class: 'sp' }), dlBtn, drv), info, body),
     buttons: [], closeLabel: 'Đóng', onclose: function () { document.removeEventListener('keydown', onKey); urls.forEach(function (u) { try { URL.revokeObjectURL(u); } catch (e) { } }); } });
   md = document.getElementById('fileView').closest('.md'); md.style.maxWidth = '1100px'; md.style.width = '94vw';
   show(i);
@@ -495,13 +495,13 @@ function xlsNum(tx) {
 }
 function tableXlsx(name, cols, rows) {
   var cs = [].concat.apply([], cols.filter(function (c) { return c.label && c.xls !== false; }).map(function (c) { return c.xsplit || [c]; }));      // bản 81: cột gộp → tách lại khi ra Excel
-  var head = cs.map(function (c) { return c.label === '📎' ? 'Số tệp' : c.label; });
+  var head = cs.map(function (c) { return c.label === 'Tệp' ? 'Số tệp' : c.label; });
   var data = rows.map(function (r) {
     return cs.map(function (c) {
       if (c.xv) return c.xv(r);
       var raw0 = r[c.k], tx = c.fmt ? cellText(c.fmt(r)) : (raw0 == null ? '' : String(raw0));
       var nv = !XLS_TEXT_COL.test(c.k) && (typeof raw0 === 'number' || (c.cls && /\br\b/.test(c.cls))) ? xlsNum(tx) : null;
-      return nv || tx.replace(/^📎/, '');
+      return nv || tx;
     });
   });
   XlsxWrite.download(name + '.xlsx', [{ name: 'Danh sach', rows: [head].concat(data), widths: cs.map(function (c) { return /name|title|project|customer|address/.test(c.k) ? 36 : 15; }), boldRows: [0], freeze: 1 }]);
@@ -514,7 +514,24 @@ function nmCell(name, sub) {
   var t = h('div', { class: 'nm2', title: name, onclick: function () { t.classList.toggle('open'); } }, name);
   return h('td', { class: 'nm' }, t, sub ? h('div', { class: 'mut nm-sub' }, sub) : null);
 }
-function setTitle(t, acts) { $('#title').textContent = t; var a = $('#acts'); a.innerHTML = ''; (acts || []).forEach(function (x) { if (x) a.appendChild(x); }); document.title = t + ' - HA TO'; }
+/* Bản 182: thanh nút một thứ tự ở mọi trang: việc phụ · In / Xuất · ⋯ · (Hủy sửa) · Lưu / Sửa / nút chính ngoài cùng bên phải. Nút Xóa của chứng từ luôn nằm trong ⋯. */
+function actRank_(b) {
+  if (b.tagName !== 'BUTTON') return 0;
+  var t = b.textContent.trim();
+  return b.classList.contains('pri') ? 4 : /^(Lưu|Sửa)( |$)/.test(t) ? 3 : t === '⋯' ? 2 : /^In( |$)/.test(t) ? 1 : 0;
+}
+function actsNorm_(acts) {
+  acts = (acts || []).filter(Boolean);
+  var isDel = function (b) { return b.tagName === 'BUTTON' && b.classList.contains('dng'); }, dels = acts.filter(isDel);
+  if (dels.length) {
+    var items = dels.map(function (b) { return { label: b.textContent.trim(), id: b.id || null, cls: 'dng', title: b.title || null, fn: function () { b.click(); } }; });
+    acts = acts.filter(function (b) { return !isDel(b); });
+    var more = acts.filter(function (b) { return b._items; }).filter(function (b) { return b.textContent.trim() === '⋯'; })[0];
+    if (more) more._items.push.apply(more._items, [{ sep: true }].concat(items)); else acts.push(menuBtn('⋯', items, { id: 'btnActMore', title: 'Thêm thao tác', 'aria-label': 'Thêm thao tác' }, true));
+  }
+  return acts.map(function (b, i) { return { b: b, i: i, r: actRank_(b) }; }).sort(function (x, y) { return x.r - y.r || x.i - y.i; }).map(function (x) { return x.b; });
+}
+function setTitle(t, acts) { $('#title').textContent = t; var a = $('#acts'); a.innerHTML = ''; actsNorm_(acts).forEach(function (x) { a.appendChild(x); }); document.title = t + ' - HA TO'; }
 function opt(list, labelFn, valFn) { return list.map(function (x) { return [valFn ? valFn(x) : x.id, labelFn ? labelFn(x) : x.name]; }); }
 function sel(options, value, onchange, blank, name) {   // name: tên cho trình đọc màn hình khi không có dòng trống (bản 53)
   var s = h('select', { onchange: onchange });
@@ -573,13 +590,13 @@ function draftWatch(o) {
   var apply = function () {
     if (S.viewLock && S.viewLock.locked) S.viewLock.unlock();      // bản 104: mở bản nháp = đang sửa → mở khóa trước khi đắp (ô đang tắt không nhận giá trị)
     o.set(st.data); ctl.dirty = true;
-    var bn = h('div', { class: 'card', id: 'draftOn', style: 'background:var(--warn-bg);border:1px solid var(--warn-line);color:var(--warn)' }, h('b', null, '📝 Đang mở bản nháp chưa lưu'), ' (lúc ' + fmtTs(st.ts) + '). Bấm Lưu để chính thức lưu. ',
+    var bn = h('div', { class: 'card', id: 'draftOn', style: 'background:var(--warn-bg);border:1px solid var(--warn-line);color:var(--warn)' }, h('b', null, 'Đang mở bản nháp chưa lưu'), ' (lúc ' + fmtTs(st.ts) + '). Bấm Lưu để chính thức lưu. ',
       h('button', { onclick: function (ev) { delAsk(ev, 'Bỏ bản nháp, về bản đã lưu?', function () { ctl.clear(); draftStatus(''); toast('Đã bỏ bản nháp, về bản đã lưu'); if (o.discard) o.discard(); else route(); }, { label: 'Bỏ nháp' }); } }, 'Bỏ nháp'));
     o.root.insertBefore(bn, o.root.firstChild);
   };
   if (st && keep) { try { apply(); } catch (e) { } }
   else if (st) {      // có nháp cũ: KHÔNG tự đắp — hiện bản đã lưu, chỉ nhắc
-    var nb = h('div', { class: 'card', id: 'draftHint', style: 'background:var(--soft);border:1px dashed var(--warn-line)' }, h('span', null, '📝 Có bản nháp chưa lưu lúc ' + fmtTs(st.ts) + '. Đang hiện bản đã lưu. '),
+    var nb = h('div', { class: 'card', id: 'draftHint', style: 'background:var(--soft);border:1px dashed var(--warn-line)' }, h('span', null, 'Có bản nháp chưa lưu lúc ' + fmtTs(st.ts) + '. Đang hiện bản đã lưu. '),
       h('button', { id: 'btnDraftOpen', onclick: function () { nb.remove(); try { apply(); } catch (e) { toast('Không mở được bản nháp: ' + e.message, true); } } }, 'Mở bản nháp'), ' ',
       h('button', { id: 'btnDraftDrop', onclick: function (ev) { delAsk(ev, 'Bỏ bản nháp này?', function () { DR.del(o.id); nb.remove(); toast('Đã bỏ bản nháp'); }, { label: 'Bỏ nháp' }); } }, 'Bỏ'));
     o.root.insertBefore(nb, o.root.firstChild);
@@ -589,7 +606,7 @@ function draftWatch(o) {
     var cur; try { cur = JSON.stringify(o.get()); } catch (e) { return; }
     if (cur === base) { DR.del(o.id); draftStatus(''); return; }
     DR.put(o.id, { id: o.id, label: o.label, hash: o.hash, re: o.re || null, ts: Date.now(), data: JSON.parse(cur) });
-    draftStatus('📝 Nháp đã lưu lúc ' + fmtTs(Date.now()).slice(0, 5));
+    draftStatus('Nháp đã lưu lúc ' + fmtTs(Date.now()).slice(0, 5));
   };
   ctl.changed = function () { if (ctl.dead || !ctl.dirty) return false; try { return JSON.stringify(o.get()) !== base; } catch (e) { return false; } };
   ctl.rebase = function () { if (ctl.dirty || ctl.dead) return; try { base = JSON.stringify(o.get()); } catch (e) { } };     // bản 56: dữ liệu tải sau (vd mã văn bản của dòng giao) không tính là sửa
@@ -2218,16 +2235,25 @@ var ICONS = {
   close: '<path d="M6 6l12 12M18 6L6 18"/>',
   zip: '<path d="M14 3H6.5A1.5 1.5 0 0 0 5 4.5v15A1.5 1.5 0 0 0 6.5 21h11a1.5 1.5 0 0 0 1.5-1.5V8z"/><path d="M14 3v5h5"/><path d="M10 4v2M10 8v2M10 12v2"/><rect x="8.8" y="15" width="2.4" height="3" rx=".6"/>',
   send: '<path d="M21 3L10 14"/><path d="M21 3l-7 18-4-7-7-4z"/>',
-  menu: '<path d="M6 9l6 6 6-6"/>'
+  menu: '<path d="M6 9l6 6 6-6"/>',
+  /* bản 182: thay emoji */
+  bell: '<path d="M6 17V11a6 6 0 0 1 12 0v6l1.5 2h-15z"/><path d="M10 21.5h4"/>',
+  clip: '<path d="M20 11.5l-8.2 8.2a5 5 0 0 1-7-7L13 4.5a3.3 3.3 0 0 1 4.7 4.7l-8.2 8.2a1.7 1.7 0 0 1-2.4-2.4l7.4-7.4"/>',
+  eye: '<path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.8"/>',
+  search: '<circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21"/>',
+  camera: '<path d="M4 7.5h3.5L9 5h6l1.5 2.5H20A1.5 1.5 0 0 1 21.5 9v9.5A1.5 1.5 0 0 1 20 20H4a1.5 1.5 0 0 1-1.5-1.5V9A1.5 1.5 0 0 1 4 7.5z"/><circle cx="12" cy="13.5" r="3.6"/>',
+  lock: '<rect x="5" y="11" width="14" height="9.5" rx="1.5"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>'
 };
 function icon(k) { var s = document.createElement('span'); s.className = 'ic'; s.innerHTML = '<svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + (ICONS[k] || ICONS.docs) + '</svg>'; return s; }
+/* bản 182: biểu tượng nhỏ đứng cạnh chữ, cao bằng chữ (thay emoji) */
+function icx(k) { var s = icon(k), g = s.firstChild; s.className = 'icx'; g.setAttribute('width', 16); g.setAttribute('height', 16); return s; }
 /* ---- Nút có biểu tượng (bản 30) ----
    Một bảng quy tắc chung: chữ trên nút → biểu tượng. Mọi nút trong app tự được gắn biểu tượng khi vẽ ra (không phải sửa từng trang).
    Chữ của nút vẫn giữ nguyên trong nút (textContent không đổi), chỉ đổi cách hiện:
    - BTN_ONLY: việc ai cũng hiểu (In, Excel, PDF, Word…) → chỉ hiện biểu tượng trên thanh công cụ; rê chuột / đọc màn hình vẫn có chữ.
    - Còn lại: biểu tượng + chữ. Trên điện thoại (< 640px) nút phụ ở thanh trên cùng chỉ còn biểu tượng. */
 var BTN_IC = [[/^\+ /, 'plus'], [/^Lưu( |$)/, 'save'], [/^(In|In \/ Lưu PDF|In tóm tắt|In \/ PDF)$/, 'print'], [/^(Excel|Xuất Excel|Excel danh sách)$/, 'excel'], [/^(PDF|Xuất PDF|Tải PDF|PDF gộp)$/, 'pdf'], [/^(Word|Xuất Word)$/, 'word'],
-  [/^Xóa( |$)/, 'trash'], [/^Sửa( |$)/, 'edit'], [/^(Sao chép|Chép|Copy)( |$)/, 'copy'], [/^Tải (file mẫu|Bảng giá|xuống)/, 'download'], [/^(Tải lên|Nhập file|Nhập hàng loạt)$/, 'upload'], [/^(Word \(zip\)|Excel \(zip\))$/, 'zip'], [/^Gửi( |$)/, 'send']];
+  [/^Xóa( |$)/, 'trash'], [/^Sửa( |$)/, 'edit'], [/^(Sao chép|Chép|Copy)( |$)/, 'copy'], [/^Tải (file mẫu|Bảng giá|xuống)/, 'download'], [/^(Tải lên|Nhập file|Nhập hàng loạt)$/, 'upload'], [/^(Word \(zip\)|Excel \(zip\))$/, 'zip'], [/^Gửi( |$)/, 'send'], [/^Tìm( |$)/, 'search'], [/^Chụp( |$)/, 'camera']];
 var BTN_ONLY = /^(In|Excel|PDF|Word)$/;
 function btnIcon(b) {
   if (b.querySelector(':scope > .bi') || b.classList.contains('noic')) return;
@@ -2257,6 +2283,7 @@ function btnIconAll(root) { if (root.tagName === 'BUTTON') btnIcon(root); else i
 function menuBtn(label, items, attrs, noCaret) {
   // items: { label, fn, id?, cls?, title? } | { sep: true } | { head: 'Nhóm' }  (bản 42: thêm vạch ngăn, tiêu đề nhóm, nút đỏ)
   var b = h('button', Object.assign({ class: 'mbtn', type: 'button', 'aria-haspopup': 'true', 'aria-expanded': 'false', title: label }, attrs || {}), label, noCaret ? null : h('span', { class: 'car', 'aria-hidden': 'true' }, '▾'));
+  if (Array.isArray(items)) b._items = items;      // bản 182: setTitle thêm mục Xóa vào menu ⋯
   b.addEventListener('click', function (e) {
     e.stopPropagation(); var kb = e.detail === 0, old = document.querySelector('.pop'); if (old) { var same = old._for === b; old._close(); if (same) return; }
     var list = (typeof items === 'function' ? items() : items).filter(Boolean);
