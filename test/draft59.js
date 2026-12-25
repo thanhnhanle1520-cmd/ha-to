@@ -54,7 +54,7 @@ const SHOT = process.env.SHOT_DIR || '/tmp';
   T('Lưu trong hộp hỏi → lưu thật (SL 9), hết nháp', g.items[0].qty == 9 && !(await E(`!!DR.all()['quote/${q.id}']`)), g.items[0].qty);
   await go(qhash); await setSL('4'); await sleep(900); await E(`S.draftCtl.dead=true;S.draftCtl=null`);
   await go('#/quotes', 1200); await go(qhash);
-  await E(`document.querySelector('#btnDraftDrop').click()`); await sleep(300);
+  await E(`document.querySelector('#btnDraftDrop').click();document.querySelector('.pop.ask .pri').click()`); await sleep(300);
   T('bấm "Bỏ" ở dòng nhắc → xóa nháp, vẫn SL đã lưu', await E(`!DR.all()['quote/${q.id}'] && ${SL}.value==='9' && !document.querySelector('#draftHint')`));
 
   console.log('— 4. Danh sách "Bản nháp" → Mở tiếp vẫn đắp nháp');
