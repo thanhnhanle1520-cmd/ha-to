@@ -136,11 +136,10 @@ const SHOT = process.env.SHOT_DIR || '/tmp';
   await blur(); await ctrlZ();
   T('HĐ: Ctrl+Z → đủ dòng, tổng như cũ', JSON.stringify(await rows()) === JSON.stringify(h0) && (await total()) === ht0);
   await go('#/delivery/new?project=' + B.pj.id, 3200);
-  const sel = await E(`(()=>{const s=[...document.querySelectorAll('#view select')].find(x=>[...x.options].some(o=>o.value===${JSON.stringify(B.hd.id)}));if(!s)return false;s.value=${JSON.stringify(B.hd.id)};s.dispatchEvent(new Event('change',{bubbles:true}));return true})()`);
-  await sleep(1500);
-  const btnAll = await E(`(()=>{const b=[...document.querySelectorAll('#view button')].find(b=>b.textContent.trim()==='Thêm tất cả hàng còn lại');if(b)b.click();return !!b})()`); await sleep(400);
+  if (await E(`document.querySelectorAll('.dl-chip').length`)) { await E(`document.querySelector('.dl-chip button').click()`); await sleep(200); await E(`document.querySelector('.pop.ask .del').click()`); await sleep(300); }      // bản 188: chỉ còn 1 văn bản thì tự lấy sẵn → bỏ ra để thử nút
+  await E(`document.querySelector('.dl-sug[data-doc="${B.hd.id}"]').click()`); await sleep(400);
   const dn = (await rows()).length;
-  T('phiếu giao: "Thêm tất cả hàng còn lại" → có dòng + thông báo Hoàn tác', sel && btnAll && dn > 0 && (await toasts()).some(t => /^Đã thêm \d+ dòng hàng còn lại$/.test(t.msg) && t.act), { sel, btnAll, dn, t: await toasts() });
+  T('phiếu giao: bấm văn bản → có dòng + thông báo Hoàn tác', dn > 0 && (await toasts()).some(t => /^Đã thêm hàng còn lại của /.test(t.msg) && t.act), { dn, t: await toasts() });
   await blur(); await ctrlZ();
   T('phiếu giao: Ctrl+Z → bảng trống lại', (await rows()).length === 0, await rows());
 

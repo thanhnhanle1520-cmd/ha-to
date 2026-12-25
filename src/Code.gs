@@ -3,7 +3,7 @@
  * Dữ liệu: Google Sheet (script gắn trực tiếp vào file). Giao diện: Index.html
  * Chạy hàm setup() một lần để tạo các sheet, rồi Deploy > Web app.
  */
-const APP_VERSION = '1.174.0';
+const APP_VERSION = '1.175.0';
 const TZ = 'Asia/Ho_Chi_Minh';
 const PRICE_SHEETS = ['DuLieu_Chung', 'Trang tính1']; // sheet bảng giá (cập nhật trực tiếp trên trang tính)
 const CACHE_TTL = 600;      // giây (10 phút); keepWarm làm mới mỗi 5 phút nên cache luôn nóng
@@ -48,7 +48,8 @@ const TABLES = {
   QUOTE_ITEMS: ['id', 'quote_id', 'line_no', 'code', 'name', 'model', 'brand', 'origin', 'unit', 'qty', 'price', 'cost', 'disc_pct', 'note', 'spec', 'coef', 'updated_at', 'src_rows', 'vat_line', 'area'],      // bản 155: area = khu vực chia hàng (trống = không chia)
   DOCS: ['id', 'code', 'type', 'project_id', 'parent_id', 'doc_no', 'sign_date', 'delivery_date', 'pay_method', 'currency', 'vat_pct', 'terms', 'warranty_months', 'late_penalty', 'pay_docs', 'attached', 'source_quote_id', 'note', 'created_by', 'created_at', 'updated_at', 'ext', 'status', 'snap', 'customer_id'],
   DOC_ITEMS: ['id', 'doc_id', 'line_no', 'ref_item_id', 'code', 'name', 'model', 'brand', 'origin', 'unit', 'qty', 'price_offer', 'price', 'cost', 'source', 'note', 'cost_list', 'spec', 'updated_at', 'vat_line', 'cost_src', 'skip_qty', 'skip_reason', 'area'],      // bản 98: skip_qty/skip_reason = phần đã ký nhưng KHÔNG GIAO (khách đổi thiết kế / không mua); trống = giao bình thường
-  DELIVERIES: ['id', 'code', 'project_id', 'date', 'status', 'deliverer', 'place', 'receiver', 'note', 'created_by', 'created_at', 'updated_at', 'copies', 'copies_a', 'copies_b', 'basis_type', 'basis_no', 'attached', 'eta_text', 'print_date', 'receiver_phone', 'paydoc_date', 'att_mode', 'towers'],      // bản 141: paydoc_date = ngày gửi bộ hồ sơ thanh toán của đợt giao; bản 175: att_mode = chứng từ kèm theo CHUNG (in trong BBGH) / RIENG (BBGNCT riêng), trống = phiếu cũ (xem attSep_); bản 176: towers = tên các cột tháp
+  DELIVERIES: ['id', 'code', 'project_id', 'date', 'status', 'deliverer', 'place', 'receiver', 'note', 'created_by', 'created_at', 'updated_at', 'copies', 'copies_a', 'copies_b', 'basis_type', 'basis_no', 'attached', 'eta_text', 'print_date', 'receiver_phone', 'paydoc_date', 'att_mode', 'towers', 'po_cols'],      // bản 188: po_cols = {v: 'COT' | 'DONG', n: {doc_id: tên cột}} (giao nhiều PO: gộp, cột theo PO / từng dòng PO; trống = từng dòng như cũ)
+       // bản 141: paydoc_date = ngày gửi bộ hồ sơ thanh toán của đợt giao; bản 175: att_mode = chứng từ kèm theo CHUNG (in trong BBGH) / RIENG (BBGNCT riêng), trống = phiếu cũ (xem attSep_); bản 176: towers = tên các cột tháp
   DELIVERY_ITEMS: ['id', 'delivery_id', 'line_no', 'doc_id', 'doc_item_id', 'code', 'name', 'model', 'unit', 'qty', 'note', 'updated_at', 'part', 'tq'],      // bản 176: tq = SL từng tháp theo thứ tự DELIVERIES.towers, qty luôn là tổng; bản 131: part '' = cả hàng, THAN = thân tủ (tính đủ), CANH = cánh tủ giao sau (không tính KL / tiền / kho)
   COSTS: ['id', 'project_id', 'doc_id', 'date', 'type', 'amount', 'payer', 'note', 'file_url', 'created_by', 'created_at', 'delivery_id', 'updated_at', 'settle_id', 'settle_draft'],      // bản 120: settle_id = quyết toán chứa chi phí này (trống = chưa đưa vào QT, dữ liệu cũ)
   ADVANCES: ['id', 'code', 'project_id', 'doc_id', 'term_index', 'vat', 'pct', 'amount', 'date', 'note', 'created_by', 'created_at', 'updated_at'],
@@ -89,7 +90,7 @@ const TABLES = {
   COUNTERS: ['key', 'value']
 };
 const NUM = new Set(['send_count', 'book_qty', 'packages', 'gross_kg', 'invoice_total', 'exchange_rate', 'taxable_total', 'nk_total', 'vat_total', 'other_tax_total', 'tax_payable', 'pages', 'qty2', 'inv_price', 'inv_value', 'tax_value', 'tax_unit_price', 'nk_rate', 'nk_amount', 'nk_exempt', 'vat_rate', 'vat_amount', 'other_tax', 'cost_base', 'cost_tax', 'cost_unit', 'header_row', 'header_last', 'n_rows', 'n_lines', 'qty', 'price', 'cost', 'cost_list', 'price_offer', 'amount', 'pct', 'disc_pct', 'disc_value', 'vat_pct', 'months', 'warranty_months', 'coef', 'coef_own', 'old_cost', 'new_cost', 'size', 'version', 'line_no', 'term_index', 'active', 'copies', 'copies_a', 'copies_b']);
-const JSONCOLS = { CUSTOMERS: ['pay_terms'], PROJECTS: ['pay_terms'], STOCK_CLOSES: ['data'], IMPORT_DECLS: ['extra_costs', 'checks'], IMPORT_DECL_ITEMS: ['other_taxes'], DELIVERIES: ['attached', 'towers'], DELIVERY_ITEMS: ['tq'], DOCS: ['terms', 'attached', 'ext', 'snap'], WARRANTIES: ['items'], CERTS: ['items'], RFQS: ['map', 'opts', 'rows', 'groups'] };
+const JSONCOLS = { CUSTOMERS: ['pay_terms'], PROJECTS: ['pay_terms'], STOCK_CLOSES: ['data'], IMPORT_DECLS: ['extra_costs', 'checks'], IMPORT_DECL_ITEMS: ['other_taxes'], DELIVERIES: ['attached', 'towers', 'po_cols'], DELIVERY_ITEMS: ['tq'], DOCS: ['terms', 'attached', 'ext', 'snap'], WARRANTIES: ['items'], CERTS: ['items'], RFQS: ['map', 'opts', 'rows', 'groups'] };
 
 const DEFAULT_CONFIG = {
   company_name: 'CÔNG TY TNHH KỸ THUẬT VÀ THƯƠNG MẠI HA TO', tax_code: '0313049236', address: 'Số 94/11, Đường số 39, Phường Bình Trưng, TP. Hồ Chí Minh', phone: '028.37438551 - 028 37438556', hotline: '', email: '', website: 'hatoet.com',
@@ -2591,6 +2592,21 @@ function attNorm_(a) { return (Array.isArray(a) ? a : []).map(function (x) { ret
 /* Bản 176: phiếu giao chia SL theo tháp. Ô trống = chưa chia; dòng có ít nhất 1 ô thì qty = tổng các ô. Kho, khối lượng, tiền chỉ dùng qty. */
 var TW_MAX_ = 6;
 function twBlank_(v) { return v === '' || v == null; }
+/* ===== Bản 188: phiếu giao nhiều PO, gộp hàng giống nhau thành 1 dòng, mỗi PO một cột. Chỉ là cách xem / in: dữ liệu vẫn mỗi PO một dòng, trừ khối lượng riêng.
+   Trả { docs: [doc_id], rows: [{ i: chỉ số dòng đầu, all: [chỉ số các dòng], cell: {doc_id: chỉ số} }] }. Cùng PO có 2 dòng trùng tên → 2 hàng. */
+function poGroup_(items) {
+  var docs = [], rows = [], by = {}, nth = {};
+  (items || []).forEach(function (x, i) {
+    if (!x.doc_id) { rows.push({ i: i, all: [i], cell: {} }); return; }
+    if (docs.indexOf(x.doc_id) < 0) docs.push(x.doc_id);
+    var s = function (v) { return String(v || '').normalize('NFC').toLowerCase().replace(/\s+/g, ' ').trim(); }, k = [s(x.name), s(x.model), s(x.unit), x.part || ''].join('|'), n = nth[x.doc_id + '|' + k] = (nth[x.doc_id + '|' + k] || 0) + 1, r = by[k + '#' + n];
+    if (!r) rows.push(r = by[k + '#' + n] = { i: i, all: [], cell: {} });
+    r.all.push(i); r.cell[x.doc_id] = i;
+  });
+  return { docs: docs, rows: rows };
+}
+function poColsOn_(dl, nDocs) { var v = (dl && dl.po_cols) || {}; return v.v === 'COT' && nDocs > 1 && nDocs <= TW_MAX_ && !((dl && dl.towers) || []).length; }
+function poColsClean_(v) { if (!v || Array.isArray(v) || (v.v !== 'COT' && v.v !== 'DONG')) return []; var n = {}; Object.keys(v.n || {}).forEach(function (k) { var t = String(v.n[k] || '').trim().slice(0, 30); if (t) n[k] = t; }); return { v: v.v, n: n }; }
 function twSum_(a) { a = (a || []).filter(function (v) { return !twBlank_(v); }); return a.length ? Math.round(a.reduce(function (s, v) { return s + num_(v); }, 0) * 1e6) / 1e6 : null; }      // null = dòng không chia tháp
 function twOf_(x, n) {      // SL từng tháp của 1 dòng đã lưu, đủ n ô. Tổng lệch qty (máy chạy bản cũ sửa SL) → coi như chưa chia, không in số sai
   var t = Array.isArray(x && x.tq) ? x.tq : [], a = [], i; for (i = 0; i < n; i++) a.push(twBlank_(t[i]) ? '' : num_(t[i]));
@@ -2707,6 +2723,7 @@ function saveDelivery_(u, p) {
   if (PRINT_DATE_[out.print_date] == null) out.print_date = '';                            // bản 68: '' = in theo ngày giao, 'TRONG' = để trống ngày trên TBGH / biên bản
   out.attached = attNorm_(out.attached);
   out.towers = twNames_(out.towers);      // bản 176
+  out.po_cols = poColsClean_(out.po_cols);
   out.att_mode = ATT_MODE_[r.att_mode] ? r.att_mode : isNew ? 'CHUNG' : attSep_(rec) ? 'RIENG' : 'CHUNG';      // bản 175: lưu là chốt lựa chọn; bản cũ gửi lên không có cột này → giữ cách in đang có
   out.receiver_phone = String(out.receiver_phone == null ? '' : out.receiver_phone).trim();      // bản 105: SĐT người nhận ô riêng; ô Người nhận còn ghi kèm số → tách
   if (!out.receiver_phone && out.receiver) { var rs5 = rcvSplit_(out.receiver); if (rs5.phone) { out.receiver = rs5.name; out.receiver_phone = rs5.phone; } }
@@ -6057,6 +6074,12 @@ function buildExport_(u, p) {
     var basis = basisText_(dl, dit), dItem = {}; Object.keys(docs).forEach(function (k) { (index_().itemsByDoc[k] || []).forEach(function (it) { dItem[it.id] = it; }); });
     var tws = Array.isArray(dl.towers) ? dl.towers : [];      // bản 176
     var lines = dit.map(function (x) { var di = dItem[x.doc_item_id] || {}; return { area: di.area || '', name: x.name, spec: di.spec || '', model: x.model || di.model || '', brand: di.brand || '', origin: di.origin || '', unit: x.unit, qty: x.qty, note: x.note, tq: twOf_(x, tws.length) }; });
+    var pg = poGroup_(dit);      // bản 188: BBGH / TBGH gộp, mỗi PO một cột + Tổng KL
+    if (poColsOn_(dl, pg.docs.length)) {
+      var pn = (dl.po_cols || {}).n || {}; tws = pg.docs.map(function (id) { var d = docs[id] || {}; return pn[id] || d.doc_no || d.code || ''; });
+      lines = pg.rows.map(function (r) { var nt = []; r.all.forEach(function (i) { var t = String(lines[i].note || '').trim(); if (t && nt.indexOf(t) < 0) nt.push(t); });
+        return Object.assign({}, lines[r.i], { qty: r.all.reduce(function (a, i) { return a + num_(lines[i].qty); }, 0), note: nt.join('; '), tq: pg.docs.map(function (id) { return r.cell[id] == null ? '' : num_(lines[r.cell[id]].qty); }) }); });
+    }
     var att = attNorm_(dl.attached); if (!att.length) att = docAttOf_(dit);       // phiếu giao có danh sách riêng thì dùng, không thì lấy theo HĐ / PO
     if (kind === 'tbgh') {
       title = 'Thông báo giao hàng ' + dl.code; fname = 'TBGH_' + dl.code;

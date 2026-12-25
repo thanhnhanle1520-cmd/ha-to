@@ -62,12 +62,9 @@ const SHOT = process.env.SHOT_DIR || '/tmp';
 
   console.log('— 5. Phiếu giao: cột Phần giao, Thêm cánh');
   await go('#/delivery/new?project=' + pj.id, 3500);
-  const pk = await E(`(()=>{const s=[...document.querySelectorAll('select')].find(x=>[...x.options].some(o=>/PO-AP-01/.test(o.text)));if(!s)return null;s.value=${JSON.stringify(po.id)};s.dispatchEvent(new Event('change'));return 1})()`); await sleep(500);
-  const crow = await E(`(()=>{const r=document.querySelector('tr.canh-row');return r&&{t:r.textContent,v:r.querySelector('select.dl-part').value}})()`);
-  T('bảng lấy hàng: tủ thân đủ → chọn sẵn Cánh, "cánh 4" còn lại (bản 164)', pk && crow && crow.v === 'CANH' && /cánh 4/.test(crow.t), crow);
-  await E(`document.querySelector('tr.canh-row .btnAddPart').click()`); await sleep(500);
+  await E(`(()=>{const b=document.querySelector('.dl-sug[data-doc="${po.id}"]');if(b)b.click()})()`); await sleep(500);      // bản 188: còn đúng 1 PO thì đã tự lấy
   const ln = await E(`(()=>{const th=[...document.querySelectorAll('table.le thead th')].map(t=>t.textContent);const s=document.querySelector('table.le tbody select[data-k="part"]');return {th:th,part:s&&s.value,name:document.querySelector('table.le tbody [data-k="name"]').value,qty:document.querySelector('table.le tbody [data-k="qty"]').value}})()`);
-  T('thêm dòng cánh: cột Phần giao hiện, chọn sẵn Cánh, tên "Cánh tủ …", SL 4', ln.th.includes('Phần giao') && ln.part === 'CANH' && ln.name === 'Cánh tủ chữa cháy âm tường' && ln.qty === '4', ln);
+  T('chọn PO: tủ thân đủ, còn nợ 4 cánh → tự thêm dòng Cánh, cột Phần giao hiện, chọn sẵn Cánh, tên "Cánh tủ …", SL 4', ln.th.includes('Phần giao') && ln.part === 'CANH' && ln.name === 'Cánh tủ chữa cháy âm tường' && ln.qty === '4', ln);
   await pg.shot(SHOT + '/s131_2_phieu_giao_phan.png');
   await E(`(()=>{const s=document.querySelector('table.le tbody select[data-k="part"]');s.value='THAN';s.dispatchEvent(new Event('change',{bubbles:true}))})()`); await sleep(300);
   T('đổi sang Thân → tên về "Tủ chữa cháy âm tường"', await E(`document.querySelector('table.le tbody [data-k="name"]').value`) === 'Tủ chữa cháy âm tường');
