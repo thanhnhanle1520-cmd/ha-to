@@ -15,6 +15,7 @@ function block(start) {               // lấy thân hàm theo cặp ngoặc { }
     if (c === "'" || c === '"' || c === '`') { q = c; continue; }
     if (c === '/' && gs[i + 1] === '/') { i = gs.indexOf('\n', i); continue; }
     if (c === '/' && gs[i + 1] === '*') { i = gs.indexOf('*/', i) + 1; continue; }
+    if (c === '/' && /[(,=:\[!&|?;]\s*$/.test(gs.slice(Math.max(0, i - 6), i))) { var cl = false; for (i++; i < gs.length; i++) { if (gs[i] === '\\') i++; else if (gs[i] === '[') cl = true; else if (gs[i] === ']') cl = false; else if (gs[i] === '/' && !cl) break; } continue; }      // biểu thức chính quy (có thể chứa dấu nháy)
     if (c === '{') d++; else if (c === '}') { d--; if (!d) return gs.slice(start, i + 1); }
   }
   return gs.slice(start);
