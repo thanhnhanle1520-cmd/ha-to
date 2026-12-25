@@ -1,0 +1,87 @@
+// Bản 189: mẫu in HĐ / phụ lục HĐ. Tải mẫu xuống, đọc lại file Word, kiểm ô, dùng mẫu mới, HĐ cũ giữ mẫu cũ. Bảng mới DOC_TPLS, DOCS.ext.tpl.
+const fs = require('fs'); const { launch, open } = require('./cdp'); const sleep = ms => new Promise(r => setTimeout(r, ms));
+let ok = 0, bad = 0; const T = (n, c, x) => { if (c) { ok++; console.log('  ✓', n); } else { bad++; console.log('  ✗ FAIL:', n, JSON.stringify(x === undefined ? '' : x).slice(0, 1200)); } };
+const SHOT = process.env.SHOT_DIR || '/tmp';
+(async () => {
+  const c = await launch(); const pg = await open(c.port, 'http://127.0.0.1:8765/index.html?local=1'); await sleep(4500);
+  const E = s => pg.ev(s), A = async (a, p) => { const r = await E(`api(${JSON.stringify(a)},${JSON.stringify(p || {})})`); return r && r.ok ? r.data : { ERR: r }; };
+  const clean = () => E(`document.querySelectorAll('.toast').forEach(x=>x.remove())`), shot = async f => { await clean(); await pg.shot(SHOT + '/' + f); };
+  const txt = h => String(h || '').replace(/<style[\s\S]*?<\/style>/g, '').replace(/<[^>]+>/g, ' ').replace(/&nbsp;/g, ' ').replace(/\s+/g, ' ').trim();
+  for (let i = 0; i < 40; i++) { const r0 = await A('list', { table: 'customers' }); if (r0 && !r0.ERR) break; await sleep(500); }
+  await pg.send('Emulation.setDeviceMetricsOverride', { width: 1366, height: 900, deviceScaleFactor: 2, mobile: false });
+  const cu = await A('save', { table: 'customers', rec: { name: 'Công ty CP Xây dựng Đại Phát', address: '12 Nguyễn Huệ, TP. HCM', phone: '028 1234', tax_code: '0301234567', rep_name: 'Trần Minh', rep_title: 'Giám đốc' } }), pj = await A('save', { table: 'projects', rec: { name: 'Chung cư Đại Phát', customer_id: cu.id, status: 'Đang thực hiện' } });
+  const items = [{ name: 'Tủ trong nhà lắp âm 600*1500*350mm', brand: 'Ha To', origin: 'Việt Nam', unit: 'Cái', qty: 377, price: 2800000 }, { name: 'Bình bột MFZL4', unit: 'Bình', qty: 40, price: 200000, vat_line: 8 }];
+  const ext = { a: { name: cu.name, address: cu.address, rep: 'Trần Minh', title: 'Giám đốc' }, project_name: 'Chung cư Đại Phát', place: 'Chân công trình\nCổng số 2', deliver_time: '15 ngày', copies: 6 };
+  const hd = (await A('save', { table: 'docs', rec: { type: 'HD', project_id: pj.id, doc_no: '15/2026/HĐ-DP', sign_date: '2026-12-02', vat_pct: 10, ext, attached: [{ name: 'CO, CQ', qty: 2, form: 'Bản sao' }], terms: [{ name: 'Đợt 1', pct: 100, days: 30 }], late_penalty: 'phạt 0,05%/ngày' }, items })).doc;
+  const its = (await A('get', { table: 'docs', id: hd.id })).items;
+  if (process.env.OLD_HD) {      // so với hàm in của V188 (chạy tay 1 lần khi tách khung chữ)
+    await E(fs.readFileSync(process.env.OLD_HD, 'utf8') + ';1');
+    const cmp = await E(`(()=>{const norm=s=>s.replace(/<\\/?p[^>]*>/g,m=>m[1]==='/'?'</p>':'<p>').replace(/\\s+/g,' ').replace(/ <\\/p>/g,'</p>');const d=readTable_('DOCS').find(x=>x.id==='${hd.id}'),it=readTable_('DOC_ITEMS').filter(x=>x.doc_id===d.id).sort(byLine_);const vs=[d,Object.assign({},d,{ext:{},terms:[],attached:[],late_penalty:''}),Object.assign({},d,{ext:Object.assign({},d.ext,{pay_list:[{name:'HĐ GTGT',qty:1,form:'Bản gốc'}],adv_list:[{name:'BL',qty:1,form:''}],clauses:'ĐIỀU 4: X\\n- y {bh}',receiver:'Anh Nam'})})];const o=[];vs.forEach((v,i)=>[true,false].forEach(hl=>{const a=norm(hdBodyOld_(v,it,{hl})),b=norm(hdBody_(v,it,{hl}));let k=0;while(k<a.length&&a[k]===b[k])k++;if(a!==b)o.push([i,hl,a.slice(k-80,k+160),b.slice(k-80,k+160)])}));return o})()`);
+    T('mẫu có sẵn in y như V188 (6 trường hợp)', cmp.length === 0, cmp);
+  }
+  console.log('— 1. Phụ lục HĐ in được');
+  const pl = (await A('save', { table: 'docs', rec: { type: 'PLHD', project_id: pj.id, parent_id: hd.id, doc_no: '01/PL-15/2026/HĐ-DP', sign_date: '2026-12-20', vat_pct: 10, status: 'NHAP' }, items: [{ ref_item_id: its[0].id, name: its[0].name, unit: 'Cái', qty: 390, price: 2800000 }, { name: 'Lăng phun D50', unit: 'Cái', qty: 10, price: 150000 }] })).doc;
+  const h1 = (await A('export', { kind: 'plhd', id: pl.id, format: 'html' })).html, t1 = txt(h1);
+  T('số PL, căn cứ HĐ, hai bên, dòng cũ 377 → 390, dòng thêm mới', /PHỤ LỤC HỢP ĐỒNG Số: 01\/PL-15\/2026\/HĐ-DP/.test(t1) && /Căn cứ Hợp đồng kinh tế số 15\/2026\/HĐ-DP ký ngày 02 tháng 12 năm 2026/.test(t1) && /BÊN A: CÔNG TY CP XÂY DỰNG ĐẠI PHÁT/.test(t1) && /Cái 377 390 2\.800\.000 \+36\.400\.000/.test(t1) && /Thêm mới 10 150\.000 \+1\.500\.000/.test(t1), t1);
+  T('giá trị trước 1.169.800.000, tăng 41.690.000, sau 1.211.490.000', /trước điều chỉnh: 1\.169\.800\.000/.test(t1) && /tăng 41\.690\.000/.test(t1) && /sau điều chỉnh: 1\.211\.490\.000/.test(t1), t1);
+  T('6 bản HĐ → phụ lục 06 bản, mỗi bên 03; chưa có phụ lục trước thì bỏ dòng căn cứ đó; không sót ô', /thành 06 bản .*Bên A giữ 03 bản, Bên B giữ 03 bản/.test(t1) && !/phụ lục hợp đồng đã ký/.test(t1) && !/\{\{/.test(t1), t1);
+  await A('save', { table: 'docs', rec: Object.assign({}, pl, { status: 'DA_KY' }), items: (await A('get', { table: 'docs', id: pl.id })).items });
+  const pl2 = (await A('save', { table: 'docs', rec: { type: 'PLHD', project_id: pj.id, parent_id: hd.id, doc_no: '02/PL', sign_date: '2026-12-25', vat_pct: 10, status: 'NHAP' }, items: [{ ref_item_id: its[0].id, name: its[0].name, unit: 'Cái', qty: 380, price: 2700000 }] })).doc;
+  const t2 = txt((await A('export', { kind: 'plhd', id: pl2.id, format: 'html' })).html);
+  T('phụ lục 2: tính từ sau phụ lục 1 (390), có đơn giá cũ / mới, giảm tiền, nêu phụ lục trước', /đã ký: 01\/PL-15/.test(t2) && /390 380 2\.800\.000 2\.700\.000 -66\.000\.000/.test(t2) && /trước điều chỉnh: 1\.211\.490\.000/.test(t2) && /giảm 72\.600\.000/.test(t2), t2);
+  await E(`MEMO={};reloadLookups()`); await E(`location.hash='#/doc/${pl.id}'`); await sleep(2500); await E(`document.querySelector('#btnDocPrint').click()`); await sleep(300);
+  T('trang phụ lục: In / Xuất có PDF, Word', await E(`!!document.querySelector('#miPlPdf')&&!!document.querySelector('#miPlDoc')&&!document.querySelector('#miTplSwitch')`));
+  fs.writeFileSync(SHOT + '/s189_pl.html', h1);
+  console.log('— 2. Cấu hình → Mẫu hợp đồng: tải xuống, sửa, tải lên');
+  await E(`location.hash='#/config'`); await sleep(2500);
+  T('bảng 2 mẫu, đang dùng bản 1 có sẵn, chưa có nút Bản cũ', await E(`[...document.querySelectorAll('#cfgTpl tbody tr')].map(r=>r.cells[1].textContent).join('|')`) === 'Bản 1 · Mẫu có sẵn trong app|Bản 1 · Mẫu có sẵn trong app' && !(await E(`!!document.querySelector('#cfgTpl [data-a=old]')`)));
+  // tải xuống → đọc lại: phải ra đúng mẫu cũ
+  await E(`window.__f={};window.mkDoc=async(kind,fix)=>{const r=await call('docTplFile',{kind,id:''});if(fix)r.docx.html=fix(r.docx.html);const x=await DocxWrite.convert(r);const u=Uint8Array.from(atob(x.base64),c=>c.charCodeAt(0));return new File([u],x.name)};1`);
+  const rt = await E(`mkDoc('HD').then(f=>f.arrayBuffer()).then(DocxRead.read).then(async r=>{const tx={};Object.keys(TPL_TEXT).forEach(k=>{if(r.texts[k])tx[TPL_TEXT[k]]=r.texts[k]});const c=await call('docTplCheck',{kind:'HD',html:r.html,texts:tx});return {c,tx,html:r.html,len:r.html.length}})`);
+  const TPL = await E(`(({basis,price_note,time_note,delivery_text,clauses})=>({basis,price_note,time_note,delivery_text,clauses}))(HD_TPL)`), nz = s => String(s).split('\n').map(l => l.replace(/^\s*-\s*/, '').replace(/\s+/g, ' ').trim()).filter(Boolean).join('\n');
+  T('file Word tải xuống đọc lại: đủ ô bắt buộc, không ô lạ', rt.c.ok && !rt.c.off.length, [rt.c, rt.len]);
+  T('5 đoạn điều khoản đọc lại y nguyên', Object.keys(TPL).every(k => nz(TPL[k]) === nz(rt.tx[k])), Object.keys(TPL).filter(k => nz(TPL[k]) !== nz(rt.tx[k])).map(k => [nz(TPL[k]).slice(0, 200), nz(rt.tx[k] || '').slice(0, 200)]));
+  const d1 = txt((await A('export', { kind: 'hd', id: hd.id, format: 'html' })).html), h2 = (await A('export', { kind: 'hd', id: hd.id, format: 'html', tpl_draft: { html: rt.html, texts: rt.tx } })).html, d2 = txt(h2), sq = s => s.replace(/\s+/g, '');
+  fs.writeFileSync(SHOT + '/s189_hd.html', h2);
+  let q = 0; const s1 = sq(d1), s2 = sq(d2); while (q < s1.length && s1[q] === s2[q]) q++;
+  T('in HĐ bằng mẫu đọc lại: chữ y như mẫu có sẵn', s1 === s2, [s1.slice(q - 60, q + 100), s2.slice(q - 60, q + 100)]);
+  const up = async (kind, fix) => { await clean(); await E(`mkDoc('${kind}',${fix || 'null'}).then(f=>{const dt=new DataTransfer();dt.items.add(f);document.querySelector('#cfgTpl tr[data-kind=${kind}] [data-a=up]').onclick;const i=document.querySelector('#tplFile');const o=i.click;i.click=()=>{};document.querySelector('#cfgTpl tr[data-kind=${kind}] [data-a=up]').click();i.click=o;i.files=dt.files;i.dispatchEvent(new Event('change'))})`); for (let i = 0; i < 20 && !(await E(`!!document.querySelector('#tplCheck')`)); i++) await sleep(300); };
+  await up('HD', `h=>h.replace('{{bang_hang}}','').replace('{{dieu_kien_thanh_toan}}','{{dk_tt}}')`);
+  T('thiếu ô → nêu tên ô, không có nút Dùng mẫu này', /Thiếu \{\{bang_hang\}\}, \{\{dieu_kien_thanh_toan\}\}\. Không hiểu ô \{\{dk_tt\}\}.*mẫu cũ vẫn chạy/.test(await E(`document.querySelector('#tplCheck').textContent`)) && !(await E(`!!document.querySelector('#btnTplUse')`)), await E(`document.querySelector('#tplCheck').textContent`));
+  await shot('s189_2_thieu_o.png'); await E(`document.querySelectorAll('#modals .ov').forEach(x=>x.remove())`);
+  const sv = await A('docTplSave', { kind: 'HD', html: '<p>{{bang_hang}}</p>' }); T('máy chủ cũng chặn mẫu thiếu ô', !!sv.ERR);
+  const bad1 = await A('docTplCheck', { kind: 'HD', html: '<p onclick="x()">a</p>' }); T('máy chủ chặn mã lạ trong mẫu', !!bad1.ERR);
+  await up('HD', `h=>h.replace('HỢP ĐỒNG KINH TẾ','HỢP ĐỒNG MUA BÁN').replace('Tổng giá trị hợp đồng là','Giá trị hợp đồng là').replace('Cung cấp hoá đơn VAT hợp lệ cho Bên A','Cung cấp hóa đơn điện tử cho Bên A')`);
+  T('đủ ô → báo xanh, có Xem thử + Dùng mẫu này', /✓ Đủ 18\/18 ô bắt buộc/.test(await E(`document.querySelector('#tplCheck').textContent`)), await E(`document.querySelector('#tplCheck').textContent`)); await shot('s189_3_du_o.png');
+  await E(`document.querySelector('#btnTplTry').click()`); await sleep(1500); T('Xem thử mở bản in với chữ mới', await E(`[...document.querySelectorAll('#modals iframe')].some(f=>/HỢP ĐỒNG MUA BÁN/.test(f.srcdoc||f.contentDocument.body.textContent))`));
+  await shot('s189_4_xem_thu.png'); await E(`[...document.querySelectorAll('#modals .ov')].pop().remove()`);
+  await E(`document.querySelector('#btnTplUse').click()`); await sleep(1500);
+  T('bảng: HĐ đang dùng bản 2, có Bản cũ (1)', /Bản 2 · Mau_HopDong_HaTo_ban1\.docx/.test(await E(`document.querySelector('#cfgTpl tr[data-kind=HD]').textContent`)) && /Bản cũ \(1\)/.test(await E(`document.querySelector('#cfgTpl tr[data-kind=HD]').textContent`)), await E(`document.querySelector('#cfgTpl').textContent.slice(0,400)`));
+  await E(`document.querySelector('#cfgTpl').scrollIntoView();window.scrollBy(0,-70)`); await sleep(200); await shot('s189_1_cau_hinh.png');
+  console.log('— 3. HĐ cũ giữ mẫu cũ, HĐ mới theo mẫu mới');
+  const o1 = txt((await A('export', { kind: 'hd', id: hd.id, format: 'html' })).html); T('HĐ cũ in lại y như trước', o1 === d1);
+  const hd2 = (await A('save', { table: 'docs', hd2: 'new', rec: { type: 'HD', project_id: pj.id, doc_no: '16/HĐ', sign_date: '2026-12-25', vat_pct: 10, ext: { a: ext.a } }, items })).doc;
+  const n1 = txt((await A('export', { kind: 'hd', id: hd2.id, format: 'html' })).html); T('HĐ mới: tên, câu tổng tiền, điều khoản theo mẫu mới', /HỢP ĐỒNG MUA BÁN/.test(n1) && /Giá trị hợp đồng là: 1\.169\.800\.000/.test(n1) && /hóa đơn điện tử cho Bên A/.test(n1), n1.slice(0, 600));
+  T('trang HĐ mới điền sẵn chữ điều khoản theo mẫu mới, HĐ cũ theo mẫu cũ', /hóa đơn điện tử/.test((await A('hdDefaults', { id: hd2.id })).tpl.clauses) && !/hóa đơn điện tử/.test((await A('hdDefaults', { id: hd.id })).tpl.clauses) && /hóa đơn điện tử/.test((await A('hdDefaults', {})).tpl.clauses));
+  await A('save', { table: 'docs', rec: Object.assign({}, hd2, { ext: Object.assign({}, hd2.ext, { tpl: '' }) }), items: (await A('get', { table: 'docs', id: hd2.id })).items });
+  T('lưu lại HĐ không làm mất bản mẫu đã nhớ', (await A('get', { table: 'docs', id: hd2.id })).doc.ext.tpl === hd2.ext.tpl && !!hd2.ext.tpl);
+  // HĐ cũ đã lưu nguyên chữ mẫu + 1 chỗ sửa riêng → đổi mẫu
+  await A('save', { table: 'docs', rec: Object.assign({}, hd, { ext: Object.assign({}, hd.ext, { clauses: TPL.clauses, basis: 'Căn cứ thỏa thuận riêng' }) }), items: its });
+  await E(`MEMO={};location.hash='#/doc/${hd.id}'`); await sleep(2800); await E(`document.querySelector('#btnDocPrint').click()`); await sleep(300);
+  T('In / Xuất HĐ cũ mời đổi sang bản 2', /Đổi sang mẫu đang dùng \(bản 2\)/.test(await E(`document.querySelector('#miTplSwitch').textContent`)));
+  await E(`document.querySelector('#miTplSwitch').click()`); await sleep(400); await E(`[...document.querySelectorAll('#modals button')].find(b=>b.textContent==='Đổi mẫu').click()`); await sleep(2500);
+  const s3 = txt((await A('export', { kind: 'hd', id: hd.id, format: 'html' })).html); T('đổi xong: chữ mẫu mới, giữ căn cứ đã sửa riêng, số liệu không đổi', /HỢP ĐỒNG MUA BÁN/.test(s3) && /hóa đơn điện tử/.test(s3) && /Căn cứ thỏa thuận riêng/.test(s3) && /1\.169\.800\.000/.test(s3), s3.slice(0, 500));
+  console.log('— 4. Dùng lại bản cũ; phụ lục');
+  await E(`location.hash='#/config'`); await sleep(2500); await E(`document.querySelector('#cfgTpl [data-a=old]').click()`); await sleep(400); await shot('s189_5_ban_cu.png');
+  T('bảng bản cũ: 2 bản, số văn bản đang dùng', /Bản 2.*đang dùng/.test(await E(`document.querySelector('#tplOld tbody tr').textContent`)) && await E(`[...document.querySelectorAll('#tplOld tbody tr')].map(r=>r.cells[3].textContent).join()`) === '2,0', await E(`document.querySelector('#tplOld').textContent`));
+  await E(`document.querySelector('#tplOld [data-use="1"]').click()`); await sleep(300); await E(`[...document.querySelectorAll('#modals button')].filter(b=>b.textContent==='Dùng bản này').pop().click()`); await sleep(1500);
+  T('dùng lại bản 1', /Bản 1 · Mẫu có sẵn/.test(await E(`document.querySelector('#cfgTpl tr[data-kind=HD]').textContent`)));
+  await up('PLHD', `h=>h.replace('ĐIỀU KHOẢN CHUNG','THỎA THUẬN CHUNG')`); T('mẫu phụ lục tải lên đủ ô', /✓ Đủ/.test(await E(`document.querySelector('#tplCheck').textContent`)), await E(`document.querySelector('#tplCheck').textContent`)); await E(`document.querySelector('#btnTplUse').click()`); await sleep(1500);
+  const pl3 = (await A('save', { table: 'docs', rec: { type: 'PLHD', project_id: pj.id, parent_id: hd.id, sign_date: '2026-12-26', vat_pct: 10, status: 'NHAP' }, items: [{ name: 'Vòi D50', unit: 'Cuộn', qty: 2, price: 500000 }] })).doc;
+  T('phụ lục mới theo mẫu mới, phụ lục cũ giữ mẫu cũ', /THỎA THUẬN CHUNG/.test(txt((await A('export', { kind: 'plhd', id: pl3.id, format: 'html' })).html)) && /ĐIỀU KHOẢN CHUNG/.test(txt((await A('export', { kind: 'plhd', id: pl.id, format: 'html' })).html)));
+  console.log('— 5. Điện thoại');
+  await pg.send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 2, mobile: true }); await sleep(400); await E(`document.querySelector('#cfgTpl').scrollIntoView()`); await sleep(200);
+  T('không tràn ngang trang', await E(`document.documentElement.scrollWidth<=391`)); await shot('s189_6_dien_thoai.png');
+  console.log('Lỗi console:', JSON.stringify(pg.logs.slice(0, 5))); T('không có lỗi console', pg.logs.length === 0, pg.logs.slice(0, 3));
+  console.log(`\n${ok} đạt, ${bad} lỗi`); c.proc.kill(); process.exit(bad ? 1 : 0);
+})().catch(e => { console.log('CRASH', e); process.exit(1); });
