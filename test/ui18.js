@@ -55,7 +55,7 @@ let ok = 0, bad = 0; const T = (n, c, x) => { if (c) { ok++; console.log('  ✓'
   await E(`MEMO={};location.hash='#/delivery/${dv.id}'`); await sleep(1500);
   T('trang giao hàng có tệp BBGH', /BBGH_scan\.pdf/.test(await E(`document.querySelector('#view').textContent`)));
   await E(`MEMO={};location.hash='#/project/${pj.id}/quotes'`); await sleep(1200);
-  T('danh sách báo giá có cột 📎1', /📎1/.test(await E(`document.querySelector('#view table').textContent`)));
+  T('danh sách báo giá có cột Tệp, đếm 1', await E(`(t=>{const i=[...t.tHead.rows[0].cells].findIndex(c=>c.textContent.trim()==='Tệp');return i>=0&&[...t.tBodies[0].rows].some(r=>r.cells[i].textContent.trim()==='1'&&!!r.cells[i].querySelector('svg'))})(document.querySelector('#view table'))`));
   await E(`MEMO={};location.hash='#/project/${pj.id}/warranties'`); await sleep(1200);
   await E(`document.querySelector('#view tbody tr').click()`); await sleep(1500);
   if (process.env.SHOT) { await E(`(()=>{const o=document.querySelector('.ov .modal')||document.querySelector('.ov > div');if(o)o.scrollTop=99999})()`); await sleep(300); await pg.shot('/tmp/s18_warranty.png'); }

@@ -77,7 +77,7 @@ const SHOT = process.env.SHOT_DIR || '/tmp', PART1 = process.env.PART1 === '1';
 
   console.log('— 6. Tab dự án, chữ to 200%');
   await E(`S.draftCtl&&S.draftCtl.clear();location.hash='#/project/${pj.id}'`); await sleep(2000);
-  T('tab đang chọn: chữ đỏ đậm (đủ tương phản)', await E(`getComputedStyle(document.querySelector('.tabs a.on')).color`) === 'rgb(196, 21, 27)');
+  T('tab đang chọn: chữ xanh (đủ tương phản)', await E(`getComputedStyle(document.querySelector('.tabs a.on')).color`) === 'rgb(11, 92, 168)');
   await E(`location.hash='#/quote/new?project=${pj.id}'`); await sleep(2000);
   await E(`document.documentElement.style.fontSize='200%';document.body.style.zoom='2';1`); await sleep(400);
   T('zoom 200%: nhãn và ô không chồng nhau', await E(`(()=>{const ls=[...document.querySelectorAll('#view .fg > label')].slice(0,8);return ls.every(l=>{const a=l.querySelector('.fl').getBoundingClientRect(),c=[...l.querySelectorAll('input,select,textarea')].find(x=>x.offsetParent);if(!c)return true;const b=c.getBoundingClientRect();return a.bottom<=b.top+1||a.right<=b.left+1})})()`));      // bản 82: nhãn có thể nằm bên trái ô

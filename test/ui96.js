@@ -51,11 +51,11 @@ const iso = d => new Date(d.getTime() - d.getTimezoneOffset() * 6e4).toISOString
   T('3 khối đợt (HĐ cũ không có loại đợt → "Đợt 1/2/3" + tên)', await E(`document.querySelectorAll('#hubTerms .pt-blk[data-term]').length`) === 3 && /Đợt 1/.test(await E(`${B(1)}.querySelector('.pt-t').textContent`)));
   const H = (await A('docHub', { id: hd.id })).data;
   const r1 = await E(`(()=>{const r=${B(1)};return {due:r.querySelector('.pt-a').textContent,base:document.querySelector('#payCondTerms .pt-blk[data-term="1"] select[aria-label^="Mốc tính hạn"]').value,att:r.querySelector('.att-b').textContent}})()`);
-  T('đợt 1 tạm ứng: mốc Ký HĐ, hạn = ngày ký + 7 (còn 4 ngày, tô đỏ vì ≤ 5), có 📎 1', r1.base === 'sign' && r1.due.includes(H.money.terms[0].due_date.split('-').reverse().join('/')) && /còn 4 ngày/.test(r1.due) && r1.att === '📎 1', r1);
+  T('đợt 1 tạm ứng: mốc Ký HĐ, hạn = ngày ký + 7 (còn 4 ngày, tô đỏ vì ≤ 5), có 📎 1', r1.base === 'sign' && r1.due.includes(H.money.terms[0].due_date.split('-').reverse().join('/')) && /còn 4 ngày/.test(r1.due) && r1.att.trim() === '1', r1);
   T('đợt 2 theo giao hàng: chưa giao đủ → "chờ giao đủ"', /chờ giao đủ/.test(await E(`${B(2)}.textContent`)));
   T('đợt 3 nghiệm thu / ngày cụ thể: ô nhập ngày, không có ô số ngày', await E(`(()=>{const r=document.querySelector('#payCondTerms .pt-blk[data-term="3"]');return !!r.querySelector('[aria-label^="Hạn thanh toán"]')&&!r.querySelector('input[aria-label^="Số ngày đợt"]')})()`));
   const gr = await E(`[...document.querySelectorAll('#hubTerms .guar-r')].map(r=>({id:r.dataset.guar,t:r.textContent,c:r.className,blk:(r.closest('.pt-blk')||{}).dataset.term||'',loose:!!r.closest('.pt-loose')}))`);
-  T('bảo lãnh tạm ứng nằm trong khối đợt 1 (lớp con Bảo lãnh), ghi số BL, ngân hàng, "Đang hiệu lực", 📎 1', gr[0].id === g1.id && gr[0].blk === '1' && /BL-TU\/26\/0815/.test(gr[0].t) && /Vietcombank/.test(gr[0].t) && /Đang hiệu lực/.test(gr[0].t) && /📎 1/.test(gr[0].t), gr);
+  T('bảo lãnh tạm ứng nằm trong khối đợt 1 (lớp con Bảo lãnh), ghi số BL, ngân hàng, "Đang hiệu lực", 📎 1', gr[0].id === g1.id && gr[0].blk === '1' && /BL-TU\/26\/0815/.test(gr[0].t) && /Vietcombank/.test(gr[0].t) && /Đang hiệu lực/.test(gr[0].t) && /hiệu lực\s+1Sửa/.test(gr[0].t), gr);
   T('nút lớp con đợt 1 ghi "Bảo lãnh: 1 BL"', /Bảo lãnh: 1 BL/.test(await E(`${B(1)}.querySelector('.pt-tg[data-tg="guar"]').textContent`)));
   T('bảo lãnh thực hiện HĐ (không theo đợt): còn 10 ngày → vàng "Sắp hết hạn · còn 10 ngày"', gr[1].id === g2.id && /hub-miss/.test(gr[1].c) && /Sắp hết hạn · còn 10 ngày/.test(gr[1].t) && gr[1].loose, gr[1]);
   t = await tabs();
@@ -95,7 +95,7 @@ const iso = d => new Date(d.getTime() - d.getTimezoneOffset() * 6e4).toISOString
   await E(`document.getElementById('payDocs').scrollIntoView()`); await NOTOAST(); await pg.shot(SHOT + '/s96_6_chung_tu_thanh_toan.png');
   console.log('— 3. Giao hàng: 📎 từng đợt + nút thêm đợt');
   await go('#/doc/' + hd.id + '/giao'); await SUA();
-  T('đợt giao có 📎 1 (BBGH đã ký) và nút "+ Thêm đợt giao"', await E(`/📎 1/.test(document.querySelector('#docDeliv th.hub-dot').textContent)&&!!document.getElementById('btnDlAdd')`));
+  T('đợt giao có 📎 1 (BBGH đã ký) và nút "+ Thêm đợt giao"', await E(`/ 1/.test(document.querySelector('#docDeliv th.hub-dot').textContent)&&!!document.getElementById('btnDlAdd')`));
 
   console.log('— 4. Hồ sơ tệp');
   await go('#/doc/' + hd.id + '/files', 3500); await SUA();

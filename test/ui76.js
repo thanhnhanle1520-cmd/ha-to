@@ -84,7 +84,7 @@ const SHOT = process.env.SHOT_DIR || '/tmp';
   T('chỉ còn 1 hộp thoại, không nhân đôi', (await nMd()) === 1);
   // bỏ gắn trong bảng nhỏ
   await E(`${md}.querySelector('#tklnPrev').click()`); await sleep(200);
-  await E(`${md}.querySelector('.tkln-sec table button.dng').click()`); await sleep(300);
+  await E(`${md}.querySelector('.tkln-sec table button.dng').click();document.querySelector('.pop.ask .pri').click()`); await sleep(300);
   T('✕ bỏ gắn trong bảng nhỏ → dòng 1 còn "Đã gắn 0/1.100", bảng trang cập nhật', await E(`/Đã gắn 0\\/1\\.100/.test(${md}.querySelector('.tkln-nav').textContent) && /Chưa gắn dòng nào/.test([...document.querySelectorAll('.card')].find(c=>/Gắn cho dự án/.test(c.querySelector('h3')?c.querySelector('h3').textContent:'')).textContent)`));
   // Esc đóng, trả con trỏ
   await E(`document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}))`); await sleep(300);
