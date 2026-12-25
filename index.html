@@ -2890,7 +2890,7 @@ function rowsEditor(cols, rows, o) {
 }
 
 /* Chứng từ kèm theo (HĐ / PO / phiếu giao): chọn từ danh sách hoặc gõ tay */
-var ATT_NAMES = ['Biên bản giao hàng', 'Chứng chỉ xuất xứ hàng hóa (C/O)', 'Giấy kiểm tra chất lượng hàng hóa xuất xưởng (C/Q)', 'Báo cáo thử nghiệm', 'Giấy kiểm định phương tiện phòng cháy và chữa cháy', 'Danh mục hàng hóa (Packing list)', 'Vận đơn (Bill of lading)', 'Cam kết bảo hành', 'Phiếu chứng nhận xuất xưởng & chất lượng'];
+var ATT_NAMES = ['Biên bản giao hàng', 'Chứng chỉ xuất xứ hàng hóa (C/O)', 'Giấy kiểm tra chất lượng hàng hóa xuất xưởng (C/Q)', 'Báo cáo thử nghiệm', 'Giấy kiểm định phương tiện phòng cháy và chữa cháy', 'Giấy phép lưu thông phương tiện PCCC', 'Danh mục hàng hóa (Packing list)', 'Vận đơn (Bill of lading)', 'Cam kết bảo hành', 'Phiếu chứng nhận xuất xưởng & chất lượng'];
 var ATT_FORMS = ['Bản gốc', 'Sao đơn vị nhập khẩu', 'Sao y công chứng', 'Sao y công ty'];
 var ADV_DOC_NAMES = ['Giấy đề nghị tạm ứng', 'Bảo lãnh tạm ứng', 'Hóa đơn GTGT tạm ứng', 'Hợp đồng đã ký'];      // bản 171: hồ sơ tạm ứng
 var PAY_DOC_NAMES = ['Giấy đề nghị thanh toán', 'Hóa đơn GTGT', 'Biên bản giao hàng có xác nhận của bên A', 'Biên bản bàn giao chứng từ (BBGNCT)', 'Biên bản nghiệm thu', 'Biên bản đối chiếu công nợ', 'Biên bản quyết toán', 'Giấy cam kết bảo hành', 'Bảo lãnh thanh toán', 'Bảo lãnh bảo hành', 'Chứng chỉ xuất xứ hàng hóa (C/O)', 'Giấy kiểm tra chất lượng hàng hóa xuất xưởng (C/Q)'];      // bản 96: chứng từ thanh toán
@@ -6068,7 +6068,7 @@ function payListOf(doc) {
   if (e.pay_list && e.pay_list.length) return e.pay_list;
   if (e.hd_form === 'KH') return [];
   var bh = num(e.wvalue) > 0 ? e.wvalue + ' ' + (e.wunit || 'tháng') : '';
-  return payDocsParse_(String(e.pay_docs_text || '').trim() ? e.pay_docs_text : HD_TPL.pay_docs_text, bh);
+  return payDocsParse_(String(e.pay_docs_text || '').trim() ? e.pay_docs_text : (e.tpl ? HD_TPL : HD_TPL_OLD).pay_docs_text, bh);
 }
 function advListOf(doc) { var e = doc && doc.ext && !Array.isArray(doc.ext) ? doc.ext : {}; return doc && doc.type === 'HD' && Array.isArray(e.adv_list) ? e.adv_list : []; }      // bản 171
 function payChkOf(doc, key) { var e = doc.ext && !Array.isArray(doc.ext) ? doc.ext : {}; return (e.pay_chk && e.pay_chk[key]) || []; }
@@ -6686,7 +6686,7 @@ function tplOld(k, done) {
   modal({ title: 'Các bản ' + k.label, wide: true, body: h('div', { id: 'tplOld', class: 'tw' }, h('table', { class: 't' }, h('thead', null, h('tr', null, ['Bản', 'File', 'Áp dụng từ', 'Văn bản đang dùng', ''].map(function (x, i) { return h('th', { class: i === 3 ? 'r' : null }, x || h('span', { class: 'vh' }, 'Thao tác')); }))), h('tbody', null, k.list.slice().reverse().map(function (x) {
     var cur = x.id === k.cur; return h('tr', null, h('td', null, h('b', null, 'Bản ' + x.ver), cur ? h('span', { class: 'badge b-ok', style: 'margin-left:6px' }, 'đang dùng') : null), h('td', null, x.name), h('td', null, x.from ? D(x.from) : 'Từ đầu'), h('td', { class: 'r' }, N(x.used)),
       h('td', null, h('div', { class: 'bar2', style: 'justify-content:flex-end;margin:0' }, k.last ? h('button', { type: 'button', class: 'mini', onclick: function () { tplExport(k.kind, k.last, { id: x.id }, 'Bản ' + x.ver); } }, 'Xem thử') : null, h('button', { type: 'button', class: 'mini', onclick: function () { tplDown(k.kind, x.id); } }, 'Tải xuống'),
-        ed && !cur ? h('button', { type: 'button', class: 'mini', 'data-use': x.ver, onclick: function () { confirmBox('Dùng lại bản ' + x.ver + ' cho văn bản tạo từ nay?', function () { safe(call('docTplUse', { kind: k.kind, id: x.id })).then(function (r) { if (r) { toast('Đang dùng bản ' + r.ver); var o = $('#tplOld').closest('.ov'); if (o) o.remove(); done(); } }); }, 'Dùng bản này'); } }, 'Dùng bản này') : null)));
+        ed && !cur && !x.old ? h('button', { type: 'button', class: 'mini', 'data-use': x.ver, onclick: function () { confirmBox('Dùng lại bản ' + x.ver + ' cho văn bản tạo từ nay?', function () { safe(call('docTplUse', { kind: k.kind, id: x.id })).then(function (r) { if (r) { toast('Đang dùng bản ' + r.ver); var o = $('#tplOld').closest('.ov'); if (o) o.remove(); done(); } }); }, 'Dùng bản này'); } }, 'Dùng bản này') : null)));
   })))), closeLabel: 'Đóng', buttons: [] });
 }
 </script>

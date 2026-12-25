@@ -22,10 +22,10 @@ T('ô "Tiền mặt" → in "Phương thức thanh toán: Tiền mặt."', /Phư
 console.log('— 2. Phạt chậm in ở Điều 5');
 const d5 = d => part(X(d), 'ĐIỀU 5', 'ĐIỀU 6');
 t = d5(mk('c', {}));
-T('trống → giữ câu mẫu "0,5% … mỗi tuần …"', /Bên A chậm thanh toán và làm thủ tục nhận hàng quá 7 ngày/.test(t), t);
+T('trống → giữ câu mẫu "0,5% … mỗi tuần …"', /Bên A chậm thanh toán quá 7 ngày kể từ ngày đến hạn thanh toán theo Điều 3/.test(t), t);
 const dd = mk('d', { late_penalty: 'phạt 0,05% giá trị phần chậm thanh toán/mỗi ngày chậm nhưng không vượt quá 8% giá trị phần chậm thanh toán' });
 t = d5(dd);
-T('có ô → thay câu mẫu bằng câu của ô', /Trong trường hợp Bên A chậm thanh toán thì Bên A phải chịu phạt 0,05% giá trị phần chậm thanh toán\/mỗi ngày chậm nhưng không vượt quá 8% giá trị phần chậm thanh toán\./.test(t) && !/quá 7 ngày/.test(t), t);
+T('có ô → thay câu mẫu bằng câu của ô', /Trong trường hợp Bên A chậm thanh toán thì Bên A phải chịu phạt 0,05% giá trị phần chậm thanh toán\/mỗi ngày chậm nhưng không vượt quá 8% giá trị phần chậm thanh toán\./.test(t) && !/quá 7 ngày kể từ ngày đến hạn/.test(t), t);
 T('chỉ 1 câu phạt chậm thanh toán', (t.match(/Bên A chậm thanh toán/g) || []).length === 1, t);
 T('câu "trả lãi chậm trả…" không thêm chữ "chịu"', /Bên A phải trả lãi chậm trả/.test(d5(mk('e', { late_penalty: 'trả lãi chậm trả theo lãi suất ngân hàng.' }))));
 T('bản gửi khách (bôi vàng) cũng in câu phạt chậm', /phải chịu phạt 0,05%/.test(part(X(dd, 'hdk'), 'ĐIỀU 5', 'ĐIỀU 6')));
