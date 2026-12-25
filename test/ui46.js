@@ -17,6 +17,7 @@ let ok = 0, bad = 0; const T = (n, c, x) => { if (c) { ok++; console.log('  ✓'
 
   console.log('— 1. Điện thoại 360px: trang báo giá');
   await phone(); await go('#/quote/' + q.id);
+  await E(`(()=>{const b=document.getElementById('btnEdit');if(b&&!b.hidden)b.click();return 1})()`); await sleep(400);      // bản 183: chế độ xem hiện chữ → bấm Sửa mới có ô nhập
   const m = await E(`(()=>{const b=document.getElementById('bar').getBoundingClientRect();const ins=[...document.querySelectorAll('input:not([type=checkbox]):not([type=radio]):not(.fi-hid),select,textarea')].filter(x=>x.offsetParent);return {bar:Math.round(b.height),n:ins.length,small:ins.filter(x=>parseFloat(getComputedStyle(x).fontSize)<16).length,gsw:getComputedStyle(document.getElementById('gsw')).display,btn:getComputedStyle(document.getElementById('gsBtn')).display,over:document.documentElement.scrollWidth>innerWidth}})()`);
   T('ô nhập đều ≥16px (không tự phóng to)', m.n > 5 && m.small === 0, m);
   T('thanh trên ≤ 90px (bản 45: 167px)', m.bar <= 90, m.bar);
