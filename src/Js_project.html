@@ -300,7 +300,7 @@ function docsTable(rows, showProject) {
   else if (multiCust(rows)) cols.push({ k: 'customer_name', label: 'Khách hàng', max: 30 });
   if ((flat || !Object.keys(nKid).length) && (rows.some(function (r) { return r.parent_code && r.type !== 'PO'; }) || rows.filter(function (r) { return r.type === 'HD'; }).length > 1)) cols.push({ k: 'parent_code', label: 'Thuộc HĐ', fmt: function (r) { return r.parent_code || ''; } });
   cols.push({ k: 'sign_date', label: 'Ngày ký', fmt: function (r) { return D(r.sign_date); } }, { k: 'value', label: 'Giá trị', cls: 'r', fmt: function (r) { return M(r.value); } });
-  cols.push({ k: 'n_files', label: '📎', cls: 'c', fmt: function (r) { return r.n_files ? h('span', { title: r.n_files + ' tệp đính kèm' }, '📎' + r.n_files) : ''; } });
+  cols.push({ k: 'n_files', label: 'Tệp', cls: 'c', fmt: function (r) { return r.n_files ? h('span', { title: r.n_files + ' tệp đính kèm' }, icx('clip'), r.n_files) : ''; } });
   if (rows.length && rows[0].current_value !== undefined) cols.push({ k: 'current_value', label: 'Hiện hành', cls: 'r', fmt: function (r) { return r.type === 'HD' ? M(r.current_value) : ''; } });
   var gTip = function (r) { return r.g_src === 'PO' ? 'Cộng các PO thuộc HĐ' : r.g_src === 'PL' ? 'HĐ + phụ lục bổ sung hàng đã ký' : null; };
   var gCell = function (k, gk) { return function (r) { var t = gq(r, k, gk), tip = !isKid(r) && !flat && r[gk] != null ? gTip(r) : null; return tip && t !== '' ? h('span', { title: tip, class: 'gsum' }, t) : t; }; };
@@ -323,7 +323,7 @@ TABS.quotes = function (host, b) {
   host.appendChild(bar);
   return call('list', { table: 'quotes', project_id: b.project.id }).then(function (rows) { host.appendChild(quotesTable(rows, false, multiCust(rows))); });
 };
-function clipCol() { return { k: 'n_files', label: '📎', cls: 'c', fmt: function (r) { return r.n_files ? h('span', { title: r.n_files + ' tệp đính kèm' }, '📎' + r.n_files) : ''; } }; }
+function clipCol() { return { k: 'n_files', label: 'Tệp', cls: 'c', fmt: function (r) { return r.n_files ? h('span', { title: r.n_files + ' tệp đính kèm' }, icx('clip'), r.n_files) : ''; } }; }
 function multiCust(rows) { var m = {}; rows.forEach(function (r) { m[r.customer_id] = 1; }); return Object.keys(m).length > 1; }
 function newQuoteForCustomer(pj) {
   var cs = sel(custOpts(''), '', null, '— chọn khách hàng —');
@@ -569,7 +569,7 @@ function imgShrink(f) {     // ảnh lớn → JPEG cạnh dài ≤ 1600px, ≤ 
 function photoBtn(o) {
   var inp = h('input', { type: 'file', class: 'photo-in', accept: 'image/*', capture: 'environment', multiple: true, style: 'display:none', 'aria-label': o.label || 'Chụp ảnh chứng từ' });
   var st = h('span', { class: 'mut photo-st', 'aria-live': 'polite' });
-  var bt = h('button', { type: 'button', class: 'btnPhoto', id: o.id || null, title: 'Điện thoại: mở camera chụp chứng từ. Máy tính: chọn ảnh. Ảnh tự nén khoảng 300 KB.', onclick: function () { inp.click(); } }, '📷 ' + (o.label || 'Chụp ảnh'));
+  var bt = h('button', { type: 'button', class: 'btnPhoto', id: o.id || null, title: 'Điện thoại: mở camera chụp chứng từ. Máy tính: chọn ảnh. Ảnh tự nén khoảng 300 KB.', onclick: function () { inp.click(); } }, (o.label || 'Chụp ảnh'));
   inp.onchange = function () {
     var fl = [].slice.call(inp.files || []); inp.value = ''; if (!fl.length) return;
     var now = new Date(), code = typeof o.code === 'function' ? o.code() : o.code, kind = typeof o.kind === 'function' ? o.kind() : o.kind, out = [];
@@ -833,7 +833,7 @@ function flowCard(b) {
   };
   var it = function (link, a, bb, c, badge2) { return h('div', { class: 'flow-it', onclick: link ? function () { go(link); } : null, style: link ? 'cursor:pointer' : '' }, h('span', { class: 'code' }, a), badge2 || null, h('span', { class: 'mut' }, bb), h('span', { class: 'r', style: 'margin-left:auto' }, c)); };
   var qs = (f.quotes || []).map(function (q) { return it('quote/' + q.id, qNo(q), D(q.date), M(q.total), q.converted ? h('span', { class: 'badge b-ok' }, 'Đã chốt') : q.status ? h('span', { class: 'badge' }, q.status) : null); });
-  var ds = (b.docs || []).slice().sort(function (x, y) { return String(x.sign_date || '').localeCompare(String(y.sign_date || '')); }).map(function (d) { return it('doc/' + d.id, d.code, (TL[d.type] || d.type) + (d.doc_no ? ' · ' + d.doc_no : '') + (d.sign_date ? ' · ' + D(d.sign_date) : '') + (d.n_files ? ' · 📎' + d.n_files : ''), M(d.type === 'HD' ? d.current_value : d.value), plhdTag(d)); });
+  var ds = (b.docs || []).slice().sort(function (x, y) { return String(x.sign_date || '').localeCompare(String(y.sign_date || '')); }).map(function (d) { return it('doc/' + d.id, d.code, (TL[d.type] || d.type) + (d.doc_no ? ' · ' + d.doc_no : '') + (d.sign_date ? ' · ' + D(d.sign_date) : '') + (d.n_files ? ' · ' + d.n_files + ' tệp' : ''), M(d.type === 'HD' ? d.current_value : d.value), plhdTag(d)); });
   var dl = (f.deliveries || []).map(function (d) { return it('delivery/' + d.id, d.code, D(d.date), M(d.value), h('span', { class: 'badge ' + (STATUS_CLS[d.status] || '') }, STATUS_LB[d.status] || d.status)); });
   var cs = cost ? f.costs.map(function (c) { return it('project/' + b.project.id + '/costs', c.type || 'Chi phí', D(c.date) + (c.payer === 'KHACH' ? ' · khách trả' : '') + (c.note ? ' · ' + c.note : ''), M(c.amount)); }) : [];
   var ps = (f.payments || []).map(function (p) { return it('project/' + b.project.id + '/payments', 'Thu tiền', D(p.date) + (p.note ? ' · ' + p.note : ''), M(p.amount)); });
