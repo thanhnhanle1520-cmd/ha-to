@@ -42,7 +42,7 @@ const SHOT = process.env.SHOT_DIR || '/tmp';
   T('cột Dự án/Khách 1 dòng, rê chuột thấy đủ', (await E(`(()=>{const d=${hdRow}.querySelector('td.pj1 .pjc-p');return getComputedStyle(d).whiteSpace==='nowrap'&&/Gia Lâm, xã Gia Lâm/.test(d.parentNode.title)})()`)) === true);
   const hRow = await E(`${hdRow}.getBoundingClientRect().height`);
   T('dòng HĐ gọn (≤ 60px)', hRow <= 60, hRow);
-  T('gom: không có cột "Thuộc HĐ", bảng không tràn ngang', (await E(`![...document.querySelectorAll('#view th')].some(t=>t.textContent==='Thuộc HĐ')&&(()=>{const w=document.querySelector('#view .tw');return w.scrollWidth<=w.clientWidth+1})()`)) === true);
+  T('gom: không có cột "Thuộc HĐ", bảng không tràn ngang', (await E(`![...document.querySelectorAll('#view th')].some(t=>t.textContent==='Thuộc HĐ')&&(()=>{const w=document.querySelector('#view .tw');return w.scrollWidth<=w.clientWidth+1})()`)) === true, await E(`(()=>{const w=document.querySelector('#view .tw');return [innerWidth,w.scrollWidth,w.clientWidth,[...w.querySelectorAll('thead th')].map(t=>t.textContent+Math.round(t.getBoundingClientRect().width)).join('|')]})()`));
   T('phụ lục sửa đổi: KL để trống', (await E(`[...document.querySelectorAll('#view tr.dkid-row')].find(tr=>tr.textContent.indexOf('${pl.code}')>=0).querySelectorAll('td.r')[2].textContent`)) === '');
   await E(`window.scrollTo(0,0);1`); await pg.shot(SHOT + '/s126_1_gom_po_xo.png');
   // bấm dòng con mở đúng văn bản

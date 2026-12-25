@@ -31,6 +31,7 @@ const SHOT = process.env.SHOT_DIR || '/tmp';
   await type('t1', 40); await type('t0', 100, 1); await type('t1', 60, 1); T('SL 80 và 160', (await cell('qty')).v === '80' && (await cell('qty', 1)).v === '160');
   console.log('— Hoàn tác, bỏ cột, dán');
   await E(`document.querySelectorAll('.le-twc button')[0].click()`); await sleep(200);
+  await E(`document.querySelector('.pop.ask button.del').click()`); await sleep(200);      // bản 181: xóa cột hỏi 1 bước
   T('bỏ cột A2 → còn B2, số dồn đúng cột, SL 40 / 60', (await heads()).includes('Tháp B2') && !(await heads()).includes('Tháp A2') && (await cell('t0')).v === '40' && (await cell('qty', 1)).v === '60', await heads());
   await E(`document.activeElement&&document.activeElement.blur();document.dispatchEvent(new KeyboardEvent('keydown',{key:'z',ctrlKey:true,bubbles:true}))`); await sleep(300);
   T('Ctrl+Z → lại đủ 2 cột, SL 80 / 160', (await heads()).includes('Tháp A2') && (await cell('t0')).v === '40' && (await cell('qty', 1)).v === '160' && await E(`document.querySelectorAll('.le-twc').length`) === 2, await heads());

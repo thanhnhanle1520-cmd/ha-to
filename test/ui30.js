@@ -114,7 +114,7 @@ const SHOT = process.env.SHOT_DIR || '/tmp';
   const its = (await A('get', { table: 'docs', id: po.id })).data.items;
   const dv = (await A('save', { table: 'deliveries', rec: { project_id: pa.id, date: '2026-11-22', status: 'NHAP' }, items: its.map(x => ({ doc_id: po.id, doc_item_id: x.id, name: x.name, unit: x.unit, qty: 1 })) })).data.delivery;
   await E(`MEMO={};location.hash='#/delivery/${dv.id}'`); await sleep(2000);
-  T('còn 1 nút "In / Xuất" thay cho 6 nút (bản 68)', await E(`document.querySelectorAll('#acts .mbtn').length===1 && !!document.getElementById('btnDlPrint') && ![...document.querySelectorAll('#acts button')].some(b=>/ PDF$/.test(b.textContent))`));
+  T('còn 1 nút "In / Xuất" thay cho 6 nút (bản 68)', await E(`[...document.querySelectorAll('#acts .mbtn')].filter(b=>b.textContent.trim()!=='⋯').length===1 && !!document.getElementById('btnDlPrint') && ![...document.querySelectorAll('#acts button')].some(b=>/ PDF$/.test(b.textContent))`));
   await E(`document.getElementById('btnDlPrint').click()`); await sleep(300);
   await pg.shot(SHOT + '/s30_5_menu_giao_hang.png');
   await E(`document.body.click()`); await sleep(200);

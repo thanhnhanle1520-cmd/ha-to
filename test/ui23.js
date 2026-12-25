@@ -41,7 +41,7 @@ let ok = 0, bad = 0; const T = (n, c, x) => { if (c) { ok++; console.log('  ✓'
   T('nút Xóa có ở báo giá đã chốt; hộp xác nhận nêu HĐ giữ nguyên + chọn xóa tất cả phiên bản', /Báo giá đã chốt/.test(mt) && /giữ nguyên dòng hàng/.test(mt) && /Tất cả 2 phiên bản/.test(mt), mt.slice(0, 300));
   await pg.shot('/tmp/s23_quote.png');
   await E(`[...document.querySelectorAll('.ov input[name=qdel]')][1].click()`);
-  await E(`[...document.querySelectorAll('.ov button')].find(b=>b.textContent==='Xóa').click()`); await sleep(2000);
+  await E(`[...document.querySelectorAll('.ov button')].find(b=>/^Xóa BG/.test(b.textContent.trim())).click()`); await sleep(2000);
   const ql = (await A('list', { table: 'quotes', project_id: pj.id })).data;
   const dd = (await A('get', { table: 'docs', id: cv.id })).data;
   T('xóa tất cả phiên bản → hết báo giá; HĐ giữ nguyên dòng hàng, bỏ liên kết nguồn', ql.length === 0 && dd.items.length === 1 && !dd.doc.source_quote_id, [ql.length, dd.doc.source_quote_id]);
@@ -63,7 +63,8 @@ let ok = 0, bad = 0; const T = (n, c, x) => { if (c) { ok++; console.log('  ✓'
   console.log('— Giao diện xóa dữ liệu');
   await E('reloadLookups()'); await E(`MEMO={};location.hash='#/config'`); await sleep(1500);
   const nb0 = (await E(`HatoStore.listBackups().then(x=>x.length)`));
-  await E(`[...document.querySelectorAll('#acts button')].find(b=>/Xóa dữ liệu/.test(b.textContent)).click()`); await sleep(1200);
+  await E(`[...document.querySelectorAll('#acts > button')].find(b=>b.textContent.trim()==='⋯').click()`); await sleep(300);      // bản 182: nút đỏ nằm trong ⋯
+  await E(`[...document.querySelectorAll('.pop button')].find(b=>/Xóa dữ liệu/.test(b.textContent)).click()`); await sleep(1200);
   const ck = await E(`[...document.querySelectorAll('.ov input[type=checkbox]:not(#delTrash)')].map(c=>[c.checked,c.disabled])`);
   T('mặc định: chưa tick nhóm nào (đang dùng chính thức, tránh xóa nhầm)', ck.every(x => !x[0]), ck);
   await E(`(()=>{const c=[...document.querySelectorAll('.ov input[type=checkbox]:not(#delTrash)')];[2,3,4].forEach(i=>{c[i].checked=true;c[i].dispatchEvent(new Event('change'))})})()`); await sleep(300);

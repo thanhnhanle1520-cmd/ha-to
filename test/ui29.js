@@ -56,7 +56,8 @@ const URL = 'http://127.0.0.1:8765/index.html?local=1';
   T('xem trước: 1 dự án · 1 báo giá · 1 HĐ/PO · 1 phiếu giao · 1 đơn mua', /1 dự án/.test(pv.text) && /1 báo giá/.test(pv.text) && /1 HĐ \/ PO \/ PL/.test(pv.text) && /1 phiếu giao/.test(pv.text) && /1 đơn mua/.test(pv.text), pv.text);
   // giao diện
   await E(`MEMO={};location.hash='#/config'`); await sleep(1500);
-  await E(`[...document.querySelectorAll('#acts button')].find(b=>/Xóa dữ liệu/.test(b.textContent)).click()`); await sleep(1200);
+  await E(`[...document.querySelectorAll('#acts > button')].find(b=>b.textContent.trim()==='⋯').click()`); await sleep(300);      // bản 182: nút đỏ nằm trong ⋯
+  await E(`[...document.querySelectorAll('.pop button')].find(b=>/Xóa dữ liệu/.test(b.textContent)).click()`); await sleep(1200);
   T('mặc định không tick nhóm nào', await E(`[...document.querySelectorAll('.ov input[type=checkbox]:not(#delTrash)')].every(c=>!c.checked)`));
   await E(`document.querySelector('.picktog[data-g="projects"]').click()`); await sleep(1200);
   await E(`(()=>{const tr=[...document.querySelectorAll('.pickbox tbody tr')].find(t=>/Dự án sẽ xóa/.test(t.textContent));const c=tr.querySelector('input');c.checked=true;c.dispatchEvent(new Event('change'))})()`); await sleep(2200);

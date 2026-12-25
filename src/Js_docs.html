@@ -331,7 +331,7 @@ function convertModal(qt) {      // bản 180: xem trước báo giá có dòng 
 }
 function convertModalOpen(qt, ask) {
   var TN = { HD: 'HĐ', PO: 'PO', PLHD: 'phụ lục' };
-  var type = sel([['HD', 'Hợp đồng (HĐ)'], ['PO', 'Đơn đặt hàng (PO)'], ['PLHD', 'Phụ lục HĐ']], 'PO'), no = h('input', { type: 'text', placeholder: 'Số văn bản (tuỳ chọn)' });
+  var type = sel([['HD', 'Hợp đồng (HĐ)'], ['PO', 'Đơn đặt hàng (PO)'], ['PLHD', 'Phụ lục HĐ']], ask.type || 'PO'), no = h('input', { type: 'text', placeholder: 'Số văn bản (tuỳ chọn)' });
   /* bản 158: chuyển thành HĐ → chọn mẫu HĐ (Mẫu Ha To: app in HĐ; Mẫu khách hàng: chỉ nhập điều kiện thanh toán + chứng từ) */
   var hdForm = sel(HD_FORMS, 'HATO'), hfRow = h('div', { class: 'full', id: 'cvHdForm' }, h('div', { class: 'flab' }, h('span', { class: 'fl' }, 'Mẫu hợp đồng'), segPick(hdForm, 'Mẫu hợp đồng')), h('div', { class: 'mut' }, HD_FORM_TIP));
   var hfSync = function () { hfRow.style.display = type.value === 'HD' ? '' : 'none'; }; hfSync();
@@ -343,7 +343,7 @@ function convertModalOpen(qt, ask) {
     costBalanceModal(qt, { applyLabel: 'Dùng cách cân này', onApply: function (opt) { safe(call('quoteBalAsk', { quote_id: qt.id, opt: opt })).then(function (r) { if (r) { mount(r, true); setBal(opt); } }); } }); } }, 'Chọn dòng cần cân vào đơn giá')));
   var picked = null, setBal = function (opt) { picked = opt; };
   type.addEventListener('change', function () { hfSync(); if (ab) ab.draw(); setGo(); });
-  var m = modal({ title: 'Chuyển báo giá ' + qNo(qt), body: h('div', { class: 'fg' }, h('label', null, 'Loại văn bản', type), h('label', null, 'Số văn bản', no), hfRow, slot,
+  var m = modal({ title: 'Chuyển báo giá ' + qNo(qt), body: h('div', { class: 'fg' }, h('label', null, 'Loại văn bản', type, h('span', { class: 'mut', id: 'cvWhy' }, (ask.hd || []).length ? 'Dự án đã có ' + ask.hd.slice(0, 2).join(', ') + (ask.hd.length > 2 ? '…' : '') + ' nên chọn sẵn PO.' : ask.type === 'HD' ? 'Dự án chưa có HĐ nên chọn sẵn HĐ.' : '')), h('label', null, 'Số văn bản', no), hfRow, slot,
       +qt.disc_value > 0 ? h('div', { class: 'full', id: 'cvDisc', style: 'padding:8px 10px;border:1px solid var(--warn-line);border-radius:8px;background:var(--warn-bg)' }, h('b', null, 'Giảm giá tổng' + (qt.disc_mode === 'pct' ? ' ' + N(qt.disc_value) + '%' : ' ' + M(qt.disc_value) + 'đ')), ' sẽ được trừ thẳng vào đơn giá các dòng hàng (làm tròn 100đ). Văn bản không có dòng giảm giá riêng, tổng tiền khớp với báo giá.') : null,
       h('div', { class: 'full mut' }, 'Dòng hàng được chép sang văn bản, sửa lại được. Báo giá gốc giữ nguyên.')), closeLabel: 'Hủy',
     buttons: [{ label: 'Tạo PO', id: 'cvGo', cls: 'pri', fn: function (close) {
@@ -423,8 +423,12 @@ function costBalanceModal(qt, opts) {
 PAGES.docs = function (p, q) {
   setTitle('Hợp đồng / PO / Phụ lục HĐ', [S.perms.docs.create ? h('button', { class: 'pri', onclick: function () {
     pickProject(function (pid) {
-      var tp = sel([['HD', 'Hợp đồng'], ['PO', 'PO'], ['PLHD', 'Phụ lục HĐ']], 'PO');
+      var P0 = by(S.projects, 'id')[pid] || {};
+      safe(call('list', { table: 'docs', project_id: pid })).then(function (ds) {
+      if (!ds) return;
+      var tp = sel([['HD', 'Hợp đồng'], ['PO', 'PO'], ['PLHD', 'Phụ lục HĐ']], P0.kind === 'LE' || ds.some(function (x) { return x.type === 'HD' && x.status !== 'HUY'; }) ? 'PO' : 'HD');      // bản 184: chọn sẵn như khi chuyển báo giá
       modal({ title: 'Loại văn bản', body: h('div', { class: 'fg' }, h('label', null, 'Loại', tp)), buttons: [{ label: 'Tiếp tục', cls: 'pri', fn: function (c) { c(); go('doc/new?project=' + pid + '&type=' + tp.value); } }], closeLabel: 'Hủy' });
+      });
     });
   } }, '+ Văn bản') : null]);
   return call('list', { table: 'docs' }).then(function (rows) { var v = $('#view'), pf = periodFilter(rows, q, function (r) { return r.sign_date || r.created_at; }, 'docs'); v.innerHTML = ''; if (pf.note) v.appendChild(pf.note); v.appendChild(docsTable(pf.rows, true)); });

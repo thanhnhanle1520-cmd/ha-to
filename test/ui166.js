@@ -35,7 +35,8 @@ const SHOT = process.env.SHOT_DIR || '/tmp';
   const pj = (await A('save', { table: 'projects', rec: { name: 'DA 166', customer_id: cu.id } })).data;
   const hd = (await A('save', { table: 'docs', rec: { type: 'HD', project_id: pj.id, customer_id: cu.id, sign_date: '2026-12-01', doc_no: 'HĐ 166' }, items: [{ name: 'Tủ chữa cháy trong nhà\nThân tủ tôn 1.0 sơn tĩnh điện', unit: 'Cái', qty: 5, price: 2350000 }, { name: 'Bình bột ABC 8kg', unit: 'Bình', qty: 20, price: 365000, vat_line: 10 }] })).data.doc;
   await E(`MEMO={};reloadLookups();location.hash='#/doc/${hd.id}/lines';1`); await sleep(3500);
-  const pgOk = await E(`(()=>{const tas=[...document.querySelectorAll('#view textarea.lta')].filter(t=>t.offsetParent);const fitOk=tas.every(t=>t.scrollHeight<=t.clientHeight+3);const t=document.body.innerText;return {n:tas.length,fitOk,money:/2\\.350\\.000/.test(t)&&/11\\.750\\.000/.test(t)}})()`);
+  await E(`(document.getElementById('btnEdit')||{click(){}}).click();1`); await sleep(500);      // bản 183: bấm Sửa mới có ô nhập
+  const pgOk = await E(`(()=>{const tas=[...document.querySelectorAll('#view textarea.lta')].filter(t=>t.offsetParent);const fitOk=tas.every(t=>t.scrollHeight<=t.clientHeight+3);const t=document.body.innerText+[...document.querySelectorAll('#view input')].map(x=>x.value).join(' ');return {n:tas.length,fitOk,money:/2\\.350\\.000/.test(t)&&/11\\.750\\.000/.test(t)}})()`);
   T('HĐ: ô nhiều dòng đủ cao (không cắt chữ)', pgOk.n > 0 && pgOk.fitOk, pgOk);
   T('HĐ: số tiền hiện đúng định dạng (2.350.000, 11.750.000)', pgOk.money, pgOk);
   T('HĐ: ô ngày ký có ô hiển thị dd/mm/yyyy', await E(`location.hash='#/doc/${hd.id}';new Promise(r=>setTimeout(()=>r([...document.querySelectorAll('#view input.flatpickr-input')].some(e=>e._flatpickr&&e._flatpickr.altInput&&e._flatpickr.altInput.isConnected&&e._flatpickr.altInput.value==='01/12/2026')),2500))`));

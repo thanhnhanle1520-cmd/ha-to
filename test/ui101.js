@@ -25,7 +25,7 @@ const iso = d => new Date(d.getTime() - d.getTimezoneOffset() * 6e4).toISOString
   T('thanh trên: Lưu, In / Xuất, ⋯ (không còn Tạo đơn mua / Tạo phiếu giao / Tạo PO / Nhân bản / Xóa)', ['Lưu', 'In / Xuất', '⋯'].every(x => top.includes(x)) && !top.some(x => /Tạo đơn mua|Tạo phiếu giao|Tạo PO|Nhân bản|^Xóa$/.test(x)), top);
   await E(`document.getElementById('btnDocMore').click()`); await sleep(200);
   const mi = await E(`[...document.querySelectorAll('.pop button')].map(b=>b.textContent)`);
-  T('nút ⋯: Tạo đơn mua, Tạo phiếu giao, Tạo PO từ HĐ, Nhân bản, Xóa Hợp đồng (đỏ, cuối)', mi.join('|') === 'Tạo đơn mua|Tạo phiếu giao (trang đầy đủ)|Tạo PO từ HĐ|Nhân bản|Xóa Hợp đồng' && await E(`document.getElementById('miDocDel').classList.contains('dng')`), mi);
+  T('nút ⋯: Tạo đơn mua, Tạo phiếu giao, Tạo PO từ HĐ, Nhân bản, Xóa hợp đồng (đỏ, cuối)', mi.join('|') === 'Tạo đơn mua|Tạo phiếu giao (trang đầy đủ)|Tạo PO từ HĐ|Nhân bản|Xóa hợp đồng' && await E(`document.getElementById('miDocDel').classList.contains('dng')`), mi);
   await NOTOAST(); await pg.shot(SHOT + '/s101_1_hd_menu.png');
   await E(`document.getElementById('btnDocMore').click()`); await sleep(200);
 

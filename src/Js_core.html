@@ -711,12 +711,13 @@ function delAsk(ev, msg, fn, o) {
   var pop = h('div', { class: 'pop ask', role: 'alertdialog', 'aria-label': msg }, h('div', { class: 'ask-t' }, msg), o.note ? h('div', { class: 'ask-n' }, o.note) : null, h('div', { class: 'ask-b' }, no, yes));
   function onKey(e) { if (e.key === 'Escape') { e.preventDefault(); pop._close(); b.focus(); } else if (e.key === 'Tab') { e.preventDefault(); (document.activeElement === no ? yes : no).focus(); } }
   function off(e) { if (!pop.contains(e.target) && !b.contains(e.target)) pop._close(); }
-  pop._close = function () { pop.remove(); document.removeEventListener('keydown', onKey, true); document.removeEventListener('click', off, true); window.removeEventListener('scroll', pop._close, true); };
+  pop._close = function () { pop.remove(); document.removeEventListener('keydown', onKey, true); document.removeEventListener('click', off, true); window.removeEventListener('scroll', scr, true); };
+  function scr() { var q = b.getBoundingClientRect(); if (Math.abs(q.top - r.top) + Math.abs(q.left - r.left) > 8) pop._close(); }      // chỉ đóng khi nút thật sự trôi đi
   pop._for = b; document.body.appendChild(pop);
   var r = b.getBoundingClientRect(), w = pop.offsetWidth, ht = pop.offsetHeight, up = r.bottom + 6 + ht > innerHeight - 8 && r.top - 6 - ht > 8;
   pop.style.top = (up ? r.top - 6 - ht : r.bottom + 6) + 'px'; pop.style.left = Math.max(8, Math.min(r.right - w, innerWidth - w - 8)) + 'px';
   document.addEventListener('keydown', onKey, true);
-  setTimeout(function () { if (!pop.isConnected) return; document.addEventListener('click', off, true); window.addEventListener('scroll', pop._close, true); }, 0);
+  setTimeout(function () { if (!pop.isConnected) return; document.addEventListener('click', off, true); window.addEventListener('scroll', scr, true); }, 0);
   no.focus({ preventScroll: true });
 }
 document.addEventListener('keydown', function (e) {        // Esc: đóng hộp thoại trên cùng (menu thả xuống / lịch đang mở thì để chúng tự đóng trước)
@@ -1760,7 +1761,7 @@ function twVals(l, n) { var a = []; for (var i = 0; i < n; i++) a.push(l['t' + i
 function lineEditor(o) {
   var lines = o.lines, mode = o.mode, canPrice = S.perms.canPrice, root = h('div'), body = h('tbody'), foot = h('tfoot');
   var cols = {
-    quote: [['area', 'Khu vực', 'text', 100, 'areaList'], ['name', 'Tên hàng', 'text', 165], ['spec', 'Quy cách / kích thước', 'text', 128], ['model', 'Model', 'text', 72], ['brand', 'Thương hiệu', 'text', 84, 'brandList'], ['origin', 'Xuất xứ', 'text', 78, 'originList'], ['unit', 'ĐVT', 'text', 60, 'unitList'], ['qty', 'SL', 'n', 52], ['cost', 'Giá mua (nội bộ)', 'n', 100], ['coef', 'Hệ số', 'n', 48], ['price', 'Đơn giá', 'n', 100], ['disc_pct', 'CK %', 'n', 55], ['amount', 'Thành tiền', 'ro', 92], ['vat_line', 'VAT %', 'vat', 58], ['note', 'Ghi chú', 'text', 70]],
+    quote: [['area', 'Khu vực', 'text', 100, 'areaList'], ['name', 'Tên hàng', 'text', 158], ['spec', 'Quy cách / kích thước', 'text', 128], ['model', 'Model', 'text', 72], ['brand', 'Thương hiệu', 'text', 84, 'brandList'], ['origin', 'Xuất xứ', 'text', 78, 'originList'], ['unit', 'ĐVT', 'text', 60, 'unitList'], ['qty', 'SL', 'n', 52], ['cost', 'Giá mua (nội bộ)', 'n', 100], ['coef', 'Hệ số', 'n', 48], ['price', 'Đơn giá', 'n', 100], ['disc_pct', 'CK %', 'n', 55], ['amount', 'Thành tiền', 'ro', 92], ['vat_line', 'VAT %', 'vat', 58], ['note', 'Ghi chú', 'text', 70]],
     doc: [['area', 'Khu vực', 'text', 100, 'areaList'], ['name', 'Tên hàng', 'text', 165], ['spec', 'Quy cách / kích thước', 'text', 128], ['model', 'Model', 'text', 72], ['brand', 'Thương hiệu', 'text', 84, 'brandList'], ['origin', 'Xuất xứ', 'text', 78, 'originList'], ['unit', 'ĐVT', 'text', 60, 'unitList'], ['qty', 'SL', 'n', 56], ['price_offer', 'Đơn giá chào', 'ro', 84], ['price', 'Đơn giá chốt', 'n', 100], ['cost_list', 'Giá mua (bảng giá)', 'ro', 100], ['cost', 'Giá mua (chốt, sửa được)', 'n', 110], ['_rs', '', 'rs', 28], ['_buy', 'Đơn mua / TK', 'buy', 76], ['amount', 'Thành tiền', 'ro', 92], ['vat_line', 'VAT %', 'vat', 58], ['source', 'Nguồn', 'src', 80], ['note', 'Ghi chú', 'text', 64]],
     delivery: [['doc_code', 'Văn bản', 'ro', 150], ['name', 'Tên hàng', 'text', 165], ['spec', 'Quy cách / kích thước', 'text', 128], ['model', 'Model', 'text', 90], ['unit', 'ĐVT', 'text', 60, 'unitList'], ['part', 'Phần giao', 'part', 96], ['qty', 'SL giao', 'n', 80], ['note', 'Ghi chú', 'text', 120]]
   }[mode];
@@ -2349,7 +2350,7 @@ function menuBtn(label, items, attrs, noCaret) {
     function off(ev) { if (!pop.contains(ev.target)) pop._close(); }
     pop._close = function () { pop.remove(); b.setAttribute('aria-expanded', 'false'); document.removeEventListener('keydown', onKey); document.removeEventListener('click', off); window.removeEventListener('scroll', pop._close, true); };
     pop._for = b; document.body.appendChild(pop); b.setAttribute('aria-expanded', 'true');
-    var r = b.getBoundingClientRect(); pop.style.top = (r.bottom + 4) + 'px'; var w = pop.offsetWidth, lx = r.left + w > innerWidth - 8 ? r.right - w : r.left; pop.style.left = Math.max(8, lx) + 'px';
+    var r = b.getBoundingClientRect(); pop.style.top = (r.bottom + 4) + 'px'; var w = pop.offsetWidth, lx = r.left + w > innerWidth - 8 ? r.right - w : r.left; pop.style.left = Math.max(8, Math.min(lx, innerWidth - w - 8)) + 'px';
     document.addEventListener('keydown', onKey);
     setTimeout(function () { document.addEventListener('click', off); window.addEventListener('scroll', pop._close, true); if (kb) { var f = pop.querySelector('button'); if (f) f.focus(); } }, 0);     // mở bằng bàn phím → đưa con trỏ vào mục đầu
   });
@@ -2388,7 +2389,11 @@ function buildNav() {
   tg.onclick = function () { var o = nav.classList.toggle('open'); nav.classList.remove('hover'); try { localStorage.setItem('navOpen', o ? '1' : '0'); } catch (e) { } setTg(); };
   nav.appendChild(tg); setTg();
   var canHover = window.matchMedia && matchMedia('(hover: hover) and (pointer: fine)').matches;   // điện thoại: không tự mở rộng khi chạm
-  if (canHover) { nav.addEventListener('mouseenter', function () { nav.classList.add('hover'); }); nav.addEventListener('mouseleave', function () { nav.classList.remove('hover'); }); }
+  if (canHover) {       /* bản 184: chỉ lướt chuột qua thì không bung (che nội dung, giật mắt); dừng chuột 0,4 giây mới bung. Bấm vào mục thì đi luôn, không bung. */
+    var nvT = null, nvArm = function () { clearTimeout(nvT); if (!nav.classList.contains('hover') && !nav.classList.contains('open')) nvT = setTimeout(function () { nav.classList.add('hover'); }, 400); };
+    nav.addEventListener('mouseenter', nvArm); nav.addEventListener('mousemove', nvArm); nav.addEventListener('mousedown', function () { clearTimeout(nvT); nvT = null; });
+    nav.addEventListener('mouseleave', function () { clearTimeout(nvT); nav.classList.remove('hover'); });
+  }
   nav.addEventListener('click', function (e) { var a = e.target.closest('a[data-k]'); if (window.REM) REM.focus = !!(a && a.getAttribute('data-k') === 'tasks' && a.querySelector('.cnt'));      // bản 107: bấm Công việc khi có số đỏ → mở sẵn lọc 🔔 Đang nhắc
     if (a) { var hs = a.getAttribute('href'); Object.keys(TSTATE).forEach(function (k) { if (k.indexOf(hs + '|') === 0) delete TSTATE[k]; }); if (a.getAttribute('data-k') === 'pricelist') PL_ST = null; } });
   nav.addEventListener('click', function (e) { if (!canHover && e.target.closest('a') && nav.classList.contains('open') && innerWidth < 760) { nav.classList.remove('open'); try { localStorage.setItem('navOpen', '0'); } catch (x) { } setTg(); } });

@@ -67,9 +67,10 @@ const SHOT = process.env.SHOT_DIR || '/tmp';
   T('đã lưu tên hàng mới (giữ xuống dòng)', g.items[0].name === LONG + ' – màu đỏ\ndòng 2', g.items[0].name);
   const hd = (await A('save', { table: 'docs', rec: { type: 'HD', project_id: pj.id, customer_id: cu.id, vat_pct: 8, sign_date: '2026-11-20', terms: [{ name: 'Đợt 1', pct: 100, days: 30 }] }, items: [{ name: LONG, unit: 'Cái', qty: 2, price: 1000 }] })).data.doc;
   await E(`HatoStore.syncNow()`); await go('#/doc/' + hd.id + '/lines', 3000);     // bản 87: bảng dòng hàng ở tab Dòng hàng
+  await E(`document.getElementById('btnEdit').click();1`); await sleep(500);      // bản 183: khi xem là chữ, bấm Sửa mới có ô nhập
   await E(`${cell(0, 'Tên hàng')}.focus()`); await sleep(250); a = await act();
   T('HĐ: ô Tên hàng nhiều dòng, đủ chữ', a.tag === 'TEXTAREA' && (await E(`document.activeElement.value`)) === LONG, a);
-  await key('Tab'); a = await act(); T('HĐ (đang xem): Tab → ĐVT (bản 152: cột Quy cách/Model/Thương hiệu/Xuất xứ trống ẩn khi xem)', /^ĐVT/.test(a.label), a);
+  await key('Tab'); a = await act(); T('HĐ (đang sửa): Tab → Quy cách', /^Quy cách/.test(a.label), a);
   await E(`document.activeElement.blur()`); await sleep(100);
 
   console.log('— 5. Điện thoại: không mở khung nổi (ô tự cuộn như cũ)');

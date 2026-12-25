@@ -15,7 +15,7 @@ const SHOT = process.env.SHOT_DIR || '/tmp';
   await pg.shot(SHOT + '/s134_1_danh_sach.png');
   await E(`confirmBox('Thử hộp thoại',function(){},'Đồng ý')`); await sleep(50);
   const an = await E(`(()=>{const o=document.querySelector('#modals .ov'),m=o&&o.querySelector('.md');return {ov:o&&getComputedStyle(o).animationName,md:m&&getComputedStyle(m).animationName,dur:m&&getComputedStyle(m).animationDuration}})()`);
-  T('hộp thoại mở có hiệu ứng ngắn (mờ + nhích lên, 0,22 giây)', an.ov === 'ovIn' && an.md === 'mdIn' && an.dur === '0.22s', an);
+  T('hộp thoại mở có hiệu ứng ngắn (mờ + nhích lên, 0,15 giây)', an.ov === 'ovIn' && an.md === 'mdIn' && an.dur === '0.15s', an);
   await E(`closeAllModals()`); await sleep(200);
   await pg.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
   await E(`confirmBox('Thử',function(){},'OK')`); await sleep(50);

@@ -3,7 +3,7 @@
  * Dữ liệu: Google Sheet (script gắn trực tiếp vào file). Giao diện: Index.html
  * Chạy hàm setup() một lần để tạo các sheet, rồi Deploy > Web app.
  */
-const APP_VERSION = '1.170.0';
+const APP_VERSION = '1.171.0';
 const TZ = 'Asia/Ho_Chi_Minh';
 const PRICE_SHEETS = ['DuLieu_Chung', 'Trang tính1']; // sheet bảng giá (cập nhật trực tiếp trên trang tính)
 const CACHE_TTL = 600;      // giây (10 phút); keepWarm làm mới mỗi 5 phút nên cache luôn nóng
@@ -3131,6 +3131,9 @@ ACTIONS.quoteBalAsk = function (u, p) {
   var L = quoteLines_(q.id), hasOpt = p.opt && Array.isArray(p.opt.cost), cost = L.filter(isCostLine_);
   var out = { n_cost: cost.length, docs: {}, total_keep: L.length ? quoteToItems_(q, null).total : 0 };
   (p.doc_ids || []).forEach(function (id) { out.docs[id] = docBalanced_(index_().docById[id]); });
+  /* bản 184: dự án đã có HĐ chưa → màn hình chọn sẵn loại văn bản (chưa có: HĐ, có rồi: PO; bán theo khách không có dự án: PO) */
+  var pj = readTable_('PROJECTS').filter(function (x) { return x.id === q.project_id; })[0] || {}; out.hd = (index_().docsByProject[q.project_id] || []).filter(function (d) { return d.type === 'HD' && d.status !== 'HUY'; }).map(function (d) { return d.code; });
+  out.type = pj.kind === 'LE' || out.hd.length ? 'PO' : 'HD';
   if (!cost.length && !hasOpt) return out;
   try {
     var t = quoteToItems_(q, hasOpt ? p.opt : true), r = t.bal;
