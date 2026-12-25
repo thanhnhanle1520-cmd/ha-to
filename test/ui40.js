@@ -67,7 +67,8 @@ const PREV = path.join(__dirname, '..', 'dist', '__xem_bao_gia40.html');
   { const cvt = await E(`(document.querySelector('#cvDisc')||{}).textContent||document.querySelector('.modal')?.textContent||'NO MODAL'`); T('hộp chuyển: báo trước "Giảm giá tổng 5% sẽ được trừ thẳng vào đơn giá"', /Giảm giá tổng 5%.*trừ thẳng vào đơn giá/.test(cvt), cvt.slice(0,300)); }
   await pg.shot(SHOT + '/s40_3_chuyen_hd.png');
   await E(`(()=>{const s=document.querySelector('.md select');s.value='HD';s.dispatchEvent(new Event('change'))})()`);
-  await E(`[...document.querySelectorAll('.md .mf button')].find(b=>b.textContent==='Chuyển').click()`); await sleep(2200);
+  await E(`document.querySelector('.balask input[value=N]').click()`);      // bản 180: báo giá có dòng chi phí → ở đây giữ dòng riêng
+  await E(`[...document.querySelectorAll('.md .mf button')].find(b=>b.id==='cvGo').click()`); await sleep(2200);
   const did = (await E(`location.hash`)).split('/')[2];
   const dd = (await A('get', { table: 'docs', id: did })).data, sum = dd.items.reduce((s, i) => s + i.qty * i.price, 0);
   T('HĐ: 3 dòng, đơn giá đã giảm (tròn 100đ), tổng trước thuế sát 4.772.800 (lệch ≤ 200đ)', dd.items.length === 3 && dd.items.every(i => i.price % 100 === 0) && Math.abs(sum - 4772800) <= 200 && dd.items[0].price < 360000, [dd.items.map(i => i.price), sum]);
