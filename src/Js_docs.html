@@ -1645,7 +1645,7 @@ function payListOf(doc) {
   if (e.pay_list && e.pay_list.length) return e.pay_list;
   if (e.hd_form === 'KH') return [];
   var bh = num(e.wvalue) > 0 ? e.wvalue + ' ' + (e.wunit || 'tháng') : '';
-  return payDocsParse_(String(e.pay_docs_text || '').trim() ? e.pay_docs_text : HD_TPL.pay_docs_text, bh);
+  return payDocsParse_(String(e.pay_docs_text || '').trim() ? e.pay_docs_text : (e.tpl ? HD_TPL : HD_TPL_OLD).pay_docs_text, bh);
 }
 function advListOf(doc) { var e = doc && doc.ext && !Array.isArray(doc.ext) ? doc.ext : {}; return doc && doc.type === 'HD' && Array.isArray(e.adv_list) ? e.adv_list : []; }      // bản 171
 function payChkOf(doc, key) { var e = doc.ext && !Array.isArray(doc.ext) ? doc.ext : {}; return (e.pay_chk && e.pay_chk[key]) || []; }

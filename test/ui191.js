@@ -1,0 +1,50 @@
+// Bản 191: mẫu HĐ / phụ lục theo luật hiện hành (12/2026). HĐ cũ (ext.tpl trống) in lại y chữ cũ; chép HĐ, đổi mẫu thì theo chữ mới.
+const fs = require('fs'); const { launch, open } = require('./cdp'); const sleep = ms => new Promise(r => setTimeout(r, ms));
+let ok = 0, bad = 0; const T = (n, c, x) => { if (c) { ok++; console.log('  ✓', n); } else { bad++; console.log('  ✗ FAIL:', n, JSON.stringify(x === undefined ? '' : x).slice(0, 1200)); } };
+const SHOT = process.env.SHOT_DIR || '/tmp';
+(async () => {
+  const c = await launch(); const pg = await open(c.port, 'http://127.0.0.1:8765/index.html?local=1'); await sleep(4500);
+  const E = s => pg.ev(s), A = async (a, p) => { const r = await E(`api(${JSON.stringify(a)},${JSON.stringify(p || {})})`); return r && r.ok ? r.data : { ERR: r }; };
+  const txt = h => String(h || '').replace(/<style[\s\S]*?<\/style>/g, '').replace(/<[^>]+>/g, ' ').replace(/&nbsp;/g, ' ').replace(/\s+/g, ' ').trim();
+  for (let i = 0; i < 40; i++) { const r0 = await A('list', { table: 'customers' }); if (r0 && !r0.ERR) break; await sleep(500); }
+  await pg.send('Emulation.setDeviceMetricsOverride', { width: 1366, height: 900, deviceScaleFactor: 2, mobile: false });
+  const cu = await A('save', { table: 'customers', rec: { name: 'Công ty CP Cơ điện Mẫu A', address: '12 Nguyễn Huệ, TP. HCM', tax_code: '0301234567', rep_name: 'Trần Minh', rep_title: 'Giám đốc' } }), pj = await A('save', { table: 'projects', rec: { name: 'Chung cư mẫu CH-03', customer_id: cu.id, status: 'Đang thực hiện' } });
+  const items = [{ name: 'Tủ chữa cháy vách tường 600*1500*350mm', brand: 'Ha To', origin: 'Việt Nam', unit: 'Cái', qty: 100, price: 2800000 }], D0 = await A('hdDefaults', {}), OLD = await E('HD_TPL_OLD'), NEW = await E('HD_TPL');
+  const base = { a: { name: cu.name, address: cu.address, rep: 'Trần Minh', title: 'Giám đốc' }, project_name: 'Chung cư mẫu CH-03', deliver_time: '15 ngày', wvalue: 12, wunit: 'tháng' };
+  const mk = async (no, ext, more) => { const pn = no === '25/2026/HĐ' ? pj : await A('save', { table: 'projects', rec: { name: 'Dự án ' + no, customer_id: cu.id } }), r = await A('save', { table: 'docs', rec: Object.assign({ type: 'HD', project_id: pn.id, doc_no: no, sign_date: '2026-12-25', vat_pct: 10, ext: Object.assign({}, base, ext), terms: [{ name: 'Đợt 1', pct: 100, days: 30 }] }, more), items }); if (!r.doc) console.log('LƯU LỖI', JSON.stringify(r)); return r.doc; };
+  const print = async (kind, id) => (await A('export', { kind, id, format: 'html' })).html;
+  console.log('— 1. HĐ mới');
+  const hd = await mk('25/2026/HĐ', { copies: 6 }, { attached: D0.tpl.attached }), h1 = await print('hd', hd.id), t1 = txt(h1); fs.writeFileSync(SHOT + '/s191_hd.html', h1);
+  T('nhớ mẫu L2026; căn cứ BLDS 2015, Luật Thương mại 2005, Luật PCCC 2024; không còn BLDS 2005', hd.ext.tpl === 'L2026' && /91\/2015\/QH13 ngày 24\/11\/2015/.test(t1) && /Luật Thương mại số 36\/2005\/QH11/.test(t1) && /55\/2024\/QH15 ngày 29\/11\/2024/.test(t1) && !/33\/2005/.test(t1), t1.slice(0, 900));
+  T('hóa đơn: điều chỉnh / thay thế, không còn hủy hóa đơn và phạt 20%', /lập hóa đơn điều chỉnh hoặc hóa đơn thay thế/.test(t1) && !/hủy hóa đơn|20%/.test(t1));
+  T('phạt chậm tính từ ngày đến hạn Điều 3, trần 8% giá trị phần chậm; không còn 8% tổng giá trị hợp đồng', /ngày đến hạn thanh toán theo Điều 3/.test(t1) && /không vượt quá 8% giá trị phần chậm thanh toán/.test(t1) && !/8% tổng giá trị hợp đồng/.test(t1));
+  T('bất khả kháng: có miễn trách nhiệm + kéo dài thời hạn; tòa án: không còn Toà kinh tế, quyết định cuối cùng', /được miễn trách nhiệm/.test(t1) && /được kéo dài thêm/.test(t1) && !/Toà kinh tế|quyết định cuối cùng/.test(t1) && /Tòa án nhân dân có thẩm quyền tại Thành phố Hồ Chí Minh/.test(t1));
+  T('6 bản → Bên A 03, Bên B 03; bảo hành 12 tháng điền đúng; không sót ô', /làm thành 06 bản Tiếng Việt có giá trị như nhau, Bên A giữ 03 bản, Bên B giữ 03 bản/.test(t1) && /là 12 tháng kể từ ngày giao hàng/.test(t1) && !/\{\{|\{bh\}|\{nam\}/.test(t1));
+  T('chỉ dùng tên gọi Bên A / Bên B', !/Bên Mua|Bên Bán/.test(t1));
+  T('chứng từ kèm hàng: Giấy phép lưu thông; hồ sơ thanh toán: hóa đơn điện tử', /Giấy phép lưu thông \/ Giấy chứng nhận kiểm định phương tiện PCCC/.test(t1) && /Hóa đơn điện tử GTGT 100% .*?bản thể hiện kèm tệp XML/.test(t1));
+  console.log('— 2. HĐ cũ in lại y như trước');
+  const bh = '12 tháng', oldPay = await E(`payDocsParse_(HD_TPL_OLD.pay_docs_text,'${bh}')`), mkOld = async (no, ext) => { const d = await mk(no, Object.assign({ pay_list: oldPay }, ext), { attached: OLD.attached }); await E(`(()=>{const d=readTable_('DOCS').find(x=>x.id==='${d.id}'),e=Object.assign({},d.ext);delete e.tpl;upsert_('DOCS',Object.assign({},d,{ext:e}));RT={user:RT.user,ss:RT.ss};return 1})()`); return (await A('get', { table: 'docs', id: d.id })).doc; };
+  const full = {}; ['basis', 'price_note', 'time_note', 'delivery_text', 'clauses', 'pay_docs_text'].forEach(k => full[k] = OLD[k]);
+  const o1 = await mkOld('01/CU', {}), o2 = await mkOld('02/CU', Object.assign({}, full, { price_note: 'Giá đã gồm vận chuyển, bốc xếp.' }));
+  for (const [n, d] of [['HĐ cũ chưa lưu chữ', o1], ['HĐ cũ đã lưu chữ', o2]]) { const t = txt(await print('hd', d.id)); T(n + ': vẫn chữ cũ', !d.ext.tpl && /33\/2005\/QH11/.test(t) && /Toà kinh tế/.test(t) && /20% giá trị hóa đơn bị hủy/.test(t) && !/91\/2015/.test(t), t.slice(0, 500)); }
+  const r1 = await A('save', { table: 'docs', rec: Object.assign({}, o1, { note: 'x' }), items: (await A('get', { table: 'docs', id: o1.id })).items }); T('lưu lại HĐ cũ không tự đổi mẫu', !r1.doc.ext.tpl && /33\/2005/.test(txt(await print('hd', o1.id))));
+  console.log('— 3. Đổi sang mẫu mới, chép HĐ');
+  const i0 = await A('get', { table: 'docs', id: o2.id }); T('trang HĐ cũ mời đổi sang bản 1.1', i0.tpl && i0.tpl.cur === 'L2026' && i0.tpl.cur_ver === 1.1 && i0.tpl.ver === 1, i0.tpl);
+  const cp = await A('docCopyDraft', { id: o2.id }); T('chép HĐ cũ: bỏ chữ luật cũ, giữ câu sửa riêng, chứng từ theo danh sách mới', !cp.doc.ext.basis && !cp.doc.ext.clauses && !cp.doc.ext.tpl && cp.doc.ext.price_note === 'Giá đã gồm vận chuyển, bốc xếp.' && /Giấy phép lưu thông/.test(JSON.stringify(cp.doc.attached)) && /Hóa đơn điện tử/.test(JSON.stringify(cp.doc.ext.pay_list)), cp.doc);
+  T('HĐ gốc không bị đổi khi chép', !!(await A('get', { table: 'docs', id: o2.id })).doc.ext.basis);
+  const sw = await A('docTplSwitch', { id: o2.id }), t3 = txt(await print('hd', o2.id)); T('đổi mẫu: chữ mới, giữ Ghi chú giá đã sửa riêng, tổng tiền không đổi', sw.ver === 1.1 && sw.kept.length === 1 && /91\/2015/.test(t3) && !/33\/2005/.test(t3) && /Giá đã gồm vận chuyển, bốc xếp/.test(t3) && /308\.000\.000/.test(t3), [sw, t3.slice(0, 600)]);
+  T('không cho dùng lại mẫu căn cứ luật cũ', !!(await A('docTplUse', { kind: 'HD', id: '' })).ERR);
+  console.log('— 4. Phụ lục');
+  const its = (await A('get', { table: 'docs', id: hd.id })).items, pl = (await A('save', { table: 'docs', rec: { type: 'PLHD', project_id: pj.id, parent_id: hd.id, doc_no: '01/PL', sign_date: '2026-12-25', vat_pct: 10, status: 'NHAP' }, items: [{ ref_item_id: its[0].id, name: its[0].name, unit: 'Cái', qty: 120, price: 2800000 }] })).doc, h4 = await print('plhd', pl.id), t4 = txt(h4); fs.writeFileSync(SHOT + '/s191_pl.html', h4);
+  T('phụ lục mới: căn cứ luật, câu thay thế nội dung tương ứng; số liệu đúng', pl.ext.tpl === 'L2026' && /91\/2015\/QH13/.test(t4) && /36\/2005\/QH11/.test(t4) && /thay thế nội dung tương ứng/.test(t4) && /tăng 61\.600\.000/.test(t4) && !/\{\{/.test(t4), t4);
+  await E(`(()=>{const d=readTable_('DOCS').find(x=>x.id==='${pl.id}');upsert_('DOCS',Object.assign({},d,{ext:[]}));RT={user:RT.user,ss:RT.ss};return 1})()`); const t5 = txt(await print('plhd', pl.id)); T('phụ lục cũ in chữ cũ', !/91\/2015/.test(t5) && /giữ nguyên\./.test(t5));
+  console.log('— 5. Cấu hình, gợi ý phạt chậm');
+  await E(`MEMO={};location.hash='#/config'`); await sleep(2500);
+  T('đang dùng bản 1.1 theo luật hiện hành', /Bản 1\.1 · Mẫu có sẵn theo luật hiện hành/.test(await E(`document.querySelector('#cfgTpl tr[data-kind=HD]').textContent`)), await E(`document.querySelector('#cfgTpl').textContent.slice(0,300)`));
+  await E(`document.querySelector('#cfgTpl tr[data-kind=HD] [data-a=old]').click()`); await sleep(400); T('bản cũ hiện để xem, không có nút Dùng bản này', /căn cứ luật cũ/.test(await E(`document.querySelector('#tplOld').textContent`)) && !(await E(`!!document.querySelector('#tplOld [data-use]')`)));
+  await pg.shot(SHOT + '/s191_3_cau_hinh.png');
+  T('gợi ý phạt chậm: không còn 8% tổng giá trị hợp đồng', !(await E(`LATE_PRESETS_.join('|')`)).includes('tổng giá trị hợp đồng'));
+  T('danh sách chứng từ có Giấy phép lưu thông', (await E(`ATT_NAMES.join('|')`)).includes('Giấy phép lưu thông phương tiện PCCC'));
+  T('không có lỗi console', pg.logs.length === 0, pg.logs.slice(0, 3));
+  console.log(`\n${ok} đạt, ${bad} lỗi`); c.proc.kill(); process.exit(bad ? 1 : 0);
+})().catch(e => { console.log('CRASH', e); process.exit(1); });
