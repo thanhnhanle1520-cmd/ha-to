@@ -60,7 +60,7 @@ const SHOT = process.env.SHOT_DIR || '/tmp';
   await pg.shot(SHOT + '/s42_3_da_gui.png');
   await E(`document.querySelector('#btnConvert').click()`); await sleep(500);
   T('bấm "Chuyển thành HĐ / PO" mở hộp chuyển', /Chuyển báo giá/.test(await E(`(document.querySelector('.md')||{}).textContent||''`)));
-  await E(`[...document.querySelectorAll('.md .mf button')].find(b=>b.textContent==='Chuyển').click()`); await sleep(2200);
+  await E(`[...document.querySelectorAll('.md .mf button')].find(b=>b.id==='cvGo').click()`); await sleep(2200);
   await go(q.id);
   o = await outside();
   T('đã chuyển PO: "Cập nhật PO" hiện ra ngoài, không còn "Chuyển thành HĐ / PO"', o.includes('Cập nhật PO') && !o.includes('Chuyển thành HĐ / PO'), o);

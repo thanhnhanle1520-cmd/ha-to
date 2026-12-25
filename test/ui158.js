@@ -24,7 +24,7 @@ const SHOT = process.env.SHOT_DIR || '/tmp';
   T('chọn Hợp đồng → hiện ô Mẫu hợp đồng, mặc định Mẫu Ha To', (await vis('#cvHdForm')) && await E(`document.querySelector('#cvHdForm .seg button.on').textContent==='Mẫu Ha To'`));
   await E(`[...document.querySelectorAll('#cvHdForm .seg button')].find(b=>b.textContent==='Mẫu khách hàng').click();1`); await sleep(200);
   await pg.shot(SHOT + '/s158_1_chuyen_bg.png');
-  await E(`[...document.querySelectorAll('.ov button')].find(b=>b.textContent.trim()==='Chuyển').click();1`); await sleep(3000); await NOPOP();
+  await E(`[...document.querySelectorAll('.ov button')].find(b=>b.id==='cvGo').click();1`); await sleep(3000); await NOPOP();
   const dl = (await A('list', { table: 'docs', project_id: pj.id })).data.filter(d => d.type === 'HD')[0];
   T('đã tạo HĐ Mẫu khách hàng', dl && dl.ext && dl.ext.hd_form === 'KH', dl && dl.ext);
   console.log('— 2. HĐ mẫu khách');
