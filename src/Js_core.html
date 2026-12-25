@@ -711,12 +711,13 @@ function delAsk(ev, msg, fn, o) {
   var pop = h('div', { class: 'pop ask', role: 'alertdialog', 'aria-label': msg }, h('div', { class: 'ask-t' }, msg), o.note ? h('div', { class: 'ask-n' }, o.note) : null, h('div', { class: 'ask-b' }, no, yes));
   function onKey(e) { if (e.key === 'Escape') { e.preventDefault(); pop._close(); b.focus(); } else if (e.key === 'Tab') { e.preventDefault(); (document.activeElement === no ? yes : no).focus(); } }
   function off(e) { if (!pop.contains(e.target) && !b.contains(e.target)) pop._close(); }
-  pop._close = function () { pop.remove(); document.removeEventListener('keydown', onKey, true); document.removeEventListener('click', off, true); window.removeEventListener('scroll', pop._close, true); };
+  pop._close = function () { pop.remove(); document.removeEventListener('keydown', onKey, true); document.removeEventListener('click', off, true); window.removeEventListener('scroll', scr, true); };
+  function scr() { var q = b.getBoundingClientRect(); if (Math.abs(q.top - r.top) + Math.abs(q.left - r.left) > 8) pop._close(); }      // chỉ đóng khi nút thật sự trôi đi
   pop._for = b; document.body.appendChild(pop);
   var r = b.getBoundingClientRect(), w = pop.offsetWidth, ht = pop.offsetHeight, up = r.bottom + 6 + ht > innerHeight - 8 && r.top - 6 - ht > 8;
   pop.style.top = (up ? r.top - 6 - ht : r.bottom + 6) + 'px'; pop.style.left = Math.max(8, Math.min(r.right - w, innerWidth - w - 8)) + 'px';
   document.addEventListener('keydown', onKey, true);
-  setTimeout(function () { if (!pop.isConnected) return; document.addEventListener('click', off, true); window.addEventListener('scroll', pop._close, true); }, 0);
+  setTimeout(function () { if (!pop.isConnected) return; document.addEventListener('click', off, true); window.addEventListener('scroll', scr, true); }, 0);
   no.focus({ preventScroll: true });
 }
 document.addEventListener('keydown', function (e) {        // Esc: đóng hộp thoại trên cùng (menu thả xuống / lịch đang mở thì để chúng tự đóng trước)
