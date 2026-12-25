@@ -230,7 +230,7 @@ PAGES.stockv = function (p, q) {
         var diff = h('b', { class: '' }, kk ? N(num(r.qty) - num(r.book_qty)) : '');
         tb.appendChild(h('tr', null, h('td', { class: 'c mut le-nocell' }, canEdit ? rowGrip(i, moveRow) : null, i + 1), h('td', { class: 'code' }, r.item_code), h('td', null, r.name), h('td', null, r.unit),
           kk ? h('td', { class: 'r' }, N(r.book_qty)) : null, h('td', { class: 'r' }, qi), kk ? h('td', { class: 'r' }, diff) : null,
-          isIn || kk ? h('td', { class: 'r' }, ci) : null, h('td', null, ni), h('td', null, canEdit ? h('button', { type: 'button', class: 'dng mini', 'aria-label': 'Bỏ dòng', onclick: function () { rows.splice(i, 1); drawRows(); } }, '✕') : null)));
+          isIn || kk ? h('td', { class: 'r' }, ci) : null, h('td', null, ni), h('td', null, canEdit ? h('button', { type: 'button', class: 'dng mini', title: 'Xóa dòng', 'aria-label': 'Xóa dòng ' + (i + 1), onclick: function (ev) { delAsk(ev, 'Xóa dòng ' + (i + 1) + ' “' + (r.item_code || r.name || '') + '”?', function () { rows.splice(i, 1); drawRows(); }, { label: 'Xóa dòng' }); } }, '✕') : null)));
       });
       if (!rows.length) tb.appendChild(h('tr', null, h('td', { colspan: 10, class: 'mut c', style: 'padding:14px' }, kk ? 'Bấm "Lấy tồn sổ sách" để có danh sách hàng cần đếm.' : 'Bấm "+ Thêm hàng" để chọn hàng trong Bảng giá.')));
       if (!canEdit) tb.querySelectorAll('input').forEach(function (e) { e.disabled = true; });
@@ -267,7 +267,7 @@ PAGES.stockv = function (p, q) {
     }
     var acts = [h('button', { onclick: function () { go('stock?tab=phieu'); } }, 'Danh sách')];
     if (canEdit) acts.push(h('button', { class: 'pri', id: 'btnStkSave', onclick: save }, 'Lưu phiếu'));
-    if (!isNew && canEdit) acts.push(h('button', { class: 'dng', onclick: function () { confirmBox('Xóa phiếu ' + vc.code + '?', function () { safe(call('stockVoucherRemove', { id: vc.id })).then(function (x) { if (x) { MEMO = {}; toast('Đã xóa'); go('stock?tab=phieu'); } }); }, 'Xóa ' + vc.code); } }, 'Xóa'));
+    if (!isNew && canEdit) acts.push(h('button', { class: 'dng', onclick: function () { confirmBox('Xóa phiếu ' + vc.code + '? Mất ' + rows.length + ' dòng của phiếu, tồn kho tính lại.', function () { safe(call('stockVoucherRemove', { id: vc.id })).then(function (x) { if (x) { MEMO = {}; toast('Đã xóa'); go('stock?tab=phieu'); } }); }, 'Xóa ' + vc.code); } }, 'Xóa'));
     setTitle(STK_KIND[kind] + (vc.code ? ' ' + vc.code : ''), acts);
     if (canEdit && !isNew) { var can0 = canEdit; viewLock({ parts: [].filter.call(v.children, function (e) { return e.classList.contains('card'); }), onToggle: function (lk) { canEdit = can0 && !lk; drawRows(); } }); }      // bản 104
   });

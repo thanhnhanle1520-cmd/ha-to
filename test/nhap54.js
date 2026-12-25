@@ -101,7 +101,7 @@ const SHOT = process.env.SHOT_DIR || '/tmp', PART1 = process.env.PART1 === '1';
   await E(`document.querySelector('.mf button.pri').click()`); await sleep(1200);
   let L2 = await lines();
   T('thêm 4 dòng vào báo giá', L2.length === 6, L2.map(x => x.slice(0, 4)));
-  await E(`document.querySelector('table.le tbody tr:nth-child(2) button[title="Xóa dòng"]').click()`); await sleep(200);   // bỏ dòng trống của phần 1
+  await E(`document.querySelector('table.le tbody tr:nth-child(2) button[title="Xóa dòng"]').click();(document.querySelector('.pop.ask .pri')||{click(){}}).click()`); await sleep(200);   // bỏ dòng trống của phần 1
   await NOPOP(); await E(`[...document.querySelectorAll('#acts button.pri')].find(b=>b.textContent==='Lưu').click()`); await sleep(2000);
   const qs = (await A('list', { table: 'quotes' })).data || []; const qn = qs[qs.length - 1];
   if (!qn) { console.log('    sau Lưu:', await E(`location.hash+' | '+[...document.querySelectorAll('.toast,#modals .ov')].map(x=>x.textContent.slice(0,200)).join(' || ')`)); }

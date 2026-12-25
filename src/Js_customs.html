@@ -220,7 +220,7 @@ PAGES.import = function (p, q) {
       if (!allocs.length) { acard.appendChild(h('div', { class: 'mut' }, 'Chưa gắn dòng nào. Bấm "Gắn dự án" ở từng dòng hàng, hoặc mở HĐ / PO và bấm "Gắn tờ khai". Sau khi lưu, giá vốn tự điền vào cột Giá mua của dòng HĐ / PO đã gắn (dòng đã chốt giá tay thì giữ nguyên, có nút áp giá).')); return; }
       acard.appendChild(h('div', { class: 'tw' }, h('table', { class: 't' }, h('thead', null, h('tr', null, ['Dòng TK', 'Dự án', 'Văn bản', 'Hàng trong văn bản', 'SL gắn', 'Giá vốn/đvt', 'Thành tiền', ''].map(function (x, i) { return h('th', { class: i >= 4 && i <= 6 ? 'r' : '' }, x); }))),
         h('tbody', null, allocs.map(function (a, i) { var it = byId[a.decl_item_id] || {}, c = it._c || { cost: 0 }; return h('tr', null, h('td', { class: 'c' }, it.line_no || '?'), h('td', null, h('span', { class: 'code' }, a.project_code), ' ', h('span', { class: 'mut' }, a.project_name || '')), h('td', null, a.doc_code ? h('a', { href: '#/doc/' + a.doc_id }, a.doc_code) : ''), h('td', null, a.line_name + (a.missing ? '' : ' (' + N(a.line_qty) + ' ' + (a.line_unit || '') + ')')),
-          h('td', { class: 'r' }, N(a.qty)), h('td', { class: 'r' }, M(c.cost)), h('td', { class: 'r' }, M(num(a.qty) * c.cost)), h('td', null, canEdit ? h('button', { type: 'button', class: 'dng mini', title: 'Bỏ gắn', 'aria-label': 'Bỏ gắn', onclick: function () { allocs.splice(i, 1); drawAllocs(); drawItems(); } }, '✕') : null)); })))));
+          h('td', { class: 'r' }, N(a.qty)), h('td', { class: 'r' }, M(c.cost)), h('td', { class: 'r' }, M(num(a.qty) * c.cost)), h('td', null, canEdit ? h('button', { type: 'button', class: 'dng mini', title: 'Bỏ gắn', 'aria-label': 'Bỏ gắn', onclick: function (ev) { delAsk(ev, 'Bỏ gắn dòng này khỏi ' + (a.doc_code || 'HĐ / PO') + '?', function () { allocs.splice(i, 1); drawAllocs(); drawItems(); }, { label: 'Bỏ gắn' }); } }, '✕') : null)); })))));
     }
     v.appendChild(acard);
     function allocModal(it, after) {
@@ -296,7 +296,7 @@ PAGES.import = function (p, q) {
           canEdit && H.status !== 'HUY' ? h('button', { type: 'button', id: 'tklnAlloc', onclick: function () { allocModal(it, draw); } }, 'Gắn dự án') : null),
           mine.length ? h('div', { class: 'tw' }, h('table', { class: 't' }, h('tbody', null, mine.map(function (a) {
             return h('tr', null, h('td', null, h('span', { class: 'code' }, a.project_code), ' ', h('span', { class: 'mut' }, a.project_name || '')), h('td', null, drefEl(a.doc_code, a.doc_no)), h('td', null, a.line_name || ''), h('td', { class: 'r' }, N(a.qty)),
-              h('td', null, canEdit ? h('button', { type: 'button', class: 'dng mini', 'aria-label': 'Bỏ gắn ' + (a.doc_code || ''), onclick: function () { allocs.splice(allocs.indexOf(a), 1); drawAllocs(); drawItems(); draw(); } }, '✕') : null)); }))))
+              h('td', null, canEdit ? h('button', { type: 'button', class: 'dng mini', 'aria-label': 'Bỏ gắn ' + (a.doc_code || ''), onclick: function (ev) { delAsk(ev, 'Bỏ gắn dòng này khỏi ' + (a.doc_code || 'HĐ / PO') + '?', function () { allocs.splice(allocs.indexOf(a), 1); drawAllocs(); drawItems(); draw(); }, { label: 'Bỏ gắn' }); } }, '✕') : null)); }))))
             : h('div', { class: 'mut', style: 'font-size:13px' }, 'Chưa gắn dự án nào. Còn ' + N(num(it.qty) - alloc) + ' ' + (it.unit || '') + ' chưa gắn.'));
         body.appendChild(nav);
         body.appendChild(h('div', { class: 'tkln-main' }, guide, h('div', { class: 'tkln-right' }, info, codeBox, aBox)));
@@ -319,7 +319,7 @@ PAGES.import = function (p, q) {
       var t = 0; ex.forEach(function (x, i) { t += num(x.amount);
         ecard.appendChild(h('div', { class: 'bar2' }, sel([['Local charge', 'Local charge'], ['Dịch vụ hải quan', 'Dịch vụ hải quan'], ['Vận chuyển nội địa', 'Vận chuyển nội địa'], ['Kiểm hóa / kiểm định', 'Kiểm hóa / kiểm định'], ['Khác', 'Khác']], x.type, function (e) { x.type = e.target.value; }),
           h('input', { type: 'number', step: 'any', value: x.amount || '', placeholder: 'Số tiền (VND)', style: 'width:140px', oninput: function (e) { x.amount = num(e.target.value); } }), h('input', { type: 'text', value: x.note || '', placeholder: 'Ghi chú', oninput: function (e) { x.note = e.target.value; } }),
-          canEdit ? h('button', { type: 'button', class: 'dng mini', 'aria-label': 'Bỏ khoản này', onclick: function () { ex.splice(i, 1); drawEx(); } }, '✕') : null)); });
+          canEdit ? h('button', { type: 'button', class: 'dng mini', 'aria-label': 'Bỏ khoản này', onclick: function (ev) { delAsk(ev, 'Bỏ khoản chi phí này?', function () { ex.splice(i, 1); drawEx(); }, { label: 'Bỏ khoản', empty: !num(ex[i].amount) }); } }, '✕') : null)); });
       if (canEdit) ecard.appendChild(h('button', { type: 'button', onclick: function () { ex.push({ type: 'Local charge', amount: 0 }); drawEx(); } }, '+ Khoản chi phí'));
       if (t) ecard.appendChild(h('div', { class: 'mut', style: 'margin-top:6px' }, 'Cộng: ' + M(t) + ' đ'));
     }
