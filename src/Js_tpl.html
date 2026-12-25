@@ -1,0 +1,145 @@
+<script>
+'use strict';
+/* ================= Bản 189: Mẫu hợp đồng (Cấu hình) + đọc file Word .docx =================
+   DocxRead.read(ArrayBuffer) → { html, texts, warns }: giữ chữ, đậm / nghiêng / gạch chân, cỡ chữ, căn lề, thụt lề, giãn đoạn, danh sách, bảng.
+   Hình, đầu trang, chân trang của file Word không lấy (app tự tạo lề và số trang). Ô {{…}} bị Word cắt thành nhiều mẩu vẫn nhận đúng. */
+var DocxRead = (function () {
+  var W = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main';
+  function kid(el, n) { for (var c = el && el.firstElementChild; c; c = c.nextElementSibling) if (c.namespaceURI === W && c.localName === n) return c; return null; }
+  function kids(el, n) { var o = []; for (var c = el && el.firstElementChild; c; c = c.nextElementSibling) if (c.namespaceURI === W && (!n || c.localName === n)) o.push(c); return o; }
+  function at(el, n) { return el ? el.getAttributeNS(W, n) || '' : ''; }
+  function on(pr, n) { var e = kid(pr, n); return e ? !/^(0|false|off|none)$/i.test(at(e, 'val')) : null; }
+  function esc(s) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+  function xml(b) { var d = new DOMParser().parseFromString(new TextDecoder().decode(b), 'application/xml'); if (d.getElementsByTagName('parsererror').length) throw new Error('File Word bị hỏng, không đọc được.'); return d.documentElement; }
+  function rp(pr, o) {      // thuộc tính chữ, ghi đè lên o
+    if (!pr) return o; ['b', 'i', 'caps'].forEach(function (k) { var v = on(pr, k); if (v != null) o[k] = v; }); var u = kid(pr, 'u'); if (u) o.u = !/^none$/i.test(at(u, 'val')); var z = kid(pr, 'sz'); if (z) o.sz = +at(z, 'val') / 2 || o.sz; return o;
+  }
+  function pp(pr, o) {
+    if (!pr) return o; var j = kid(pr, 'jc'), n = kid(pr, 'ind'), s = kid(pr, 'spacing'), b = kid(pr, 'pageBreakBefore'), u = kid(pr, 'numPr');
+    if (j) o.jc = at(j, 'val'); if (b) o.pb = on(pr, 'pageBreakBefore');
+    if (n) { ['left', 'start', 'firstLine', 'hanging'].forEach(function (k) { var v = at(n, k); if (v !== '') { if (k === 'firstLine') o.hanging = 0; if (k === 'hanging') o.firstLine = 0; o[k === 'start' ? 'left' : k] = +v / 20 || 0; } }); }
+    if (s) { if (at(s, 'before') !== '') o.before = +at(s, 'before') / 20; if (at(s, 'after') !== '') o.after = +at(s, 'after') / 20; }
+    if (u) { var id = kid(u, 'numId'), lv = kid(u, 'ilvl'); if (id) o.num = at(id, 'val'); if (lv) o.lv = +at(lv, 'val') || 0; }
+    return o;
+  }
+  function read(buf) {
+    return Promise.resolve().then(function () { return XlsxLite.unzip(buf); }).catch(function () { throw new Error('File không phải Word .docx. Trong Word chọn Lưu thành, kiểu "Word Document (*.docx)".'); }).then(function (fs) {
+      if (!fs['word/document.xml']) throw new Error('File không phải Word .docx. Trong Word chọn Lưu thành, kiểu "Word Document (*.docx)".');
+      var body = kid(xml(fs['word/document.xml']), 'body'), st = {}, def = { r: { sz: 11 }, p: {} }, nums = {}, warns = [], cnt = {}, szN = {};
+      if (fs['word/styles.xml']) { var S0 = xml(fs['word/styles.xml']), dd = kid(S0, 'docDefaults'); if (dd) { rp(kid(kid(dd, 'rPrDefault'), 'rPr'), def.r); pp(kid(kid(dd, 'pPrDefault'), 'pPr'), def.p); } kids(S0, 'style').forEach(function (s) { st[at(s, 'styleId')] = { b: at(kid(s, 'basedOn'), 'val'), r: kid(s, 'rPr'), p: kid(s, 'pPr'), type: at(s, 'type'), def: at(s, 'default') === '1', tb: kid(s, 'tblPr') }; }); }
+      var defP = Object.keys(st).filter(function (k) { return st[k].type === 'paragraph' && st[k].def; })[0];
+      if (fs['word/numbering.xml']) { var N0 = xml(fs['word/numbering.xml']), ab = {}; kids(N0, 'abstractNum').forEach(function (a) { ab[at(a, 'abstractNumId')] = kids(a, 'lvl').map(function (l) { return { fmt: at(kid(l, 'numFmt'), 'val'), txt: at(kid(l, 'lvlText'), 'val'), start: +at(kid(l, 'start'), 'val') || 1, p: kid(l, 'pPr') }; }); }); kids(N0, 'num').forEach(function (n) { nums[at(n, 'numId')] = ab[at(kid(n, 'abstractNumId'), 'val')] || []; }); }
+      Object.keys(fs).forEach(function (n) { if (/^word\/(header|footer)\d*\.xml$/.test(n) && /<w:t[ >]/.test(new TextDecoder().decode(fs[n])) && !/NUMPAGES/.test(new TextDecoder().decode(fs[n]))) warns.push('Đầu trang / chân trang của file Word không lấy vào mẫu.'); });
+      function chain(id) { var o = [], g = 0; while (id && st[id] && g++ < 20) { o.unshift(st[id]); id = st[id].b; } return o; }
+      function numTxt(p) {      // số thứ tự / gạch đầu dòng tự động của Word → chữ
+        var ls = nums[p.num], l = ls && ls[p.lv || 0]; if (!l || p.num === '0') return ''; if (l.fmt === 'bullet') return '- '; if (l.fmt === 'none') return '';
+        var c = cnt[p.num] = cnt[p.num] || []; c[p.lv || 0] = c[p.lv || 0] == null ? l.start : c[p.lv || 0] + 1; c.length = (p.lv || 0) + 1;
+        return l.txt.replace(/%(\d)/g, function (m, d) { var i = +d - 1, v = c[i] == null ? (ls[i] ? ls[i].start : 1) : c[i], f = ls[i] ? ls[i].fmt : ''; if (/Letter/.test(f)) { v = String.fromCharCode(96 + ((v - 1) % 26) + 1); return f === 'upperLetter' ? v.toUpperCase() : v; } if (/Roman/.test(f)) { var r = '', R = [[10, 'x'], [9, 'ix'], [5, 'v'], [4, 'iv'], [1, 'i']]; R.forEach(function (x) { while (v >= x[0]) { r += x[1]; v -= x[0]; } }); return f === 'upperRoman' ? r.toUpperCase() : r; } return v; }) + ' ';
+      }
+      function para(el, inCell) {
+        var pr = kid(el, 'pPr'), sid = at(kid(pr, 'pStyle'), 'val') || defP, ch = chain(sid), P = Object.assign({}, def.p), R = Object.assign({}, def.r); ch.forEach(function (s) { pp(s.p, P); rp(s.r, R); });
+        var own = pp(pr, {}); if (own.num && nums[own.num] && nums[own.num][own.lv || 0]) pp(nums[own.num][own.lv || 0].p, P); Object.assign(P, own);
+        var cs = [];      // từng ký tự kèm kiểu chữ
+        var add = function (t, f) { for (var i = 0; i < t.length; i++) cs.push({ c: t[i], f: f }); };
+        (function walk(n) {
+          kids(n).forEach(function (x) {
+            var k = x.localName;
+            if (k === 'r') {
+              var rr = kid(x, 'rPr'), f = Object.assign({}, R); chain(at(kid(rr, 'rStyle'), 'val')).forEach(function (s) { rp(s.r, f); }); rp(rr, f);
+              if (kid(x, 'drawing') || kid(x, 'pict') || kid(x, 'object')) warns.push('Hình trong file Word không lấy vào mẫu.');
+              kids(x).forEach(function (t) { if (t.localName === 't') { var s = t.textContent; add(f.caps ? s.toUpperCase() : s, f); } else if (t.localName === 'tab') add('\u2003', f); else if (t.localName === 'br') { if (at(t, 'type') === 'page') P.pb = true; else add('\n', f); } else if (t.localName === 'noBreakHyphen') add('-', f); });
+            } else if (/^(ins|hyperlink|smartTag|sdt|sdtContent|fldSimple)$/.test(k)) walk(x);      // del = chữ đã xóa khi Track Changes: bỏ
+          });
+        })(el);
+        var nt = numTxt(P); if (nt && cs.length) { var f0 = cs[0].f; cs = nt.split('').map(function (c) { return { c: c, f: f0 }; }).concat(cs); }
+        var txt = cs.map(function (x) { return x.c; }).join('');
+        txt.replace(/\{\{\s*([\/\w]+)\s*\}\}/g, function (m, k, i) { for (var q = i; q < i + m.length; q++) { cs[q].f = cs[i].f; if (/\s/.test(cs[q].c)) cs[q].c = ''; else cs[q].c = cs[q].c.toLowerCase(); } return m; });
+        cs.forEach(function (x) { if (x.c.trim()) szN[x.f.sz] = (szN[x.f.sz] || 0) + 1; });
+        return { t: 'p', P: P, cs: cs, txt: cs.map(function (x) { return x.c; }).join('').replace(/\u2003/g, ' '), cell: inCell };
+      }
+      function blocks(el, inCell) { var o = []; kids(el).forEach(function (x) { if (x.localName === 'p') o.push(para(x, inCell)); else if (x.localName === 'tbl') o.push(tbl(x)); else if (/^(sdt|sdtContent|ins)$/.test(x.localName)) o = o.concat(blocks(x, inCell)); }); return o; }
+      function hasLine(b) { return b && kids(b).some(function (x) { return !/^(nil|none)$/.test(at(x, 'val')); }); }
+      function tbl(el) {
+        var pr = kid(el, 'tblPr'), g = kids(kid(el, 'tblGrid'), 'gridCol').map(function (x) { return +at(x, 'w') || 0; }), sum = g.reduce(function (a, b) { return a + b; }, 0) || 1, line = null, rows = [], bs = kid(pr, 'tblBorders');
+        if (bs) line = hasLine(bs); else chain(at(kid(pr, 'tblStyle'), 'val')).forEach(function (s) { var b = kid(s.tb, 'tblBorders'); if (b) line = hasLine(b); });
+        kids(el, 'tr').forEach(function (tr) { var c = 0, r = []; kids(tr, 'tc').forEach(function (tc) { var tp = kid(tc, 'tcPr'), sp = +at(kid(tp, 'gridSpan'), 'val') || 1, vm = kid(tp, 'vMerge'); if (hasLine(kid(tp, 'tcBorders'))) line = true; r.push({ c: c, sp: sp, vm: vm ? (at(vm, 'val') === 'restart' ? 'start' : 'cont') : '', w: g.slice(c, c + sp).reduce(function (a, b) { return a + b; }, 0) / sum * 100, bl: blocks(tc, true), rs: 1 }); c += sp; }); rows.push(r); });
+        rows.forEach(function (r, i) { r.forEach(function (c) { if (c.vm === 'start') for (var k = i + 1; k < rows.length; k++) { var d = rows[k].filter(function (z) { return z.c === c.c; })[0]; if (!d || d.vm !== 'cont') break; c.rs++; } }); });
+        return { t: 'tbl', line: !!line, rows: rows };
+      }
+      var list = blocks(body), base = +Object.keys(szN).sort(function (a, b) { return szN[b] - szN[a]; })[0] || 13;
+      function pt(v) { return Math.round((+v || 0) * 10) / 10; }
+      function pHtml(b) {
+        var P = b.P, s = 'margin:' + pt(Math.min(P.before || 0, 40)) + 'pt 0 ' + pt(Math.min(P.after || 0, 40)) + 'pt ' + pt(Math.max(0, P.left || 0)) + 'pt', ti = P.firstLine ? P.firstLine : P.hanging && P.left ? -Math.min(P.hanging, P.left) : 0, jc = { center: 'center', right: 'right', end: 'right', both: 'justify', distribute: 'justify' }[P.jc];
+        if (jc) s += ';text-align:' + jc; if (ti) s += ';text-indent:' + pt(ti) + 'pt'; if (P.pb) s += ';page-break-before:always';
+        var out = '', i = 0; while (i < b.cs.length) { var f = b.cs[i].f, t = ''; var key = function (x) { return [!!x.b, !!x.i, !!x.u, x.sz].join(); }, k0 = key(f); while (i < b.cs.length && key(b.cs[i].f) === k0) t += b.cs[i++].c; t = esc(t).replace(/\n/g, '<br>'); if (f.u) t = '<u>' + t + '</u>'; if (f.i) t = '<i>' + t + '</i>'; if (f.b) t = '<b>' + t + '</b>'; if (f.sz && Math.abs(f.sz - base) > 0.4) t = '<span style="font-size:' + pt(f.sz) + 'pt">' + t + '</span>'; out += t; }
+        return '<p style="' + s + '">' + (out || '&nbsp;') + '</p>';
+      }
+      function html(bl) { return bl.map(function (b) { return b.t === 'p' ? pHtml(b) : '<table class="' + (b.line ? 'mn' : 'hd') + '"' + (b.line ? ' border="1"' : '') + ' width="100%" cellspacing="0" cellpadding="4">' + b.rows.map(function (r) { return '<tr>' + r.filter(function (c) { return c.vm !== 'cont'; }).map(function (c) { return '<td style="width:' + pt(c.w) + '%"' + (c.sp > 1 ? ' colspan="' + c.sp + '"' : '') + (c.rs > 1 ? ' rowspan="' + c.rs + '"' : '') + '>' + html(c.bl) + '</td>'; }).join('') + '</tr>'; }).join('') + '</table>'; }).join(''); }
+      /* đoạn điều khoản {{ten}} … {{/ten}} → chữ mẫu riêng, khung chỉ giữ {{ten}} */
+      var out = [], texts = {}, k = 0;
+      while (k < list.length) {
+        var m = list[k].t === 'p' && /^\{\{(\w+)\}\}$/.exec(list[k].txt.trim()), end = -1;
+        if (m) for (var q = k + 1; q < list.length; q++) if (list[q].t === 'p' && list[q].txt.trim() === '{{/' + m[1] + '}}') { end = q; break; }
+        out.push(list[k]);
+        if (end < 0) { k++; continue; }
+        var seg = list.slice(k + 1, end); if (seg.some(function (x) { return x.t !== 'p'; })) throw new Error('Trong đoạn {{' + m[1] + '}} có bảng. App chỉ nhận chữ ở đoạn này, hãy chuyển bảng ra ngoài.');
+        texts[m[1]] = seg.map(function (x) { return x.txt.replace(/\{\{nam\}\}/g, '{nam}').replace(/\{\{bao_hanh\}\}/g, '{bh}').trim(); }).filter(Boolean).join('\n'); k = end + 1;
+      }
+      while (out.length && out[out.length - 1].t === 'p' && !out[out.length - 1].txt.trim()) out.pop();      // dòng trống cuối file
+      return { html: html(out), texts: texts, warns: warns.filter(function (x, i) { return warns.indexOf(x) === i; }) };
+    });
+  }
+  return { read: read };
+})();
+var TPL_TEXT = { can_cu: 'basis', ghi_chu_gia: 'price_note', ghi_chu_thoi_gian: 'time_note', dieu_khoan_giao: 'delivery_text', dieu_khoan_chung: 'clauses' };
+function tplExport(kind, last, draft, title) {
+  if (!last) return toast('Chưa có ' + (kind === 'HD' ? 'hợp đồng' : 'phụ lục') + ' nào để xem thử.', true);
+  return safe(call('export', { kind: kind === 'HD' ? 'hd' : 'plhd', id: last.id, format: 'html', tpl_draft: draft })).then(function (r) { if (r) printPreview(title + ' · số liệu ' + last.code, r.html); });
+}
+function tplDown(kind, id) { return safe(call('docTplFile', { kind: kind, id: id || '' }).then(function (r) { return DocxWrite.convert(r); })).then(function (r) { if (r) { dl(r.name, r.mime, r.base64); toast('Đã tải ' + r.name); } }); }
+/* thẻ Cấu hình → Mẫu hợp đồng */
+function tplCard() {
+  var box = h('div', null, h('div', { class: 'mut' }, 'Đang tải…')), ed = S.perms.config.edit, card = h('div', { class: 'card', id: 'cfgTpl' }, h('h3', null, 'Mẫu hợp đồng'), box);
+  var fi = h('input', { type: 'file', accept: '.docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document', id: 'tplFile', style: 'display:none', 'aria-label': 'Chọn file Word mẫu mới' }), pickK = null; card.appendChild(fi);
+  fi.onchange = function () { var f = fi.files[0]; fi.value = ''; if (f && pickK) tplUpload(pickK, f, load); };
+  function load() {
+    return safe(call('docTplList', {})).then(function (ks) {
+      if (!ks) return; box.innerHTML = '';
+      box.appendChild(h('div', { class: 'tw' }, h('table', { class: 't' }, h('thead', null, h('tr', null, ['Mẫu', 'Đang dùng', 'Áp dụng từ', ''].map(function (x) { return h('th', null, x || h('span', { class: 'vh' }, 'Thao tác')); }))), h('tbody', null, ks.map(function (k) {
+        var c = k.list.filter(function (x) { return x.id === k.cur; })[0];
+        return h('tr', { 'data-kind': k.kind }, h('td', null, h('b', null, k.label)), h('td', null, 'Bản ' + c.ver + ' · ' + c.name), h('td', null, c.from ? D(c.from) : 'Từ đầu'),
+          h('td', null, h('div', { class: 'bar2', style: 'justify-content:flex-end;margin:0' }, h('button', { type: 'button', 'data-a': 'down', onclick: function () { tplDown(k.kind, k.cur); } }, 'Tải mẫu xuống'),
+            ed ? h('button', { type: 'button', 'data-a': 'up', onclick: function () { pickK = k; fi.click(); } }, 'Tải mẫu mới lên') : null,
+            k.list.length > 1 ? h('button', { type: 'button', 'data-a': 'old', onclick: function () { tplOld(k, load); } }, 'Bản cũ (' + (k.list.length - 1) + ')') : null)));
+      })))));
+      box.appendChild(h('p', { class: 'mut', style: 'margin:8px 0 4px' }, 'Tải mẫu xuống, sửa chữ trong Word rồi tải lên. Giữ nguyên các ô {{…}}: app điền số liệu vào đó. HĐ đã tạo vẫn in theo mẫu cũ, số liệu đã nhập không đổi.'));
+      box.appendChild(h('details', { class: 'tpl-slots' }, h('summary', null, 'Danh sách ô {{…}} dùng được'), ks.map(function (k) { return h('div', null, h('b', null, k.label), h('div', { class: 'tpl-sl' }, k.slots.map(function (s) { return h('span', null, h('code', null, '{{' + s.k + '}}'), ' ' + s.label + (s.req ? ' (bắt buộc)' : '')); }))); })));
+    });
+  }
+  load(); return card;
+}
+function tplUpload(k, file, done) {
+  if (!/\.docx$/i.test(file.name)) return toast('Chỉ nhận file Word .docx (file .doc: mở bằng Word, Lưu thành .docx).', true);
+  if (file.size > 5e6) return toast('File quá lớn (tối đa 5 MB). Bỏ bớt hình trong file.', true);
+  return safe(file.arrayBuffer().then(DocxRead.read).then(function (r) {
+    var tx = {}; Object.keys(TPL_TEXT).forEach(function (s) { if (r.texts[s]) tx[TPL_TEXT[s]] = r.texts[s]; });
+    return call('docTplCheck', { kind: k.kind, html: r.html, texts: tx }).then(function (c) { return { r: r, tx: tx, c: c }; });
+  })).then(function (x) {
+    if (!x) return; var c = x.c, sl = function (a) { return a.map(function (s) { return '{{' + s + '}}'; }).join(', '); }, draft = { html: x.r.html, texts: x.tx }, msg = [];
+    if (c.miss.length) msg.push('Thiếu ' + sl(c.miss) + '.'); if (c.bad.length) msg.push('Không hiểu ô ' + sl(c.bad) + '. Xem danh sách ô dùng được.'); if (c.alone.length) msg.push(sl(c.alone) + ' phải đứng riêng một dòng.');
+    modal({ title: k.label + ': ' + file.name, body: h('div', { id: 'tplCheck' }, c.ok ? h('div', { class: 'tpl-ok' }, '✓ Đủ ' + c.need + '/' + c.need + ' ô bắt buộc. ' + (k.last ? 'Xem thử với ' + k.last.code + ' rồi bấm Dùng mẫu này.' : 'Bấm Dùng mẫu này để áp dụng.')) : h('div', { class: 'tpl-bad' }, msg.join(' ') + ' Chưa nhận mẫu này, mẫu cũ vẫn chạy.'),
+      c.ok && c.off.length ? h('p', { class: 'mut' }, 'Mẫu không có ô: ' + c.off.join(', ') + '. Số liệu đó sẽ không in.') : null, x.r.warns.length ? h('p', { class: 'mut' }, x.r.warns.join(' ')) : null,
+      c.ok ? h('p', { class: 'mut' }, (k.kind === 'HD' ? 'HĐ' : 'Phụ lục') + ' tạo từ nay dùng mẫu mới. Bản đã tạo giữ mẫu cũ, muốn đổi thì vào In / Xuất của từng văn bản.') : null),
+      closeLabel: c.ok ? 'Hủy' : 'Đóng', buttons: c.ok ? [k.last ? { label: 'Xem thử', id: 'btnTplTry', fn: function () { tplExport(k.kind, k.last, draft, 'Xem thử mẫu mới'); } } : null,
+        { label: 'Dùng mẫu này', cls: 'pri', id: 'btnTplUse', fn: function (close) { safe(call('docTplSave', { kind: k.kind, name: file.name, html: draft.html, texts: draft.texts })).then(function (r) { if (r) { close(); toast('Đã dùng ' + k.label + ' bản ' + r.ver); done(); } }); } }].filter(Boolean) : [] });
+  });
+}
+function tplOld(k, done) {
+  var ed = S.perms.config.edit;
+  modal({ title: 'Các bản ' + k.label, wide: true, body: h('div', { id: 'tplOld', class: 'tw' }, h('table', { class: 't' }, h('thead', null, h('tr', null, ['Bản', 'File', 'Áp dụng từ', 'Văn bản đang dùng', ''].map(function (x, i) { return h('th', { class: i === 3 ? 'r' : null }, x || h('span', { class: 'vh' }, 'Thao tác')); }))), h('tbody', null, k.list.slice().reverse().map(function (x) {
+    var cur = x.id === k.cur; return h('tr', null, h('td', null, h('b', null, 'Bản ' + x.ver), cur ? h('span', { class: 'badge b-ok', style: 'margin-left:6px' }, 'đang dùng') : null), h('td', null, x.name), h('td', null, x.from ? D(x.from) : 'Từ đầu'), h('td', { class: 'r' }, N(x.used)),
+      h('td', null, h('div', { class: 'bar2', style: 'justify-content:flex-end;margin:0' }, k.last ? h('button', { type: 'button', class: 'mini', onclick: function () { tplExport(k.kind, k.last, { id: x.id }, 'Bản ' + x.ver); } }, 'Xem thử') : null, h('button', { type: 'button', class: 'mini', onclick: function () { tplDown(k.kind, x.id); } }, 'Tải xuống'),
+        ed && !cur ? h('button', { type: 'button', class: 'mini', 'data-use': x.ver, onclick: function () { confirmBox('Dùng lại bản ' + x.ver + ' cho văn bản tạo từ nay?', function () { safe(call('docTplUse', { kind: k.kind, id: x.id })).then(function (r) { if (r) { toast('Đang dùng bản ' + r.ver); var o = $('#tplOld').closest('.ov'); if (o) o.remove(); done(); } }); }, 'Dùng bản này'); } }, 'Dùng bản này') : null)));
+  })))), closeLabel: 'Đóng', buttons: [] });
+}
+</script>
