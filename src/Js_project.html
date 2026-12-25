@@ -126,7 +126,7 @@ function pjHead(b, tab) {
   var plan = !cost ? null : s.n_nocost_plan ? lack(s.n_nocost_plan) : h('span', { class: s.profit < 0 ? 'neg' : '', title: 'Theo giá trị ký: ' + M(s.value) + ' − Giá vốn dự kiến ' + M(s.cost_goods) + ' − Chi phí khác ' + M(s.cost_hato) }, M(s.profit) + ' (' + P(s.margin) + ')');
   var th = function (t, tip) { return h('th', { class: 'r', title: tip || '' }, t); }, td = function (x) { return h('td', { class: 'r' }, x == null ? '' : x); };
   var tbl = h('table', { class: 't', id: 'pjFin' }, h('thead', null, h('tr', null, h('th'), th('Giá trị ký', 'Giá trị cam kết theo ' + (mo.basis === 'PO' ? 'PO' : mo.basis === 'MIX' ? 'HĐ + PO' : 'HĐ / PO') + ', chưa phải doanh thu'), th('Đã giao', 'Doanh thu ghi nhận: hàng của phiếu "Đã giao"'), th('Đã thu'), th('Còn phải thu', 'Theo hàng đã giao, có VAT'), cost ? th('Lãi gộp', 'Tính trên hàng đã giao') : null, cost ? th('Lãi dự kiến', 'Tính trên giá trị ký') : null)),
-    h('tbody', null, h('tr', null, h('td', null, 'Chưa VAT'), td(M(s.value)), td(M(s.revenue)), td(), td(), cost ? td(prof) : null, cost ? td(plan) : null),
+    h('tbody', null, h('tr', null, h('td', null, 'Chưa VAT'), td(M(s.value)), td(M(s.revenue)), td(), td(), cost ? h('td', { class: 'r pjh-wide' }, prof) : null, cost ? h('td', { class: 'r pjh-wide' }, plan) : null),
       h('tr', null, h('td', null, 'Có VAT'), td(M(Math.round(s.value_vat || mo.total_vat || 0))), td(M(Math.round(s.revenue_vat))), td(M(mo.paid || 0)), td(h('b', { title: 'Đã giao − Đã thu. Chưa đến lượt thu (chưa giao): ' + M(wait) }, M(due))), cost ? td() : null, cost ? td() : null)));
   /* HĐ – Phụ lục – PO: 1 dòng, chỉ khi có PO / phụ lục cần đối chiếu */
   var lk = [], warn = [];

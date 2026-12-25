@@ -21,14 +21,14 @@ let ok = 0, bad = 0; const T = (n, c, x) => { if (c) { ok++; console.log('  ✓'
   T('vẫn có tổng bên dưới (chưa VAT, thuế 8%/10%, có VAT)', await E(`(()=>{const t=${LE}.querySelector('tfoot').textContent;return /Tổng giá trị \\(chưa VAT\\)/.test(t)&&/Thuế GTGT 8%/.test(t)&&/Thuế GTGT 10%/.test(t)&&/Tổng giá trị \\(có VAT\\)/.test(t)})()`));
   const cl = await E(`(()=>{const t=${LE};const ths=[...t.querySelectorAll('thead th')];const ci=n=>ths.findIndex(x=>x.textContent.trim()===n);const tr=t.querySelector('tbody tr');const td=n=>tr.children[ci(n)];
     const bg=e=>getComputedStyle(e).backgroundColor;return {buyTh:ths[ci('Giá mua (chốt, sửa được)')].classList.contains('le-buy'),buy:bg(td('Giá mua (chốt, sửa được)')),ro:bg(td('Thành tiền')),roPrice:bg(td('Đơn giá chào')),inp:bg(td('Đơn giá chốt')),bord:getComputedStyle(td('SL')).borderLeftWidth,leg:!!document.querySelector('#view .le-leg')}})()`);
-  T('ô giá mua nền vàng nhạt, ô tự tính (Thành tiền, Đơn giá chào) nền xám, ô nhập trắng', cl.buyTh && cl.buy === 'rgb(255, 246, 224)' && cl.ro === 'rgb(238, 241, 244)' && cl.roPrice === cl.ro && cl.inp !== cl.ro && cl.inp !== cl.buy, cl);
+  T('ô giá mua và ô tự tính (Thành tiền, Đơn giá chào) nền xám, ô nhập trắng', cl.buyTh && cl.buy === 'rgb(238, 241, 244)' && cl.ro === 'rgb(238, 241, 244)' && cl.roPrice === cl.ro && cl.inp !== cl.ro && cl.inp !== cl.buy, cl);
   T('bảng kẻ ô dọc, không còn dòng chú thích màu (bản 86)', cl.bord === '1px' && !cl.leg, cl);
   // Form: nhãn bên trái, ô thấp
   await E(`(document.getElementById('btnEdit')||{click(){}}).click();1`); await sleep(400);      // bản 183: bấm Sửa mới có ô nhập
   const fm = await E(`(()=>{const lb=[...document.querySelectorAll('#view .fcard .fg label')].find(l=>/^Số PO/.test(l.textContent));const fl=lb.querySelector('.fl'),inp=lb.querySelector('input');const a=fl.getBoundingClientRect(),b=inp.getBoundingClientRect();
     const hd=document.querySelector('#view .fcard>.fhead');return {left:a.right<=b.left+1,mid:Math.abs((a.top+a.bottom)/2-(b.top+b.bottom)/2)<8,h:Math.round(b.height),hbg:getComputedStyle(hd).backgroundColor}})()`);
   T('form: nhãn bên trái ô, cùng hàng', fm.left && fm.mid, fm);
-  T('form: ô nhập thấp (26–27px)', fm.h >= 25 && fm.h <= 27, fm);
+  T('form: ô nhập cao 32px (bản 190)', fm.h >= 32 && fm.h <= 34, fm);
   T('chữ form 13px', await E(`getComputedStyle(document.querySelector('#view .fcard .fg input')).fontSize`) === '13px');
   T('tiêu đề khối có nền xám', fm.hbg === 'rgb(232, 237, 243)', fm);
   await pg.shot('/tmp/s82_po.png');

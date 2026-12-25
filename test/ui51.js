@@ -52,7 +52,7 @@ const SHOT = process.env.SHOT_DIR || '/tmp', PART1 = process.env.PART1 === '1';
   await E(`(()=>{const s=HTMLInputElement.prototype.__lookupSetter__('value');s.call(__g.inputs.amount,'500.000');s.call(__g.inputs.qty,'2');s.call(__g.inputs.vat,'8');return 1})()`);
   T('sửa xong: hợp lệ, get() = {500000, 2, 8}', await E(`__g.check()`) === true && JSON.stringify(await E(`__g.get()`)) === JSON.stringify({ amount: 500000, qty: 2, vat: 8 }));
   const st = await E(`(()=>{const l=__g.el.querySelector('label'),i=__g.inputs.qty;return [getComputedStyle(l.querySelector('.fl')).fontSize,getComputedStyle(l.querySelector('.fl')).fontWeight,Math.round(i.getBoundingClientRect().height),getComputedStyle(i).fontSize]})()`);
-  T('nhãn 13px đậm vừa, ô cao 26px chữ 13px (bản 82: gọn kiểu ECUS)', st[0] === '13px' && st[1] === '500' && st[2] >= 26 && st[2] <= 28 && st[3] === '13px', st);
+  T('nhãn 13px đậm vừa, ô biểu mẫu cao 32px chữ 13px (bản 190)', st[0] === '13px' && st[1] === '500' && st[2] >= 32 && st[2] <= 34 && st[3] === '13px', st);
   await E(`document.querySelectorAll('.toast').forEach(t=>t.remove());__g.el.remove();1`);
 
   console.log('— 4. Bảng dòng hàng báo giá');
