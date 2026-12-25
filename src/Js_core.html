@@ -2349,7 +2349,7 @@ function menuBtn(label, items, attrs, noCaret) {
     function off(ev) { if (!pop.contains(ev.target)) pop._close(); }
     pop._close = function () { pop.remove(); b.setAttribute('aria-expanded', 'false'); document.removeEventListener('keydown', onKey); document.removeEventListener('click', off); window.removeEventListener('scroll', pop._close, true); };
     pop._for = b; document.body.appendChild(pop); b.setAttribute('aria-expanded', 'true');
-    var r = b.getBoundingClientRect(); pop.style.top = (r.bottom + 4) + 'px'; var w = pop.offsetWidth, lx = r.left + w > innerWidth - 8 ? r.right - w : r.left; pop.style.left = Math.max(8, lx) + 'px';
+    var r = b.getBoundingClientRect(); pop.style.top = (r.bottom + 4) + 'px'; var w = pop.offsetWidth, lx = r.left + w > innerWidth - 8 ? r.right - w : r.left; pop.style.left = Math.max(8, Math.min(lx, innerWidth - w - 8)) + 'px';
     document.addEventListener('keydown', onKey);
     setTimeout(function () { document.addEventListener('click', off); window.addEventListener('scroll', pop._close, true); if (kb) { var f = pop.querySelector('button'); if (f) f.focus(); } }, 0);     // mở bằng bàn phím → đưa con trỏ vào mục đầu
   });
@@ -2388,7 +2388,11 @@ function buildNav() {
   tg.onclick = function () { var o = nav.classList.toggle('open'); nav.classList.remove('hover'); try { localStorage.setItem('navOpen', o ? '1' : '0'); } catch (e) { } setTg(); };
   nav.appendChild(tg); setTg();
   var canHover = window.matchMedia && matchMedia('(hover: hover) and (pointer: fine)').matches;   // điện thoại: không tự mở rộng khi chạm
-  if (canHover) { nav.addEventListener('mouseenter', function () { nav.classList.add('hover'); }); nav.addEventListener('mouseleave', function () { nav.classList.remove('hover'); }); }
+  if (canHover) {       /* bản 184: chỉ lướt chuột qua thì không bung (che nội dung, giật mắt); dừng chuột 0,4 giây mới bung. Bấm vào mục thì đi luôn, không bung. */
+    var nvT = null, nvArm = function () { clearTimeout(nvT); if (!nav.classList.contains('hover') && !nav.classList.contains('open')) nvT = setTimeout(function () { nav.classList.add('hover'); }, 400); };
+    nav.addEventListener('mouseenter', nvArm); nav.addEventListener('mousemove', nvArm); nav.addEventListener('mousedown', function () { clearTimeout(nvT); nvT = null; });
+    nav.addEventListener('mouseleave', function () { clearTimeout(nvT); nav.classList.remove('hover'); });
+  }
   nav.addEventListener('click', function (e) { var a = e.target.closest('a[data-k]'); if (window.REM) REM.focus = !!(a && a.getAttribute('data-k') === 'tasks' && a.querySelector('.cnt'));      // bản 107: bấm Công việc khi có số đỏ → mở sẵn lọc 🔔 Đang nhắc
     if (a) { var hs = a.getAttribute('href'); Object.keys(TSTATE).forEach(function (k) { if (k.indexOf(hs + '|') === 0) delete TSTATE[k]; }); if (a.getAttribute('data-k') === 'pricelist') PL_ST = null; } });
   nav.addEventListener('click', function (e) { if (!canHover && e.target.closest('a') && nav.classList.contains('open') && innerWidth < 760) { nav.classList.remove('open'); try { localStorage.setItem('navOpen', '0'); } catch (x) { } setTg(); } });
