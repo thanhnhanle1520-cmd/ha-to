@@ -11,20 +11,20 @@ const SHOT = process.env.SHOT_DIR || '/tmp';
   const go = async (hash, ms) => { await E(`MEMO={};location.hash=${JSON.stringify(hash)}`); await sleep(ms || 2500); await NOPOP(); };
 
   console.log('— 1. Đọc thông số từ tên hàng');
-  const cad = it => E(`(()=>{const d=certAutoDevice(${JSON.stringify(it)});const o={};d.params.forEach(q=>{o[/^Kích/.test(q.desc)?'dim':/^Vật/.test(q.desc)?'mat':/^Độ/.test(q.desc)?'t':'mau']=q.value});o.n=d.params.length;return o})()`);
+  const cad = it => E(`(()=>{const d=certAutoDevice(${JSON.stringify(it)});const o={};d.params.forEach(q=>{o[/^Kích/.test(q.desc)?'dim':/^Vật/.test(q.desc)?'mat':/^Độ/.test(q.desc)?'t':/^Kiểu/.test(q.desc)?'kl':'mau']=q.value});o.n=d.params.length;return o})()`);
   const N1 = 'Tủ trong nhà lắp âm kích thước thân tủ 600*1500*350mm Tole dày 1.6mm sơn tĩnh điện đỏ';
   let d = await cad({ name: N1, unit: 'Cái', qty: 80 });
-  T('600*1500*350 → "600 x 1500 x 350 (mm)", dày 1.6 mm, Tole, Sơn tĩnh điện đỏ', d.dim === '600 x 1500 x 350 (mm)' && d.t === '1.6 mm' && d.mat === 'Tole' && d.mau === 'Sơn tĩnh điện đỏ', d);
+  T('600*1500*350 → "600 x 1500 x 350 (mm)", dày 1.6 mm, Thép, Sơn tĩnh điện màu đỏ', d.dim === '600 x 1500 x 350 (mm)' && d.t === '1.6 mm' && d.mat === 'Thép' && d.mau === 'Sơn tĩnh điện màu đỏ' && d.kl === 'Lắp âm tường', d);
   d = await cad({ name: N1, spec: 'H1200 x W700 x D220 (mm), dày 1,0 mm, Inox 304', unit: 'Cái', qty: 1 });
-  T('cột Quy cách có thì ưu tiên hơn tên hàng', d.dim === 'H1200 x W700 x D220 (mm)' && d.t === '1,0 mm' && d.mat === 'Inox 304', d);
+  T('cột Quy cách có thì ưu tiên hơn tên hàng', d.dim === 'H1200 x W700 x D220 (mm)' && d.t === '1,0 mm' && d.mat === 'Thép không gỉ 304', d);
   d = await cad({ name: 'Tủ trong nhà 600*1500*350mm', spec: 'tôn dày 1.6mm sơn tĩnh điện đỏ', unit: 'Cái', qty: 1 });
-  T('Quy cách gõ liền 1 cụm: tôn / 1.6 mm / sơn đỏ, kích thước lấy từ tên', d.dim === '600 x 1500 x 350 (mm)' && d.t === '1.6 mm' && d.mat === 'Tôn' && d.mau === 'Sơn tĩnh điện đỏ', d);
+  T('Quy cách gõ liền 1 cụm: tôn / 1.6 mm / sơn đỏ, kích thước lấy từ tên', d.dim === '600 x 1500 x 350 (mm)' && d.t === '1.6 mm' && d.mat === 'Thép' && d.mau === 'Sơn tĩnh điện màu đỏ', d);
   d = await cad({ name: 'Tủ chữa cháy vách tường', unit: 'Cái', qty: 1 });
-  T('tủ không ghi thông số: để trống, không tự điền 1.2 mm / Tole / Đỏ', d.n === 4 && !d.dim && !d.t && !d.mat && !d.mau, d);
+  T('tủ không ghi thông số: để trống, không tự điền 1.2 mm / Tole / Đỏ', d.n === 5 && !d.kl && !d.dim && !d.t && !d.mat && !d.mau, d);
   d = await cad({ name: 'Bình bột chữa cháy MFZL4', unit: 'Bình', qty: 1 });
   T('bình bột: chỉ dòng Kích thước, không có Vật liệu / Độ dày / Màu', d.n === 1 && !d.dim, d);
   d = await cad({ name: 'Tủ ngoài nhà H1050 x W1050 x D350 mm, inox 304 dày 1,2 ly, không sơn', unit: 'Cái', qty: 1 });
-  T('có chữ H W D thì giữ; inox 304, 1,2 ly, không sơn', d.dim === 'H1050 x W1050 x D350 (mm)' && d.mat === 'Inox 304' && d.t === '1,2 mm' && d.mau === 'Không sơn', d);
+  T('có chữ H W D thì giữ; inox 304, 1,2 ly, không sơn', d.dim === 'H1050 x W1050 x D350 (mm)' && d.mat === 'Thép không gỉ 304' && d.t === '1,2 mm' && d.mau === 'Không sơn', d);
   d = await cad({ name: 'Tủ điện 400x300 (12.5mm)', unit: 'Cái', qty: 1 }); T('2 số, không phải kích thước 3 chiều → không đoán', !d.dim && !d.t, d);
 
   const cu = (await A('save', { table: 'customers', rec: { name: 'Công ty CP Xây dựng Đại Phát' } })).data;

@@ -1584,7 +1584,23 @@ function partName(nm, v) {
 }
 /* ---- Bản 129: Quy cách theo trường. Ô Quy cách vẫn là 1 dòng chữ; nút ▾ mở bảng nhỏ ngay dưới ô (Cao, Rộng, Sâu, Dày, Vật liệu, Sơn, Kiểu lắp, Khác)
    rồi ghép thành câu "H1200 x W700 x D220 (mm), dày 1,0 mm, tôn tráng kẽm, sơn tĩnh điện đỏ, âm tường". Không thêm cột dữ liệu: mở lại thì tách câu ra các ô. ---- */
-var SPF_LISTS = { mat: ['Tôn tráng kẽm', 'Tôn đen', 'Inox 304', 'Inox 201', 'Thép', 'Mica', 'Alu', 'Nhôm', 'Gỗ'], paint: ['Sơn tĩnh điện đỏ', 'Sơn tĩnh điện trắng', 'Sơn tĩnh điện xám', 'Không sơn'], mount: ['Âm tường', 'Nổi', 'Bán âm', 'Treo tường', 'Đặt sàn'] };
+/* Bản 186: danh mục theo anh Nhân 25/12 (Kiểu lắp, Vật liệu, Màu / sơn). SPF_OLD = tên trong danh mục cũ, chỉ để đọc lại dữ liệu đã lưu, không đưa ra chọn nữa. */
+var SPF_LISTS = { mat: ['Thép không gỉ 304', 'Thép không gỉ 316', 'Thép', 'Thép tráng kẽm', 'Mica', 'Alu', 'Nhôm'], paint: ['Sơn tĩnh điện màu đỏ', 'Sơn tĩnh điện màu', 'Sơn epoxy', 'Không sơn'], mount: ['Lắp âm tường', 'Lắp nổi', 'Treo tường', 'Ngoài nhà'] };
+var SPF_OLD = { mat: ['Tôn tráng kẽm', 'Tôn đen', 'Inox 304', 'Inox 201', 'Gỗ'], paint: ['Sơn tĩnh điện đỏ', 'Sơn tĩnh điện trắng', 'Sơn tĩnh điện xám'], mount: ['Âm tường', 'Nổi', 'Bán âm', 'Đặt sàn'] };
+/* tên cũ / cách gọi khác → tên trong danh mục mới (dùng khi tự điền phiếu xuất xưởng). Không nhận ra thì giữ nguyên chữ. */
+function spfNew(k, v) {
+  v = String(v || '').replace(/\s+/g, ' ').trim(); var t = v.toLowerCase(), m;
+  if (!v) return '';
+  if (k === 'mat') {
+    if ((m = t.match(/^(?:inox|thép không gỉ)(?: (\d{3}))?$/))) return m[1] ? 'Thép không gỉ ' + m[1] : 'Thép không gỉ';
+    if (/^(tole|tôn|thép) (tráng|mạ) kẽm$/.test(t)) return 'Thép tráng kẽm';
+    if (/^(tole|tôn|thép)( đen)?$/.test(t)) return 'Thép';
+  }
+  if (k === 'paint' && (m = t.match(/^sơn tĩnh điện (?:màu )?(\S.*)$/)) && m[1] !== 'màu') return 'Sơn tĩnh điện màu ' + m[1];
+  if (k === 'mount') { if (/^(lắp )?âm( tường)?$/.test(t)) return 'Lắp âm tường'; if (/^(lắp )?nổi$/.test(t)) return 'Lắp nổi'; if (/^(lắp )?ngoài (nhà|trời)$/.test(t)) return 'Ngoài nhà'; }
+  var hit = (SPF_LISTS[k] || []).filter(function (x) { return x.toLowerCase() === t; })[0];
+  return hit || v.charAt(0).toUpperCase() + v.slice(1);
+}
 var SPF_FIELDS = [['h', 'Cao H (mm)', 'n'], ['w', 'Rộng W (mm)', 'n'], ['d', 'Sâu D (mm)', 'n'], ['t', 'Dày (mm)', 'n'], ['mat', 'Vật liệu', 'mat'], ['paint', 'Màu / sơn', 'paint'], ['mount', 'Kiểu lắp', 'mount'], ['other', 'Khác', '']];
 function specFmt(f) {
   var tr = function (v) { return String(v == null ? '' : v).trim(); }, out = [];
@@ -1596,7 +1612,7 @@ function specFmt(f) {
 }
 function specParse(s) {
   var f = { h: '', w: '', d: '', t: '', mat: '', paint: '', mount: '', other: '' }, rest = [], low = function (x) { return String(x).toLowerCase(); };
-  var inL = function (k, x) { return SPF_LISTS[k].some(function (v) { return low(v) === low(x); }); };
+  var inL = function (k, x) { return SPF_LISTS[k].concat(SPF_OLD[k]).some(function (v) { return low(v) === low(x); }); };
   String(s == null ? '' : s).trim().split(/,\s+|\n+/).forEach(function (seg) {
     seg = seg.trim(); if (!seg) return; var m;
     if (/^([HWD]\s*\d[\d.,]*\s*(x|×)?\s*)+\(mm\)$/i.test(seg) && !(f.h || f.w || f.d)) { seg.replace(/([HWD])\s*(\d[\d.,]*)/gi, function (_, a, v) { f[a.toLowerCase()] = v; }); return; }

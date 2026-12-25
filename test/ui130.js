@@ -31,7 +31,7 @@ const SHOT = process.env.SHOT_DIR || '/tmp';
   T('cột Mô tả / kích thước = quy cách của dòng PO', st.specs[0] === 'H1200 x W700 x D220 (mm), dày 1,0 mm, Sơn tĩnh điện đỏ, Âm tường', st.specs);
   T('dòng thông số Kích thước = "H1200 x W700 x D220 (mm)"', st.dims[0] === 'H1200 x W700 x D220 (mm)', st.dims);
   T('dòng cũ ghi kích thước trong tên (400x300x5) vẫn tách được', st.dims[1] === '400 x 300 x 5 (mm)' && st.specs[1] === 'KT 400x300x5', st);
-  T('dòng mẫu Độ dày / Màu sơn lấy theo quy cách (1,0 mm; Sơn tĩnh điện đỏ)', st.p1.some(x => /^Độ dày.*=1,0 mm\|/.test(x)) && st.p1.some(x => /^Màu sơn.*=Sơn tĩnh điện đỏ\|$/.test(x)), st.p1);
+  T('dòng mẫu Độ dày / Màu sơn lấy theo quy cách (1,0 mm; Sơn tĩnh điện màu đỏ)', st.p1.some(x => /^Độ dày.*=1,0 mm\|/.test(x)) && st.p1.some(x => /^Màu sơn.*=Sơn tĩnh điện màu đỏ\|$/.test(x)), st.p1);
   await pg.shot(SHOT + '/s130_1_xuat_xuong.png');
   console.log('— 3. Sửa tay ngày rồi lưu');
   await E(`(()=>{const i=[...document.querySelectorAll('#modals label')].find(l=>l.textContent.startsWith('Ngày xác nhận')).querySelector('input');i.value='2026-12-15';i.dispatchEvent(new Event('input',{bubbles:true}));i.dispatchEvent(new Event('change',{bubbles:true}))})()`);
