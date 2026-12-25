@@ -33,7 +33,7 @@ const SHOT = process.env.SHOT_DIR || '/tmp';
   T('báo giá mở với 4 dòng, có tổng', r0.length === 4 && !!t0, { r0, t0 });
 
   console.log('— 1. Xóa dòng → thông báo có nút Hoàn tác; Ctrl+Z trả lại; Ctrl+Y / Ctrl+Shift+Z làm lại');
-  await E(`[...document.querySelectorAll('table.le tbody tr')][1].querySelector('button[title="Xóa dòng"]').click()`); await sleep(400);
+  await E(`[...document.querySelectorAll('table.le tbody tr')][1].querySelector('button[title="Xóa dòng"]').click();(document.querySelector('.pop.ask .pri')||{click(){}}).click()`); await sleep(400);
   let ts = await toasts();
   T('xóa dòng 2 → còn 3 dòng, tổng đổi', (await rows()).length === 3 && (await total()) !== t0);
   T('thông báo "Đã xóa dòng “Tủ chữa cháy ngoài nhà”" kèm nút Hoàn tác', ts.some(t => /Đã xóa dòng “Tủ chữa cháy ngoài nhà”/.test(t.msg) && t.act === 'Hoàn tác'), ts);
@@ -101,7 +101,7 @@ const SHOT = process.env.SHOT_DIR || '/tmp';
   T('Ctrl+Z → bỏ giảm giá, tổng như cũ', (await total()) === t0 && !(await E(`document.getElementById('discPct').value`)), await total());
 
   console.log('— 6. Hoàn tác trên thông báo cũ khi đã sửa thêm sau đó');
-  await E(`[...document.querySelectorAll('table.le tbody tr')][3].querySelector('button[title="Xóa dòng"]').click()`); await sleep(300);
+  await E(`[...document.querySelectorAll('table.le tbody tr')][3].querySelector('button[title="Xóa dòng"]').click();(document.querySelector('.pop.ask .pri')||{click(){}}).click()`); await sleep(300);
   await E(`${cell(0, 'SL')}.focus()`); await E(`${cell(0, 'SL')}.select()`); await typeText('12'); await key('Tab'); await blur();
   await E(`[...document.querySelectorAll('#toasts .toast .ta')].pop().click()`); await sleep(400);
   T('bấm Hoàn tác của "xóa dòng" → về trước lúc xóa (4 dòng, SL dòng 1 = 10), báo kèm "và 1 thay đổi sau đó"', (await rows()).length === 4 && (await rows())[0].qty === '10' && (await toasts()).some(t => /và 1 thay đổi sau đó/.test(t.msg)), { r: await rows(), t: await toasts() });
@@ -116,7 +116,7 @@ const SHOT = process.env.SHOT_DIR || '/tmp';
   T('Ctrl+Z 52 lần → về 9 dòng (5 bước cũ nhất không giữ), không lỗi', (await rows()).length === 9);
 
   console.log('— 8. Hộp thoại đang mở: Ctrl+Z không đụng bảng; Lưu xong xóa ngăn xếp');
-  await E(`[...document.querySelectorAll('table.le tbody tr')][0].querySelector('button[title="Xóa dòng"]').click()`); await sleep(200);
+  await E(`[...document.querySelectorAll('table.le tbody tr')][0].querySelector('button[title="Xóa dòng"]').click();(document.querySelector('.pop.ask .pri')||{click(){}}).click()`); await sleep(200);
   await E(`modal({title:'Thử',body:h('p',null,'x')})`); await sleep(300);
   await ctrlZ();
   T('có hộp thoại → Ctrl+Z bỏ qua (vẫn 8 dòng)', (await rows()).length === 8);
@@ -131,7 +131,7 @@ const SHOT = process.env.SHOT_DIR || '/tmp';
   await E(`HatoStore.syncNow()`); await E(`MEMO={};reloadLookups()`); await sleep(800);
   await go('#/doc/' + B.hd.id, 3200); await SUA();
   const h0 = await rows(), ht0 = await total();
-  await E(`[...document.querySelectorAll('table.le tbody tr')][0].querySelector('button[title="Xóa dòng"]').click()`); await sleep(300);
+  await E(`[...document.querySelectorAll('table.le tbody tr')][0].querySelector('button[title="Xóa dòng"]').click();(document.querySelector('.pop.ask .pri')||{click(){}}).click()`); await sleep(300);
   T('HĐ: xóa dòng 1 → thông báo Hoàn tác', (await rows()).length === h0.length - 1 && (await toasts()).some(t => /Đã xóa dòng “Bình chữa cháy bột ABC 8kg”/.test(t.msg) && t.act), await toasts());
   await blur(); await ctrlZ();
   T('HĐ: Ctrl+Z → đủ dòng, tổng như cũ', JSON.stringify(await rows()) === JSON.stringify(h0) && (await total()) === ht0);

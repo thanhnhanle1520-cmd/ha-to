@@ -57,7 +57,7 @@ const iso = d => new Date(d.getTime() - d.getTimezoneOffset() * 6e4).toISOString
   T('thêm Giữ lại bảo hành 5% → từng đợt tự đổi đến 95%', (await blocks()).join(',') === 'TU,DOT,GL' && await pctOf('DOT') === 95 && await pctOf('GL') === 5, [await blocks(), await pctOf('DOT')]);
   T('tổng báo đủ 100%', /đủ 100%/.test(await E(`document.getElementById('termSum').textContent`)));
   await NOTOAST(); await pg.shot(SHOT + '/s147_2_sua_giu_lai.png');
-  await E(`document.querySelector('#payCondTerms .pt-blk[data-kind="GL"] .pt-x').click();1`); await sleep(400);
+  await E(`document.querySelector('#payCondTerms .pt-blk[data-kind="GL"] .pt-x').click();document.querySelector('.pop.ask .pri').click();1`); await sleep(400);
   T('bỏ khối Giữ lại → từng đợt về đến 100%', (await blocks()).join(',') === 'TU,DOT' && await pctOf('DOT') === 100);
 
   console.log('— 3. Mẫu = ô chọn nhanh');

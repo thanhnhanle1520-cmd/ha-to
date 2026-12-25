@@ -88,7 +88,7 @@ const SHOT = process.env.SHOT_DIR || '/tmp';
   console.log('— 6. Bỏ B');
   await go('#/doc/' + B.hd.id, 3000); await SUA();
   T('HĐ đã có B: ô hiện tên B', /UNICONS/.test(await E(`document.querySelector('#altCust .ss-in').value`)));
-  await E(`document.querySelector('#btnAltX').click()`); await sleep(200);
+  await E(`document.querySelector('#btnAltX').click();document.querySelector('.pop.ask .pri').click()`); await sleep(200);
   T('bấm ✕ → về lại nút "+ Công ty nhận hồ sơ"', await E(`!!document.querySelector('#btnAltC')`));
   await click('Lưu'); await sleep(2500);
   T('Lưu → bỏ B; in BBGH không hỏi nữa', !(await getHd()).doc.ext.alt_cust && !(await X('bbgh', dl1.id)).ask);

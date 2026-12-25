@@ -3,7 +3,7 @@
  * Dữ liệu: Google Sheet (script gắn trực tiếp vào file). Giao diện: Index.html
  * Chạy hàm setup() một lần để tạo các sheet, rồi Deploy > Web app.
  */
-const APP_VERSION = '1.166.0';
+const APP_VERSION = '1.168.0';
 const TZ = 'Asia/Ho_Chi_Minh';
 const PRICE_SHEETS = ['DuLieu_Chung', 'Trang tính1']; // sheet bảng giá (cập nhật trực tiếp trên trang tính)
 const CACHE_TTL = 600;      // giây (10 phút); keepWarm làm mới mỗi 5 phút nên cache luôn nóng
@@ -3046,17 +3046,7 @@ ACTIONS.convertQuote = function (u, p) {
     var q = readTable_('QUOTES').filter(function (x) { return x.id === p.quote_id; })[0];
     if (!q) throw new Error('Không tìm thấy báo giá.');
     var type = p.type;
-    var items = readTable_('QUOTE_ITEMS').filter(function (x) { return x.quote_id === q.id; }).sort(byLine_).map(function (x) {
-      var net = netPrice_(x.price, x.disc_pct);
-      return { code: x.code, name: x.name, model: x.model, brand: x.brand, origin: x.origin, unit: x.unit, qty: x.qty, price_offer: x.price, price: net, cost: '', cost_list: x.cost, source: 'QUOTE', note: x.note, spec: x.spec, area: x.area || '', vat_line: lineVat_(x, q) };
-    });
-    var bal = null;
-    if (p.balance) {      // bản 38: cân chi phí vào đơn giá khi chuyển; báo giá gốc giữ nguyên dòng chi phí
-      bal = costBalance_(quoteLines_(q.id), p.balance === true ? {} : p.balance);
-      items = bal.lines.map(function (x) { return { code: x.code, name: x.name, model: x.model, brand: x.brand, origin: x.origin, unit: x.unit, qty: x.qty, price_offer: x.price, price: num_(x.price), cost: '', cost_list: x.cost, source: 'QUOTE', note: x.note, spec: x.spec, area: x.area || '', vat_line: lineVat_(x, q) }; });
-    }
-    var dsc = discIntoItems_(q, items, p.disc_round);      // bản 40: giảm giá tổng trừ vào đơn giá
-    items = dsc.items;
+    var qi = quoteToItems_(q, p.balance, p.disc_round), items = qi.items, bal = qi.bal, dsc = { disc: qi.disc, diff: qi.disc_diff };      // bản 38 cân chi phí · bản 40 giảm giá tổng trừ vào đơn giá · bản 180 gom một chỗ
     var qc = custOfQuote_(q), hdsC = hdByDate_((index_().docsByProject[q.project_id] || []).filter(function (d) { return d.type === 'HD' && custOfDoc_(d) === qc; }));
     var hdOfC = hdsC.filter(function (d) { return d.id === (p.parent_id || p.parent_pick); })[0] || (hdsC.length === 1 ? hdsC[0] : null);      // bản 139: nhiều HĐ → hỏi chọn
     if (type !== 'HD' && !hdOfC && hdsC.length > 1) return askQ_({ key: 'parent_pick', title: (type === 'PO' ? 'PO' : 'Phụ lục') + ' thuộc Hợp đồng nào?', lines: ['Dự án có ' + hdsC.length + ' Hợp đồng của khách này:'], opts: hdsC.map(function (d, i) { return { label: hdLabel_(d), pri: !i, set: { parent_pick: d.id } }; }) });
@@ -3114,8 +3104,46 @@ function deliverDate_(text, sign) {
    o.round: làm tròn đơn giá mới (1 | 100 | 1000). Phần lệch do làm tròn dồn vào 1 dòng để tổng gần nhất với trước. Giá vốn không đổi. */
 function isCostLine_(x) {
   var s = function (v) { return String(v || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/g, 'd').trim(); };
-  return /can vao don gia/.test(s(x.note)) || s(x.unit) === 'chuyen' || /^chi phi/.test(s(x.name));
+  return /can vao don gia/.test(s(x.note)) || s(x.unit) === 'chuyen' || /^chi phi/.test(s(x.name)) || COST_NAME_.test(String(x.name || '').normalize('NFC').toLowerCase().trim());
 }
+/* bản 180: tên dòng chi phí nhận theo chữ CÓ DẤU ("Vận chuyển", "Phí giao hàng", "Cước xe"…). Không bỏ dấu ở đây: "Van chuyển hướng", "Van chuyên dụng" là hàng hóa (van), không phải vận chuyển. */
+var COST_NAME_ = /^(?:vận chuyển|(?:phí|cước)\s+(?:vận chuyển|giao hàng|bốc xếp|bốc dỡ|cẩu|nâng hạ|xe)|(?:nhân công )?bốc (?:xếp|dỡ))(?=$|[^a-zà-ỹđ])/;
+/* bản 180: dòng báo giá → dòng HĐ / PO / phụ lục, dùng chung cho Chuyển và Cập nhật theo báo giá. bal: cách cân chi phí (true = tự nhận) hoặc trống = giữ nguyên các dòng. */
+function quoteToItems_(q, bal, discRound) {
+  var L = quoteLines_(q.id), r = bal ? costBalance_(L, bal === true ? {} : bal) : null;
+  var items = (r ? r.lines : L).map(function (x) {
+    return { code: x.code, name: x.name, model: x.model, brand: x.brand, origin: x.origin, unit: x.unit, qty: x.qty, price_offer: x.price, price: r ? num_(x.price) : netPrice_(x.price, x.disc_pct), cost: '', cost_list: x.cost, source: 'QUOTE', note: x.note, spec: x.spec, area: x.area || '', vat_line: lineVat_(x, q) };
+  });
+  if (r) items.forEach(function (it, i) { it.price = netPrice_(r.lines[i].price, r.lines[i].disc_pct); });
+  var d = discIntoItems_(q, items, discRound);
+  return { items: d.items, bal: r, disc: d.disc, disc_diff: d.diff, total: linesTotals_(d.items, q.vat_pct).total };
+}
+/* bản 180: văn bản đã cân chi phí lúc chuyển = báo giá gốc có dòng chi phí mà văn bản không còn dòng chi phí nào. Suy từ dữ liệu có sẵn, không thêm cột: đúng cả với văn bản cũ. */
+function docBalanced_(d) {
+  if (!d || !d.source_quote_id) return false;
+  var its = index_().itemsByDoc[d.id] || [];
+  return its.length > 0 && quoteLines_(d.source_quote_id).some(isCostLine_) && !its.some(isCostLine_);
+}
+/* bản 180: hộp Chuyển / Cập nhật hỏi trước "có cân chi phí không": dòng chi phí tự nhận, đơn giá mới, tổng có thuế trước và sau. Chỉ đọc. */
+ACTIONS.quoteBalAsk = function (u, p) {
+  need_(u, 'quotes', 'view');
+  var q = readTable_('QUOTES').filter(function (x) { return x.id === p.quote_id; })[0]; if (!q) throw new Error('Không tìm thấy báo giá.');
+  var L = quoteLines_(q.id), hasOpt = p.opt && Array.isArray(p.opt.cost), cost = L.filter(isCostLine_);
+  var out = { n_cost: cost.length, docs: {}, total_keep: L.length ? quoteToItems_(q, null).total : 0 };
+  (p.doc_ids || []).forEach(function (id) { out.docs[id] = docBalanced_(index_().docById[id]); });
+  if (!cost.length && !hasOpt) return out;
+  try {
+    var t = quoteToItems_(q, hasOpt ? p.opt : true), r = t.bal;
+    ['rows', 'costs', 'cost_total', 'before', 'after', 'diff', 'round', 'mode'].forEach(function (k) { out[k] = r[k]; });
+    out.total_bal = t.total;
+    /* thuế đổi vì dòng chi phí khác mức VAT với hàng nhận phần cân (không tính phần lệch do làm tròn đơn giá) */
+    var rate = function (i) { return lineVat_(L[i], q); }, cr = {}, tr = {};
+    r.cost_idx.forEach(function (i) { cr[rate(i)] = 1; }); r.rows.forEach(function (x) { tr[rate(x.idx)] = 1; });
+    out.vat_cost = Object.keys(cr).map(Number); out.vat_goods = Object.keys(tr).map(Number);
+    out.vat_mix = out.vat_cost.concat(out.vat_goods).some(function (v) { return v !== out.vat_cost[0]; });
+  } catch (e) { out.error = String((e && e.message) || e); }
+  return out;
+};
 function costBalance_(lines, o) {
   o = o || {};
   var R = [1, 100, 1000].indexOf(num_(o.round)) >= 0 ? num_(o.round) : 100, mode = o.mode === 'qty' ? 'qty' : o.mode === 'manual' ? 'manual' : 'value';
@@ -3209,17 +3237,17 @@ ACTIONS.syncDocFromQuote = function (u, p) {    // Cập nhật PO / HĐ / PL đ
     var why = docLockReason_(d);
     if (why) throw new Error('Văn bản ' + d.code + ' ' + why + ' — không cập nhật thẳng được. Hãy lập Phụ lục HĐ cho phần thay đổi.');
     var old = (index_().itemsByDoc[d.id] || []).slice().sort(byLine_);
-    var items = readTable_('QUOTE_ITEMS').filter(function (x) { return x.quote_id === q.id; }).sort(byLine_).map(function (x, i) {
-      var net = netPrice_(x.price, x.disc_pct), o = old[i], same = o && String(o.name || '') === String(x.name || '');
-      return { id: o ? o.id : '', ref_item_id: o ? o.ref_item_id || '' : '', code: x.code, name: x.name, model: x.model, brand: x.brand, origin: x.origin, unit: x.unit, qty: x.qty, price_offer: x.price, price: net,
-        cost: same ? o.cost : '', cost_src: same ? o.cost_src || '' : '', cost_list: x.cost, source: 'QUOTE', note: x.note, spec: x.spec, area: x.area || '', vat_line: lineVat_(x, q) };
+    if (!quoteLines_(q.id).length) throw new Error('Báo giá chưa có dòng hàng.');
+    /* bản 180: văn bản đã cân chi phí thì cập nhật cũng cân lại (máy gọi không nói gì → tự nhận). Trước đây đơn giá về giá chưa cân, dòng vận chuyển hiện lại. */
+    var bal = p.balance === undefined ? docBalanced_(d) && quoteLines_(q.id).some(isCostLine_) : p.balance, qi = quoteToItems_(q, bal || null);
+    var items = qi.items.map(function (x, i) {
+      var o = old[i], same = o && String(o.name || '') === String(x.name || '');
+      return Object.assign(x, { id: o ? o.id : '', ref_item_id: o ? o.ref_item_id || '' : '', cost: same ? o.cost : '', cost_src: same ? o.cost_src || '' : '' });
     });
-    if (!items.length) throw new Error('Báo giá chưa có dòng hàng.');
-    items = discIntoItems_(q, items).items;        // bản 40: giảm giá tổng trừ vào đơn giá
     var res = saveDoc_(u, { rec: Object.assign({}, d, { vat_pct: q.vat_pct, source_quote_id: q.id }), items: items });
     if ((', ' + (q.converted_to || '') + ',').indexOf(', ' + d.code + ',') < 0) upsert_('QUOTES', Object.assign({}, q, { converted_to: (q.converted_to ? q.converted_to + ', ' : '') + d.code, updated_at: now_() }));
-    audit_(u, 'Cập nhật theo báo giá', 'DOCS', d.id, d.project_id, q.code + ' v' + q.version + ' → ' + d.code);
-    return { doc: res.doc };
+    audit_(u, 'Cập nhật theo báo giá', 'DOCS', d.id, d.project_id, q.code + ' v' + q.version + ' → ' + d.code + (qi.bal ? ' (cân ' + money_(qi.bal.cost_total) + ' chi phí vào đơn giá)' : ''));
+    return { doc: res.doc, balanced: qi.bal ? { cost_total: qi.bal.cost_total, diff: qi.bal.diff } : null };
   });
 };
 /* ---- Bản 109: dự án tự Hoàn thành khi giao đủ 100% giá trị thực hiện (đã trừ dòng Không giao); giao chưa đủ lại → về Đang thực hiện.

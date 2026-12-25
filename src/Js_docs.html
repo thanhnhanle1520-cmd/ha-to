@@ -59,7 +59,7 @@ function certForm(rec, docs, lines, projectId) {
           h('td', null, h('input', { type: 'text', value: d.spec || '', placeholder: 'KT …', oninput: function (e) { d.spec = e.target.value; } })),
           h('td', { class: 'n', style: 'width:90px' }, h('input', { type: 'number', step: 'any', value: d.qty == null ? '' : d.qty, oninput: function (e) { d.qty = num(e.target.value); } })),
           h('td', { style: 'width:80px' }, h('input', { type: 'text', value: d.unit || '', oninput: function (e) { d.unit = e.target.value; } })),
-          h('td', { class: 'c', style: 'width:30px' }, h('button', { style: 'border:none;background:none;color:var(--bad)', onclick: function () { devs.splice(di, 1); draw(); } }, '✕'))));
+          h('td', { class: 'c', style: 'width:30px' }, h('button', { type: 'button', style: 'border:none;background:none;color:var(--bad)', 'aria-label': 'Xóa thiết bị ' + (di + 1), title: 'Xóa thiết bị', onclick: function (ev) { delAsk(ev, 'Xóa thiết bị ' + (di + 1) + (d.name ? ' “' + d.name + '”' : '') + '?', function () { devs.splice(di, 1); draw(); }, { label: 'Xóa', note: (d.params || []).length ? 'Mất cả ' + d.params.length + ' dòng thông số của thiết bị này.' : '', empty: !d.name && !(d.params || []).length }); } }, '✕'))));
       });
       host.appendChild(h('div', { class: 'card' }, h('h3', null, 'Thông tin thiết bị / số lượng'), h('div', { class: 'tw' }, h('table', { class: 'le', style: 'min-width:0' }, h('thead', null, h('tr', null, h('th', null, 'Stt'), h('th', null, 'Tên thiết bị (Name of device)'), h('th', null, 'Mô tả / kích thước'), h('th', null, 'Số lượng'), h('th', null, 'Đơn vị'), h('th'))), tb))));
     }
@@ -69,7 +69,7 @@ function certForm(rec, docs, lines, projectId) {
       d.params.forEach(function (q, qi) {
         tb.appendChild(h('tr', null, h('td', { class: 'c', style: 'width:34px' }, qi + 1),
           [['desc', 'Mô tả'], ['value', 'Thông số'], ['result', 'Kết quả'], ['note', 'Ghi chú']].map(function (c) { return h('td', null, h('input', { type: 'text', value: q[c[0]] || '', placeholder: c[1], oninput: function (e) { q[c[0]] = e.target.value; } })); }),
-          h('td', { class: 'c', style: 'width:30px' }, h('button', { style: 'border:none;background:none;color:var(--bad)', onclick: function () { d.params.splice(qi, 1); draw(); } }, '✕'))));
+          h('td', { class: 'c', style: 'width:30px' }, h('button', { type: 'button', style: 'border:none;background:none;color:var(--bad)', 'aria-label': 'Xóa thông số ' + (qi + 1), title: 'Xóa thông số', onclick: function (ev) { delAsk(ev, 'Xóa thông số ' + (qi + 1) + (d.params[qi].desc ? ' “' + d.params[qi].desc + '”' : '') + '?', function () { d.params.splice(qi, 1); draw(); }, { label: 'Xóa', empty: !d.params[qi].desc && !d.params[qi].value }); } }, '✕'))));
       });
       host.appendChild(h('div', { class: 'card' }, h('h3', null, 'Thông số: ' + (d.name || '(chưa đặt tên)')),
         h('div', { class: 'tw' }, h('table', { class: 'le', style: 'min-width:0' }, h('thead', null, h('tr', null, h('th', null, 'Stt (No.)'), h('th', null, 'Mô tả (Description)'), h('th', null, 'Thông số (Parameter)'), h('th', null, 'Kết quả (Result)'), h('th', null, 'Ghi chú (Note)'), h('th'))), tb)),
@@ -272,10 +272,10 @@ function quoteDelete(qt, versions) {
   if (qt.converted_to && conv.indexOf('v' + qt.version + ' → ' + qt.converted_to) < 0) conv.push('v' + qt.version + ' → ' + qt.converted_to);
   var one = h('label', { style: 'display:flex;gap:6px;align-items:center' }, h('input', { type: 'radio', name: 'qdel', checked: true, value: 'one' }), 'Chỉ phiên bản đang mở (v' + qt.version + ')');
   var every = h('label', { style: 'display:flex;gap:6px;align-items:center' }, h('input', { type: 'radio', name: 'qdel', value: 'all' }), 'Tất cả ' + versions.length + ' phiên bản của ' + qt.code);
-  modal({ title: 'Xóa báo giá ' + qt.code, body: h('div', null, all ? h('div', { style: 'display:grid;gap:6px;margin-bottom:8px' }, one, every) : null,
+  modal({ title: 'Xóa báo giá ' + qt.code + '?', noKey: true, closeLabel: 'Hủy', body: h('div', null, all ? h('div', { style: 'display:grid;gap:6px;margin-bottom:8px' }, one, every) : null,
       conv.length ? h('div', { class: 'card', style: 'background:var(--warn-bg);border-color:var(--warn-line)' }, h('b', null, 'Báo giá đã chốt: '), conv.join(', '), h('div', null, 'HĐ / PO / Phụ lục vẫn giữ nguyên dòng hàng và giá — chỉ mất liên kết "tạo từ báo giá".')) : null,
-      h('p', null, 'Xóa không khôi phục được (trừ khi khôi phục bản sao lưu).')),
-    buttons: [{ label: 'Xóa', cls: 'dng', fn: function (close) {
+      h('p', null, 'Mất dòng hàng, giá và điều khoản của báo giá. ' + DEL_TAIL)),
+    buttons: [{ label: 'Xóa ' + qt.code, cls: 'pri del', fn: function (close) {
       var pick = all && every.querySelector('input').checked ? versions.map(function (x) { return x.id; }) : [qt.id];
       pick.reduce(function (pr, id) { return pr.then(function (ok) { return ok && safe(call('remove', { table: 'quotes', id: id, force: true })); }); }, Promise.resolve(true))
         .then(function (ok) { if (ok) { close(); toast('Đã xóa ' + pick.length + ' báo giá'); backToList('quotes'); } });
@@ -528,7 +528,7 @@ PAGES.doc = function (p, q) {
     if (!isNew && S.perms.deliveries.create && (doc.type !== 'PLHD' || doc.status === 'DA_KY')) more.push({ label: 'Tạo phiếu giao (trang đầy đủ)', id: 'miDeliver', title: 'Mở phiếu giao mới, điền sẵn hàng còn lại của ' + doc.code + ' (nhập nhanh ở tab Hồ sơ giao hàng)', fn: function () { go('delivery/new?project=' + doc.project_id + '&doc=' + doc.id); } });
     if (!isNew && S.perms.docs.create && doc.type === 'HD') more.push({ label: 'Tạo PO từ HĐ', id: 'miPoFromHd', title: 'PO mới lấy hạng mục từ ' + doc.code + ', số lượng điền sẵn phần chưa ra PO', fn: function () { go(poNewUrl(doc.project_id, doc.id)); } });
     if (!isNew && S.perms.docs.create && (doc.type === 'HD' || doc.type === 'PO')) more.push({ label: 'Nhân bản', id: 'miDocCopy', title: 'Tạo HĐ / PO mới chép dòng hàng, giá bán, điều khoản từ ' + doc.code, fn: function () { docCopyModal(doc, sibs); } });
-    if (!isNew && S.perms.docs.edit) more.push({ sep: true }, { label: 'Xóa ' + (TYPE_LB[doc.type] || 'văn bản'), id: 'miDocDel', cls: 'dng', fn: function () { confirmBox('Xóa văn bản ' + doc.code + '?', function () { safe(call('remove', { table: 'docs', id: doc.id })).then(function (r) { if (r) backToList('docs'); }); }, 'Xóa ' + doc.code); } });
+    if (!isNew && S.perms.docs.edit) more.push({ sep: true }, { label: 'Xóa ' + (TYPE_LB[doc.type] || 'văn bản'), id: 'miDocDel', cls: 'dng', fn: function () { confirmBox('Xóa ' + ({ HD: 'hợp đồng', PLHD: 'phụ lục HĐ', PO: 'PO' }[doc.type] || 'văn bản') + ' ' + doc.code + '? Mất ' + lines.length + ' dòng hàng, điều khoản và các đợt thanh toán của văn bản. Tệp đính kèm vẫn giữ ở dự án.', function () { safe(call('remove', { table: 'docs', id: doc.id })).then(function (r) { if (r) backToList('docs'); }); }, 'Xóa ' + doc.code); } });
     if (more.length) acts.push(menuBtn('⋯', more, { id: 'btnDocMore', title: 'Thêm: tạo đơn mua, phiếu giao, PO, nhân bản, xóa', 'aria-label': 'Thêm thao tác' }, true));
     setTitle(title, acts);
     if (d.from) v.appendChild(h('div', { class: 'card tkchk warn', id: 'copyNote' }, 'Bản sao của ' + d.from.code + ', chưa lưu. Kiểm tra số văn bản, ngày ký, dòng hàng rồi bấm "Lưu" (mã mới cấp khi lưu). Giá mua từ đơn mua / tờ khai không chép.'));
@@ -766,7 +766,7 @@ function hdCard(doc, f, terms, attached, HDD, isNew, redrawTerms, redrawAttached
     altBox.appendChild(h('label', { class: 'altlb' }, h('span', { class: 'fl' }, 'Công ty nhận hồ sơ (in BBGH, TBGH, đề nghị thanh toán… cho công ty này; HĐ vẫn in bên mua)'),
       h('div', { class: 'altrow' }, s._combo,
         h('button', { type: 'button', title: 'Thêm khách hàng mới làm công ty nhận hồ sơ', onclick: function () { customerModal(null, function (r) { if (r && r.id) { X.alt_cust = r.id; drawAlt(); altChanged(); } }); } }, '+ Khách mới'),
-        h('button', { type: 'button', class: 'mini', id: 'btnAltX', 'aria-label': 'Bỏ công ty nhận hồ sơ', title: 'Bỏ công ty nhận hồ sơ', onclick: function () { X.alt_cust = ''; altOpen = false; drawAlt(); altChanged(); } }, '✕'))));
+        h('button', { type: 'button', class: 'mini', id: 'btnAltX', 'aria-label': 'Bỏ công ty nhận hồ sơ', title: 'Bỏ công ty nhận hồ sơ', onclick: function (ev) { delAsk(ev, 'Bỏ công ty nhận hồ sơ? Hồ sơ sẽ đứng tên bên mua.', function () { X.alt_cust = ''; altOpen = false; drawAlt(); altChanged(); }, { label: 'Bỏ', empty: !X.alt_cust }); } }, '✕'))));
   }
   var lbC = f.inputs.customer_id && f.inputs.customer_id.closest('label');
   if (lbC) lbC.parentNode.insertBefore(altBox, lbC.nextSibling);
@@ -1015,7 +1015,7 @@ PAGES.delivery = function (p, q) {
     if (!isNew && S.perms.files.create) acts.push(photoBtn({ id: 'btnPhotoTop', label: 'Chụp BBGH', kind: 'BBGH', code: dv.code, where: function () { return { project_id: dv.project_id, ref_type: 'delivery', ref_id: dv.id, kind: 'BBGH' }; }, after: function () { if (filesBox && filesBox._load) filesBox._load(); } }));
     acts.push(h('button', { id: 'btnDlMsg', title: 'Tin báo lịch giao hàng để dán Zalo / email (chỉ sao chép, không tự gửi)', onclick: function () { if (!lines.some(function (l) { return l.name; })) return toast('Phiếu giao chưa có dòng hàng', true); msgModal('Tin báo lịch giao hàng', deliveryMsgText(Object.assign({}, dv, f.get()), lines)); } }, 'Tin Zalo'));
     if (canEdit) acts.push(h('button', { class: 'pri', onclick: function () { save(false); } }, 'Lưu'));
-    if (!isNew && S.perms.deliveries.edit) acts.push(h('button', { class: 'dng', onclick: function () { confirmBox('Xóa phiếu giao hàng ' + (dv.code || '') + '?', function () { safe(call('remove', { table: 'deliveries', id: dv.id })).then(function (r) { if (r) backToList('deliveries'); }); }, 'Xóa phiếu giao hàng'); } }, 'Xóa'));
+    if (!isNew && S.perms.deliveries.edit) acts.push(h('button', { class: 'dng', onclick: function () { confirmBox('Xóa phiếu giao hàng ' + (dv.code || '') + '? Mất ' + lines.length + ' dòng hàng của đợt giao, số còn phải giao tính lại. Tệp đính kèm vẫn giữ ở dự án.', function () { safe(call('remove', { table: 'deliveries', id: dv.id })).then(function (r) { if (r) backToList('deliveries'); }); }, 'Xóa ' + (dv.code || 'phiếu giao hàng')); } }, 'Xóa'));
     setTitle(isNew ? 'Phiếu giao hàng mới' : 'Giao hàng ' + dv.code, acts);
     /* bản 72: Thông tin → Hàng giao (chọn văn bản ngay trên bảng) → Thông tin in biên bản (gập) → Chứng từ kèm theo (gập) → Tệp đính kèm cuối */
     var mb = f.el.querySelector('details.fmore');
@@ -1120,7 +1120,7 @@ function docFilesCard(doc, isNew, pending, o) {
   var inp = h('input', { type: 'file', multiple: true, accept: '.pdf,.jpg,.jpeg,.png,.heic,.doc,.docx,.xls,.xlsx,.zip,.rar' });
   card.id = 'docFiles'; card.appendChild(h('h3', null, 'Hồ sơ tệp', h('span', { class: 'ttl-n' }, 'mọi tệp của ' + (TYPE_LB[doc.type] || 'văn bản') + ': hợp đồng, PO, BBGH, bảo lãnh, đề nghị thanh toán…')));
   if (isNew) {
-    var draw0 = function () { list.innerHTML = ''; pending.forEach(function (f0, i) { list.appendChild(h('div', { class: 'bar2' }, '📄 ' + f0.name + ' · ' + fileSize(f0.size), h('button', { class: 'dng', onclick: function () { pending.splice(i, 1); draw0(); } }, 'Bỏ'))); }); if (!pending.length) list.appendChild(h('div', { class: 'mut' }, 'Chọn tệp, sẽ tải lên khi lưu văn bản.')); };
+    var draw0 = function () { list.innerHTML = ''; pending.forEach(function (f0, i) { list.appendChild(h('div', { class: 'bar2' }, '📄 ' + f0.name + ' · ' + fileSize(f0.size), h('button', { class: 'dng', onclick: function (ev) { delAsk(ev, 'Bỏ tệp ' + f0.name + ' khỏi danh sách tải lên?', function () { pending.splice(i, 1); draw0(); }, { label: 'Bỏ tệp' }); } }, 'Bỏ'))); }); if (!pending.length) list.appendChild(h('div', { class: 'mut' }, 'Chọn tệp, sẽ tải lên khi lưu văn bản.')); };
     inp.onchange = function () { Array.prototype.slice.call(inp.files).forEach(function (f0) { if (f0.size > FILE_MAX) toast(f0.name + ': quá 50MB', true); else pending.push(f0); }); inp.value = ''; draw0(); };
     if (S.perms.files.create) card.appendChild(h('div', { class: 'bar2' }, inp, photoBtn({ label: 'Chụp ảnh', kind: doc.type, code: 'moi', onFiles: function (fs) { fs.forEach(function (f0) { pending.push(f0); }); draw0(); } })));
     card.appendChild(list); draw0(); return card;
@@ -1438,7 +1438,7 @@ function docMoneyFill(card, doc, H, reload, TM, mode) {
     /* nút thao tác */
     var advRec = k === 'TU' && m && r ? m.recs.filter(function (x) { return x.table === 'advances' && num(x.term_index) === num(r.idx); })[0] : null;
     var payRec = k !== 'TU' && m && r ? m.recs.filter(function (x) { return x.table === 'payments' && num(x.term_index) === num(r.idx); }).slice(-1)[0] : null;      // bản 161: in đề nghị thanh toán ngay ở đợt
-    var acts = only ? [edit ? h('button', { type: 'button', class: 'mini pt-x', 'aria-label': 'Bỏ đợt ' + (i + 1), title: 'Bỏ đợt này (lưu HĐ để áp dụng)', onclick: function () { terms.splice(i, 1); if (isStruct()) ptAuto(terms); else redistribute(terms); drawAgain(); } }, '✕ bỏ') : null] : [advRec ? h('span', { class: 'mut', style: 'font-size:12px' }, 'Đề nghị TƯ ', hubPrint('dntu', advRec.id, 'ĐNTU ' + advRec.code)) : null,
+    var acts = only ? [edit ? h('button', { type: 'button', class: 'mini pt-x', 'aria-label': 'Bỏ đợt ' + (i + 1), title: 'Bỏ đợt này (lưu HĐ để áp dụng)', onclick: function (ev) { delAsk(ev, 'Bỏ đợt ' + (i + 1) + (t.name ? ' “' + t.name + '”' : '') + '?', function () { terms.splice(i, 1); if (isStruct()) ptAuto(terms); else redistribute(terms); drawAgain(); }, { label: 'Bỏ đợt', note: 'Lưu HĐ để áp dụng.' }); } }, '✕ bỏ') : null] : [advRec ? h('span', { class: 'mut', style: 'font-size:12px' }, 'Đề nghị TƯ ', hubPrint('dntu', advRec.id, 'ĐNTU ' + advRec.code)) : null,
       payRec ? h('span', { class: 'mut pt-dntt', style: 'font-size:12px' }, 'Đề nghị TT ', hubPrint('dntt', payRec.id, 'ĐNTT ' + payRec.code)) : null,
       isSaved ? attBtn(fileN[tKey] || 0, 'đợt ' + (i + 1), function () { attModal(doc, 'term', tKey, 'DNTT', doc.code + '-D' + (i + 1), 'Đợt ' + (i + 1) + ' · ' + t.name, reload); }) : null,
       r && !done && k !== 'DOT' && (canA || canP) && !(TM && m && m.auto) ? h('button', { type: 'button', class: 'mini', title: k === 'TU' ? 'Ghi tạm ứng (rồi in đề nghị tạm ứng)' : 'Ghi thu cho đợt này', 'aria-label': 'Ghi thu đợt ' + (i + 1), onclick: function () { newRec(t, r); } }, k === 'TU' ? '+ Ghi tạm ứng' : '+ Thu') : null,

@@ -251,7 +251,7 @@ PAGES.settle = function (p) {
     var card = h('div', { class: 'card' }), letter = 0;
     function grp(title, sub, btn) { letter++; return h('div', { class: 'st-grp' }, h('h3', null, String.fromCharCode(64 + letter) + '. ' + title), sub ? h('span', { class: 'mut' }, sub) : null, h('span', { class: 'sp' }), btn); }
     function addBtn(label, id, target) { return lock ? null : h('button', { class: 'st-add', id: id, onclick: function () { var t = target(); if (t) { t.scrollIntoView({ block: 'center' }); t.focus(); } } }, label); }
-    function delBtn(title, fn) { return lock ? null : h('button', { class: 'mini dng', title: title, 'aria-label': title, onclick: function (e) { e.stopPropagation(); fn(); } }, '✕'); }
+    function delBtn(title, fn) { return lock ? null : h('button', { class: 'mini dng', title: title, 'aria-label': title, onclick: function (e) { e.stopPropagation(); fn(e); } }, '✕'); }
 
     /* ---- A. Tạm ứng đã nhận ---- */
     var aDate = dateInput(today()), aNote = h('input', { type: 'text', placeholder: 'Nội dung (vd: ứng tiền mặt lấy hàng)', 'aria-label': 'Nội dung tạm ứng', style: 'width:100%' }), aAmt = h('input', { type: 'number', placeholder: 'Số tiền', 'aria-label': 'Số tiền tạm ứng', min: 0, style: 'width:140px' });
@@ -284,7 +284,7 @@ PAGES.settle = function (p) {
       g.lines.forEach(function (l) { tb.appendChild(h('tr', null, h('td', null, l.type), h('td', { class: 'wr' }, l.note || ''), h('td', { class: 'r' }, M(l.amount)),
         h('td', { class: 'c' }, delBtn('Xóa dòng chi phí tờ khai', function () { confirmBox('Xóa chi phí ' + l.type + ' ' + M(l.amount) + ' của tờ khai ' + dc.decl_no + '?', function () { safe(call('settleLineRemove', { id: l.id })).then(function (r) { if (r) reload(); }); }, 'Xóa'); })))); });
       if (!g.lines.length) tb.appendChild(h('tr', null, h('td', { colspan: 3, class: 'mut' }, 'Chưa có chi phí. Nhập dòng đầu ở ô bên dưới (chưa nhập thì tờ khai không được lưu vào quyết toán).'),
-        h('td', { class: 'c' }, lock ? null : delBtn('Bỏ tờ khai này', function () { SETTLE_PEND[s.id] = (SETTLE_PEND[s.id] || []).filter(function (x) { return x.id !== dc.id; }); reload(); }))));
+        h('td', { class: 'c' }, lock ? null : delBtn('Bỏ tờ khai này', function (ev) { delAsk(ev, 'Bỏ tờ khai ' + (dc.decl_no || '') + ' khỏi quyết toán?', function () { SETTLE_PEND[s.id] = (SETTLE_PEND[s.id] || []).filter(function (x) { return x.id !== dc.id; }); reload(); }, { label: 'Bỏ tờ khai' }); }))));
       var tf = h('tfoot', null, g.lines.length ? h('tr', null, h('td', { colspan: 2, class: 'r' }, h('b', null, 'Cộng tờ khai')), h('td', { class: 'r' }, h('b', null, M(g.sub))), h('td')) : null);
       if (!lock && !dc.missing) {
         var tType = sel(d.tk_types.map(function (x) { return [x, x]; }), d.tk_types[0], null, null, 'Loại chi phí tờ khai ' + dc.decl_no),
