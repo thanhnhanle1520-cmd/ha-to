@@ -45,7 +45,7 @@ const SHOT = process.env.SHOT_DIR || '/tmp';
   console.log('— 2. Tab Báo cáo');
   await go('#/doc/' + hd.id + '/report');
   const k = await E(`[...document.querySelectorAll('#repKpi .kpi')].map(x=>x.querySelector('.l').textContent+'='+x.querySelector('.v').textContent)`);
-  T('ô tóm tắt: giá trị gồm VAT, đã giao 67% (theo giá trị, như thanh quy trình), đã thu, còn phải thu', k.length === 4 && k[0] === 'Giá trị (gồm VAT)=6.600.000' && k[1] === 'Đã giao=67%' && k[2] === 'Đã thu=0' && k[3] === 'Còn phải thu=6.600.000', k);
+  T('ô tóm tắt: giá trị gồm VAT, đã giao 67% (theo giá trị, như thanh quy trình), đã thu, chưa thu cả văn bản', k.length === 4 && k[0] === 'Giá trị (gồm VAT)=6.600.000' && k[1] === 'Đã giao=67%' && k[2] === 'Đã thu=0' && k[3] === 'Chưa thu (cả văn bản)=6.600.000', k);
   // bản 99: bảng lãi thành cây (Khoản | Dự kiến | Thực tế | Chênh lệch | %) — số vẫn lấy từ Code.gs
   const pr = await E(`[...document.querySelectorAll('#profTree tbody tr.pl0')].map(r=>[...r.cells].map(x=>x.textContent))`);
   const pv = n => pr.find(r => r[0].includes(n)) || [];

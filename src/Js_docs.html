@@ -1725,7 +1725,7 @@ function docReportFill(card, doc, H, D, canCost, reload) {
   var g = H.deliv, m = H.money;
   card.appendChild(h('h3', null, 'Báo cáo ' + (doc.code || '')));
   var tiles = [kp('Giá trị (gồm VAT)', M(H.total)), kp('Đã giao', PI(g.pct), g.pct >= 0.9995 ? 'pos' : '', g.list.length + ' đợt' + (g.left ? ' · còn ' + g.left + ' dòng' : ''))];
-  if (m) tiles.push(kp('Đã thu', M(m.got)), kp('Còn phải thu', M(m.left), m.left > 0 ? '' : 'pos'));
+  if (m) tiles.push(kp('Đã thu', M(m.got)), kp('Chưa thu (cả văn bản)', M(m.left), m.left > 0 ? '' : 'pos'));
   card.appendChild(h('div', { class: 'grid g3', id: 'repKpi' }, tiles));
   var dr = h('div', { id: 'repDeliv' }, h('div', { class: 'mut' }, 'Đang tải báo cáo giao hàng…')); card.appendChild(dr);
   call('docDelivReport', { id: doc.id }).then(function (R) { delivReportFill(dr, R, reload, tiles && card.querySelector('#repKpi')); }, function (e) { dr.innerHTML = ''; dr.appendChild(h('div', { class: 'neg' }, 'Không tải được báo cáo giao hàng: ' + ((e && e.message) || e))); });
