@@ -50,7 +50,7 @@ const iso = d => new Date(d.getTime() - d.getTimezoneOffset() * 6e4).toISOString
   T('nút đổi thành "Sửa không giao"', R[1].t[11] === 'Sửa không giao');
   T('dưới bảng: 1 dòng không giao trị giá 7.500.000, nhắc làm Phụ lục HĐ', /1 dòng có phần không giao, trị giá 7\.500\.000/.test(await E(`document.getElementById('repSkipNote').textContent`)) && /Phụ lục HĐ/.test(await E(`document.getElementById('repSkipNote').textContent`)));
   T('thẻ số thêm "Giá trị thực hiện (chưa VAT)" 30.000.000', /Giá trị thực hiện[\s\S]*30\.000\.000/.test(await E(`document.querySelector('#repKpi .kpi-exec').textContent`)));
-  T('tiêu đề: đã giao 65,3% theo giá trị thực hiện (19.600.000 / 30.000.000)', /đã giao 65,3%|đã giao 65.3%/.test(await E(`document.querySelector('#repDeliv h4').textContent`)), await E(`document.querySelector('#repDeliv h4').textContent`));
+  T('tiêu đề: đã giao 65% (số nguyên, bản 190) theo giá trị thực hiện (19.600.000 / 30.000.000)', /đã giao 65% theo/.test(await E(`document.querySelector('#repDeliv h4').textContent`)), await E(`document.querySelector('#repDeliv h4').textContent`));
   await NOTOAST(); await E(`document.getElementById('repDeliv').scrollIntoView()`); await pg.shot(SHOT + '/s98_1_bao_cao_giao.png');
 
   console.log('— 3. Lọc, Excel, In');

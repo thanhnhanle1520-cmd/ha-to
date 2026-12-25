@@ -45,7 +45,7 @@ let ok = 0, bad = 0; const T = (n, c, x) => { if (c) { ok++; console.log('  ✓'
   const red = await pg.ev(`[...document.querySelectorAll('#view table.le input')].some(i=>i.style.background.includes('254, 226, 226')||i.style.backgroundColor==='rgb(254, 226, 226)')`);
   T('hệ số < 1 tô đỏ', red);
   await pg.ev(`MEMO={};location.hash='#/project/${pj.id}'`); await sleep(2000);
-  T('tổng quan dự án có khối Tài chính dự án', await pg.ev(`/Tài chính dự án/.test(document.querySelector('#view').innerText)`));
+  T('tổng quan dự án có bảng số tiền đầu trang (bản 190)', await pg.ev(`!!document.getElementById('pjFin')`));
   r = await A('uploadFile', { project_id: pj.id, name: 'lon.zip', mime: 'application/zip', big_key: 'k1', size: 30 * 1024 * 1024 }); T('upload file lớn (khóa big_key) ghi bản ghi, size 30MB', r.ok && r.data.size === 31457280, r);
   r = await A('uploadFile', { project_id: pj.id, name: 'qua.zip', big_key: 'k2', size: 60 * 1024 * 1024 }); T('chặn file > 50MB', !r.ok, r);
   await pg.ev(`MEMO={};location.hash='#/delivery/new?project=${pj.id}'`); await sleep(2000);

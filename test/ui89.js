@@ -32,7 +32,7 @@ const SHOT = process.env.SHOT_DIR || '/tmp';
   await go('#/doc/' + hd.id + '/buy');
   T('HĐ có tab Mua hàng (sau Điều khoản thanh toán) và Báo cáo (trước Hồ sơ tệp) — bản 96 gộp Điều khoản + Thu tiền', await keys() === 'info,lines,money,buy,giao,costs,report,files', await keys());
   const b = await tab('buy');
-  T('1 dòng chưa có giá vốn → tab Mua hàng vàng chấm đỏ, ghi số dòng', b.st === 'need' && b.n === '1 dòng chưa có giá vốn', b);
+  T('1 dòng chưa có giá vốn → tab Mua hàng vàng chấm đỏ, ghi số dòng', b.st === 'need' && b.n === 'Thiếu giá vốn 1 dòng', b);
   const rows = await E(`[...document.querySelectorAll('#buyLines tbody tr')].map(r=>({c:r.className,t:[...r.cells].map(x=>x.textContent)}))`);
   T('dòng có đơn mua: giá vốn 300.000, nguồn "Đơn mua", ghi số đơn mua', rows[0].t[6] === '300.000' && rows[0].t[10] === 'Đơn mua' && rows[0].t[11].includes(pu.code) && rows[0].c === '', rows[0]);
   T('dòng chưa có giá vốn: nền vàng, nguồn "Chưa có giá vốn"', rows[1].c === 'hub-miss' && rows[1].t[10] === 'Chưa có giá vốn', rows[1]);

@@ -3,7 +3,7 @@
  * Dữ liệu: Google Sheet (script gắn trực tiếp vào file). Giao diện: Index.html
  * Chạy hàm setup() một lần để tạo các sheet, rồi Deploy > Web app.
  */
-const APP_VERSION = '1.176.0';
+const APP_VERSION = '1.177.0';
 const TZ = 'Asia/Ho_Chi_Minh';
 const PRICE_SHEETS = ['DuLieu_Chung', 'Trang tính1']; // sheet bảng giá (cập nhật trực tiếp trên trang tính)
 const CACHE_TTL = 600;      // giây (10 phút); keepWarm làm mới mỗi 5 phút nên cache luôn nóng
@@ -944,7 +944,7 @@ function customerName_(cid) { var c = readTable_('CUSTOMERS').filter(function (x
 function mapBy_(arr, key) { var m = {}; arr.forEach(function (x) { m[x[key]] = x; }); return m; }
 function maskProjectCalc_(u, c) {
   var o = { value: c.value, delivered_value: c.delivered_value, delivered_pct: c.delivered_pct, revenue: c.revenue, revenue_vat: c.revenue_vat, value_vat: c.value_vat };
-  if (canCost_(u)) { o.cost_goods = c.cost_goods; o.cost_hato = c.cost_hato; o.cost_customer = c.cost_customer; o.profit = c.profit; o.margin = c.margin; o.ratio = c.ratio; o.cogs = c.cogs; o.cogs_plan = c.cogs_plan; o.price_diff = c.price_diff; o.profit_real = c.profit_real; o.margin_real = c.margin_real; }
+  if (canCost_(u)) { o.cost_goods = c.cost_goods; o.cost_hato = c.cost_hato; o.cost_customer = c.cost_customer; o.profit = c.profit; o.margin = c.margin; o.ratio = c.ratio; o.cogs = c.cogs; o.cogs_plan = c.cogs_plan; o.price_diff = c.price_diff; o.profit_real = c.profit_real; o.margin_real = c.margin_real; o.n_nocost = c.n_nocost; o.n_nocost_plan = c.n_nocost_plan; }
   return o;
 }
 
@@ -2108,7 +2108,7 @@ ACTIONS.docDelivReport = function (u, p) {
   }
   var used = {}; rows.forEach(function (r) { Object.keys(r.per || {}).forEach(function (k) { if (r.per[k]) used[k] = 1; }); if (r.c) Object.keys(r.c.per).forEach(function (k) { used[k] = 1; }); });      // bản 185: phiếu chỉ giao cánh cũng là 1 cột
   var cols = st.deliveries.filter(function (x) { return used[x.id] && x.status !== 'HUY'; }).map(function (x) { return { id: x.id, code: x.code, date: String(x.date || '').slice(0, 10), status: x.status }; });
-  var tv = 0, dv = 0, sv = 0; rows.forEach(function (r, i) { r.stt = i + 1; var base = r.qty_hd != null ? r.qty_hd : r.qty_po, ex = Math.max(0, num_(base) - num_(r.skip)); tv += ex * r.price; sv += num_(r.skip) * r.price; dv += Math.min(r.delivered, ex) * r.price; });
+  var tv = 0, dv = 0, sv = 0; rows.forEach(function (r, i) { r.stt = i + 1; var base = d.type !== 'PO' && r.qty_hd != null ? r.qty_hd : r.qty_po, ex = Math.max(0, num_(base) - num_(r.skip)); tv += ex * r.price; sv += num_(r.skip) * r.price; dv += Math.min(r.delivered, ex) * r.price; });
   return { doc: { id: d.id, code: d.code, type: d.type, doc_no: d.doc_no || '' }, project: pr.name || '', customer: customerName_(d.customer_id || pr.customer_id), has_po: hasPo, cols: cols, rows: rows,
     pct: tv > 0 ? dv / tv : 0, value_exec: round_(tv), skip_value: round_(sv), n_skip: rows.filter(function (r) { return r.skip > 0; }).length, canh_owe: rows.reduce(function (t, r) { return t + (r.c ? r.c.owe : 0); }, 0), reasons: SKIP_REASONS_ };
 };
@@ -2131,16 +2131,16 @@ ACTIONS.projectBundle = function (u, p) {
     docsOut.forEach(function (d) {
       var ch = 0, ck = 0; costs.filter(function (x) { return x.doc_id === d.id; }).forEach(function (x) { if (x.payer === 'KHACH') ck += num_(x.amount); else ch += num_(x.amount); });
       var pf = d.value - d.cost_goods - ch;
-      breakdown.push({ doc_id: d.id, code: d.code, type: d.type, value: d.value, cost_goods: d.cost_goods, cost_hato: ch, cost_customer: ck, profit: pf, margin: d.value > 0 ? pf / d.value : 0 });
+      breakdown.push({ n_nocost: (c.docs[d.id] ? c.docs[d.id].lines : []).filter(noCost_).length, doc_id: d.id, code: d.code, type: d.type, value: d.value, cost_goods: d.cost_goods, cost_hato: ch, cost_customer: ck, profit: pf, margin: d.value > 0 ? pf / d.value : 0 });
     });
     var ch0 = 0, ck0 = 0; costs.filter(function (x) { return !x.doc_id; }).forEach(function (x) { if (x.payer === 'KHACH') ck0 += num_(x.amount); else ch0 += num_(x.amount); });
     if (ch0 || ck0) breakdown.push({ doc_id: '', code: '(Chi phí chung)', type: '', value: 0, cost_goods: 0, cost_hato: ch0, cost_customer: ck0, profit: -ch0, margin: 0 });
   }
-  var mon = { base: 0, plhd: 0, current: 0, po: 0, n_po: 0, total_vat: 0, paid: 0, adv: 0, over_lines: 0, has_hd: false }, pays = {};
+  var mon = { base: 0, plhd: 0, current: 0, po: 0, n_po: 0, po_call: 0, total_vat: 0, paid: 0, adv: 0, over_lines: 0, has_hd: false }, pays = {};
   docsOut.forEach(function (d) {
     if (d.type === 'HD') { mon.has_hd = true; mon.base += c.docs[d.id] ? num_(c.docs[d.id].base_value) : 0; mon.current += num_(d.current_value); }
     else if (d.type === 'PLHD') mon.plhd += d.value;
-    else if (d.type === 'PO') { mon.po += d.value; mon.n_po++; }
+    else if (d.type === 'PO') { mon.po += d.value; mon.n_po++; if (!poOwn_(d)) mon.po_call += d.value; }
   });
   // Tổng có VAT = cộng từng dòng cơ sở (mỗi dòng VAT riêng, làm tròn đồng) — đúng cho HĐ, PO và hỗn hợp
   mon.basis = c.basis; mon.value = c.value; mon.total_vat = (c.basis_lines || []).reduce(function (t, l) { return t + lineGross_(l.qty, l.price, l.vat); }, 0);
@@ -2175,6 +2175,7 @@ ACTIONS.projectBundle = function (u, p) {
   var lk = poLinks_(pr.id), lkOf = {};     // bản 63: dòng PO → hạng mục HĐ (nối sẵn hoặc tự khớp) cho ô "Lấy dòng hàng từ HĐ"
   Object.keys(lk).forEach(function (k) { lk[k].links.forEach(function (x) { lkOf[x.it.id] = x.m.to; }); });
   c.lines.forEach(function (l) { if (l.doc_type === 'PO') l.ref_link = lkOf[l.id] || ''; });
+  if (cost) { c.n_nocost = c.lines.filter(function (l) { return l.in_basis && l.delivered > 0 && noCost_(l); }).length; c.n_nocost_plan = c.lines.filter(function (l) { return l.in_basis && noCost_(l); }).length; }      // bản 190: còn dòng chưa có giá vốn thì không hiện lãi
   return { project: pr, customer: cust, summary: maskProjectCalc_(u, c), lines: c.lines, lines_merged: linesMerge_(c.lines.filter(function (l) { return l.in_basis !== false; }), ['qty', 'ordered', 'received', 'delivered', 'skip', 'remaining']), docs: docsOut, breakdown: breakdown, money: mon, steps: steps, flow: flow, sales: salesSteps_(pr), customers: custs, imports: imports, imp_warn: cost ? impTaxDupWarn_(pr.id) : null };
 };
 
@@ -3259,6 +3260,8 @@ function deliverDate_(text, sign) {
    o.cost: chỉ số dòng chi phí (bỏ trống → tự nhận: ghi chú "cân vào đơn giá", ĐVT "Chuyến", tên bắt đầu "Chi phí");
    o.target: chỉ số dòng nhận phần cân (bỏ trống → mọi dòng còn lại); o.mode: 'value' (theo thành tiền) | 'qty' (theo số lượng);
    o.round: làm tròn đơn giá mới (1 | 100 | 1000). Phần lệch do làm tròn dồn vào 1 dòng để tổng gần nhất với trước. Giá vốn không đổi. */
+/* bản 190: dòng hàng có giá bán mà chưa có giá vốn (chưa mua, chưa nhập giá mua) → lãi tính ra sẽ cao hơn thực tế */
+function noCost_(l) { return num_(l.price) > 0 && !(num_(l.cost) > 0) && l.buy_price == null && !isCostLine_(l); }
 function isCostLine_(x) {
   var s = function (v) { return String(v || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/g, 'd').trim(); };
   return /can vao don gia/.test(s(x.note)) || s(x.unit) === 'chuyen' || /^chi phi/.test(s(x.name)) || COST_NAME_.test(String(x.name || '').normalize('NFC').toLowerCase().trim());

@@ -31,7 +31,7 @@ let ok = 0, bad = 0; const T = (n, c, x) => { if (c) { ok++; console.log('  ✓'
   T('tên công trình hiện đủ, xuống dòng (bản 81)', await E(`[...document.querySelectorAll('#view tbody td.pjw')].some(td=>/rất dài để kiểm tra cắt chữ/.test(td.textContent)&&!td.querySelector('.ellx'))`));
   await E(`location.hash='#/project/${pj.id}'`); await sleep(1800);
   const vt = await E(`document.querySelector('#view').textContent`);
-  T('trang dự án: khối Tài chính (thực tế / dự kiến / thu tiền)', /Tài chính dự án/.test(vt) && /Thực tế/.test(vt) && /Dự kiến/.test(vt) && /Còn phải thu \(theo hàng đã giao\)\s*820\.000/.test(vt), vt.slice(0, 600));
+  T('trang dự án: khối Tài chính (thực tế / dự kiến / thu tiền)', /Giá trị ký/.test(vt) && /Lãi dự kiến/.test(vt) && await E(`document.querySelector('#pjFin tbody tr:last-child td:nth-child(5)').textContent`) === '820.000', vt.slice(0, 600));
   T('bản 101: bỏ khối "Quy trình dự án" trùng — còn 1 thanh quy trình trên đầu trang', !/Quy trình dự án/.test(vt) && await E(`!!document.getElementById('salesBar')`));
   await E(`localStorage.setItem('hatoDashPeriod',JSON.stringify({period:'all'}));location.hash='#/dashboard'`); await sleep(2000);     // bản 50: Dashboard mặc định Tháng này → chọn Tất cả như trước
   const dt = await E(`document.querySelector('#view').textContent`);

@@ -77,7 +77,7 @@ const SHOT = process.env.SHOT_DIR || '/tmp';
   await E(`(()=>{const i=document.querySelector('#docHead input[data-k="doc_no"]')||[...document.querySelectorAll('#docHead label')].find(l=>/Số PO/.test(l.textContent)).querySelector('input');i.value='';i.dispatchEvent(new Event('input',{bubbles:true}))})()`); await sleep(250);
   t = await tabs();
   T('xóa Số PO → tab Thông tin chung "cần nhập", gợi ý "số PO"', t[0].st === 'need' && /số PO/.test(t[0].tip), t[0]);
-  T('chấm đỏ hiện trên tab cần nhập', await E(`getComputedStyle(document.querySelector('#docTabs .dtab.need'),'::before').backgroundColor`) !== 'rgba(0, 0, 0, 0)');
+  T('bản 190: nhãn vàng "Thiếu số PO" trên tab, không còn chấm đỏ', t[0].n === 'Thiếu số PO' && await E(`getComputedStyle(document.querySelector('#docTabs .dtab.need'),'::before').content`) === 'none', t[0]);
   await click('lines'); await sleep(150);
   await NOTOAST(); await pg.shot(SHOT + '/s87_5_nhac_thieu.png');
   await E(`document.querySelector('#acts button.pri').click()`); await sleep(2200);

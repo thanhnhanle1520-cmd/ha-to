@@ -14,22 +14,18 @@ const SHOT = process.env.SHOT_DIR || '/tmp';
   const scrollDown = () => E(`(()=>{const t=document.querySelector('.tabs');t.scrollIntoView({block:'start'});let p=t.parentElement;while(p&&p!==document.body&&!(p.scrollHeight>p.clientHeight&&/auto|scroll/.test(getComputedStyle(p).overflowY)))p=p.parentElement;const sc=(p&&p!==document.body)?p:document.scrollingElement;sc.scrollTop+=400;return 1})()`);
   const kTop = () => E(`Math.round(document.querySelector('#kpibar').getBoundingClientRect().bottom)`);
 
-  console.log('— 1. Máy tính: giữ như cũ (dính dưới thanh tiêu đề)');
+  console.log('— 1. Trang khách hàng, máy tính: giữ như cũ (dính dưới thanh tiêu đề)');
   await pg.send('Emulation.setDeviceMetricsOverride', { width: 1366, height: 900, deviceScaleFactor: 1, mobile: false });
-  await go('#/project/' + B.pj.id + '/deliveries', 3000);
+  await go('#/customer/' + B.cu.id, 3000);
   let k = await K();
   T('máy tính: #kpibar vẫn sticky, hiện dạng hàng (flex)', k.pos === 'sticky' && k.disp === 'flex', k);
 
   console.log('— 2. Điện thoại 390px');
   await pg.send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 2, mobile: true });
   await go('#/project/' + B.pj.id + '/deliveries', 3000);
-  k = await K();
-  T('điện thoại: #kpibar không dính (static), 2 cột', k.pos === 'static' && k.disp === 'grid' && k.cols === 2, k);
-  T('điện thoại: ô Khách hàng (có link) và ô Giao hàng (thanh tiến độ) chiếm trọn 1 hàng, chữ không đè; khung cao ≤ 320px; không tràn ngang', k.first >= k.w - 30 && k.progFull === true && k.h <= 320 && !k.over, k);
+  const hd = await E(`(()=>{const e=document.getElementById('pjHead'),r=e.getBoundingClientRect();return {pos:getComputedStyle(e).position,h:Math.round(r.height),over:document.documentElement.scrollWidth>window.innerWidth+1}})()`);
+  T('bản 190, trang dự án: khối đầu trang không dính, cao ≤ 460px, trang không tràn ngang', hd.pos === 'static' && hd.h <= 460 && !hd.over, hd);
   await pg.shot(SHOT + '/s64_1_dien_thoai_dau_trang.png');
-  await scrollDown(); await sleep(400);
-  T('cuộn xuống: khung số liệu cuộn đi, không còn che bảng giao hàng', (await kTop()) < 0, await kTop());
-  await pg.shot(SHOT + '/s64_2_dien_thoai_cuon.png');
   await go('#/customer/' + B.cu.id, 3000);
   k = await K();
   T('trang khách hàng: cùng cách hiện (static, 2 cột, không tràn)', k.pos === 'static' && k.cols === 2 && !k.over, k);
