@@ -8,11 +8,18 @@ function projectModal(pj, done) {
     { k: 'start_date', label: 'Ngày bắt đầu', type: 'date' }, { k: 'end_date', label: 'Ngày kết thúc', type: 'date' },
     { k: 'owner_email', label: 'Người phụ trách (email)', more: true }, { k: 'rep_name', label: 'Đại diện khách hàng', more: true }, { k: 'rep_phone', label: 'SĐT đại diện', more: true }, { k: 'receiver', label: 'Người nhận hàng', more: true }, { k: 'note', label: 'Ghi chú', type: 'textarea', full: true, more: true }],
     Object.assign({ status: 'Đang chào giá', owner_email: S.user.email }, pj));
+  /* bản 187: điều kiện thanh toán đàm phán riêng của dự án (trống = theo khách hàng); khóa "HD@<khách>" của dự án nhiều khách giữ nguyên */
+  var pt0 = pj.pay_terms && !Array.isArray(pj.pay_terms) ? pj.pay_terms : {}, payB = null, payGet = function () { var o = f.get(), k = {}; Object.keys(pt0).forEach(function (x) { if (x.indexOf('@') > 0) k[x] = pt0[x]; }); if (payB) o.pay_terms = Object.assign(k, payB.get()); return o; };
+  if (pj.kind !== 'LE') {
+    payB = payCondBox(pt0, { keys: ['PO', 'HD'], none: 'Theo khách hàng', blank: 'theo khách hàng', foot: [payTplBtn(function () { return payB; }, ['PO', 'HD'])] });
+    var nPay = Object.keys(payB.get()).length;
+    f.el.insertBefore(h('details', { class: 'full fmore', id: 'pjPay', open: nPay > 0 }, h('summary', null, 'Điều kiện thanh toán đàm phán riêng (' + (nPay ? 'đang dùng' : 'đang theo khách hàng') + ')'), payB.el), f.el.querySelector('.fmore'));
+  }
   var btns = [];
-  if (pj.id ? S.perms.projects.edit : S.perms.projects.create) btns.push({ label: 'Lưu dự án', cls: 'pri', fn: function (close) { if (!f.check()) return; var rec = Object.assign({}, pj, f.get());
+  if (pj.id ? S.perms.projects.edit : S.perms.projects.create) btns.push({ label: 'Lưu dự án', cls: 'pri', fn: function (close) { if (!f.check()) return; if (payB && payB.err()) return toast(payB.err(), true); var rec = Object.assign({}, pj, payGet());
     dupGuard({ table: 'projects', name: rec.name, id: pj.id, customer_id: rec.customer_id, orig: pj.id && rec.customer_id === pj.customer_id ? pj.name : null, open: function (x) { go('project/' + x.id); } }, function () { safe(call('save', { table: 'projects', rec: rec })).then(function (r) { if (r) { close(); reloadLookups().then(function () { toast('Đã lưu dự án'); done && done(r); }); } }); }); } });
   if (pj.id && S.perms.projects.edit && (S.user.role === 'ADMIN' || S.user.role === 'GD')) btns.push({ label: 'Xóa', cls: 'dng', fn: function (close) { confirmBox('Xóa dự án ' + (pj.code || '') + '? (chỉ xóa được khi chưa có dữ liệu)', function () { safe(call('remove', { table: 'projects', id: pj.id })).then(function (r) { if (r) { close(); reloadLookups().then(function () { go('projects'); }); } }); }, 'Xóa dự án ' + (pj.code || '')); } });
-  modal({ title: pj.id ? 'Sửa dự án ' + pj.code : 'Thêm dự án', body: f.el, buttons: btns, wide: true, draft: (pj.id ? S.perms.projects.edit : S.perms.projects.create) ? { id: 'project/' + (pj.id || 'new'), label: 'Dự án ' + (pj.id ? pj.code : 'mới'), hash: location.hash || '#/projects', re: pj.id ? null : { t: 'project' }, get: f.get, set: function (d) { formSet(f, d); } } : null });
+  modal({ title: pj.id ? 'Sửa dự án ' + pj.code : 'Thêm dự án', body: f.el, buttons: btns, wide: true, draft: (pj.id ? S.perms.projects.edit : S.perms.projects.create) ? { id: 'project/' + (pj.id || 'new'), label: 'Dự án ' + (pj.id ? pj.code : 'mới'), hash: location.hash || '#/projects', re: pj.id ? null : { t: 'project' }, get: payGet, set: function (d) { formSet(f, d); if (payB && d && d.pay_terms) payB.set(d.pay_terms); } } : null });
 }
 PAGES.projects = function (p, q) {
   var kind = q.kind || 'DA';
