@@ -24,6 +24,7 @@ let ok = 0, bad = 0; const T = (n, c, x) => { if (c) { ok++; console.log('  ✓'
   T('ô giá mua nền vàng nhạt, ô tự tính (Thành tiền, Đơn giá chào) nền xám, ô nhập trắng', cl.buyTh && cl.buy === 'rgb(255, 246, 224)' && cl.ro === 'rgb(238, 241, 244)' && cl.roPrice === cl.ro && cl.inp !== cl.ro && cl.inp !== cl.buy, cl);
   T('bảng kẻ ô dọc, không còn dòng chú thích màu (bản 86)', cl.bord === '1px' && !cl.leg, cl);
   // Form: nhãn bên trái, ô thấp
+  await E(`(document.getElementById('btnEdit')||{click(){}}).click();1`); await sleep(400);      // bản 183: bấm Sửa mới có ô nhập
   const fm = await E(`(()=>{const lb=[...document.querySelectorAll('#view .fcard .fg label')].find(l=>/^Số PO/.test(l.textContent));const fl=lb.querySelector('.fl'),inp=lb.querySelector('input');const a=fl.getBoundingClientRect(),b=inp.getBoundingClientRect();
     const hd=document.querySelector('#view .fcard>.fhead');return {left:a.right<=b.left+1,mid:Math.abs((a.top+a.bottom)/2-(b.top+b.bottom)/2)<8,h:Math.round(b.height),hbg:getComputedStyle(hd).backgroundColor}})()`);
   T('form: nhãn bên trái ô, cùng hàng', fm.left && fm.mid, fm);
@@ -52,6 +53,7 @@ let ok = 0, bad = 0; const T = (n, c, x) => { if (c) { ok++; console.log('  ✓'
   // Điện thoại: nhãn vẫn nằm trên ô
   await pg.send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 2, mobile: true });
   await E(`MEMO={};location.hash='#/doc/${po.id}'`); await sleep(2200);
+  await E(`(document.getElementById('btnEdit')||{click(){}}).click();1`); await sleep(400);      // bản 183: bấm Sửa mới có ô nhập
   const ph = await E(`(()=>{const lb=[...document.querySelectorAll('#view .fcard .fg label')].find(l=>/^Số PO/.test(l.textContent));const a=lb.querySelector('.fl').getBoundingClientRect(),b=lb.querySelector('input').getBoundingClientRect();return {above:a.bottom<=b.top+1,h:Math.round(b.height),sw:document.documentElement.scrollWidth}})()`);
   T('điện thoại: nhãn trên ô, ô cao ≥ 40px, không tràn ngang', ph.above && ph.h >= 40 && ph.sw <= 390, ph);
   await pg.shot('/tmp/s82_phone.png');

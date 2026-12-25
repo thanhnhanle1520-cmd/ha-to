@@ -52,6 +52,7 @@ const SHOT = process.env.SHOT_DIR || '/tmp';
   T('chi phí lưu vào dự án đã chọn; tên dự án 1 dòng (rê chuột xem đủ), Diễn giải ≥ 200px, bảng không cuộn ngang', cr.row && cr.one && cr.title && cr.wr >= 200 && cr.noScroll, cr);
   await pg.shot(SHOT + '/s124_3_khoi_c_gon.png');
   console.log('— xóa quyết toán');
+  await E(`[...document.querySelectorAll('#acts > button')].find(b=>b.textContent.trim()==='⋯').click();1`); await sleep(300);      // bản 182: nút xóa nằm trong ⋯
   await E(`document.querySelector('#btnSettleDel').click();1`); await sleep(500);
   const cf = await E(`(document.querySelector('#modals .ov .md')||{}).textContent||''`);
   T('hộp xác nhận xóa: nói rõ chi phí dự án vẫn giữ', /Xóa quyết toán QT\d{4}-\d{3}\?/.test(cf) && /1 chi phí dự án vẫn giữ ở dự án/.test(cf) && /Xóa 1 chi phí chờ gửi QT/.test(cf), cf);

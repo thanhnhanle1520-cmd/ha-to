@@ -39,7 +39,7 @@ const iso = d => new Date(d.getTime() - d.getTimezoneOffset() * 6e4).toISOString
   await go('#/purchase/' + pu.id, 3500);
   T('về đủ → "✓ Đã về đủ", không còn bảng Còn chờ về, không có nút "+ Đợt hàng về"', /✓ Đã về đủ/.test(await E(`document.getElementById('puRecv').textContent`)) && !(await E(`!!document.getElementById('puWait')`)) && !(await E(`!!document.getElementById('btnRecvNew')`)));
   T('dòng đơn mua về đủ tô xám, cột Đã về "✓ 320"', await E(`(()=>{const r=document.querySelector('tr.pu-done');return !!r&&/✓ 320/.test(r.textContent)})()`));
-  T('đợt đã về hiện khóa 🔒, có nút Sửa, Xóa', await E(`(()=>{const b=document.querySelector('#puRecv .rc-blk');return !!b&&/🔒/.test(b.textContent)&&[...b.querySelectorAll('button')].map(x=>x.textContent).join('|')==='Sửa|Xóa'})()`));
+  T('đợt đã về hiện khóa (icon), có nút Sửa, Xóa', await E(`(()=>{const b=document.querySelector('#puRecv .rc-blk');return !!b&&!!b.querySelector("svg")&&[...b.querySelectorAll('button')].map(x=>x.textContent).join('|')==='Sửa|Xóa'})()`));
   await NOTOAST(); await E(`document.getElementById('puRecv').scrollIntoView()`); await pg.shot(SHOT + '/s100_2_don_mua.png');
   await E(`[...document.querySelectorAll('#puRecv .rc-blk button')].find(b=>b.textContent==='Xóa').click()`); await sleep(500);
   await E(`[...document.querySelectorAll('#modals .ov button')].find(b=>/^Xóa NH/.test(b.textContent)).click()`); await sleep(3000);

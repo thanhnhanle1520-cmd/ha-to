@@ -25,7 +25,7 @@ let ok = 0, bad = 0; const T = (n, c, x) => { if (c) { ok++; console.log('  ✓'
   const LE = `document.querySelector('#view table.le')`;
   const hd = await E(`(()=>{const ths=[...${LE}.querySelectorAll('thead th')];const w=n=>{const t=ths.find(x=>x.textContent.trim()===n);return t?Math.round(t.getBoundingClientRect().width):-1};return {th:ths.map(t=>t.textContent.trim()),name:w('Tên hàng'),spec:w('Quy cách / kích thước'),sl:w('SL'),dvt:w('ĐVT'),hs:w('Hệ số')}})()`);
   T('bản 103: Thương hiệu, Xuất xứ là 2 cột riêng (bỏ cột gộp)', hd.th.includes('Thương hiệu') && hd.th.includes('Xuất xứ') && !hd.th.includes('Thương hiệu - Xuất xứ') && !hd.th.includes('Hãng'), hd.th);
-  T('cột Tên rộng, Quy cách rộng; SL / ĐVT / Hệ số hẹp', hd.name >= 240 && hd.spec >= 150 && hd.sl > 0 && hd.sl <= 64 && hd.dvt > 0 && hd.dvt <= 72 && hd.hs > 0 && hd.hs <= 60, hd);
+  T('cột Tên rộng, Quy cách rộng; SL / ĐVT / Hệ số hẹp', hd.name >= 158 &&      /* bản 183: hẹp lại để bảng vừa màn 1366 */  hd.spec >= 150 && hd.sl > 0 && hd.sl <= 64 && hd.dvt > 0 && hd.dvt <= 72 && hd.hs > 0 && hd.hs <= 60, hd);
   T('ô VAT chung phía trên đã ẩn', await E(`(()=>{const l=[...document.querySelectorAll('#view .fg label')].find(x=>/Thuế GTGT/.test(x.textContent));return !l||l.offsetParent===null})()`));
   const v = await E(`[...${LE}.querySelectorAll('tbody input[data-k="vat_line"]')].map(x=>x.value)`);
   T('dòng cũ để trống VAT điền đúng VAT chung cũ (8), dòng có VAT giữ (10)', JSON.stringify(v) === '["8","10"]', v);
