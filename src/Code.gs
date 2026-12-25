@@ -3,7 +3,7 @@
  * Dữ liệu: Google Sheet (script gắn trực tiếp vào file). Giao diện: Index.html
  * Chạy hàm setup() một lần để tạo các sheet, rồi Deploy > Web app.
  */
-const APP_VERSION = '1.172.0';
+const APP_VERSION = '1.173.0';
 const TZ = 'Asia/Ho_Chi_Minh';
 const PRICE_SHEETS = ['DuLieu_Chung', 'Trang tính1']; // sheet bảng giá (cập nhật trực tiếp trên trang tính)
 const CACHE_TTL = 600;      // giây (10 phút); keepWarm làm mới mỗi 5 phút nên cache luôn nóng
@@ -97,7 +97,7 @@ const DEFAULT_CONFIG = {
   coef_default: '', coef_brand: '{}', min_coef: '',
   cost_types: JSON.stringify(['In hồ sơ đệ trình', 'Vận chuyển', 'Bốc xếp', 'Hải quan / thuế nhập khẩu', 'Khác']),
   settle_tk_types: JSON.stringify(['Hải quan', 'Vận chuyển cảng / sân bay về kho', 'Bốc xếp', 'Phí lưu kho', 'Khác']),     // bản 120: loại chi phí theo tờ khai trong quyết toán
-  cert_params: JSON.stringify(['Vật liệu / Material:|Tole|', 'Độ dày / Thickness:|1.2 mm|', 'Màu sơn / Color:||Đỏ']),
+  cert_params: JSON.stringify(['Vật liệu / Material:||', 'Độ dày / Thickness:||', 'Màu sơn / Color:||', 'Kiểu lắp / Installation:||']),
   inv_days: '2', inv_person: '', inv_phone: '',      // bản 143: nhắc xuất hóa đơn sau ngày giao N ngày; người xuất hóa đơn + SĐT Zalo
   drive_root_id: '', data_version: APP_VERSION
 };
