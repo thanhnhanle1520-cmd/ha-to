@@ -29,7 +29,7 @@ const SHOT = process.env.SHOT_DIR || '/tmp';
   await pg.shot(SHOT + '/s125_1_qt_chi_phi_cho.png');
   console.log('— tab Chi phí dự án');
   await E(`MEMO={};location.hash='#/project/${pj.id}/costs'`); await sleep(2500);
-  const pc = await E(`(()=>{const r=[...document.querySelectorAll('#view tbody tr')];return {n:r.length,draft:r.filter(x=>x.classList.contains('st-drow')).map(x=>x.textContent),foot:(document.querySelector('#view tfoot')||{}).textContent||''}})()`);
+  const pc = await E(`(()=>{const r=[...document.querySelectorAll('#view table:not(#pjFin) tbody tr')];return {n:r.length,draft:r.filter(x=>x.classList.contains('st-drow')).map(x=>x.textContent),foot:(document.querySelector('#view tfoot')||{}).textContent||''}})()`);
   T('dự án: 2 dòng chờ hiện mờ, ghi "Chờ gửi QT"', pc.n === 3 && pc.draft.length === 2 && pc.draft.every(x => /Chờ gửi QT · QT\d{4}-\d{3}/.test(x)), pc);
   T('dự án: dòng tổng Ha To TT 300.000 (chưa tính chờ), ghi riêng chờ 700.000', /Ha To TT: 300\.000/.test(pc.foot) && /Chờ gửi QT \(chưa tính\): 700\.000/.test(pc.foot), pc.foot);
   await pg.shot(SHOT + '/s125_2_du_an_cho_gui.png');

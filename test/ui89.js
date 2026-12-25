@@ -32,7 +32,7 @@ const SHOT = process.env.SHOT_DIR || '/tmp';
   await go('#/doc/' + hd.id + '/buy');
   T('HĐ có tab Mua hàng (sau Điều khoản thanh toán) và Báo cáo (trước Hồ sơ tệp) — bản 96 gộp Điều khoản + Thu tiền', await keys() === 'info,lines,money,buy,giao,costs,report,files', await keys());
   const b = await tab('buy');
-  T('1 dòng chưa có giá vốn → tab Mua hàng vàng chấm đỏ, ghi số dòng', b.st === 'need' && b.n === '1 dòng chưa có giá vốn', b);
+  T('1 dòng chưa có giá vốn → tab Mua hàng vàng chấm đỏ, ghi số dòng', b.st === 'need' && b.n === 'Thiếu giá vốn 1 dòng', b);
   const rows = await E(`[...document.querySelectorAll('#buyLines tbody tr')].map(r=>({c:r.className,t:[...r.cells].map(x=>x.textContent)}))`);
   T('dòng có đơn mua: giá vốn 300.000, nguồn "Đơn mua", ghi số đơn mua', rows[0].t[6] === '300.000' && rows[0].t[10] === 'Đơn mua' && rows[0].t[11].includes(pu.code) && rows[0].c === '', rows[0]);
   T('dòng chưa có giá vốn: nền vàng, nguồn "Chưa có giá vốn"', rows[1].c === 'hub-miss' && rows[1].t[10] === 'Chưa có giá vốn', rows[1]);
@@ -45,7 +45,7 @@ const SHOT = process.env.SHOT_DIR || '/tmp';
   console.log('— 2. Tab Báo cáo');
   await go('#/doc/' + hd.id + '/report');
   const k = await E(`[...document.querySelectorAll('#repKpi .kpi')].map(x=>x.querySelector('.l').textContent+'='+x.querySelector('.v').textContent)`);
-  T('ô tóm tắt: giá trị gồm VAT, đã giao 67% (theo giá trị, như thanh quy trình), đã thu, còn phải thu', k.length === 4 && k[0] === 'Giá trị (gồm VAT)=6.600.000' && k[1] === 'Đã giao=67%' && k[2] === 'Đã thu=0' && k[3] === 'Còn phải thu=6.600.000', k);
+  T('ô tóm tắt: giá trị gồm VAT, đã giao 67% (theo giá trị, như thanh quy trình), đã thu, chưa thu cả văn bản', k.length === 4 && k[0] === 'Giá trị (gồm VAT)=6.600.000' && k[1] === 'Đã giao=67%' && k[2] === 'Đã thu=0' && k[3] === 'Chưa thu (cả văn bản)=6.600.000', k);
   // bản 99: bảng lãi thành cây (Khoản | Dự kiến | Thực tế | Chênh lệch | %) — số vẫn lấy từ Code.gs
   const pr = await E(`[...document.querySelectorAll('#profTree tbody tr.pl0')].map(r=>[...r.cells].map(x=>x.textContent))`);
   const pv = n => pr.find(r => r[0].includes(n)) || [];

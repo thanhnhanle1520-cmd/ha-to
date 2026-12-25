@@ -4,13 +4,13 @@
    Chỉ 1 quyết toán "Chưa gửi" gom chi phí mới. Chi phí dự án = bảng chi phí của dự án (2 chiều, 1 nguồn).
    Mọi con số tổng lấy từ Code.gs (settleTotals_), giao diện không tự cộng. */
 var SETTLE_ST = { NHAP: 'Chưa gửi', SUA: 'Đang sửa', DA_GUI: 'Đã gửi', DA_TT: 'Đã thanh toán' };
-var SETTLE_CLS = { NHAP: 'b-warn', SUA: 'b-warn', DA_GUI: 'b-info', DA_TT: 'b-ok' };
+var SETTLE_CLS = { NHAP: '', SUA: 'b-warn', DA_GUI: 'b-info', DA_TT: 'b-ok' };
 function settleLk(st) { return st === 'DA_GUI' || st === 'DA_TT'; }
 function settleBadge(st) { st = st || 'NHAP'; return h('span', { class: 'badge ' + (SETTLE_CLS[st] || '') }, st === 'NHAP' || st === 'SUA' ? null : st === 'DA_TT' ? '✓ ' : [icx('lock'), ' '], SETTLE_ST[st] || st); }
 /* ô "Quyết toán" trong bảng chi phí dự án / chi phí của văn bản */
 function settleCell(r) {
   if (!r.settle_id) return h('span', { class: 'mut' }, r.payer === 'KHACH' ? '— (khách trả)' : '—');
-  if (r.draft) return h('a', { href: '#/settle/' + r.settle_id, class: 'badge b-warn st-draft', title: 'Nhập ở quyết toán ' + (r.settle_code || '') + ', chưa gửi: chưa cộng vào chi phí / lãi dự án. Gửi quyết toán thì chính thức.', onclick: function (e) { e.stopPropagation(); } }, '⏳ Chờ gửi QT · ' + (r.settle_code || ''));      // bản 125
+  if (r.draft) return h('a', { href: '#/settle/' + r.settle_id, class: 'badge st-draft', title: 'Nhập ở quyết toán ' + (r.settle_code || '') + ', chưa gửi: chưa cộng vào chi phí / lãi dự án. Gửi quyết toán thì chính thức.', onclick: function (e) { e.stopPropagation(); } }, '⏳ Chờ gửi QT · ' + (r.settle_code || ''));      // bản 125
   return h('a', { href: '#/settle/' + r.settle_id, class: 'badge ' + (SETTLE_CLS[r.settle_status] || 'b-warn'), title: SETTLE_ST[r.settle_status] || '', onclick: function (e) { e.stopPropagation(); } }, settleLk(r.settle_status) ? [icx('lock'), ' '] : null, r.settle_code || 'Quyết toán');
 }
 /* bản 125: nút Lưu — lưu thông tin chung; chi phí đã nhập vẫn nằm trong quyết toán (chờ gửi) */
@@ -240,7 +240,7 @@ PAGES.settle = function (p) {
       : s.status === 'SUA' ? 'Đang sửa sau khi gửi' + (s.edit_reason ? ' (lý do: ' + s.edit_reason + ')' : '') + '. Chi phí mới không vào đây. Sửa xong bấm Gửi để khóa lại.'
       : (s.status === 'DA_TT' ? 'Đã thanh toán' + (s.paid_at ? ' ngày ' + D(s.paid_at) : '') + '. ' : '') + 'Đã gửi lúc ' + settleDT(s.sent_at) + (s.send_via ? ' bằng ' + SETTLE_VIA[s.send_via] : '') + (Number(s.send_count) > 1 ? ' · gửi ' + s.send_count + ' lần' : '') + '. ' + (s.status === 'DA_GUI' ? 'Muốn sửa bấm "Sửa".' : '');
     v.appendChild(h('div', { class: 'bar2', id: 'stInfo', style: 'margin-bottom:8px' }, settleBadge(s.status), h('span', { class: 'mut' }, info),
-      nDraft ? h('span', { class: 'badge b-warn st-draft', id: 'stDraftN', title: 'Chi phí nhập ở quyết toán này: hiện mờ ở dự án, chưa cộng chi phí / lãi. Gửi quyết toán thì chính thức vào dự án.' }, '⏳ ' + nDraft + ' chi phí chờ gửi (' + M(tDraft) + ')') : null));
+      nDraft ? h('span', { class: 'badge st-draft', id: 'stDraftN', title: 'Chi phí nhập ở quyết toán này: hiện mờ ở dự án, chưa cộng chi phí / lãi. Gửi quyết toán thì chính thức vào dự án.' }, '⏳ ' + nDraft + ' chi phí chờ gửi (' + M(tDraft) + ')') : null));
     /* ---- thông tin chung: sửa xong tự lưu ---- */
     var f = form([{ k: 'to_person', label: 'Kính gửi' }, { k: 'requester', label: 'Người đề nghị' }, { k: 'date', label: 'Ngày lập', type: 'date' }, { k: 'note', label: 'Ghi chú / nội dung' }], s);
     if (lock) {      // đã khóa: hiện chữ (không hiện ô nhập bị mờ)

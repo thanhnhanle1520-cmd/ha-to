@@ -37,9 +37,9 @@ let ok = 0, bad = 0; const T = (n, c, x) => { if (c) { ok++; console.log('  ✓'
   await pg.send('Emulation.setDeviceMetricsOverride',{width:1366,height:1000,deviceScaleFactor:1,mobile:false});
   await E(`MEMO={};location.hash='#/project/${pj.id}/overview'`); await sleep(1800);
   const ov = await E(`(()=>{const b=document.querySelector('.sumcards');return b?[...b.querySelectorAll('.sumcard')].map(c=>c.textContent):null})()`);
-  T('Tổng quan có 4 khối tóm tắt', ov && ov.length === 4 && /^Chi phí/.test(ov[0]) && /^Tạm ứng/.test(ov[1]) && /^Thanh toán/.test(ov[2]) && /^Bảo hành/.test(ov[3]), ov);
+  T('Tổng quan có 3 khối tóm tắt, khối trống (Tạm ứng) tự ẩn (bản 190)', ov && ov.length === 3 && /^Chi phí/.test(ov[0]) && /^Thanh toán/.test(ov[1]) && /^Bảo hành/.test(ov[2]), ov);
   T('khối Chi phí: tổng, 3 khoản gần nhất, "… và 1 khoản khác"', /Ha To TT 1\.000\.000/.test(ov[0]) && /và 1 khoản khác/.test(ov[0]) && (await E(`document.querySelectorAll('.sumcard')[0].querySelectorAll('.sr').length`)) === 3, ov[0]);
-  T('khối Thanh toán / Bảo hành có số liệu, Tạm ứng "Chưa có"', /Đã thu 500\.000/.test(ov[2]) && /1 phiếu/.test(ov[3]) && /12 tháng/.test(ov[3]) && /Chưa có/.test(ov[1]), ov);
+  T('khối Thanh toán / Bảo hành có số liệu', /Đã thu 500\.000/.test(ov[1]) && /1 phiếu/.test(ov[2]) && /12 tháng/.test(ov[2]), ov);
   if (process.env.SHOT) { await E(`(()=>{const b=document.querySelector('.sumcards');window.scrollTo(0,b.getBoundingClientRect().top+scrollY-260)})()`); await sleep(300); await pg.shot('/tmp/s18_overview.png'); }
   T('nút "Xem tất cả" mở đúng tab', await E(`document.querySelectorAll('.sumcard a')[0].getAttribute('href')`) === `#/project/${pj.id}/costs`);
   await E(`MEMO={};location.hash='#/project/${pj.id}/files'`); await sleep(1500);
@@ -49,15 +49,15 @@ let ok = 0, bad = 0; const T = (n, c, x) => { if (c) { ok++; console.log('  ✓'
   T('tab Tệp: cột Loại + Gắn với, lọc theo loại', /Gắn với/.test(ft) && /Mọi loại tệp/.test(ft) && /Giao hàng/.test(ft), ft.slice(0, 400));
   await E(`(()=>{const s=[...document.querySelectorAll('#view select')].find(s=>[...s.options].some(o=>o.textContent==='Mọi loại tệp'));s.value='BBGH';s.dispatchEvent(new Event('change'))})()`); await sleep(300);
   if (process.env.SHOT) await pg.shot('/tmp/s18_files_bbgh.png');
-  T('lọc loại BBGH → còn 1 tệp', await E(`[...document.querySelectorAll('#view tbody tr')].filter(r=>r.querySelector('a[target]')).length`) === 1);
+  T('lọc loại BBGH → còn 1 tệp', await E(`[...document.querySelectorAll('#view table:not(#pjFin) tbody tr')].filter(r=>r.querySelector('a[target]')).length`) === 1);
   await E(`MEMO={};location.hash='#/quote/${qt.id}'`); await sleep(1500);
   T('trang báo giá có khối Tệp đính kèm với tệp đã gắn', /Tệp đính kèm/.test(await E(`document.querySelector('#view').textContent`)) && /BG_ky\.pdf/.test(await E(`document.querySelector('#view').textContent`)));
   await E(`MEMO={};location.hash='#/delivery/${dv.id}'`); await sleep(1500);
   T('trang giao hàng có tệp BBGH', /BBGH_scan\.pdf/.test(await E(`document.querySelector('#view').textContent`)));
   await E(`MEMO={};location.hash='#/project/${pj.id}/quotes'`); await sleep(1200);
-  T('danh sách báo giá có cột Tệp, đếm 1', await E(`(t=>{const i=[...t.tHead.rows[0].cells].findIndex(c=>c.textContent.trim()==='Tệp');return i>=0&&[...t.tBodies[0].rows].some(r=>r.cells[i].textContent.trim()==='1'&&!!r.cells[i].querySelector('svg'))})(document.querySelector('#view table'))`));
+  T('danh sách báo giá có cột Tệp, đếm 1', await E(`(t=>{const i=[...t.tHead.rows[0].cells].findIndex(c=>c.textContent.trim()==='Tệp');return i>=0&&[...t.tBodies[0].rows].some(r=>r.cells[i].textContent.trim()==='1'&&!!r.cells[i].querySelector('svg'))})(document.querySelector('#view table:not(#pjFin)'))`));
   await E(`MEMO={};location.hash='#/project/${pj.id}/warranties'`); await sleep(1200);
-  await E(`document.querySelector('#view tbody tr').click()`); await sleep(1500);
+  await E(`document.querySelector('#view table:not(#pjFin) tbody tr').click()`); await sleep(1500);
   if (process.env.SHOT) { await E(`(()=>{const o=document.querySelector('.ov .modal')||document.querySelector('.ov > div');if(o)o.scrollTop=99999})()`); await sleep(300); await pg.shot('/tmp/s18_warranty.png'); }
   T('mở phiếu bảo hành → có tệp đính kèm', /PhieuBH\.pdf/.test(await E(`document.querySelector('.ov').textContent`)));
   await E(`document.querySelectorAll('.ov').forEach(o=>o.remove())`);

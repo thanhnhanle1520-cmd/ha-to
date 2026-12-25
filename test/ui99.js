@@ -35,7 +35,7 @@ const iso = d => new Date(d.getTime() - d.getTimezoneOffset() * 6e4).toISOString
   T('mặc định xem Thực tế (đã có giao): doanh thu = số Code.gs ' + PF.revenue, k[0].v === (Math.round(PF.revenue / 1e5) / 10).toString().replace('.', ',') + ' tr', [k[0], PF.revenue]);
   T('thẻ Chi phí khác 4,2 tr', k[2].v === '4,2 tr', k[2]);
   T('thẻ Dòng lỗ: 1 dòng, −200.000 đ (tủ ngoài nhà bán 900.000 < vốn 1.000.000), viền đỏ', k[4].v === '1 dòng' && /-200\.000|−200\.000/.test(k[4].s) && /pk-bad/.test(k[4].c), k[4]);
-  T('thẻ Lãi gộp xanh khi lãi > 0', /pk-ok/.test(k[3].c) && PF.profit_real > 0, [k[3], PF.profit_real]);
+  T('thẻ Lãi gộp không viền đỏ khi lãi > 0', !/pk-bad/.test(k[3].c) && PF.profit_real > 0, [k[3], PF.profit_real]);
 
   console.log('— 2. Cây Dự kiến / Thực tế / Chênh lệch');
   const top = await E(`[...document.querySelectorAll('#profTree tbody tr.pl0')].map(r=>[...r.cells].map(x=>x.textContent.trim()))`);

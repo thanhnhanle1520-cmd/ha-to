@@ -48,7 +48,7 @@ const ACTS = [['Danh sách dự án', 'list', { table: 'projects' }], ['Danh sá
     const ui = async (hash, sel) => E(`new Promise(res=>{MEMO={};const s=performance.now();location.hash=${JSON.stringify(hash)};const iv=setInterval(()=>{if(document.querySelector(${JSON.stringify(sel)})&&!document.querySelector('#view .skel')){clearInterval(iv);res(Math.round(performance.now()-s))}},20);setTimeout(()=>{clearInterval(iv);res(-1)},60000)})`);
     await E(`reloadLookups()`); await sleep(1500);
     R['Giao diện: mở Dashboard'] = { warm: await ui('#/dashboard', '#view .dkpis, #view .kpi') };
-    R['Giao diện: mở dự án'] = { warm: await ui('#/project/P0', '#kpibar') };
+    R['Giao diện: mở dự án'] = { warm: await ui('#/project/P0', '#pjHead') };
     R['Giao diện: danh sách báo giá'] = { warm: await ui('#/quotes', '#view tbody tr') };
     const mem = await E(`performance.memory?Math.round(performance.memory.usedJSHeapSize/1048576):-1`);
     const size = await E(`Math.round(JSON.stringify(Object.keys(TABLES).map(n=>readTable_(n))).length/1024)`);

@@ -73,7 +73,7 @@ function dashProgress(d) {
   if (!d.deliveryProgress.length) { card.appendChild(h('div', { class: 'mut' }, 'Chưa có dự án đang thực hiện.')); return card; }
   d.deliveryProgress.forEach(function (x) {
     card.appendChild(h('a', { class: 'drow', href: '#/project/' + x.id, title: 'Mở dự án ' + x.code },
-      h('span', { class: 'dn' }, h('b', null, x.code), ' ', x.name), h('span', { class: 'prog' }, h('i', { style: 'width:' + Math.max(2, Math.round(x.pct * 100)) + '%;background:var(--ok)' })), h('span', { class: 'dv' }, P(x.pct)),
+      h('span', { class: 'dn' }, h('b', null, x.code), ' ', x.name), h('span', { class: 'prog' }, h('i', { style: 'width:' + Math.max(2, Math.round(x.pct * 100)) + '%' })), h('span', { class: 'dv' }, P(x.pct)),
       h('span', { class: 'dx mut' }, x.next_date ? 'Giao tiếp: ' + D(x.next_date) : 'Chưa hẹn giao')));
   });
   if (d.active.length > d.deliveryProgress.length) card.appendChild(h('div', { class: 'mut', style: 'margin-top:6px;font-size:12px' }, 'Còn ' + (d.active.length - d.deliveryProgress.length) + ' dự án khác, xem ở mục Dự án.'));
@@ -472,7 +472,7 @@ PAGES.customer = function (p) {
           { k: 'sign_date', label: 'Ngày ký', fmt: function (r) { return D(r.sign_date); } }, { k: 'project_name', label: 'Dự án' }, { k: 'value', label: 'Giá trị (chưa VAT)', cls: 'r', fmt: function (r) { return M(r.value); } },
           { k: 'n_files', label: 'Tệp', cls: 'c', fmt: function (r) { return r.n_files ? h('span', null, icx('clip'), r.n_files) : ''; } }] }));
     } else {
-      var IC = { quote: ['Báo giá', 'b-info'], doc: ['Ký', 'b-ok'], delivery: ['Giao hàng', 'b-warn'], pay: ['Thu tiền', 'b-ok'] };
+      var IC = { quote: ['Báo giá', 'b-info'], doc: ['Ký', 'b-ok'], delivery: ['Giao hàng', 'b-info'], pay: ['Thu tiền', 'b-ok'] };
       host.appendChild(table({ rows: b.events, search: function (r) { return r.title + ' ' + r.sub; }, onRow: function (r) { if (r.link) go(r.link); }, empty: 'Chưa có giao dịch.', pageSize: 100,
         filters: [{ label: 'Mọi loại', opts: [['quote', 'Báo giá'], ['doc', 'Ký HĐ / PO'], ['delivery', 'Giao hàng'], ['pay', 'Thu tiền']], get: function (r) { return r.kind; } }],
         cols: [{ k: 'date', label: 'Ngày', fmt: function (r) { return D(r.date); } }, { k: 'kind', label: 'Loại', fmt: function (r) { var x = IC[r.kind] || ['', '']; return h('span', { class: 'badge ' + x[1] }, x[0]); } },

@@ -24,7 +24,7 @@ const SHOT = process.env.SHOT_DIR || '/tmp';
   const pi = (await A('get', { table: 'docs', id: po.id })).data.items;
   const dl = (await A('save', { table: 'deliveries', force: true, rec: { project_id: pj.id, date: '2026-08-06', status: 'DA_GIAO' }, items: [{ doc_id: po.id, doc_item_id: pi[0].id, name: 'Tủ chữa cháy', unit: 'Cái', qty: 10 }] })).data.delivery;
   await go('#/doc/' + hd.id + '/giao', 3500);
-  T('tab HĐ: badge "1 đợt · 100%"', /1 đợt · 100%/.test(await E(`document.querySelector('#docTabs .dtab[data-k="giao"]').textContent`)), await E(`document.querySelector('#docTabs .dtab[data-k="giao"]').textContent`));
+  T('tab HĐ: nhãn vàng "Thiếu … 1 đợt" (bản 190), % xem ở báo cáo', /Thiếu .+ 1 đợt/.test(await E(`document.querySelector('#docTabs .dtab[data-k="giao"]').textContent`)), await E(`document.querySelector('#docTabs .dtab[data-k="giao"]').textContent`));
   T('có BBGH của phiếu giao theo PO', await E(`[...document.querySelectorAll('#docDeliv tbody tr')].some(r=>r.textContent.includes('BBGH')&&r.textContent.includes(${JSON.stringify(dl.code)}))`));
   T('nhãn "theo APEC-S3-FP-010"', await E(`(document.querySelector('#docDeliv .dl-via')||{}).textContent`) === 'theo APEC-S3-FP-010');
   T('không còn chữ "Chưa có đợt giao nào"', !(await E(`document.getElementById('docDeliv').textContent.includes('Chưa có đợt giao nào')`)));
