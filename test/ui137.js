@@ -11,11 +11,11 @@ let ok = 0, bad = 0; const T = (n, c, x) => { if (c) { ok++; console.log('  ✓'
   r = await P('tôn dày 1,2mm');
   T('"tôn dày 1,2mm": Vật liệu tôn, Độ dày 1,2 mm', r['Vật liệu'] === 'tôn' && r['Độ dày'] === '1,2 mm', r);
   r = await P('inox 304');
-  T('"inox 304" giữ nguyên vật liệu, Độ dày theo mẫu', r['Vật liệu'] === 'inox 304' && r['Độ dày'] === '1.2 mm', r);
+  T('"inox 304" giữ nguyên vật liệu, Độ dày để trống (bản 185: không tự điền số mẫu)', r['Vật liệu'] === 'inox 304' && r['Độ dày'] === '', r);
   r = await P('H1200 x W700 x D220 (mm), tôn, dày 1.5 mm, sơn tĩnh điện đỏ');
   T('quy cách theo trường (bản 129) như cũ: tôn, 1.5 mm, màu', r['Vật liệu'] === 'tôn' && r['Độ dày'] === '1.5 mm' && /đỏ/.test(r['Màu sơn']) && /H1200/.test(r['Kích thước']), r);
   r = await P('');
-  T('không có quy cách: giữ mẫu (Tole, 1.2 mm)', r['Vật liệu'] === 'Tole' && r['Độ dày'] === '1.2 mm', r);
+  T('không có quy cách: để trống, không tự điền Tole / 1.2 mm (bản 185)', r['Vật liệu'] === '' && r['Độ dày'] === '', r);
   T('không lỗi console', pg.logs.length === 0, pg.logs);
   console.log(ok + ' đạt, ' + bad + ' lỗi'); c.proc && c.proc.kill(); process.exit(bad ? 1 : 0);
 })().catch(e => { console.log('LỖI', e); process.exit(1); });
