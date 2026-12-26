@@ -248,7 +248,7 @@ function taskLeft(t, td) {
 }
 function taskModal(t, pid, done) {
   var isNew = !t || !t.id, v = Object.assign({ start_date: today(), end_date: today(), priority: 'Thường', status: 'Chưa làm', type: 'Khác', remind: '0', repeat: '', project_id: pid || '' }, t || {});
-  var f = form([{ k: 'title', label: 'Nội dung công việc', req: true, full: true }, { k: 'type', label: 'Loại việc', type: 'select', opts: TASK_TYPES.map(function (x) { return [x, x]; }) }, { k: 'priority', label: 'Ưu tiên', type: 'select', opts: [['Cao', 'Cao'], ['Thường', 'Thường'], ['Thấp', 'Thấp']] },
+  var f = form([{ k: 'title', label: 'Nội dung công việc', req: true, full: true }, { k: 'type', label: 'Loại việc', type: 'select', opts: listWith(TASK_TYPES, v.type).map(function (x) { return [x, x]; }) }, { k: 'priority', label: 'Ưu tiên', type: 'select', opts: [['Cao', 'Cao'], ['Thường', 'Thường'], ['Thấp', 'Thấp']] },
     { k: 'project_id', label: 'Dự án (nếu có)', type: 'select', opts: S.projects.map(function (x) { return [x.id, projLabel(x)]; }), blank: '— không —', disabled: !!pid }, { k: 'status', label: 'Tình trạng', type: 'select', opts: TASK_STS.map(function (x) { return [x, x]; }) },
     { k: 'start_date', label: 'Ngày bắt đầu (ngày được giao)', type: 'date' }, { k: 'end_date', label: 'Ngày kết thúc (hạn hoàn thành)', req: true, type: 'date' },
     { k: 'repeat', label: 'Lặp lại khi xong', type: 'select', opts: Object.keys(REP_LB).map(function (k) { return [k, REP_LB[k]]; }) },
