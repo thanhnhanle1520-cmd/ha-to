@@ -222,9 +222,28 @@ function customersCard(b) {
     h('div', { style: 'margin-top:8px' }, table({ rows: b.customers, cols: cols, pageSize: 50, onRow: function (r) { go('customer/' + r.customer_id); } })),
     h('div', { class: 'mut', style: 'font-size:12px;margin-top:4px' }, 'Mỗi khách trúng ký HĐ / PO riêng (chia gói). Giá trị, giao hàng, thu tiền tính theo văn bản của từng khách. Lãi gộp từng khách = doanh thu − giá vốn, chưa trừ chi phí phát sinh (tính chung cho dự án).'));
 }
+/* Bản 192: mỗi HĐ 1 dòng, PO thuộc HĐ gom bên dưới; PO ngoài HĐ tính riêng (số từ Code.gs docGroups_) */
+function docGroupsCard(G) {
+  if (!G || !G.rows.length) return null;
+  var body = h('tbody'), td = function (v) { return h('td', { class: 'r' }, v === '' || v == null ? '' : v); };
+  var row = function (d, cls, tag) {
+    return h('tr', { class: cls, 'data-id': d.id }, h('td', null, h('a', { href: '#/doc/' + d.id, title: d.code }, d.doc_no || d.code), tag ? h('span', { class: 'badge b-mut', style: 'margin-left:6px' }, tag) : null),
+      td(d.hd_value == null ? '' : M(d.hd_value)), td(d.kind === 'HD' && !d.n_po ? '' : M(d.value)), td(M(d.done)), td(PI(d.pct)), td(M(d.left)), td(d.no_po ? M(d.no_po) : d.over_po ? h('span', { class: 'neg', title: 'Tổng PO vượt giá trị HĐ, cần phụ lục' }, 'vượt ' + M(d.over_po)) : ''));
+  };
+  G.rows.forEach(function (d) {
+    body.appendChild(row(d, 'dg-top', d.kind === 'HD' ? 'Hợp đồng' + (d.n_po ? ' · ' + d.n_po + ' PO' : ' · chưa có PO') : 'PO ngoài HĐ'));
+    d.pos.forEach(function (q) { body.appendChild(row(q, 'dg-sub')); });
+    if (d.n_po && d.dir > 0) body.appendChild(h('tr', { class: 'dg-sub' }, h('td', { class: 'mut' }, 'Giao thẳng theo HĐ, không qua PO'), td(), td(), td(M(d.dir)), td(), td(), td()));
+  });
+  var t = G.total, hd = ['Số văn bản', 'Giá trị HĐ', 'Tổng PO', 'Đã giao', '% giao', 'Còn phải giao', 'Chưa ra PO'];
+  return h('div', { class: 'card', id: 'pjGroups' }, h('h3', null, 'Theo từng hợp đồng'), h('div', { class: 'tw' }, h('table', { class: 't' }, h('thead', null, h('tr', null, hd.map(function (x, i) { return h('th', { class: i ? 'r' : '' }, x); }))), body,
+      h('tfoot', null, h('tr', null, h('td', null, 'Cộng dự án'), td(), td(M(t.value)), td(M(t.done)), td(PI(t.pct)), td(M(t.left)), td(t.no_po ? M(t.no_po) : ''))))),
+    h('div', { class: 'mut', style: 'font-size:12px;margin-top:4px' }, 'Chưa VAT. HĐ có PO thì tính theo tổng PO, HĐ chưa có PO thì tính theo giá trị HĐ, PO ngoài HĐ tính riêng. PO con không cộng lại.'));
+}
 TABS.overview = function (host, b) {
   var pj = b.project, s = b.summary;
   if (b.customers && b.customers.length > 1) host.appendChild(customersCard(b));
+  var gc = docGroupsCard(b.money && b.money.groups); if (gc) host.appendChild(gc);
   host.appendChild(sumCards(b.project.id));
   /* bản 190: số tiền, HĐ – PO ở khối đầu trang; ở đây chỉ hiện ô đã có thông tin */
   var info = [['Người phụ trách', pj.owner_email], ['Bắt đầu', D(pj.start_date)], ['Kết thúc', D(pj.end_date)], ['Đại diện KH', [pj.rep_name, pj.rep_phone].filter(Boolean).join(' · ')], ['Người nhận hàng', pj.receiver], ['Ghi chú', pj.note]].filter(function (x) { return x[1]; });
@@ -232,7 +251,7 @@ TABS.overview = function (host, b) {
   if (b.breakdown.length) {
     host.appendChild(h('div', { class: 'card' }, h('h3', null, 'Lãi gộp dự kiến theo văn bản (theo giá trị ký)'),
       h('div', { class: 'tw' }, h('table', { class: 't' }, h('thead', null, h('tr', null, ['Văn bản', 'Giá trị', 'Giá mua', 'Chi phí Ha To TT', 'Khách TT (không tính)', 'Lãi gộp', 'Biên'].map(function (x, i) { return h('th', { class: i ? 'r' : '' }, x); }))),
-        h('tbody', null, b.breakdown.map(function (r) { return h('tr', null, h('td', null, r.code), h('td', { class: 'r' }, M(r.value)), h('td', { class: 'r' }, M(r.cost_goods)), h('td', { class: 'r' }, M(r.cost_hato)), h('td', { class: 'r mut' }, M(r.cost_customer)), h('td', { class: 'r ' + (r.profit < 0 ? 'neg' : '') }, r.n_nocost ? h('span', { class: 'badge b-warn', title: r.n_nocost + ' dòng chưa có giá vốn' }, 'Chưa đủ giá vốn') : M(r.profit)), h('td', { class: 'r' }, r.value && !r.n_nocost ? P(r.margin) : '')); })),
+        h('tbody', null, b.breakdown.map(function (r) { if (r.frame) return h('tr', { class: 'qold-row' }, h('td', null, r.code), h('td', { class: 'r' }, M(r.value)), h('td', { colspan: 5 }, 'Khung HĐ, tính theo PO thuộc HĐ')); return h('tr', null, h('td', null, r.code), h('td', { class: 'r' }, M(r.value)), h('td', { class: 'r' }, M(r.cost_goods)), h('td', { class: 'r' }, M(r.cost_hato)), h('td', { class: 'r mut' }, M(r.cost_customer)), h('td', { class: 'r ' + (r.profit < 0 ? 'neg' : '') }, r.n_nocost ? h('span', { class: 'badge b-warn', title: r.n_nocost + ' dòng chưa có giá vốn' }, 'Chưa đủ giá vốn') : M(r.profit)), h('td', { class: 'r' }, r.value && !r.n_nocost ? P(r.margin) : '')); })),
         h('tfoot', null, h('tr', null, h('td', null, 'Tổng'), h('td', { class: 'r' }, M(s.value)), h('td', { class: 'r' }, M(s.cost_goods)), h('td', { class: 'r' }, M(s.cost_hato)), h('td', { class: 'r' }, M(s.cost_customer)), h('td', { class: 'r' }, s.n_nocost_plan ? '' : M(s.profit)), h('td', { class: 'r' }, s.n_nocost_plan ? '' : P(s.margin))))))));
   }
   var klCard = h('div', { class: 'card', id: 'klCard' }), klMerge = localStorage.getItem('hato_kl_merge') !== '0';      // bản 118: gộp hàng giống nhau (nhớ lựa chọn)
@@ -267,7 +286,7 @@ TABS.profit = function (host, b) {
     var body = h('tbody');
     r.docs.forEach(function (D) {
       var off = !D.in_basis, det = h('tr', { class: 'pdet', hidden: true }, h('td', { colspan: hd.length }, profitLines(D)));
-      var tag = off ? h('span', { class: 'badge b-mut', style: 'margin-left:6px' }, (D.type === 'PO' ? 'Không tính' : D.type === 'PLHD' && r.docs.some(function (x) { return x.id === D.parent_id && x.in_basis; }) ? 'Đã tính trong HĐ (điều chỉnh dòng HĐ)' : 'Khung HĐ – tính theo PO thuộc HĐ')) : D.n_missing ? h('span', { class: 'badge b-warn', style: 'margin-left:6px' }, D.n_missing + ' dòng thiếu giá vốn') : null;
+      var tag = off ? h('span', { class: 'badge b-mut', style: 'margin-left:6px' }, (D.type === 'PO' ? 'Không tính' : D.type === 'PLHD' && r.docs.some(function (x) { return x.id === D.parent_id && x.in_basis; }) ? 'Đã tính trong HĐ (điều chỉnh dòng HĐ)' : 'Khung HĐ – tính theo PO thuộc HĐ')) : D.n_missing ? h('span', { class: 'badge b-warn', style: 'margin-left:6px' }, D.n_missing + ' dòng thiếu giá vốn') : D.frame ? h('span', { class: 'badge b-mut', style: 'margin-left:6px', title: 'HĐ này tính theo PO; dòng này là phần giao thẳng theo HĐ, không qua PO' }, 'Phần giao thẳng theo HĐ') : null;
       var btn = h('button', { class: 'mini pbtn', 'aria-expanded': 'false', title: 'Xem lãi từng dòng hàng', onclick: function (e) { e.stopPropagation(); var on = det.hidden; det.hidden = !on; btn.setAttribute('aria-expanded', on ? 'true' : 'false'); btn.textContent = on ? '▾' : '▸'; } }, '▸');
       body.append(h('tr', { class: 'pdoc' + (off ? ' qold-row' : ''), 'data-id': D.id, onclick: function () { btn.click(); } },
         h('td', null, btn, ' ', h('a', { href: '#/doc/' + D.id, onclick: function (e) { e.stopPropagation(); } }, D.code), D.doc_no ? h('small', { class: 'mut' }, ' · ' + D.doc_no) : null, tag),
