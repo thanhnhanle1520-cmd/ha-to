@@ -19,6 +19,7 @@ const SHOT = process.env.SHOT_DIR || '/tmp';
   const lone = await po('PO-SOL-B5-CT02_TU CC_07', 60, '2026-12-11');
   const pl = (await A('save', { table: 'docs', rec: { type: 'PLHD', project_id: pj.id, customer_id: cu.id, parent_id: hd.id, doc_no: 'PL01-HĐ-SOL', sign_date: '2026-12-12', vat_pct: 10, status: 'DA_KY' }, items: [Object.assign(it('Tủ chữa cháy', 484, 2400000), { ref_item_id: hi.id })] })).data.doc;
   const pl2 = (await A('save', { table: 'docs', rec: { type: 'PLHD', project_id: pj.id, customer_id: cu.id, parent_id: hd.id, doc_no: 'PL02-HĐ-SOL', sign_date: '2026-12-13', vat_pct: 10, status: 'DA_KY' }, items: [it('Bình bột 8kg', 50, 300000)] })).data.doc;
+  [hd, p3, p4, p6, lone, pl, pl2].forEach(d => { d.code = d.doc_no; });      // bản 193: danh sách hiện số của khách thay cho mã app
   for (const p of [p3, p4]) { const x = (await A('get', { table: 'docs', id: p.id })).data.items[0]; await A('save', { table: 'deliveries', force: true, rec: { project_id: pj.id, date: '2026-12-13', status: 'DA_GIAO' }, items: [{ doc_id: p.id, doc_item_id: x.id, name: x.name, unit: 'Cái', qty: x.qty }] }); }
   await E(`MEMO={};reloadLookups().then(()=>{location.hash='#/docs'})`); await sleep(3200);
   const codes = () => E(`[...document.querySelectorAll('#view table.t tbody tr')].map(tr=>(tr.querySelector('td.code')||{textContent:''}).textContent.trim()).filter(Boolean)`);

@@ -67,7 +67,7 @@ const SHOT = process.env.SHOT_DIR || '/tmp';
   T('Nhân bản HĐ/PO: ô dự án gõ lọc, giữ sẵn dự án gốc', await E(`(()=>{const i=document.querySelector('#modals .pjsel .ss-in');return i&&i.value})()`) === p1.code + ' · Nhà máy Đông Anh');
   await E(`closeAllModals()`); await sleep(300);
   await go('#/dashboard', 3000);
-  T('Dashboard: bộ lọc dự án gõ lọc', await E(`(()=>{const i=document.querySelector('#view .pjsel .ss-in');return i&&i.placeholder})()`) === 'Tất cả dự án');
+  T('Dashboard: bộ lọc dự án gõ lọc', await E(`(()=>{return [...document.querySelectorAll('#view .pjsel .ss-in')].map(i=>i.placeholder).join('|')})()`) === 'Tất cả khách hàng|Tất cả dự án');
   await E(`buyPicker([],function(){})`); await sleep(1200);
   T('Lấy hàng vào đơn mua: bộ lọc dự án gõ lọc', await E(`(()=>{const i=document.querySelector('#modals .pjsel .ss-in');return i&&i.placeholder})()`) === '— mọi dự án —');
   await E(`closeAllModals()`); await sleep(300);

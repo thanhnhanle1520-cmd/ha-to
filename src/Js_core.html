@@ -82,9 +82,11 @@ function qNo(q) { var v = +q.version || 1, c = String(q.code || ''); return /^[A
 function strip(s) { return String(s == null ? '' : s).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/g, 'd'); }
 function debounce(fn, ms) { var t; return function () { var a = arguments, c = this; clearTimeout(t); t = setTimeout(function () { fn.apply(c, a); }, ms); }; }
 function by(arr, k) { var m = {}; (arr || []).forEach(function (x) { m[x[k]] = x; }); return m; }
-/* bản 117: văn bản = mã app · số anh nhập (số PO / HĐ của khách); dref() trả chữ, drefEl() thêm cắt gọn + rê chuột xem đủ */
-function dref(code, no) { return (code || '') + (no ? ' · ' + no : ''); }
-function drefEl(code, no, cls) { var t = dref(code, no); return h('span', { class: 'dref' + (cls ? ' ' + cls : ''), title: t }, t); }
+/* bản 193: văn bản đã nhập số (số PO / HĐ của khách) thì chỉ hiện số đó, chưa nhập mới hiện mã app; rê chuột thấy cả mã app. Mã app vẫn lưu và tìm được. */
+function dref(code, no) { return String(no || '').trim() || code || ''; }
+function drefTip(code, no) { return String(no || '').trim() && code ? no + ' (mã trong app: ' + code + ')' : code || ''; }
+function drefEl(code, no, cls) { return h('span', { class: 'dref' + (cls ? ' ' + cls : ''), title: drefTip(code, no) }, dref(code, no)); }
+function drefD(d) { return dref(d.code, d.doc_no) + (d.sign_date ? ' · ký ' + D(d.sign_date) : ''); }      // ô chọn: thêm ngày ký để phân biệt văn bản trùng số
 function num(v) { var n = parseFloat(v); return isFinite(n) ? n : 0; }
 /* Thông báo (bản 45): vào và ra cùng phía; lỗi giữ tới khi bấm ✕ (cần người dùng xử lý); cùng nội dung thì gộp "×2" thay vì chồng;
    thông báo thường tự tắt sau 3,2 giây nhưng dừng đếm khi rê chuột vào hoặc tab đang ẩn. */
@@ -532,7 +534,7 @@ function actsNorm_(acts) {
   }
   return acts.map(function (b, i) { return { b: b, i: i, r: actRank_(b) }; }).sort(function (x, y) { return x.r - y.r || x.i - y.i; }).map(function (x) { return x.b; });
 }
-function setTitle(t, acts) { $('#title').textContent = t; var a = $('#acts'); a.innerHTML = ''; actsNorm_(acts).forEach(function (x) { a.appendChild(x); }); document.title = t + ' - HA TO'; }
+function setTitle(t, acts) { $('#title').textContent = t; $('#title').title = ''; var a = $('#acts'); a.innerHTML = ''; actsNorm_(acts).forEach(function (x) { a.appendChild(x); }); document.title = t + ' - HA TO'; }
 function opt(list, labelFn, valFn) { return list.map(function (x) { return [valFn ? valFn(x) : x.id, labelFn ? labelFn(x) : x.name]; }); }
 function sel(options, value, onchange, blank, name) {   // name: tên cho trình đọc màn hình khi không có dòng trống (bản 53)
   var s = h('select', { onchange: onchange });
@@ -860,7 +862,9 @@ function selSearch(s, subs) {
 }
 /* Bản 127: ô chọn dự án ngoài form() (bộ lọc, hộp chọn) cũng gõ chữ lọc: mã, tên dự án, tên khách, không dấu.
    Trả lại chính <select> (value, onchange, change như cũ); gắn vào trang bằng s._combo. */
-function projSel(s) { selSearch(s, projSubs()); s._combo.classList.add('pjsel'); return s; }
+function projSel(s) { return findSel(s, projSubs()); }
+/* Bản 193: ô chọn khách hàng / bộ lọc bất kỳ gõ chữ để tìm (tên, tên viết tắt, mã KH, MST, không dấu) */
+function findSel(s, subs) { s.setAttribute('aria-label', s.getAttribute('aria-label') || (s.options[0] && s.options[0].value === '' ? s.options[0].textContent : '')); selSearch(s, subs || custSubs(true)); s._combo.classList.add('pjsel'); return s; }
 /* Bản 69: trước khi lưu khách / dự án mới (hoặc đổi tên), hỏi máy chủ có tên trùng / gần giống không (dupCheck ở Code.gs).
    Có → hộp cảnh báo: Mở bản đã có / Vẫn tạo / Quay lại sửa. Không trùng hoặc tên không đổi → lưu luôn. */
 function dupGuard(o, save) {
@@ -1252,7 +1256,7 @@ function table(o) {
   function setF(i, v) { if (v) st.f[i] = v; else delete st.f[i]; st.page = 1; remember(); draw(); }
   (o.filters || []).forEach(function (f, i) {
     if (f.chips !== false && f.opts.length <= 5) { var g = h('span', { class: 'fchips', role: 'group', 'aria-label': tblFName(f) }); g._f = f; g._i = i; fEls.push(g); bar.appendChild(g); }
-    else { var se = sel(f.opts, st.f[i] || '', function (e) { setF(i, e.target.value); }, f.label); se._i = i; fEls.push(se); bar.appendChild(se); }
+    else { var se = sel(f.opts, st.f[i] || '', function (e) { setF(i, e.target.value); }, f.label); se._i = i; fEls.push(se); bar.appendChild(/khách hàng|dự án/i.test(f.label) ? findSel(se, f.subs || (/dự án/i.test(f.label) ? projSubs() : null))._combo : se); }      // bản 193: lọc khách / dự án gõ chữ để tìm
   });
   function drawChips() {
     fEls.forEach(function (g) {

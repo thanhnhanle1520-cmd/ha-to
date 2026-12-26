@@ -219,8 +219,8 @@ PAGES.import = function (p, q) {
       var byId = {}; items.forEach(function (it) { byId[it.id] = it; });
       if (!allocs.length) { acard.appendChild(h('div', { class: 'mut' }, 'Chưa gắn dòng nào. Bấm "Gắn dự án" ở từng dòng hàng, hoặc mở HĐ / PO và bấm "Gắn tờ khai". Sau khi lưu, giá vốn tự điền vào cột Giá mua của dòng HĐ / PO đã gắn (dòng đã chốt giá tay thì giữ nguyên, có nút áp giá).')); return; }
       acard.appendChild(h('div', { class: 'tw' }, h('table', { class: 't' }, h('thead', null, h('tr', null, ['Dòng TK', 'Dự án', 'Văn bản', 'Hàng trong văn bản', 'SL gắn', 'Giá vốn/đvt', 'Thành tiền', ''].map(function (x, i) { return h('th', { class: i >= 4 && i <= 6 ? 'r' : '' }, x); }))),
-        h('tbody', null, allocs.map(function (a, i) { var it = byId[a.decl_item_id] || {}, c = it._c || { cost: 0 }; return h('tr', null, h('td', { class: 'c' }, it.line_no || '?'), h('td', null, h('span', { class: 'code' }, a.project_code), ' ', h('span', { class: 'mut' }, a.project_name || '')), h('td', null, a.doc_code ? h('a', { href: '#/doc/' + a.doc_id }, a.doc_code) : ''), h('td', null, a.line_name + (a.missing ? '' : ' (' + N(a.line_qty) + ' ' + (a.line_unit || '') + ')')),
-          h('td', { class: 'r' }, N(a.qty)), h('td', { class: 'r' }, M(c.cost)), h('td', { class: 'r' }, M(num(a.qty) * c.cost)), h('td', null, canEdit ? h('button', { type: 'button', class: 'dng mini', title: 'Bỏ gắn', 'aria-label': 'Bỏ gắn', onclick: function (ev) { delAsk(ev, 'Bỏ gắn dòng này khỏi ' + (a.doc_code || 'HĐ / PO') + '?', function () { allocs.splice(i, 1); drawAllocs(); drawItems(); }, { label: 'Bỏ gắn' }); } }, '✕') : null)); })))));
+        h('tbody', null, allocs.map(function (a, i) { var it = byId[a.decl_item_id] || {}, c = it._c || { cost: 0 }; return h('tr', null, h('td', { class: 'c' }, it.line_no || '?'), h('td', null, h('span', { class: 'code' }, a.project_code), ' ', h('span', { class: 'mut' }, a.project_name || '')), h('td', null, a.doc_code ? h('a', { href: '#/doc/' + a.doc_id }, drefEl(a.doc_code, a.doc_no)) : ''), h('td', null, a.line_name + (a.missing ? '' : ' (' + N(a.line_qty) + ' ' + (a.line_unit || '') + ')')),
+          h('td', { class: 'r' }, N(a.qty)), h('td', { class: 'r' }, M(c.cost)), h('td', { class: 'r' }, M(num(a.qty) * c.cost)), h('td', null, canEdit ? h('button', { type: 'button', class: 'dng mini', title: 'Bỏ gắn', 'aria-label': 'Bỏ gắn', onclick: function (ev) { delAsk(ev, 'Bỏ gắn dòng này khỏi ' + (dref(a.doc_code, a.doc_no) || 'HĐ / PO') + '?', function () { allocs.splice(i, 1); drawAllocs(); drawItems(); }, { label: 'Bỏ gắn' }); } }, '✕') : null)); })))));
     }
     v.appendChild(acard);
     function allocModal(it, after) {
@@ -233,7 +233,7 @@ PAGES.import = function (p, q) {
         rows.sort(function (a, b) { return b.score - a.score; });
         function draw() {
           tb2.innerHTML = ''; var t = strip(q0.value), n = 0;
-          rows.forEach(function (r) { var l = r.l; if (t && strip([l.name, l.model, l.brand, l.code, l.project_code, l.project_name, l.doc_code].join(' ')).indexOf(t) < 0 && !(r.score && !t)) return; if (n++ > 80) return;
+          rows.forEach(function (r) { var l = r.l; if (t && strip([l.name, l.model, l.brand, l.code, l.project_code, l.project_name, l.doc_code, l.doc_no].join(' ')).indexOf(t) < 0 && !(r.score && !t)) return; if (n++ > 80) return;
             if (!r.qi.value) r.qi.value = Math.max(0, Math.min(remain, l.need > 0 ? l.need : l.qty));
             tb2.appendChild(h('tr', { class: used[l.doc_item_id] ? 'mut' : '' }, h('td', { class: 'c' }, r.ck), h('td', null, h('span', { class: 'code' }, l.project_code), h('div', { class: 'mut', style: 'font-size:12px' }, drefEl(l.doc_code, l.doc_no))), h('td', null, l.name + (l.model ? ' · ' + l.model : ''), r.score ? h('span', { class: 'badge b-ok', style: 'margin-left:4px;font-size:10px' }, r.score >= 2 ? 'cùng mã' : 'cùng model') : null),
               h('td', { class: 'c' }, l.unit), h('td', { class: 'r' }, N(l.qty)), h('td', { class: 'r' }, l.ordered ? N(l.ordered) : ''), h('td', { class: 'r' }, r.qi))); });
@@ -296,7 +296,7 @@ PAGES.import = function (p, q) {
           canEdit && H.status !== 'HUY' ? h('button', { type: 'button', id: 'tklnAlloc', onclick: function () { allocModal(it, draw); } }, 'Gắn dự án') : null),
           mine.length ? h('div', { class: 'tw' }, h('table', { class: 't' }, h('tbody', null, mine.map(function (a) {
             return h('tr', null, h('td', null, h('span', { class: 'code' }, a.project_code), ' ', h('span', { class: 'mut' }, a.project_name || '')), h('td', null, drefEl(a.doc_code, a.doc_no)), h('td', null, a.line_name || ''), h('td', { class: 'r' }, N(a.qty)),
-              h('td', null, canEdit ? h('button', { type: 'button', class: 'dng mini', 'aria-label': 'Bỏ gắn ' + (a.doc_code || ''), onclick: function (ev) { delAsk(ev, 'Bỏ gắn dòng này khỏi ' + (a.doc_code || 'HĐ / PO') + '?', function () { allocs.splice(allocs.indexOf(a), 1); drawAllocs(); drawItems(); draw(); }, { label: 'Bỏ gắn' }); } }, '✕') : null)); }))))
+              h('td', null, canEdit ? h('button', { type: 'button', class: 'dng mini', 'aria-label': 'Bỏ gắn ' + (a.doc_code || ''), onclick: function (ev) { delAsk(ev, 'Bỏ gắn dòng này khỏi ' + (dref(a.doc_code, a.doc_no) || 'HĐ / PO') + '?', function () { allocs.splice(allocs.indexOf(a), 1); drawAllocs(); drawItems(); draw(); }, { label: 'Bỏ gắn' }); } }, '✕') : null)); }))))
             : h('div', { class: 'mut', style: 'font-size:13px' }, 'Chưa gắn dự án nào. Còn ' + N(num(it.qty) - alloc) + ' ' + (it.unit || '') + ' chưa gắn.'));
         body.appendChild(nav);
         body.appendChild(h('div', { class: 'tkln-main' }, guide, h('div', { class: 'tkln-right' }, info, codeBox, aBox)));
