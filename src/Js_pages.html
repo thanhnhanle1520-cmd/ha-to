@@ -5,12 +5,12 @@ function pnlView(rows) {      // bảng tài chính theo dự án — nằm tron
   var wrap = h('details', { class: 'card dsec dtbl' }, h('summary', null, h('h3', null, 'Bảng tài chính theo dự án (' + rows.length + ' dự án, chưa VAT)')));
   wrap.appendChild(h('div', { style: 'margin-top:8px' }, table({
     rows: rows, search: function (r) { return r.code + ' ' + r.name + ' ' + r.customer_name; }, pageSize: 20, onRow: function (r) { go('project/' + r.id); },
-    cols: [{ k: 'code', label: 'Mã' }, { k: 'name', label: 'Dự án', max: 30, maxw: '300px' }, { k: 'customer_name', label: 'Khách hàng', max: 26, maxw: '220px' },
+    cols: [{ k: 'code', label: 'Mã' }, { k: 'name', label: 'Dự án', max: 30, maxw: '300px' }, { k: 'customer_name', label: 'Khách hàng', lo: 5, max: 26, maxw: '220px' },
       { k: 'value', label: 'Giá trị ký', cls: 'r', fmt: function (r) { return M(r.value); } }, { k: 'revenue', label: 'Doanh thu ghi nhận', cls: 'r', fmt: function (r) { return M(r.revenue); } },
-      { k: 'cogs', label: 'Giá vốn', cls: 'r', fmt: function (r) { return M(r.cogs); } }, { k: 'cost_hato', label: 'Chi phí khác', cls: 'r', fmt: function (r) { return M(r.cost_hato); } },
+      { k: 'cogs', label: 'Giá vốn', cls: 'r', lo: 3, fmt: function (r) { return M(r.cogs); } }, { k: 'cost_hato', label: 'Chi phí khác', cls: 'r', lo: 2, fmt: function (r) { return M(r.cost_hato); } },
       { k: 'profit_real', label: 'Lãi gộp', cls: 'r', fmt: function (r) { return h('b', { class: r.profit_real < 0 ? 'neg' : '' }, M(r.profit_real)); } },
-      { k: 'margin_real', label: 'Biên', cls: 'r', fmt: function (r) { return r.revenue ? P(r.margin_real) : h('span', { class: 'mut' }, '—'); } },
-      { k: 'profit', label: 'Lãi gộp dự kiến', cls: 'r', fmt: function (r) { return h('span', { class: 'mut' + (r.profit < 0 ? ' neg' : '') }, M(r.profit) + ' (' + P(r.margin) + ')'); } }],
+      { k: 'margin_real', label: 'Biên', cls: 'r', lo: 1, fmt: function (r) { return r.revenue ? P(r.margin_real) : h('span', { class: 'mut' }, '—'); } },
+      { k: 'profit', label: 'Lãi gộp dự kiến', cls: 'r', lo: 4, fmt: function (r) { return h('span', { class: 'mut' + (r.profit < 0 ? ' neg' : '') }, M(r.profit) + ' (' + P(r.margin) + ')'); } }],
     foot: function (rs) { var a = 0, b = 0, c = 0, e = 0, x = 0; rs.forEach(function (r) { a += r.value; b += r.revenue; c += r.cogs; e += r.cost_hato; x += r.profit; }); var pr2 = b - c - e; return h('tr', null, h('td', { colspan: 3 }, 'Tổng'), h('td', { class: 'r' }, M(a)), h('td', { class: 'r' }, M(b)), h('td', { class: 'r' }, M(c)), h('td', { class: 'r' }, M(e)), h('td', { class: 'r' + (pr2 < 0 ? ' neg' : '') }, M(pr2)), h('td', { class: 'r' }, b ? P(pr2 / b) : '—'), h('td', { class: 'r mut' }, M(x))); }
   })));
   return wrap;
