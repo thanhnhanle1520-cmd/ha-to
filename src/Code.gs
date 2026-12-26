@@ -3,7 +3,7 @@
  * Dữ liệu: Google Sheet (script gắn trực tiếp vào file). Giao diện: Index.html
  * Chạy hàm setup() một lần để tạo các sheet, rồi Deploy > Web app.
  */
-const APP_VERSION = '1.182.0';
+const APP_VERSION = '1.183.0';
 const TZ = 'Asia/Ho_Chi_Minh';
 const PRICE_SHEETS = ['DuLieu_Chung', 'Trang tính1']; // sheet bảng giá (cập nhật trực tiếp trên trang tính)
 const CACHE_TTL = 600;      // giây (10 phút); keepWarm làm mới mỗi 5 phút nên cache luôn nóng
@@ -2351,6 +2351,7 @@ var PAY_PRESETS_ = [
   { id: 'TRUOC', label: '100% trước khi giao hàng', terms: [{ kind: 'TRUOC', name: 'Thanh toán 100% trước khi giao hàng', pct: 100 }] },
   { id: 'TU_TRUOC', label: 'Tạm ứng 30% + còn lại trước giao', terms: [{ kind: 'TU', name: 'Tạm ứng', pct: 30, days: 0, base: 'sign', remind: 5 }, { kind: 'TRUOC', name: 'Thanh toán còn lại trước khi giao hàng', pct: 70 }] },
   { id: 'TU_SAU', label: 'Tạm ứng 30% + còn lại sau giao 30 ngày', terms: [{ kind: 'TU', name: 'Tạm ứng', pct: 30, days: 0, base: 'sign', remind: 5 }, { name: 'Thanh toán còn lại sau khi giao hàng', pct: 70, days: 30, base: 'deliv', remind: 7 }] },
+  { id: 'TU_DOT', label: 'Tạm ứng 20% + từng đợt giao 30 ngày', terms: [{ kind: 'TU', name: 'Tạm ứng', pct: 20, days: 0, base: 'sign', remind: 5, ded: 20, ded_vat: 1, until: 100 }, { kind: 'DOT', name: 'Thanh toán từng đợt giao hàng', pct: 100, days: 30, base: 'lot', remind: 7 }] },
   { id: 'SAU', label: '100% sau giao hàng 30 ngày', terms: [{ name: 'Thanh toán 100%', pct: 100, days: 30, base: 'deliv', remind: 7 }] },
   { id: 'A', label: 'A · 100% từng đợt 45 ngày + quyết toán', terms: [{ kind: 'DOT', name: 'Thanh toán từng đợt giao hàng', pct: 100, days: 45, base: 'lot', remind: 7 }, { kind: 'QT', name: 'Quyết toán', pct: 100, days: 60, base: 'deliv', remind: 7, guar: 1, guar_pct: 5 }] },
   { id: 'B', label: 'B · 95% từng đợt 60 ngày + quyết toán 100%', terms: [{ kind: 'DOT', name: 'Thanh toán hàng kỳ', pct: 95, days: 60, base: 'lot', remind: 7 }, { kind: 'QT', name: 'Quyết toán', pct: 100, days: 60, base: 'acc', days2: 90, base2: 'deliv', remind: 7, guar: 1, guar_pct: 5 }] },
@@ -2383,7 +2384,8 @@ function payCondTerms_(c) {      // → các đợt thanh toán của văn bản
   return c.adv > 0 ? [tu, rest] : [rest];
 }
 function payCondText_(c) {
-  c = payCondClean_(c); if (!c) return ''; if (c.terms) return (c.label ? c.label.replace(/^[A-D] · /, '') : payCopySum_(c.terms));
+  c = payCondClean_(c); if (!c) return '';
+  if (c.terms) { if (c.label) return c.label.replace(/^[A-D] · /, ''); var c3 = payCondOf_(c.terms); return c3 && !c3.terms ? payCondText_(c3) : payCopySum_(c.terms); }
   if (c.adv >= 100) return 'Tạm ứng 100% khi ký';
   var tail = c.when === 'before' ? 'trước khi giao hàng' : (c.days > 0 ? 'trong vòng ' + qty_(c.days) + ' ngày sau khi ' : 'ngay sau khi ') + { lot: 'giao hàng từng đợt', deliv: 'giao đủ hàng', docs: 'nhận đủ hồ sơ' }[c.base];
   return c.adv > 0 ? 'Tạm ứng ' + qty_(c.adv) + '% khi ký; ' + qty_(100 - c.adv) + '% còn lại ' + tail : 'Thanh toán 100% ' + tail;
@@ -2407,6 +2409,24 @@ function payCondOf_(terms) {
   if (c && !tu && !x.kind && !x.base && num_(x.pct) === 100) return payCondClean_(Object.assign(c, { base: 'lot' }));      // đợt mặc định cũ "Đợt 1 100% 30 ngày" chưa chọn mốc
   return termsCheck_(terms).ok ? { terms: terms, label: '' } : null;
 }
+/* Bản 196: các đợt nhập ở Khách hàng / Dự án → điều kiện để lưu. Đúng dạng 3 ô (tạm ứng, sau / trước khi giao, số ngày) thì lưu như bản 187; còn lại giữ nguyên từng đợt.
+   Tên đợt, khấu trừ, số ngày nhắc… sửa tay cũng phải giữ nên so cả nội dung, không chỉ payTermKey_. Ngày cụ thể và giá trị quyết toán là của từng HĐ, không lưu ở khách. */
+function payCondFrom_(terms) {
+  terms = payCopyTerms_(terms).map(function (t) { delete t.qt_value; return t; }); if (!terms.length) return null;
+  var key = function (l) { return JSON.stringify(payCopyTerms_(l.map(function (t, i) { return termNorm_(t, i); }))); }, k = key(terms), c = payCondOf_(terms);
+  if (c && !c.terms && key(payCondTerms_(c)) === k) return c;
+  var pr = PAY_PRESETS_.filter(function (p) { return key(p.terms) === k; })[0];
+  return { terms: terms, label: pr ? pr.label : '' };
+}
+/* MST Việt Nam: 10 số, 10 số + 3 số chi nhánh, hoặc 12 số (định danh cá nhân). Excel hay làm mất số 0 ở đầu → 9 số (hoặc 9-3). Chỉ báo, không chặn (khách nước ngoài). */
+function taxCheck_(v) {
+  v = String(v == null ? '' : v).trim(); if (!v) return { ok: true, msg: '', fix: '' };
+  var d = v.replace(/[\s.\-]/g, ''), n = d.length;
+  if (/^\d+$/.test(d) && (n === 10 || n === 13 || n === 12 && !/-\d{3}$/.test(v))) return { ok: true, msg: '', fix: '' };
+  if (/^\d{9}$/.test(d) || /^\d{9}-\d{3}$/.test(v)) return { ok: false, msg: 'MST này chỉ có 9 số, có thể đã mất số 0 ở đầu.', fix: '0' + v };
+  if (/^\d+$/.test(d)) return { ok: false, msg: 'MST này có ' + n + ' số. MST Việt Nam có 10 số, 13 số (chi nhánh) hoặc 12 số (cá nhân).', fix: '' };
+  return { ok: false, msg: 'MST này có ký tự lạ. Kiểm lại nếu là công ty Việt Nam.', fix: '' };
+}
 function payKey_(type, cid, pj) { return !pj || !cid || cid === pj.customer_id ? type : type + '@' + cid; }      // dự án nhiều khách: mỗi khách một điều kiện riêng
 function payDef_(type, cid, pid) {      // điều kiện áp dụng: dự án trước, khách sau; null = theo báo giá
   if (type !== 'HD' && type !== 'PO') return null;
@@ -2423,7 +2443,7 @@ ACTIONS.custPayLast = function (u, p) {
   need_(u, 'docs', 'view'); var pc = mapBy_(readTable_('PROJECTS'), 'id'), out = {};
   readTable_('DOCS').filter(function (d) { return (d.type === 'HD' || d.type === 'PO') && (d.customer_id || (pc[d.project_id] || {}).customer_id) === p.customer_id && (d.terms || []).length; })
     .sort(function (a, b) { return String(b.sign_date).localeCompare(String(a.sign_date)) || String(b.code).localeCompare(String(a.code)); })
-    .forEach(function (d) { if (out[d.type]) return; var c = payCondOf_(d.terms); if (c) out[d.type] = { cond: c, text: payCondText_(c), code: d.code }; });
+    .forEach(function (d) { if (out[d.type]) return; var c = termsCheck_(d.terms).ok ? payCondOf_(d.terms) : null; if (c && c.terms) c = payCondFrom_(d.terms); if (c) out[d.type] = { cond: c, text: payCondText_(c), code: d.code, doc_no: docNo_(d) }; });
   return out;
 };
 var GUAR_KIND_ = { TU: 'Bảo lãnh tạm ứng', THHD: 'Bảo lãnh thực hiện HĐ', TT: 'Bảo lãnh thanh toán', BH: 'Bảo lãnh bảo hành' };

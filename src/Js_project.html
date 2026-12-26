@@ -11,7 +11,7 @@ function projectModal(pj, done) {
   /* bản 187: điều kiện thanh toán đàm phán riêng của dự án (trống = theo khách hàng); khóa "HD@<khách>" của dự án nhiều khách giữ nguyên */
   var pt0 = pj.pay_terms && !Array.isArray(pj.pay_terms) ? pj.pay_terms : {}, payB = null, payGet = function () { var o = f.get(), k = {}; Object.keys(pt0).forEach(function (x) { if (x.indexOf('@') > 0) k[x] = pt0[x]; }); if (payB) o.pay_terms = Object.assign(k, payB.get()); return o; };
   if (pj.kind !== 'LE') {
-    payB = payCondBox(pt0, { keys: ['PO', 'HD'], none: 'Theo khách hàng', blank: 'theo khách hàng', foot: [payTplBtn(function () { return payB; }, ['PO', 'HD'])] });
+    payB = payCondBox(pt0, { keys: ['PO', 'HD'], full: true, none: 'Theo khách hàng', blank: 'theo khách hàng', foot: [payTplBtn(function () { return payB; }, ['PO'])] });
     var nPay = Object.keys(payB.get()).length;
     f.el.insertBefore(h('details', { class: 'full fmore', id: 'pjPay', open: nPay > 0 }, h('summary', null, 'Điều kiện thanh toán đàm phán riêng (' + (nPay ? 'đang dùng' : 'đang theo khách hàng') + ')'), payB.el), f.el.querySelector('.fmore'));
   }
