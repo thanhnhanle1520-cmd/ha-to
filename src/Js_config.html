@@ -2,7 +2,7 @@
 'use strict';
 /* ---- Cấu hình ---- */
 function imgBox(name, label, maxW, outType) {
-  var pv = h('img', { style: 'max-width:100%;max-height:150px;border:1px dashed var(--line-in);background:#fff;display:block;margin:6px 0' }), fi = h('input', { type: 'file', accept: 'image/png,image/jpeg' });
+  var pv = h('img', { alt: label, style: 'max-width:100%;max-height:150px;border:1px dashed var(--line-in);background:#fff;display:block;margin:6px 0' }), fi = h('input', { type: 'file', accept: 'image/png,image/jpeg' });
   function load() { safe(call('getImages')).then(function (r) { if (r) pv.src = r[name] || ''; }); }
   function save(dataUrl) { return safe(call('saveImage', { name: name, dataUrl: dataUrl })).then(function (r) { if (r) { toast('Đã lưu hình'); load(); } }); }
   var tools = S.perms.config.edit ? h('div', { class: 'bar2' }, fi, h('button', { class: 'pri', onclick: function () {
@@ -16,19 +16,58 @@ function imgBox(name, label, maxW, outType) {
   load();
   return h('div', { style: 'margin-bottom:12px' }, h('b', null, label), pv, tools);
 }
+/* ---- Bản 198: Danh mục dùng chung — một nơi sửa, mọi ô chọn đổi theo ---- */
+var LIST_GRP = [['Kiểu lắp, Vật liệu, Màu / sơn', 'Quy cách BG, HĐ, PO, phụ lục; xuất xưởng', [['mount', 'Kiểu lắp'], ['mat', 'Vật liệu'], ['paint', 'Màu / sơn']]], ['Đơn vị tính', 'BG, HĐ, PO, phiếu giao', [['unit', 'Đơn vị tính']]],
+  ['Tên chứng từ, hình thức bản', 'HĐ, phiếu giao, hồ sơ thanh toán', [['att_name', 'Chứng từ kèm theo hàng'], ['att_form', 'Hình thức bản'], ['adv_doc', 'Hồ sơ tạm ứng'], ['pay_doc', 'Hồ sơ thanh toán']]], ['Loại công việc', 'Công việc hằng ngày', [['task_type', 'Loại công việc']]], ['Loại chi phí', 'Chi phí dự án, Quyết toán', [['cost_type', 'Loại chi phí']]]];
+function listsCard(ls) {
+  var tb = h('tbody'), ed = S.perms.config.edit;
+  function draw() {
+    tb.innerHTML = ''; LIST_GRP.forEach(function (g) {
+      tb.appendChild(h('tr', { 'data-l': g[2][0][0] }, h('td', null, h('b', null, g[0]), h('div', { class: 'mut ls-sum' }, g[2].map(function (k) { return (ls.v[k[0]] || []).join(', '); }).join('; '))), h('td', null, g[1]),
+        h('td', { class: 'r' }, ed ? h('button', { type: 'button', 'aria-label': 'Sửa ' + g[0], onclick: function () { listsModal(g, ls, function (n) { ls = n; if (S.cfg) S.cfg.lists = n; listsApply(n); draw(); }); } }, 'Sửa') : null)));
+    });
+  }
+  draw(); return h('div', { class: 'card', id: 'cfgLists' }, h('h3', null, 'Danh mục dùng chung'), h('div', { class: 'tw' }, h('table', { class: 't' }, h('thead', null, h('tr', null, h('th', null, 'Danh mục'), h('th', null, 'Đang dùng ở'), h('th', null, h('span', { class: 'vh' }, 'Thao tác')))), tb)));
+}
+function listsModal(g, ls, done) {
+  var data = {}, box = h('div', { class: 'ls-g' }), ask = h('div', { id: 'lsAsk' }), md; g[2].forEach(function (k) { data[k[0]] = (ls.v[k[0]] || []).map(function (x) { return { name: x, old: x }; }); });
+  function draw(foc) {
+    box.innerHTML = ''; ask.innerHTML = ''; g[2].forEach(function (k) {
+      var a = data[k[0]], col = h('div', { class: 'ls-c', 'data-k': k[0] }, h('h4', null, k[1]));
+      a.forEach(function (x, i) {
+        var e = h('input', { type: 'text', value: x.name, 'aria-label': k[1] + ' ' + (i + 1), oninput: function () { x.name = e.value; ask.innerHTML = ''; } });
+        col.appendChild(h('div', { class: 'ls-r' }, e, h('button', { type: 'button', class: 'mini', 'aria-label': 'Bỏ ' + (x.name || 'dòng ' + (i + 1)), title: 'Bỏ khỏi danh mục', onclick: function (ev) { delAsk(ev, 'Bỏ “' + x.name + '” khỏi danh mục?', function () { a.splice(i, 1); draw(); }, { label: 'Bỏ', note: 'Chứng từ đã ghi tên này giữ nguyên.', empty: !x.old && !x.name }); } }, '✕')));
+        if (foc === x) setTimeout(function () { e.focus(); }, 0);
+      });
+      col.appendChild(h('button', { type: 'button', class: 'mini', onclick: function () { var n = { name: '', old: '' }; a.push(n); draw(n); } }, '+ Thêm')); box.appendChild(col);
+    });
+  }
+  function payload() { var o = {}; g[2].forEach(function (k) { var a = data[k[0]], was = ls.v[k[0]] || []; if (a.length !== was.length || a.some(function (x, i) { return x.name !== was[i]; })) o[k[0]] = a; }); return o; }
+  function save(apply) { return safe(call('listSave', { lists: payload(), apply: apply ? 1 : '' })).then(function (r) { if (!r) return; md.close(); var n = 0; if (apply) r.renames.forEach(function (x) { n += x.n; }); toast('Đã lưu danh mục' + (n ? ', đổi ' + n + ' dòng' : '')); done(r.lists); }); }
+  md = modal({ title: 'Danh mục: ' + g[0], wide: g[2].length > 1, body: h('div', { id: 'lsBox' }, box, ask), closeLabel: 'Hủy', buttons: [{ label: 'Lưu danh mục', cls: 'pri', id: 'btnLsSave', fn: function (close) {
+    var p = payload(); if (!Object.keys(p).length) return close();
+    safe(call('listSave', { lists: p, dry: 1 })).then(function (r) {
+      if (!r) return; var rn = r.renames.filter(function (x) { return x.n + x.keep; }); if (!rn.length) return save(false);
+      var n = 0, kp = 0; rn.forEach(function (x) { n += x.n; kp += x.keep; }); ask.innerHTML = '';
+      ask.appendChild(h('div', { class: 'ls-ask' }, rn.map(function (x) { return h('div', null, 'Đổi tên “' + x.from + '” thành “' + x.to + '”: đang có ' + (x.n + x.keep) + ' dòng dùng tên cũ' + (x.keep ? (x.n ? ', trong đó ' + x.keep + ' dòng' : ',') + ' đã gửi, ký hoặc giao nên giữ nguyên' : '') + '.'); }),
+        n ? h('b', null, 'Đổi cả ' + n + ' dòng chưa in?') : null, h('div', { class: 'bar2', style: 'margin:8px 0 0' }, n ? h('button', { type: 'button', class: 'pri', id: 'btnLsAll', onclick: function () { save(true); } }, 'Đổi cả ' + n + ' dòng') : null, h('button', { type: 'button', id: 'btnLsOnly', onclick: function () { save(false); } }, 'Chỉ đổi trong danh mục'))));
+      ask.scrollIntoView({ block: 'nearest' });
+    });
+  } }] });
+  draw();
+}
 PAGES.config = function () {
   setTitle('Cấu hình hệ thống', [S.perms.config.edit ? h('button', { id: 'btnDupCodes', onclick: function () { dupCodesModal(); } }, 'Kiểm tra trùng mã') : null, S.perms.config.edit ? h('button', { class: 'dng', onclick: function () { resetDataModal(); } }, 'Xóa dữ liệu…') : null]);
   return call('getConfig').then(function (d) {
     var v = $('#view'), cfg = d.cfg, ed = S.perms.config.edit; v.innerHTML = '';
     var ff = form([{ k: 'company_name', label: 'Tên công ty', full: true }, { k: 'tax_code', label: 'MST' }, { k: 'address', label: 'Địa chỉ', full: true }, { k: 'phone', label: 'Điện thoại' }, { k: 'hotline', label: 'Hotline' }, { k: 'email', label: 'Email' }, { k: 'website', label: 'Website' },
       { k: 'director', label: 'Giám đốc' }, { k: 'sales_name', label: 'Kinh doanh' }, { k: 'bank1', label: 'Tài khoản ngân hàng 1', full: true, ph: 'Số TK - Ngân hàng - Chủ TK' }, { k: 'bank2', label: 'Tài khoản ngân hàng 2', full: true }, { k: 'brand_color', label: 'Màu thương hiệu (#rrggbb)' }, { k: 'drive_root_id', label: 'ID thư mục Drive gốc (tuỳ chọn)' }], cfg);
-    var ct = h('textarea', { value: (cfg.cost_types || []).join('\n') });
     var cp = []; try { cp = JSON.parse(cfg.cert_params || '[]'); } catch (e) { }
-    var cpt = h('textarea', { value: cp.join('\n'), style: 'min-height:90px' });
+    var cpt = h('textarea', { 'aria-label': 'Thông số mặc định của Phiếu xuất xưởng', value: cp.join('\n'), style: 'min-height:90px' });
     v.appendChild(h('div', { class: 'card' }, h('h3', null, 'Thông tin công ty'), ff.el));
-    v.appendChild(h('div', { class: 'card' }, h('h3', null, 'Danh mục loại chi phí (mỗi dòng một loại)'), ct));
+    v.appendChild(listsCard(cfg.lists));      // bản 198: gồm cả Loại chi phí
     v.appendChild(h('div', { class: 'card' }, h('h3', null, 'Thông số mặc định của Phiếu xuất xưởng (tự điền)'), h('div', { class: 'mut', style: 'margin-bottom:6px' }, 'Mỗi dòng: Mô tả | Thông số | Ghi chú. Kích thước, Vật liệu, Độ dày, Màu sơn, Kiểu lắp lấy từ cột Quy cách hoặc tên thiết bị; không đọc được thì để trống để điền tay (không dùng số ở đây).'), cpt));
-    if (ed) v.appendChild(h('div', { class: 'bar2' }, h('button', { class: 'pri', onclick: function () { var c = ff.get(); c.cost_types = ct.value.split('\n').map(function (x) { return x.trim(); }).filter(Boolean); c.cert_params = JSON.stringify(cpt.value.split('\n').map(function (x) { return x.trim(); }).filter(Boolean)); safe(call('saveConfig', { cfg: c })).then(function (r) { if (r) { toast('Đã lưu cấu hình'); call('bootstrap').then(function (b) { S.cfg = b.cfg; }); } }); } }, 'Lưu cấu hình')));
+    if (ed) v.appendChild(h('div', { class: 'bar2' }, h('button', { class: 'pri', onclick: function () { var c = ff.get(); c.cert_params = JSON.stringify(cpt.value.split('\n').map(function (x) { return x.trim(); }).filter(Boolean)); safe(call('saveConfig', { cfg: c })).then(function (r) { if (r) { toast('Đã lưu cấu hình'); call('bootstrap').then(function (b) { S.cfg = b.cfg; listsApply(b.cfg.lists); }); } }); } }, 'Lưu cấu hình')));
     v.appendChild(tplCard());      // bản 189
     v.appendChild(h('div', { class: 'card' }, h('h3', null, 'Hình ảnh chứng từ'), h('div', { class: 'mut', style: 'margin-bottom:8px' }, 'Logo hiện bên trái đầu Báo giá, TBGH, Tạm ứng, Thanh toán, Bảo hành, Xuất xưởng; bên cạnh là tên, địa chỉ, điện thoại, MST, website lấy từ Thông tin công ty.'), imgBox('logo', 'Logo công ty (nên cắt sát, nền trắng/trong suốt)', 600, 'image/png')));
     v.appendChild(h('div', { class: 'card' }, h('h3', null, 'Người dùng & vai trò'),
@@ -79,7 +118,7 @@ function userModal(u, roles) {
 function applyBrand() { if (S.cfg && /^#[0-9a-f]{6}$/i.test(S.cfg.brand_color || '')) document.documentElement.style.setProperty('--brand', S.cfg.brand_color); }
 function init() {
   if (typeof google === 'undefined' || !google.script) { $('#view').textContent = 'Ứng dụng cần chạy trong Google Apps Script (Web app).'; return; }
-  function apply(b) { S.user = b.user; S.perms = b.perms; S.cfg = b.cfg; S.customers = b.customers; S.projects = b.projects; S.roles = b.roles; S.boot = b; applyBrand(); buildNav(); }
+  function apply(b) { S.user = b.user; S.perms = b.perms; S.cfg = b.cfg; listsApply(b.cfg.lists); S.customers = b.customers; S.projects = b.projects; S.roles = b.roles; S.boot = b; applyBrand(); buildNav(); }
   var cached = cacheLoad(), shown = false;
   if (cached) { try { apply(cached.boot); route(); shown = true; } catch (e) { shown = false; } }      // hiện ngay bằng dữ liệu lần trước
   call('bootstrap').then(function (b) {

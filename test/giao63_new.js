@@ -18,7 +18,7 @@ module.exports = async function (T, A, E, B, add) {
   T('hạng mục chưa có PO: còn lại so với PO để trống (null), không phải 0', R('Đầu báo khói dự phòng').rem_po === null && R('Đầu báo khói dự phòng').no_po === 2);
   T('2 dòng PO chưa nối được: "Đầu báo khói quang" (2 hạng mục cùng mã) và "Hàng lạ" (không khớp)', g.loose.length === 2 && g.loose.find(x => x.name === 'Đầu báo khói quang').cands.length === 2 && g.loose.find(x => /Hàng lạ/.test(x.name)).cands.length === 6, g.loose);
   T('dòng chưa nối không cộng vào hạng mục nào', R('Đầu báo khói').po_total === 0 && R('Đầu báo khói dự phòng').po_total === 0);
-  T('% đã giao theo giá trị HĐ', Math.abs(g.pct - (50 * 300000 + 5 * 1500000) / (100 * 300000 + 25 * 1500000 + 50 * 100000 + 12 * 400000 + 30 * 150000)) < 1e-9, g.pct);
+  T('% đã giao theo tổng PO của HĐ (bản 192); vẫn giữ % theo giá trị HĐ', Math.abs(g.pct - (50 * 300000 + 5 * 1500000) / 41150000) < 1e-9 && Math.abs(g.pct_hd - (50 * 300000 + 5 * 1500000) / (100 * 300000 + 25 * 1500000 + 50 * 100000 + 12 * 400000 + 30 * 150000)) < 1e-9, [g.pct, g.pct_hd]);
   const b0 = (await A('projectBundle', { id: B.pj.id })).data.lines.find(l => l.doc_id === B.po2.id && l.name === 'Bình bột ABC 8kg');
   T('projectBundle: dòng PO cũ có ref_link = hạng mục HĐ tự khớp (ô "Lấy dòng hàng từ HĐ" trừ đúng)', b0 && b0.ref_link === b.id && !b0.ref_item_id, b0);
 

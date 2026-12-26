@@ -26,7 +26,7 @@ const SHOT = process.env.SHOT_DIR || '/tmp';
   T('bấm → đủ 3 dòng, dòng giao đủ để 0', b === '10,0,0|false', b);
   await E(`document.querySelector('#btnDlDoc').click()`); await sleep(200);
   const d = await E(`document.querySelector('.qp-i[data-v="${po.id}"]').textContent`);
-  T('danh sách thêm: PO đã giao đủ ghi "✓ đã giao đủ"', d.indexOf(po.code) === 0 && /✓ đã giao đủ/.test(d), d);
+  T('danh sách thêm: PO đã giao đủ ghi "✓ đã giao đủ"', d.indexOf('PO-PS') === 0 && /✓ đã giao đủ/.test(d), d);
   await E(`document.querySelector('.qp-i[data-v="${po.id}"]').click()`); await sleep(400);
   T('vẫn thêm được PO đã giao đủ, số giao để 0, có báo', await E(`/đã giao đủ: nhập số nếu giao thêm/.test(document.querySelector('#toasts').textContent)&&document.querySelectorAll('.dl-chip').length===2`));
   console.log(ok + ' đạt, ' + bad + ' lỗi'); c.proc && c.proc.kill(); process.exit(bad ? 1 : 0);

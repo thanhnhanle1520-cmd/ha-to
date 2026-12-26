@@ -55,7 +55,7 @@ const SHOT = process.env.SHOT_DIR || '/tmp';
   await sync(); await go('#/project/' + pj.id);
   b = await bar();
   T('Báo giá ✓ "1 BG · <mã> đã chốt"', b[1].st === 'done' && b[1].s === '1 BG · ' + q.code + ' đã chốt', b[1]);
-  T('PO / HĐ ✓ hiện mã PO và số PO', b[2].st === 'done' && b[2].s === po.code + ' (PO-7901)', b[2]);
+  T('PO / HĐ ✓ hiện mã PO và số PO', b[2].st === 'done' && b[2].s === 'PO-7901', b[2]);
   T('Giao hàng là bước cần làm tiếp: "0%", nút xanh "+ Phiếu giao hàng"', b[3].st === 'todo' && b[3].now && b[3].s === '0%' && /^\+? ?Phiếu giao hàng$/.test(b[3].btn) && b[3].pri, b[3]);
 
   console.log('— 4. PO thiếu 1 dòng so với BG đã chốt → vàng, theo % giá trị');

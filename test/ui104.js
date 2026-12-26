@@ -13,7 +13,7 @@ const iso = d => new Date(d.getTime() - d.getTimezoneOffset() * 6e4).toISOString
     const sv=acts.filter(b=>/^\\s*Lưu/.test(b.textContent));
     const parts=[...document.querySelectorAll('#view .vl-on')];
     const f=[...document.querySelectorAll('#view input,#view select,#view textarea')].filter(e=>e.type!=='hidden'&&parts.some(p=>p.contains(e)));
-    const open=f.filter(e=>!e.readOnly&&!e.disabled);
+    const open=f.filter(e=>!e.readOnly&&!e.disabled&&!e.closest(".tplbar"));
     return {edit:!!ed&&!ed.hidden, saveShown:sv.filter(b=>!b.hidden).length, saveAll:sv.length, parts:parts.length, fields:f.length, open:open.map(e=>e.getAttribute('aria-label')||e.name||e.placeholder||e.className).slice(0,6),
       leLock:document.querySelectorAll('#view .le-lock').length, le:document.querySelectorAll('#view table.le').length, locked:!!(S.viewLock&&S.viewLock.locked),
       acts:acts.filter(b=>!b.hidden&&!b.disabled).map(b=>(b.textContent||b.getAttribute('aria-label')||'').trim()).join('|')};})()`);

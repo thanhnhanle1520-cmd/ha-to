@@ -40,7 +40,87 @@ function certAutoDevice(it) {                       // tự tách tên / kích t
     if (k) { if (!tu) return; q.value = got[k] ? got[k] + (k === 't' ? ' mm' : '') : ''; q.note = ''; }
     params.push(q);
   });
-  return { name: name, spec: spec, model: it.model || '', qty: it.qty, unit: it.unit || '', params: params };
+  return { name: name, spec: spec, model: it.model || '', qty: it.qty, unit: it.unit || '', params: params, src: (it.src || []).filter(Boolean) };
+}
+/* ---- Bản 198: đồng bộ ngược. Lưu phiếu xuất xưởng xong, thông số khác nơi gốc (PO, HĐ, báo giá) → hỏi cập nhật luôn. ---- */
+var CERT_LB = { dim: 'Kích thước', mat: 'Vật liệu', t: 'Độ dày', paint: 'Màu / sơn', mount: 'Kiểu lắp' };
+function certVals(params) {
+  var o = {}; (params || []).forEach(function (q) { var k = /kích thước|dimen/i.test(q.desc) ? 'dim' : Object.keys(CERT_KEYS).filter(function (x) { return CERT_KEYS[x].test(q.desc); })[0]; if (k && !o[k]) o[k] = String(q.value || '').trim(); }); return o;
+}
+function certNorm(k, v) { v = String(v || ''); if (k === 'mat' || k === 'paint' || k === 'mount') v = spfNew(k, v); return v.toLowerCase().replace(/\(?mm\)?|\s+/g, '').replace(/×|\*/g, 'x').replace(/,/g, '.').replace(/(\d)\.0+(?!\d)/g, '$1'); }
+/* ghép thông số mới vào chữ Quy cách đang có. Ô trống: thêm vào, chữ cũ giữ nguyên từng chữ. Ô khác: thay đúng thông số đó. */
+function specPut(spec, add, rep) {
+  spec = String(spec || '').trim(); var ks = Object.keys(rep), tm = function (v) { return String(v).replace(/\s*(mm|ly|li)\.?$/i, '').trim(); };
+  if (ks.length) {
+    var f = specParse(spec), segs, i, dm = '', m;
+    if (/dày|sơn/i.test(f.mat) || (f.mat && (m = f.mat.match(/^(.*?\D)\s*(\d{1,2}(?:[.,]\d{1,2})?)\s*(?:mm|ly|li)?$/i)) && !/\d{3}$/.test(f.mat))) {      // gõ liền 1 cụm → tách ra từng ô, phần chữ không nhận ra để ở Khác
+      var c = certFromText(f.mat), left = f.mat;
+      [c.mat, c.paint, c.mount].forEach(function (x) { var j = x ? left.toLowerCase().indexOf(x.toLowerCase()) : -1; if (j >= 0) left = left.slice(0, j) + ' ' + left.slice(j + x.length); });
+      if (c.t) left = left.replace(/(?:dày|dầy)?\s*:?\s*\d{1,2}(?:[.,]\d{1,2})?\s*(?:mm|ly|li)(?![\p{L}])/iu, ' '); else if (m) { c.t = m[2]; left = left.replace(m[2], ' '); }
+      f.mat = c.mat; f.t = f.t || c.t; f.paint = f.paint || c.paint; f.mount = f.mount || c.mount; left = left.replace(/\s+/g, ' ').trim(); if (left) f.other = f.other ? f.other + ', ' + left : left;
+    }
+    segs = f.other ? f.other.split(/,\s+/) : []; i = segs.map(function (x) { return DIM_RE.test(x); }).indexOf(true); if (i >= 0) dm = segs.splice(i, 1)[0]; f.other = segs.join(', ');      // kích thước không ghi H, W, D
+    ks.forEach(function (k) {
+      if (k === 'dim') { var p = specParse(rep.dim); f.h = p.h; f.w = p.w; f.d = p.d; dm = p.h || p.w || p.d ? '' : rep.dim; } else f[k] = k === 't' ? tm(rep[k]) : rep[k];
+    });
+    var body = specFmt(f); spec = dm ? dm + (body ? ', ' + body : '') : body;
+  }
+  var a = {}; ['mat', 't', 'paint', 'mount'].forEach(function (k) { if (add[k]) a[k] = k === 't' ? tm(add[k]) : add[k]; });
+  return [add.dim || '', spec, specFmt(a)].filter(Boolean).join(', ');
+}
+/* prev = các thiết bị trước khi sửa: thông số không đổi trong lần lưu này thì không hỏi lại */
+function certSyncAsk(ct, prev) {
+  if (!ct || !ct.id || !ct.delivery_id || !(S.perms.docs && S.perms.docs.edit)) return Promise.resolve();
+  return safe(call('certSrc', { id: ct.id })).then(function (r) {
+    if (!r) return; var rows = [], places = [], drafts = {}, given = {};
+    r.items.forEach(function (x, i) {
+      var now = certVals(ct.items[i].params), old = prev && prev[i] ? certVals(prev[i].params) : null;
+      x.src.forEach(function (s) {
+        s.base = certVals(certAutoDevice({ name: s.name, spec: s.spec, unit: s.unit }).params); s.df = [];
+        Object.keys(CERT_LB).forEach(function (k) {
+          if (!now[k] || certNorm(k, now[k]) === certNorm(k, s.base[k]) || (old && certNorm(k, old[k]) === certNorm(k, now[k]))) return;
+          var id = i + '|' + k, w = rows.filter(function (y) { return y.id === id; })[0]; if (!w) rows.push(w = { id: id, dev: x.name, k: k, val: now[k], at: [], ok: true });
+          w.at.push({ no: s.no, v: s.base[k] || '' }); if (s.base[k]) w.ok = null; s.df.push({ id: id, k: k, val: now[k], blank: !s.base[k] });      // chỗ nào đang ghi số khác: chưa chọn sẵn
+        });
+        if (s.df.length) { s.on = true; places.push(s); }
+      });
+      x.dels.forEach(function (d) { var t = d.given ? given : drafts; (t[d.code] = t[d.code] || []).push(d.item_id); });
+    });
+    if (!rows.length) return;
+    var pick = {}; rows.forEach(function (w) { pick[w.id] = w.ok; });
+    var use = function (s) { return s.df.filter(function (d) { return pick[d.id] && (d.blank || !s.signed); }); }, live = function (s) { return s.on && use(s).length > 0; };
+    var gone = Object.keys(given).filter(function (c) { return places.some(function (s) { return given[c].indexOf(s.item_id) >= 0; }); }), box = h('div', { id: 'csyPl', class: 'csy-pl' }), go2 = h('span'), md;
+    var LBK = { PO: 'PO ', HD: 'HĐ ', PLHD: 'Phụ lục ', BG: 'Báo giá ' };
+    var byDoc = {}; places.forEach(function (s) { (byDoc[s.kind + s.no] = byDoc[s.kind + s.no] || []).push(s); });
+    var nOf = function () { return Object.keys(byDoc).filter(function (k) { return byDoc[k].some(live); }).length + Object.keys(drafts).filter(dOn).length; };
+    function dOn(c) { return places.some(function (s) { return s.kind !== 'BG' && live(s) && drafts[c].indexOf(s.item_id) >= 0; }); }
+    function draw() {
+      box.innerHTML = ''; box.appendChild(h('b', null, 'Cập nhật luôn ở:'));
+      Object.keys(byDoc).forEach(function (k) {
+        var a = byDoc[k], s = a[0], can = a.some(function (x) { return use(x).length; }), lock = s.signed && a.some(function (x) { return x.df.some(function (d) { return !d.blank; }); });
+        box.appendChild(h('label', { class: can ? null : 'mut' }, h('input', { type: 'checkbox', checked: can && s.on ? true : null, disabled: can ? null : true, onchange: function (e) { a.forEach(function (x) { x.on = e.target.checked; }); draw(); } }), h('span', null, (s.no.toUpperCase().indexOf(LBK[s.kind].trim().toUpperCase()) === 0 ? '' : LBK[s.kind]) + s.no + ', cột Quy cách', s.kind === 'BG' ? h('span', { class: 'badge' }, 'nội bộ') : null,
+          lock ? h('small', { class: 'mut' }, 'Đã ký: chỉ bổ sung ô trống. Thông số ghi khác thì lập phụ lục.') : null)));
+      });
+      Object.keys(drafts).forEach(function (c) { var on = dOn(c); box.appendChild(h('label', { class: 'mut' }, h('input', { type: 'checkbox', checked: on ? true : null, disabled: true }), h('span', null, 'Phiếu giao nháp ' + c + ' (đi theo PO / HĐ)'))); });
+      gone.forEach(function (c) { box.appendChild(h('label', { class: 'mut' }, h('input', { type: 'checkbox', disabled: true }), h('span', null, c + ' đã giao, đã in: giữ nguyên'))); });
+      var n = nOf(), b = document.getElementById('btnCsyOk'); if (b) { b.textContent = n ? 'Cập nhật ' + n + ' nơi' : 'Chọn giá trị đúng'; b.disabled = !n; }
+    }
+    var tb = h('tbody', null, rows.map(function (w) {
+      var olds = w.at.filter(function (a, i) { return w.at.findIndex(function (b) { return b.v === a.v; }) === i; }), dif = w.ok === null, nm = 'csy' + w.id;
+      var rd = function (v, kids) { return h('label', { class: 'csy-r' }, h('input', { type: 'radio', name: nm, value: v ? '1' : '0', onchange: function () { pick[w.id] = v; draw(); } }), h('span', null, kids)); };
+      var oldT = olds.map(function (a) { return h('div', null, a.v || h('span', { class: 'mut' }, '(trống)'), olds.length > 1 ? h('small', { class: 'mut' }, ' · ' + a.no) : null); });
+      return h('tr', { 'data-id': w.id }, h('td', null, h('b', null, CERT_LB[w.k]), h('div', { class: 'mut', style: 'font-size:12px' }, w.dev)), h('td', null, dif ? rd(false, oldT) : oldT), h('td', null, dif ? rd(true, h('b', null, w.val)) : h('b', null, w.val)));
+    }));
+    var mains = places.map(function (s) { return s.no; }).filter(function (x, i, a) { return a.indexOf(x) === i; });
+    md = modal({ title: 'Đã đổi ' + rows.length + ' thông số so với HĐ / PO', dismiss: true, body: h('div', { id: 'certSync' }, h('div', { class: 'tw' }, h('table', { class: 't csy-t' }, h('thead', null, h('tr', null, h('th', null, 'Thông số'), h('th', null, mains.length === 1 ? mains[0] + ' đang ghi' : 'Nơi gốc đang ghi'), h('th', null, 'Phiếu xuất xưởng'))), tb)),
+      rows.some(function (w) { return w.ok === null; }) ? h('p', { class: 'mut', style: 'margin:8px 0 0' }, 'Dòng có hai số khác nhau: chọn số đúng. Không chọn thì nơi gốc giữ nguyên.') : null, box),
+      closeLabel: 'Chỉ sửa phiếu này', buttons: [{ label: 'Cập nhật', cls: 'pri', id: 'btnCsyOk', fn: function (close) {
+        var sets = places.filter(live).map(function (s) { var a = {}, p = {}; use(s).forEach(function (d) { (d.blank ? a : p)[d.k] = d.val; }); return { kind: s.kind, item_id: s.item_id, base: s.spec, spec: specPut(s.spec, a, p) }; });
+        if (!sets.length) return toast('Chưa chọn thông số nào để cập nhật', true); var n = nOf();
+        safe(call('certSyncApply', { id: ct.id, sets: sets })).then(function (z) { if (z) { close(); toast('Đã cập nhật ' + n + ' nơi theo ' + ct.code); route(); } });
+      } }] });
+    draw();
+  });
 }
 function certBlank(devs) { var n = 0; devs.forEach(function (d) { (d.params || []).forEach(function (q) { if (q.desc && !String(q.value || '').trim() && !String(q.note || '').trim() && (/kích thước|dimen/i.test(q.desc) ? (d.params.length > 1) : true)) n++; }); }); return n; }
 function certDate(dlDate) { var t = new Date(String(dlDate).slice(0, 10) + 'T00:00:00Z'); if (isNaN(t)) return ''; t.setUTCDate(t.getUTCDate() - 1); return t.toISOString().slice(0, 10); }      // bản 130: ngày xuất xưởng = ngày giao − 1
@@ -58,7 +138,7 @@ function certForm(rec, docs, lines, projectId) {
       f.set('site', pj.kind === 'LE' ? (r.delivery.place || custName(pj.customer_id)) : (pj.name || ''));
       var by2 = {}, order = [];
       r.items.forEach(function (it) { if (it.part === 'CANH' && r.items.some(function (x) { return x.doc_item_id === it.doc_item_id && x.part !== 'CANH'; })) return;      // cánh giao cùng phiếu với thân: 1 thiết bị
-        var k = it.name + '|' + it.model + '|' + (it.spec || ''); if (by2[k]) by2[k].qty = num(by2[k].qty) + num(it.qty); else { by2[k] = Object.assign({}, it, { qty: num(it.qty) }); order.push(k); } });
+        var sn = it.spec_now == null ? it.spec : it.spec_now, k = it.name + '|' + it.model + '|' + (sn || ''); it = Object.assign({}, it, { spec: sn }); if (by2[k]) { by2[k].qty = num(by2[k].qty) + num(it.qty); by2[k].src.push(it.doc_item_id); } else { by2[k] = Object.assign({}, it, { qty: num(it.qty), src: [it.doc_item_id] }); order.push(k); } });
       devs.length = 0; order.forEach(function (k) { devs.push(certAutoDevice(by2[k])); });
       f.inputs.doc_id = f.inputs.doc_id || null; rec.doc_id = (r.items[0] || {}).doc_id || rec.doc_id || '';
       draw(); var nb = certBlank(devs); toast('Đã điền từ ' + r.delivery.code + (nb ? '. Còn ' + nb + ' thông số chưa đọc được, cần điền tay' : ''), false, nb ? { ms: 8000 } : null);
@@ -114,7 +194,7 @@ function entityModal(key, projectId, rec, done) {
   var ent = ENT[key];
   function open(docs, lines, dels) {
     var f = ent.build(rec || {}, docs, lines, projectId, dels), btns = [], isEdit = !!(rec && rec.id);
-    if (isEdit ? S.perms[key].edit : S.perms[key].create) btns.push({ label: 'Lưu ' + ent.title.toLowerCase(), cls: 'pri', fn: function (close) { safe(call('save', { table: key, ask_pay: key === 'advances' || key === 'payments' ? 1 : '', rec: Object.assign({}, rec || {}, { project_id: projectId }, f.get()) })).then(function (r) { if (r) { close(); toast('Đã lưu'); done && done(); } }); } });
+    if (isEdit ? S.perms[key].edit : S.perms[key].create) btns.push({ label: 'Lưu ' + ent.title.toLowerCase(), cls: 'pri', fn: function (close) { safe(call('save', { table: key, ask_pay: key === 'advances' || key === 'payments' ? 1 : '', rec: Object.assign({}, rec || {}, { project_id: projectId }, f.get()) })).then(function (r) { if (r) { close(); toast('Đã lưu'); done && done(); if (key === 'certs') certSyncAsk(r, isEdit ? rec.items : null); } }); } });
     if (isEdit && S.perms[key].edit) btns.push({ label: 'Xóa', cls: 'dng', fn: function (close) { confirmBox('Xóa ' + ent.title.toLowerCase() + (rec.code ? ' ' + rec.code : '') + '?', function () { safe(call('remove', { table: key, id: rec.id })).then(function (r) { if (r) { close(); done && done(); } }); }, 'Xóa ' + ent.title.toLowerCase()); } });
     function saveThenExport(fmt) {      // bản in lấy dữ liệu đã lưu → lưu các chỉnh sửa trước khi in
       if (!S.perms[key].edit) return doExport(ent.exp, rec.id, fmt);
@@ -628,7 +708,7 @@ PAGES.doc = function (p, q) {
     if (!isNew && S.perms.deliveries.create && (doc.type !== 'PLHD' || doc.status === 'DA_KY')) more.push({ label: 'Tạo phiếu giao (trang đầy đủ)', id: 'miDeliver', title: 'Mở phiếu giao mới, điền sẵn hàng còn lại của ' + dref(doc.code, doc.doc_no) + ' (nhập nhanh ở tab Hồ sơ giao hàng)', fn: function () { go('delivery/new?project=' + doc.project_id + '&doc=' + doc.id); } });
     if (!isNew && S.perms.docs.create && doc.type === 'HD') more.push({ label: 'Tạo PO từ HĐ', id: 'miPoFromHd', title: 'PO mới lấy hạng mục từ ' + dref(doc.code, doc.doc_no) + ', số lượng điền sẵn phần chưa ra PO', fn: function () { go(poNewUrl(doc.project_id, doc.id)); } });
     if (!isNew && S.perms.docs.create && (doc.type === 'HD' || doc.type === 'PO')) more.push({ label: 'Nhân bản', id: 'miDocCopy', title: 'Tạo HĐ / PO mới chép dòng hàng, giá bán, điều khoản từ ' + doc.code, fn: function () { docCopyModal(doc, sibs); } });
-    if (!isNew && S.perms.docs.edit) more.push({ sep: true }, { label: 'Xóa ' + ({ HD: 'hợp đồng', PLHD: 'phụ lục HĐ', PO: 'PO' }[doc.type] || 'văn bản'), id: 'miDocDel', cls: 'dng', fn: function () { confirmBox('Xóa ' + ({ HD: 'hợp đồng', PLHD: 'phụ lục HĐ', PO: 'PO' }[doc.type] || 'văn bản') + ' ' + dref(doc.code, doc.doc_no) + '? Mất ' + lines.length + ' dòng hàng, điều khoản và các đợt thanh toán của văn bản. Tệp đính kèm vẫn giữ ở dự án.', function () { safe(call('remove', { table: 'docs', id: doc.id })).then(function (r) { if (r) backToList('docs'); }); }, 'Xóa ' + doc.code); } });
+    if (!isNew && S.perms.docs.edit) more.push({ sep: true }, { label: 'Xóa ' + ({ HD: 'hợp đồng', PLHD: 'phụ lục HĐ', PO: 'PO' }[doc.type] || 'văn bản'), id: 'miDocDel', cls: 'dng', fn: function () { confirmBox('Xóa ' + ({ HD: 'hợp đồng', PLHD: 'phụ lục HĐ', PO: 'PO' }[doc.type] || 'văn bản') + ' ' + dref(doc.code, doc.doc_no) + '? Mất ' + lines.length + ' dòng hàng, điều khoản và các đợt thanh toán của văn bản. Tệp đính kèm vẫn giữ ở dự án.', function () { safe(call('remove', { table: 'docs', id: doc.id })).then(function (r) { if (r) backToList('docs'); }); }, 'Xóa ' + dref(doc.code, doc.doc_no)); } });
     if (more.length) acts.push(menuBtn('⋯', more, { id: 'btnDocMore', title: 'Thêm: tạo đơn mua, phiếu giao, PO, nhân bản, xóa', 'aria-label': 'Thêm thao tác' }, true));
     setTitle(title, acts); $('#title').title = isNew ? '' : drefTip(doc.code, doc.doc_no);      // bản 193
     if (d.from) v.appendChild(h('div', { class: 'card tkchk warn', id: 'copyNote' }, 'Bản sao của ' + d.from.code + ', chưa lưu. Kiểm tra số văn bản, ngày ký, dòng hàng rồi bấm "Lưu" (mã mới cấp khi lưu). Giá mua từ đơn mua / tờ khai không chép.'));
