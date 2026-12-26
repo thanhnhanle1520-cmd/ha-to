@@ -530,7 +530,7 @@ PAGES.doc = function (p, q) {
   var id = p[1], isNew = id === 'new', v = $('#view');
   var load = isNew ? Promise.resolve({ doc: { type: q.type || 'PO', status: q.type === 'PLHD' ? 'NHAP' : '', project_id: q.project || '', parent_id: q.type === 'PO' && q.parent ? q.parent : '', vat_pct: 10, sign_date: today(), terms: q.type === 'HD' ? [{ name: 'Đợt 1', pct: 100, days: 30 }] : [], attached: [], currency: 'VND' }, items: [] }) : call('get', { table: 'docs', id: id });
   if (isNew && q.copy) load = call('docCopyDraft', { id: q.copy, type: q.type, project_id: q.project });     // bản 55: bản sao chưa lưu
-  var hdDef = (isNew ? q.type === 'HD' : true) ? call('hdDefaults', { id: isNew ? '' : id }).catch(function () { return null; }) : Promise.resolve(null);
+  var hdDef = (isNew ? q.type === 'HD' : true) ? call('hdDefaults', { id: isNew ? '' : id, project_id: q.project || '', customer_id: q.customer || '' }).catch(function () { return null; }) : Promise.resolve(null);
   return Promise.all([load, hdDef]).then(function (rr) {
     return (rr[0].doc.project_id ? call('list', { table: 'docs', project_id: rr[0].doc.project_id }).catch(function () { return []; }) : Promise.resolve([])).then(function (sib) { rr.push(sib); return rr; });
   }).then(function (rr) {
@@ -613,7 +613,7 @@ PAGES.doc = function (p, q) {
       return (doc.type === 'HD' && hdFormOf(doc) !== 'KH' ? [{ head: 'HĐ gửi khách (bôi vàng)' }, { label: 'PDF', id: 'miHdkPdf', title: 'Bôi vàng thông tin Bên A, chứng từ giao hàng (Điều 2), chứng từ thanh toán (Điều 3) để khách kiểm / điền', fn: function () { doExport('hdk', doc.id, 'pdf'); } }, { label: 'Word', id: 'miHdkDoc', fn: function () { doExport('hdk', doc.id, 'doc'); } },
         { head: 'HĐ bản ký' }, { label: 'PDF', id: 'miHdPdf', fn: function () { doExport('hd', doc.id, 'pdf'); } }, { label: 'Word', id: 'miHdDoc', fn: function () { doExport('hd', doc.id, 'doc'); } }, { sep: true }] : [])
         .concat(doc.type === 'PLHD' ? [{ head: 'Phụ lục HĐ' }, { label: 'PDF', id: 'miPlPdf', fn: function () { doExport('plhd', doc.id, 'pdf'); } }, { label: 'Word', id: 'miPlDoc', fn: function () { doExport('plhd', doc.id, 'doc'); } }, { sep: true }] : [])      // bản 189
-        .concat(d.tpl && d.tpl.id !== d.tpl.cur && hdFormOf(doc) !== 'KH' && S.perms.docs.edit ? [{ label: 'Đổi sang mẫu đang dùng (bản ' + d.tpl.cur_ver + ')', id: 'miTplSwitch', title: 'Văn bản này đang in theo mẫu bản ' + d.tpl.ver, fn: function () { tplSwitch(doc, d.tpl); } }, { sep: true }] : [])
+        .concat(d.tpl && d.tpl.id !== d.tpl.cur && hdFormOf(doc) !== 'KH' && S.perms.docs.edit ? [{ label: 'Đổi sang mẫu ' + (d.tpl.own ? 'riêng của khách' : 'đang dùng') + ' (bản ' + d.tpl.cur_ver + ')', id: 'miTplSwitch', title: 'Văn bản này đang in theo mẫu bản ' + d.tpl.ver, fn: function () { tplSwitch(doc, d.tpl); } }, { sep: true }] : [])
         .concat([{ label: 'DS xuất hóa đơn', id: 'btnInvList', title: 'Tên hàng theo tờ khai nhập khẩu + SL + đơn giá, để xuất hóa đơn', fn: function () { invoiceListModal(doc, lines); } },
           { sep: true }, { label: 'In hàng loạt…', id: 'miBulk', title: 'Chọn đợt giao, tick mẫu (TBGH, BBGH, BBGNCT, xuất xưởng, bảo hành' + (doc.type === 'HD' ? ', HĐ' : '') + '), xuất 1 lần', fn: function () { bulkPrintModal(doc); } }, { sep: true }, printModelItem()]);      // bản 90; bản 105: cột Model khi in
     }, { id: 'btnDocPrint', title: 'In hợp đồng, danh sách xuất hóa đơn, in hàng loạt' }));
@@ -634,6 +634,7 @@ PAGES.doc = function (p, q) {
     if (d.from) v.appendChild(h('div', { class: 'card tkchk warn', id: 'copyNote' }, 'Bản sao của ' + d.from.code + ', chưa lưu. Kiểm tra số văn bản, ngày ký, dòng hàng rồi bấm "Lưu" (mã mới cấp khi lưu). Giá mua từ đơn mua / tờ khai không chép.'));
     if (doc.type === 'PLHD') v.appendChild(h('div', { class: 'card' }, 'Phụ lục HĐ có thể điều chỉnh đơn giá / số lượng của dòng hàng trong hợp đồng, hoặc thêm sản phẩm khác. Giá trị hợp đồng hiện hành = HĐ gốc + các PLHD.'));
     v.appendChild(formCard('Thông tin ' + (doc.type === 'HD' ? 'hợp đồng' : doc.type === 'PLHD' ? 'phụ lục HĐ' : 'PO'), f, 'docHead'));
+    if (!isNew && d.tpl) { var tBar = tplBar(doc, d.tpl, function () { return doc.type === 'HD' && !!f.inputs.hd_form && f.inputs.hd_form.value === 'KH'; }); v.querySelector('#docHead').appendChild(tBar.el); if (f.inputs.hd_form) f.inputs.hd_form.addEventListener('change', tBar.draw); }      // bản 197
     var pendingFiles = [];
     if (doc.type === 'PLHD' && !isNew) v.appendChild(plhdHistoryCard(doc, sibs));
     /* bản 72: thứ tự khối — Thông tin → Dòng hàng → nội dung HĐ / điều khoản → Chứng từ kèm theo (gập) → kho, chi phí → Tệp đính kèm cuối cùng */
@@ -786,7 +787,7 @@ function termPresetSel(terms, cur, done, oldTpl, oldSet, id) {
 var HD_FORMS = [['HATO', 'Mẫu Ha To'], ['KH', 'Mẫu khách hàng']];
 var HD_FORM_TIP = 'Mẫu Ha To: app in hợp đồng đầy đủ (Bên A/B, Điều 1–8). Mẫu khách hàng: khách soạn HĐ, app chỉ nhập điều kiện thanh toán + chứng từ (tên, số lượng), không in HĐ; file HĐ của khách đính kèm ở Hồ sơ tệp.';
 function tplSwitch(doc, t) {      // bản 189: HĐ / phụ lục đã tạo → in theo mẫu đang dùng
-  confirmBox('Đổi mẫu in từ bản ' + t.ver + ' sang bản ' + t.cur_ver + '? Số liệu giữ nguyên, chỉ chữ của mẫu thay đổi.', function () {
+  confirmBox('Đổi mẫu in từ ' + (t.own ? 'mẫu chung' : 'bản ' + t.ver) + ' sang ' + (t.own ? 'mẫu riêng của khách, ' : '') + 'bản ' + t.cur_ver + '? Số liệu giữ nguyên, chỉ chữ của mẫu thay đổi.', function () {
     safe(call('docTplSwitch', { id: doc.id })).then(function (r) { if (!r) return; toast('Đã đổi sang mẫu bản ' + r.ver + (r.kept.length ? '. Giữ chữ đã sửa riêng: ' + r.kept.join(', ') : '')); route(); });
   }, 'Đổi mẫu');
 }

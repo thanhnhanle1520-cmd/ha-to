@@ -609,6 +609,7 @@ table.le th,.card th{font-size:12.5px}
 .pcb{display:flex;flex-direction:column}.pcb-r{display:grid;grid-template-columns:72px 90px 462px minmax(0,1fr);gap:10px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line)}.pcb-h{color:var(--blue);font-weight:600;font-size:13px;border-bottom:2px solid var(--blue);padding:4px 0}
 .pcb-a,.pcb-w,.pcb-m{display:flex;align-items:center;gap:6px;min-width:0;flex-wrap:wrap}.pcb-m{grid-column:2/4}.pcb-r .pcb-a input{width:64px}.pcb-r .pcb-w input{width:60px}.pcb-r .pcb-w select{width:auto}.pcb-t{overflow-wrap:anywhere;font-size:13.5px}.pcb-f{display:flex;gap:8px;flex-wrap:wrap;padding-top:8px}
 .pcb.one{border:1px solid var(--line);border-top:0;border-radius:0 0 8px 8px;padding:2px 12px 6px;margin-top:-7px}.pcb.one .pcb-r{display:flex;flex-wrap:wrap;border:0}.pcb.one .pcb-h{display:none}.pcb.one .pcb-a::before{content:"Tạm ứng"}.pcb.one .pcb-r>b{display:none}.pcb.one .pcb-t{width:100%}
+.tplbar{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;margin-top:10px;padding-top:10px;border-top:1px solid var(--line)}.tplbar .fl{color:var(--mut);font-size:13px;min-width:60px}.tplbar select{width:auto;max-width:min(420px,100%)}.tpl-sc{display:flex;flex-direction:column;gap:6px;margin-top:12px}.tpl-sc label{display:flex;flex-direction:row;align-items:flex-start;gap:8px;cursor:pointer}.tpl-sc input{width:auto;flex:none;margin-top:3px}.tpl-sc small{display:block}     /* bản 197 */
 .pcb-x{padding-top:12px;margin-top:10px;border-top:1px solid var(--line)}.pcb-hd{align-items:center}.pcb-hd>b{min-width:72px}.pcb-x .pt-name{width:100%}.tax-w{display:block;margin-top:3px;color:var(--warn);font-size:12.5px;font-weight:400;line-height:1.4}.tax-w .linkbtn{font-size:12.5px;min-height:24px}     /* bản 196 */
 .cvp{display:flex;flex-direction:column;gap:6px;margin-top:4px}.fg .cvp-i{display:flex;flex-direction:row;align-items:center;text-align:left;font-weight:400;gap:10px;border:1px solid var(--line);border-radius:8px;padding:8px 12px;cursor:pointer}.cvp-i.on{border-color:var(--blue);background:var(--blue-bg)}.fg .cvp-i input[type=radio]{flex:none;margin:0;width:auto;min-width:0;height:auto}.cvp-b{flex:1;min-width:0;display:flex;flex-direction:column}
 @media(max-width:1000px){.pcb-h{display:none}.pcb-a::before{content:"Tạm ứng"}.pcb-r{grid-template-columns:80px minmax(0,1fr);gap:6px 10px}.pcb-w,.pcb-t,.pcb-m{grid-column:1/-1}}
@@ -5040,7 +5041,7 @@ PAGES.doc = function (p, q) {
   var id = p[1], isNew = id === 'new', v = $('#view');
   var load = isNew ? Promise.resolve({ doc: { type: q.type || 'PO', status: q.type === 'PLHD' ? 'NHAP' : '', project_id: q.project || '', parent_id: q.type === 'PO' && q.parent ? q.parent : '', vat_pct: 10, sign_date: today(), terms: q.type === 'HD' ? [{ name: 'Đợt 1', pct: 100, days: 30 }] : [], attached: [], currency: 'VND' }, items: [] }) : call('get', { table: 'docs', id: id });
   if (isNew && q.copy) load = call('docCopyDraft', { id: q.copy, type: q.type, project_id: q.project });     // bản 55: bản sao chưa lưu
-  var hdDef = (isNew ? q.type === 'HD' : true) ? call('hdDefaults', { id: isNew ? '' : id }).catch(function () { return null; }) : Promise.resolve(null);
+  var hdDef = (isNew ? q.type === 'HD' : true) ? call('hdDefaults', { id: isNew ? '' : id, project_id: q.project || '', customer_id: q.customer || '' }).catch(function () { return null; }) : Promise.resolve(null);
   return Promise.all([load, hdDef]).then(function (rr) {
     return (rr[0].doc.project_id ? call('list', { table: 'docs', project_id: rr[0].doc.project_id }).catch(function () { return []; }) : Promise.resolve([])).then(function (sib) { rr.push(sib); return rr; });
   }).then(function (rr) {
@@ -5123,7 +5124,7 @@ PAGES.doc = function (p, q) {
       return (doc.type === 'HD' && hdFormOf(doc) !== 'KH' ? [{ head: 'HĐ gửi khách (bôi vàng)' }, { label: 'PDF', id: 'miHdkPdf', title: 'Bôi vàng thông tin Bên A, chứng từ giao hàng (Điều 2), chứng từ thanh toán (Điều 3) để khách kiểm / điền', fn: function () { doExport('hdk', doc.id, 'pdf'); } }, { label: 'Word', id: 'miHdkDoc', fn: function () { doExport('hdk', doc.id, 'doc'); } },
         { head: 'HĐ bản ký' }, { label: 'PDF', id: 'miHdPdf', fn: function () { doExport('hd', doc.id, 'pdf'); } }, { label: 'Word', id: 'miHdDoc', fn: function () { doExport('hd', doc.id, 'doc'); } }, { sep: true }] : [])
         .concat(doc.type === 'PLHD' ? [{ head: 'Phụ lục HĐ' }, { label: 'PDF', id: 'miPlPdf', fn: function () { doExport('plhd', doc.id, 'pdf'); } }, { label: 'Word', id: 'miPlDoc', fn: function () { doExport('plhd', doc.id, 'doc'); } }, { sep: true }] : [])      // bản 189
-        .concat(d.tpl && d.tpl.id !== d.tpl.cur && hdFormOf(doc) !== 'KH' && S.perms.docs.edit ? [{ label: 'Đổi sang mẫu đang dùng (bản ' + d.tpl.cur_ver + ')', id: 'miTplSwitch', title: 'Văn bản này đang in theo mẫu bản ' + d.tpl.ver, fn: function () { tplSwitch(doc, d.tpl); } }, { sep: true }] : [])
+        .concat(d.tpl && d.tpl.id !== d.tpl.cur && hdFormOf(doc) !== 'KH' && S.perms.docs.edit ? [{ label: 'Đổi sang mẫu ' + (d.tpl.own ? 'riêng của khách' : 'đang dùng') + ' (bản ' + d.tpl.cur_ver + ')', id: 'miTplSwitch', title: 'Văn bản này đang in theo mẫu bản ' + d.tpl.ver, fn: function () { tplSwitch(doc, d.tpl); } }, { sep: true }] : [])
         .concat([{ label: 'DS xuất hóa đơn', id: 'btnInvList', title: 'Tên hàng theo tờ khai nhập khẩu + SL + đơn giá, để xuất hóa đơn', fn: function () { invoiceListModal(doc, lines); } },
           { sep: true }, { label: 'In hàng loạt…', id: 'miBulk', title: 'Chọn đợt giao, tick mẫu (TBGH, BBGH, BBGNCT, xuất xưởng, bảo hành' + (doc.type === 'HD' ? ', HĐ' : '') + '), xuất 1 lần', fn: function () { bulkPrintModal(doc); } }, { sep: true }, printModelItem()]);      // bản 90; bản 105: cột Model khi in
     }, { id: 'btnDocPrint', title: 'In hợp đồng, danh sách xuất hóa đơn, in hàng loạt' }));
@@ -5144,6 +5145,7 @@ PAGES.doc = function (p, q) {
     if (d.from) v.appendChild(h('div', { class: 'card tkchk warn', id: 'copyNote' }, 'Bản sao của ' + d.from.code + ', chưa lưu. Kiểm tra số văn bản, ngày ký, dòng hàng rồi bấm "Lưu" (mã mới cấp khi lưu). Giá mua từ đơn mua / tờ khai không chép.'));
     if (doc.type === 'PLHD') v.appendChild(h('div', { class: 'card' }, 'Phụ lục HĐ có thể điều chỉnh đơn giá / số lượng của dòng hàng trong hợp đồng, hoặc thêm sản phẩm khác. Giá trị hợp đồng hiện hành = HĐ gốc + các PLHD.'));
     v.appendChild(formCard('Thông tin ' + (doc.type === 'HD' ? 'hợp đồng' : doc.type === 'PLHD' ? 'phụ lục HĐ' : 'PO'), f, 'docHead'));
+    if (!isNew && d.tpl) { var tBar = tplBar(doc, d.tpl, function () { return doc.type === 'HD' && !!f.inputs.hd_form && f.inputs.hd_form.value === 'KH'; }); v.querySelector('#docHead').appendChild(tBar.el); if (f.inputs.hd_form) f.inputs.hd_form.addEventListener('change', tBar.draw); }      // bản 197
     var pendingFiles = [];
     if (doc.type === 'PLHD' && !isNew) v.appendChild(plhdHistoryCard(doc, sibs));
     /* bản 72: thứ tự khối — Thông tin → Dòng hàng → nội dung HĐ / điều khoản → Chứng từ kèm theo (gập) → kho, chi phí → Tệp đính kèm cuối cùng */
@@ -5296,7 +5298,7 @@ function termPresetSel(terms, cur, done, oldTpl, oldSet, id) {
 var HD_FORMS = [['HATO', 'Mẫu Ha To'], ['KH', 'Mẫu khách hàng']];
 var HD_FORM_TIP = 'Mẫu Ha To: app in hợp đồng đầy đủ (Bên A/B, Điều 1–8). Mẫu khách hàng: khách soạn HĐ, app chỉ nhập điều kiện thanh toán + chứng từ (tên, số lượng), không in HĐ; file HĐ của khách đính kèm ở Hồ sơ tệp.';
 function tplSwitch(doc, t) {      // bản 189: HĐ / phụ lục đã tạo → in theo mẫu đang dùng
-  confirmBox('Đổi mẫu in từ bản ' + t.ver + ' sang bản ' + t.cur_ver + '? Số liệu giữ nguyên, chỉ chữ của mẫu thay đổi.', function () {
+  confirmBox('Đổi mẫu in từ ' + (t.own ? 'mẫu chung' : 'bản ' + t.ver) + ' sang ' + (t.own ? 'mẫu riêng của khách, ' : '') + 'bản ' + t.cur_ver + '? Số liệu giữ nguyên, chỉ chữ của mẫu thay đổi.', function () {
     safe(call('docTplSwitch', { id: doc.id })).then(function (r) { if (!r) return; toast('Đã đổi sang mẫu bản ' + r.ver + (r.kept.length ? '. Giữ chữ đã sửa riêng: ' + r.kept.join(', ') : '')); route(); });
   }, 'Đổi mẫu');
 }
@@ -6759,12 +6761,12 @@ function tplExport(kind, last, draft, title) {
   if (!last) return toast('Chưa có ' + (kind === 'HD' ? 'hợp đồng' : 'phụ lục') + ' nào để xem thử.', true);
   return safe(call('export', { kind: kind === 'HD' ? 'hd' : 'plhd', id: last.id, format: 'html', tpl_draft: draft })).then(function (r) { if (r) printPreview(title + ' · số liệu ' + last.code, r.html); });
 }
-function tplDown(kind, id) { return safe(call('docTplFile', { kind: kind, id: id || '' }).then(function (r) { return DocxWrite.convert(r); })).then(function (r) { if (r) { dl(r.name, r.mime, r.base64); toast('Đã tải ' + r.name); } }); }
+function tplDown(kind, id, did) { return safe(call('docTplFile', { kind: kind, id: id || '', doc_id: did || '' }).then(function (r) { return DocxWrite.convert(r); })).then(function (r) { if (r) { dl(r.name, r.mime, r.base64); toast('Đã tải ' + r.name); } }); }
 /* thẻ Cấu hình → Mẫu hợp đồng */
 function tplCard() {
   var box = h('div', null, h('div', { class: 'mut' }, 'Đang tải…')), ed = S.perms.config.edit, card = h('div', { class: 'card', id: 'cfgTpl' }, h('h3', null, 'Mẫu hợp đồng'), box);
-  var fi = h('input', { type: 'file', accept: '.docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document', id: 'tplFile', style: 'display:none', 'aria-label': 'Chọn file Word mẫu mới' }), pickK = null; card.appendChild(fi);
-  fi.onchange = function () { var f = fi.files[0]; fi.value = ''; if (f && pickK) tplUpload(pickK, f, load); };
+  var fi = h('input', { type: 'file', accept: '.docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document', id: 'tplFile', style: 'display:none', 'aria-label': 'Chọn file Word mẫu mới' }), pickK = null, pickX = null; card.appendChild(fi);
+  fi.onchange = function () { var f = fi.files[0]; fi.value = ''; if (f && pickK) tplUpload(pickK, f, load, pickX); };
   function load() {
     return safe(call('docTplList', {})).then(function (ks) {
       if (!ks) return; box.innerHTML = '';
@@ -6772,30 +6774,67 @@ function tplCard() {
         var c = k.list.filter(function (x) { return x.id === k.cur; })[0];
         return h('tr', { 'data-kind': k.kind }, h('td', null, h('b', null, k.label)), h('td', null, 'Bản ' + c.ver + ' · ' + c.name), h('td', null, c.from ? D(c.from) : 'Từ đầu'),
           h('td', null, h('div', { class: 'bar2', style: 'justify-content:flex-end;margin:0' }, h('button', { type: 'button', 'data-a': 'down', onclick: function () { tplDown(k.kind, k.cur); } }, 'Tải mẫu xuống'),
-            ed ? h('button', { type: 'button', 'data-a': 'up', onclick: function () { pickK = k; fi.click(); } }, 'Tải mẫu mới lên') : null,
+            ed ? h('button', { type: 'button', 'data-a': 'up', onclick: function () { pickK = k; pickX = null; fi.click(); } }, 'Tải mẫu mới lên') : null,
             k.list.length > 1 ? h('button', { type: 'button', 'data-a': 'old', onclick: function () { tplOld(k, load); } }, 'Bản cũ (' + (k.list.length - 1) + ')') : null)));
-      })))));
-      box.appendChild(h('p', { class: 'mut', style: 'margin:8px 0 4px' }, 'Tải mẫu xuống, sửa chữ trong Word rồi tải lên. Giữ nguyên các ô {{…}}: app điền số liệu vào đó. HĐ đã tạo vẫn in theo mẫu cũ, số liệu đã nhập không đổi.'));
+      }), [].concat.apply([], ks.map(function (k) { return (k.cust || []).map(function (cu) {      // bản 197: mẫu riêng từng khách
+        var c = cu.list.filter(function (x) { return x.id === cu.cur; })[0], kk = { kind: k.kind, label: (k.kind === 'HD' ? 'Hợp đồng' : 'Phụ lục HĐ') + ' riêng của ' + cu.name, cur: cu.cur, last: k.last, list: cu.list, customer_id: cu.customer_id };
+        return h('tr', { 'data-kind': k.kind, 'data-cust': cu.customer_id }, h('td', null, h('b', null, kk.label)), h('td', null, c ? 'Bản ' + c.ver + ' · ' + c.name : h('span', { class: 'mut' }, 'Đã bỏ, theo mẫu chung')), h('td', null, c && c.from ? D(c.from) : ''),
+          h('td', null, h('div', { class: 'bar2', style: 'justify-content:flex-end;margin:0' }, c ? h('button', { type: 'button', 'data-a': 'down', onclick: function () { tplDown(k.kind, c.id); } }, 'Tải mẫu xuống') : null,
+            ed ? h('button', { type: 'button', 'data-a': 'up', onclick: function () { pickK = kk; pickX = { customer_id: cu.customer_id }; fi.click(); } }, 'Tải mẫu mới lên') : null,
+            cu.list.length > (c ? 1 : 0) ? h('button', { type: 'button', 'data-a': 'old', onclick: function () { tplOld(kk, load); } }, 'Bản cũ (' + (cu.list.length - (c ? 1 : 0)) + ')') : null,
+            ed && c ? h('button', { type: 'button', class: 'dng', 'data-a': 'off', onclick: function () { confirmBox('Bỏ mẫu riêng của ' + cu.name + '? Văn bản tạo từ nay của khách này in theo mẫu chung. Văn bản đã tạo giữ mẫu cũ.', function () { safe(call('docTplUse', { kind: k.kind, id: '', customer_id: cu.customer_id })).then(function (r) { if (r) { toast('Đã bỏ mẫu riêng của ' + cu.name); load(); } }); }, 'Bỏ mẫu riêng'); } }, 'Bỏ mẫu riêng') : null)));
+      }); }))))));
+      box.appendChild(h('p', { class: 'mut', style: 'margin:8px 0 4px' }, 'Tải mẫu xuống, sửa chữ trong Word rồi tải lên. Giữ nguyên các ô {{…}}: app điền số liệu vào đó. HĐ đã tạo vẫn in theo mẫu cũ, số liệu đã nhập không đổi. Mẫu riêng cho từng khách: mở HĐ hoặc phụ lục của khách đó, bấm Tải mẫu lên ở dòng Mẫu in.'));
       box.appendChild(h('details', { class: 'tpl-slots' }, h('summary', null, 'Danh sách ô {{…}} dùng được'), ks.map(function (k) { return h('div', null, h('b', null, k.label), h('div', { class: 'tpl-sl' }, k.slots.map(function (s) { return h('span', null, h('code', null, '{{' + s.k + '}}'), ' ' + s.label + (s.req ? ' (bắt buộc)' : '')); }))); })));
     });
   }
   load(); return card;
 }
-function tplUpload(k, file, done) {
+/* bản 197: x = { doc, info } khi tải từ trang HĐ / PLHĐ (hỏi dùng cho khách / mọi khách / chỉ văn bản này) hoặc { customer_id } khi thay mẫu riêng ở Cấu hình */
+function tplUpload(k, file, done, x0) {
+  var X = x0 || {}, did = X.doc ? X.doc.id : '';
   if (!/\.docx$/i.test(file.name)) return toast('Chỉ nhận file Word .docx (file .doc: mở bằng Word, Lưu thành .docx).', true);
   if (file.size > 5e6) return toast('File quá lớn (tối đa 5 MB). Bỏ bớt hình trong file.', true);
   return safe(file.arrayBuffer().then(DocxRead.read).then(function (r) {
     var tx = {}; Object.keys(TPL_TEXT).forEach(function (s) { if (r.texts[s]) tx[TPL_TEXT[s]] = r.texts[s]; });
-    return call('docTplCheck', { kind: k.kind, html: r.html, texts: tx }).then(function (c) { return { r: r, tx: tx, c: c }; });
+    if (X.doc && !/\{\{/.test(r.html)) return { plain: 1 };
+    return call('docTplCheck', { kind: k.kind, html: r.html, texts: tx, doc_id: did }).then(function (c) { return { r: r, tx: tx, c: c }; });
   })).then(function (x) {
-    if (!x) return; var c = x.c, sl = function (a) { return a.map(function (s) { return '{{' + s + '}}'; }).join(', '); }, draft = { html: x.r.html, texts: x.tx }, msg = [];
+    if (!x) return; if (x.plain) return tplPlain(X.doc, file, done);
+    var scp = S.perms.config.edit ? (X.info && X.info.customer ? 'KH' : '') : 'DOC', c = x.c, sl = function (a) { return a.map(function (s) { return '{{' + s + '}}'; }).join(', '); }, draft = { html: x.r.html, texts: x.tx }, msg = [];
     if (c.miss.length) msg.push('Thiếu ' + sl(c.miss) + '.'); if (c.bad.length) msg.push('Không hiểu ô ' + sl(c.bad) + '. Xem danh sách ô dùng được.'); if (c.alone.length) msg.push(sl(c.alone) + ' phải đứng riêng một dòng.');
     modal({ title: k.label + ': ' + file.name, body: h('div', { id: 'tplCheck' }, c.ok ? h('div', { class: 'tpl-ok' }, '✓ Đủ ' + c.need + '/' + c.need + ' ô bắt buộc. ' + (k.last ? 'Xem thử với ' + k.last.code + ' rồi bấm Dùng mẫu này.' : 'Bấm Dùng mẫu này để áp dụng.')) : h('div', { class: 'tpl-bad' }, msg.join(' ') + ' Chưa nhận mẫu này, mẫu cũ vẫn chạy.'),
       c.ok && c.off.length ? h('p', { class: 'mut' }, 'Mẫu không có ô: ' + c.off.join(', ') + '. Số liệu đó sẽ không in.') : null, x.r.warns.length ? h('p', { class: 'mut' }, x.r.warns.join(' ')) : null,
-      c.ok ? h('p', { class: 'mut' }, (k.kind === 'HD' ? 'HĐ' : 'Phụ lục') + ' tạo từ nay dùng mẫu mới. Bản đã tạo giữ mẫu cũ, muốn đổi thì vào In / Xuất của từng văn bản.') : null),
+      c.ok && X.doc ? h('div', { class: 'tpl-sc', role: 'radiogroup', 'aria-label': 'Dùng mẫu cho' }, h('b', null, 'Dùng cho'), [X.info && X.info.customer && S.perms.config.edit ? ['KH', 'Khách ' + X.info.customer.name, 'Văn bản này và mọi ' + (k.kind === 'HD' ? 'HĐ' : 'phụ lục') + ' tạo sau của khách.'] : null, S.perms.config.edit ? ['', 'Mọi khách', 'Thay mẫu chung Ha To. Khách có mẫu riêng vẫn theo mẫu riêng.'] : null, ['DOC', 'Chỉ văn bản này', 'Không ảnh hưởng văn bản khác.']].filter(Boolean).map(function (a) {
+        return h('label', null, h('input', { type: 'radio', name: 'tplScope', value: a[0], checked: a[0] === scp, onchange: function () { scp = a[0]; } }), h('span', null, a[1], h('small', { class: 'mut' }, a[2]))); })) : null,
+      c.ok && !X.doc ? h('p', { class: 'mut' }, (k.kind === 'HD' ? 'HĐ' : 'Phụ lục') + ' tạo từ nay dùng mẫu mới. Bản đã tạo giữ mẫu cũ, muốn đổi thì vào In / Xuất của từng văn bản.') : null),
       closeLabel: c.ok ? 'Hủy' : 'Đóng', buttons: c.ok ? [k.last ? { label: 'Xem thử', id: 'btnTplTry', fn: function () { tplExport(k.kind, k.last, draft, 'Xem thử mẫu mới'); } } : null,
-        { label: 'Dùng mẫu này', cls: 'pri', id: 'btnTplUse', fn: function (close) { safe(call('docTplSave', { kind: k.kind, name: file.name, html: draft.html, texts: draft.texts })).then(function (r) { if (r) { close(); toast('Đã dùng ' + k.label + ' bản ' + r.ver); done(); } }); } }].filter(Boolean) : [] });
+        { label: 'Dùng mẫu này', cls: 'pri', id: 'btnTplUse', fn: function (close) { safe(call('docTplSave', { kind: k.kind, name: file.name, html: draft.html, texts: draft.texts, doc_id: did, scope: X.doc ? scp : X.customer_id ? 'KH' : '', customer_id: X.customer_id || '' })).then(function (r) { if (r) { close(); toast(X.doc ? 'Đã dùng: ' + r.label : 'Đã dùng ' + k.label + ' bản ' + r.ver); done(); } }); } }].filter(Boolean) : [] });
   });
+}
+/* bản 197: file của khách không có ô {{…}} → app không điền số được, lưu kèm văn bản ở Hồ sơ tệp */
+function tplPlain(doc, file, done) {
+  var vb = doc.type === 'HD' ? 'HĐ' : 'phụ lục';
+  modal({ title: file.name, body: h('div', { id: 'tplPlain' }, h('p', { style: 'margin-top:0' }, 'File này không có ô {{…}} nên app không điền số liệu vào được. Lưu file kèm ' + vb + ' này?'),
+    h('p', { class: 'mut' }, 'Muốn app tự điền: bấm Tải mẫu xuống, xem các ô {{…}} trong đó rồi chép vào file của khách.')), closeLabel: 'Hủy', buttons: [{ label: 'Lưu kèm ' + vb, cls: 'pri', id: 'btnTplAttach', fn: function (close) { close(); tplAttach(doc, file, done); } }] });
+}
+function tplAttach(doc, file, done) { return uploadFiles([file], { project_id: doc.project_id, doc_id: doc.id, kind: DOC_FILE_KIND[doc.type] || '' }, null).then(function (n) { if (n) { toast('Đã lưu ' + file.name + ' ở tab Hồ sơ tệp'); done(); } }); }
+/* bản 197: dòng "Mẫu in" ngay trong HĐ / PLHĐ. khForm() = HĐ theo mẫu khách hàng (app không in, chỉ giữ file của khách) */
+function tplBar(doc, info, khForm) {
+  var el = h('div', { class: 'tplbar vl-keep', id: 'docTpl' }), ed = S.perms.docs.edit, k = { kind: doc.type, label: doc.type === 'HD' ? 'Mẫu hợp đồng' : 'Mẫu phụ lục', last: { id: doc.id, code: dref(doc.code, doc.doc_no) } };
+  var fi = h('input', { type: 'file', id: 'docTplFile', style: 'display:none', 'aria-label': 'Chọn file Word', onchange: function () { var f = fi.files[0]; fi.value = ''; if (!f) return; if (khForm()) return tplAttach(doc, f, route); tplUpload(k, f, route, { doc: doc, info: info }); } });
+  var up = function (t) { return ed ? h('button', { type: 'button', class: 'mini', id: 'btnDocTplUp', onclick: function () { fi.accept = khForm() ? '.docx,.doc,.pdf,image/*' : '.docx'; fi.click(); } }, t) : null; };
+  function draw() {
+    el.innerHTML = ''; el.append(h('span', { class: 'fl' }, 'Mẫu in'));
+    if (khForm()) { el.append(h('span', { class: 'mut' }, 'Khách soạn HĐ, app không in.'), up('Tải file HĐ của khách lên') || '', fi); return; }
+    var s = sel(info.list.map(function (x) { return [x.id, x.label]; }), info.id, function () {
+      var to = info.list.filter(function (x) { return x.id === s.value; })[0]; s.value = info.id;
+      confirmBox('Đổi mẫu in sang "' + to.label + '"? Số liệu giữ nguyên, chỉ chữ của mẫu thay đổi.', function () { safe(call('docTplSwitch', { id: doc.id, tpl: to.id })).then(function (r) { if (!r) return; toast('Đã đổi sang ' + r.label + (r.kept.length ? '. Giữ chữ đã sửa riêng: ' + r.kept.join(', ') : '')); route(); }); }, 'Đổi mẫu');
+    }); s.id = 'docTplSel'; s.setAttribute('aria-label', 'Mẫu in'); if (!ed) s.disabled = true;
+    el.append(s, up('Tải mẫu lên') || '', h('button', { type: 'button', class: 'mini', id: 'btnDocTplDown', onclick: function () { tplDown(doc.type, info.id, doc.id); } }, 'Tải mẫu xuống'),
+      h('button', { type: 'button', class: 'mini', id: 'btnDocTplTry', onclick: function () { tplExport(doc.type, k.last, { id: info.id }, 'Xem thử'); } }, 'Xem thử'), fi);
+  }
+  draw(); return { el: el, draw: draw };
 }
 function tplOld(k, done) {
   var ed = S.perms.config.edit;

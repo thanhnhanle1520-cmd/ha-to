@@ -33,7 +33,7 @@ const SHOT = process.env.SHOT_DIR || '/tmp';
 
   console.log('— 2. Trang HĐ / PO');
   await go('#/doc/' + po.id, 3000);
-  T('tiêu đề không lặp "PO PO…"', await t('#title') === po.code, await t('#title'));
+  T('tiêu đề không lặp "PO PO…"', await t('#title') === (po.doc_no || po.code), await t('#title'));
   const tb = await E(`[...document.querySelectorAll('#docTabs .dtab')].map(b=>({k:b.dataset.k,n:b.querySelector('.dt-n').textContent,need:b.classList.contains('need'),c:getComputedStyle(b).color,dot:getComputedStyle(b,'::before').content,bg:getComputedStyle(b.querySelector('.dt-n')).backgroundColor}))`), K = k => tb.find(x => x.k === k);
   T('tab giao hàng: nhãn vàng nói rõ thiếu gì', K('giao').need && /^Thiếu .* 1 đợt$/.test(K('giao').n) && K('giao').bg === 'rgb(254, 243, 199)', K('giao'));
   T('tab mua hàng: "Thiếu giá vốn 1 dòng"', K('buy').n === 'Thiếu giá vốn 1 dòng', K('buy'));
