@@ -63,7 +63,7 @@ T('phiếu chỉ giao cánh có cột riêng (3 cột)', R.cols.length === 3 && 
 T('Thân: 80 + 93 = 173, còn 204', x.delivered === 173 && x.remaining === 204 && !x.per[gc.id], x);
 T('Cánh: 80 (cả tủ) + 0 + 50 = 130, còn 247, nợ 43 so với thân', x.c && x.c.per[g1.id] === 80 && !x.c.per[g2.id] && x.c.per[gc.id] === 50 && x.c.delivered === 130 && x.c.remaining === 247 && x.c.owe === 43, x.c);
 T('tủ không giao tách: không có dòng Cánh', R.rows[1].c === null, R.rows[1]);
-T('% giao theo thân: 173/382, không cộng cánh', Math.abs(R.pct - 173 / 382) < 1e-9 && R.canh_owe === 43, R.pct);
+T('% giao theo thân: 173/173 của tổng PO (bản 192: HĐ có PO chia cho PO), không cộng cánh', Math.abs(R.pct - 1) < 1e-9 && R.po.no_po === 209000 && R.canh_owe === 43, R.pct);
 R = A('docDelivReport', { id: p3.doc.id }).data;
 T('báo cáo của PO: thân 173/173 còn 0, cánh còn 43', R.rows[0].remaining === 0 && R.rows[0].c.remaining === 43 && R.cols.length === 3, R.rows[0]);
 const nh = G([L(p3, 0, 43, 'CANH')], { date: '2026-12-20', status: 'NHAP' }).data.delivery; R = A('docDelivReport', { id: p3.doc.id }).data;
