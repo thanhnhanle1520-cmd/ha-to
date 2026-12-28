@@ -40,7 +40,7 @@ function certAutoDevice(it) {                       // tự tách tên / kích t
     if (k) { if (!tu) return; q.value = got[k] ? got[k] + (k === 't' ? ' mm' : '') : ''; q.note = ''; }
     params.push(q);
   });
-  return { name: name, spec: spec, model: it.model || '', qty: it.qty, unit: it.unit || '', params: params, src: (it.src || []).filter(Boolean) };
+  return { name: name, name_kh: it.name_kh || '', spec: spec, model: it.model || '', qty: it.qty, unit: it.unit || '', params: params, src: (it.src || []).filter(Boolean) };
 }
 /* ---- Bản 198: đồng bộ ngược. Lưu phiếu xuất xưởng xong, thông số khác nơi gốc (PO, HĐ, báo giá) → hỏi cập nhật luôn. ---- */
 var CERT_LB = { dim: 'Kích thước', mat: 'Vật liệu', t: 'Độ dày', paint: 'Màu / sơn', mount: 'Kiểu lắp' };
@@ -122,6 +122,29 @@ function certSyncAsk(ct, prev) {
     draw();
   });
 }
+/* Bản 199: vừa đổi tên theo khách ở HĐ / PO / phụ lục → các nơi cùng mặt hàng ghi tên khác thì hỏi cập nhật luôn. Trả Promise, xong khi đóng hộp. */
+function khSyncAsk(doc, ids) {
+  return safe(call('khSrc', { doc_id: doc.id, ids: ids })).then(function (r) {
+    if (!r || !r.items.length) return;
+    return new Promise(function (done) {
+      var LBK = { PO: 'PO ', HD: 'HĐ ', PLHD: 'Phụ lục ', BG: 'Báo giá ' }, byDoc = {}, on = {};
+      r.items.forEach(function (x) { x.src.forEach(function (s) { var k = s.kind + '|' + s.no; (byDoc[k] = byDoc[k] || []).push({ x: x, s: s }); on[k] = true; }); });
+      var ks = Object.keys(byDoc), pick = function () { return ks.filter(function (k) { return on[k]; }); }, paint = function () { var b = document.getElementById('btnKhOk'), n = pick().length; if (b) { b.textContent = n ? 'Cập nhật ' + n + ' nơi' : 'Chọn nơi cập nhật'; b.disabled = !n; } };
+      modal({ title: 'Tên theo khách đã đổi ở ' + r.items.length + ' dòng', dismiss: true, onclose: done, body: h('div', { id: 'khSync' },
+        h('div', { class: 'tw' }, h('table', { class: 't csy-t' }, h('thead', null, h('tr', null, h('th', null, 'Tên NCC (Ha To)'), h('th', null, 'Nơi khác đang ghi'), h('th', null, 'Tên theo khách mới'))), h('tbody', null, r.items.map(function (x) {
+          var olds = x.src.map(function (s) { return s.base; }).filter(function (v, i, a) { return a.indexOf(v) === i; });
+          return h('tr', null, h('td', null, x.name), h('td', null, olds.map(function (v) { return h('div', null, v || h('span', { class: 'mut' }, '(trống)')); })), h('td', null, x.name_kh ? h('b', null, x.name_kh) : h('span', { class: 'mut' }, '(trống)')));
+        })))),
+        h('div', { class: 'csy-pl' }, h('b', null, 'Cập nhật luôn ở:'), ks.map(function (k) { var a = byDoc[k], s = a[0].s; return h('label', null, h('input', { type: 'checkbox', checked: true, onchange: function (e) { on[k] = e.target.checked; paint(); } }), h('span', null, (s.no.toUpperCase().replace(/^HD/, 'HĐ').indexOf(LBK[s.kind].trim().toUpperCase()) === 0 ? '' : LBK[s.kind]) + s.no + ', ' + a.length + ' dòng')); })),
+        h('p', { class: 'mut', style: 'margin:8px 0 0' }, 'Phiếu giao nháp tự đổi theo. Phiếu đã giao và HĐ đã ký có sẵn tên thì giữ nguyên.')),
+        closeLabel: 'Chỉ sửa văn bản này', buttons: [{ label: 'Cập nhật ' + ks.length + ' nơi', cls: 'pri', id: 'btnKhOk', fn: function (close) {
+          var sets = []; pick().forEach(function (k) { byDoc[k].forEach(function (z) { sets.push({ kind: z.s.kind, item_id: z.s.item_id, base: z.s.base, name_kh: z.x.name_kh }); }); });
+          if (!sets.length) return toast('Chưa chọn nơi nào để cập nhật', true);
+          safe(call('khSyncApply', { doc_id: doc.id, sets: sets })).then(function (z) { if (z) { toast('Đã cập nhật tên theo khách ở ' + pick().length + ' nơi'); close(); } });
+        } }] });
+    });
+  });
+}
 function certBlank(devs) { var n = 0; devs.forEach(function (d) { (d.params || []).forEach(function (q) { if (q.desc && !String(q.value || '').trim() && !String(q.note || '').trim() && (/kích thước|dimen/i.test(q.desc) ? (d.params.length > 1) : true)) n++; }); }); return n; }
 function certDate(dlDate) { var t = new Date(String(dlDate).slice(0, 10) + 'T00:00:00Z'); if (isNaN(t)) return ''; t.setUTCDate(t.getUTCDate() - 1); return t.toISOString().slice(0, 10); }      // bản 130: ngày xuất xưởng = ngày giao − 1
 function certForm(rec, docs, lines, projectId) {
@@ -138,7 +161,7 @@ function certForm(rec, docs, lines, projectId) {
       f.set('site', pj.kind === 'LE' ? (r.delivery.place || custName(pj.customer_id)) : (pj.name || ''));
       var by2 = {}, order = [];
       r.items.forEach(function (it) { if (it.part === 'CANH' && r.items.some(function (x) { return x.doc_item_id === it.doc_item_id && x.part !== 'CANH'; })) return;      // cánh giao cùng phiếu với thân: 1 thiết bị
-        var sn = it.spec_now == null ? it.spec : it.spec_now, k = it.name + '|' + it.model + '|' + (sn || ''); it = Object.assign({}, it, { spec: sn }); if (by2[k]) { by2[k].qty = num(by2[k].qty) + num(it.qty); by2[k].src.push(it.doc_item_id); } else { by2[k] = Object.assign({}, it, { qty: num(it.qty), src: [it.doc_item_id] }); order.push(k); } });
+        var sn = it.spec_now == null ? it.spec : it.spec_now, k = it.name + '|' + it.model + '|' + (sn || '') + '|' + (it.name_kh || ''); it = Object.assign({}, it, { spec: sn }); if (by2[k]) { by2[k].qty = num(by2[k].qty) + num(it.qty); by2[k].src.push(it.doc_item_id); } else { by2[k] = Object.assign({}, it, { qty: num(it.qty), src: [it.doc_item_id] }); order.push(k); } });
       devs.length = 0; order.forEach(function (k) { devs.push(certAutoDevice(by2[k])); });
       f.inputs.doc_id = f.inputs.doc_id || null; rec.doc_id = (r.items[0] || {}).doc_id || rec.doc_id || '';
       draw(); var nb = certBlank(devs); toast('Đã điền từ ' + r.delivery.code + (nb ? '. Còn ' + nb + ' thông số chưa đọc được, cần điền tay' : ''), false, nb ? { ms: 8000 } : null);
@@ -158,7 +181,7 @@ function certForm(rec, docs, lines, projectId) {
       var tb = h('tbody');
       devs.forEach(function (d, di) {
         tb.appendChild(h('tr', null, h('td', { class: 'c', style: 'width:34px' }, di + 1),
-          h('td', null, h('input', { type: 'text', value: d.name || '', oninput: function (e) { d.name = e.target.value; } })),
+          h('td', null, h('input', { type: 'text', value: d.name || '', oninput: function (e) { d.name = e.target.value; } }), d.name_kh ? h('div', { class: 'mut kh-sub' }, '(' + d.name_kh + ')') : null),
           h('td', null, h('input', { type: 'text', value: d.spec || '', placeholder: 'KT …', oninput: function (e) { d.spec = e.target.value; } })),
           h('td', { class: 'n', style: 'width:90px' }, h('input', { type: 'number', step: 'any', value: d.qty == null ? '' : d.qty, oninput: function (e) { d.qty = num(e.target.value); } })),
           h('td', { style: 'width:80px' }, h('input', { type: 'text', value: d.unit || '', oninput: function (e) { d.unit = e.target.value; } })),
@@ -641,7 +664,7 @@ PAGES.doc = function (p, q) {
     /* bản 72: nhóm ô + độ rộng theo nội dung (Bên mua / Số và ngày / Thanh toán) */
     var LAY = { project_id: ['l', 'Bên mua'], po_kind: ['l'], parent_id: ['l'], customer_id: ['l'], status: ['l'], doc_no: ['m', 'Số và ngày'], sign_date: ['s'], hd_form: ['m'], hd_copies: ['s'], delivery_date: ['s'], vat_pct: ['xs'], currency: ['xs', 'Thanh toán'], pay_method: ['l'], late_penalty: ['m'] };
     fields.forEach(function (x) { var l = LAY[x.k]; if (!l) return; x.w = l[0]; if (l[1]) x.group = l[1]; });
-    var f = form(fields, doc), le = lineEditor({ mode: 'doc', lines: lines, buy: d.buy || {}, getVat: function () { return f.inputs.vat_pct ? f.inputs.vat_pct.value : 10; } }), hdc = null;
+    var f = form(fields, doc), le = lineEditor({ mode: 'doc', lines: lines, buy: d.buy || {}, getCustomer: function () { return (f.inputs.customer_id && f.inputs.customer_id.value) || doc.customer_id || (by(S.projects, 'id')[(f.inputs.project_id && f.inputs.project_id.value) || doc.project_id] || {}).customer_id || ''; }, getVat: function () { return f.inputs.vat_pct ? f.inputs.vat_pct.value : 10; } }), hdc = null;
     vatSync(f.inputs.vat_pct, le);
     /* bản 169: Hình thức thanh toán của HĐ = cách trả tiền (chuyển khoản / tiền mặt), không phải điều kiện thanh toán (đã nhập ở khối Điều kiện thanh toán).
        HĐ cũ lỡ chép câu điều kiện của BG vào ô này → để trống (in "chuyển khoản"); Phạt chậm có câu mẫu, trống = in câu sẵn trong mẫu HĐ (Điều 5). */
@@ -684,6 +707,7 @@ PAGES.doc = function (p, q) {
           if (!pendingFiles.length) return backToList('docs');
           uploadFiles(pendingFiles.slice(), { project_id: r.doc.project_id, doc_id: r.doc.id, kind: DOC_FILE_KIND[r.doc.type] || '' }, null).then(function (n) { toast('Đã đính kèm ' + n + '/' + pendingFiles.length + ' tệp vào ' + r.doc.code, n < pendingFiles.length); go('doc/' + r.doc.id); });
         };
+        var fin0 = fin; if (r.kh_chg) fin = function () { khSyncAsk(r.doc, r.kh_chg).then(fin0); };      // bản 199: đổi tên theo khách → hỏi cập nhật HĐ / PO / báo giá liên quan
         if (r.po_loose) return poLooseAsk(r.po_loose, fin);      // bản 113: dòng chưa khớp hạng mục HĐ → hỏi ngay khi lưu PO
         fin();
       });
@@ -1026,7 +1050,7 @@ function plhdPicker(doc, d, le, f) {
     var s = sel(lines.map(function (l) { return [l.id, l.name + ' · SL ' + N(l.qty) + ' · ' + M(l.price)]; }), '', null, '— chọn dòng hàng trong HĐ để điều chỉnh —');
     return h('div', { class: 'bar2' }, s, h('button', { onclick: function () {
       var l = lines.filter(function (x) { return x.id === s.value; })[0]; if (!l) return;
-      if (le && le.add) le.add({ vat_line: l.vat != null ? l.vat : '', ref_item_id: l.id, code: l.code, name: l.name, area: l.area || '', model: l.model, brand: l.brand, origin: l.origin, unit: l.unit, qty: l.qty, price: l.price, price_offer: l.price, cost: l.cost_set != null ? (l.cost_set > 0 ? l.cost_set : '') : l.cost, cost_list: (l.cost_list != null && l.cost_list !== '' ? l.cost_list : l.cost), source: 'EXTRA' });
+      if (le && le.add) le.add({ vat_line: l.vat != null ? l.vat : '', ref_item_id: l.id, code: l.code, name: l.name, area: l.area || '', name_kh: l.name_kh || '', model: l.model, brand: l.brand, origin: l.origin, unit: l.unit, qty: l.qty, price: l.price, price_offer: l.price, cost: l.cost_set != null ? (l.cost_set > 0 ? l.cost_set : '') : l.cost, cost_list: (l.cost_list != null && l.cost_list !== '' ? l.cost_list : l.cost), source: 'EXTRA' });
     } }, '+ Điều chỉnh dòng này'), h('span', { class: 'mut' }, 'SL / đơn giá nhập là giá trị mới sau điều chỉnh'));
   };
   if (!d.doc.id && f && f.inputs.parent_id) {               // PLHD mới: lấy dòng của HĐ gốc đang chọn, đổi HĐ thì nạp lại
@@ -1090,7 +1114,7 @@ function poPicker(doc, le, f) {
           var qv = num(r.qi.value); if (!r.ck.checked || qv <= 0) return;
           var ex = le.lines().filter(function (x) { return x.ref_item_id === r.l.id; })[0];
           if (ex) ex.qty = num(ex.qty) + qv;
-          else le.lines().push({ vat_line: r.l.vat != null ? r.l.vat : '', id: '', ref_item_id: r.l.id, code: r.l.code || '', name: r.l.name, spec: r.l.spec || '', area: r.l.area || '', model: r.l.model || '', brand: r.l.brand || '', origin: r.l.origin || '', unit: r.l.unit || '', qty: qv, price: r.l.price, price_offer: r.l.price, cost: r.l.cost_set != null ? (r.l.cost_set > 0 ? r.l.cost_set : '') : r.l.cost, cost_list: r.l.cost_list != null && r.l.cost_list !== '' ? r.l.cost_list : r.l.cost, disc_pct: 0, note: '', source: r.l.source || 'QUOTE' });
+          else le.lines().push({ vat_line: r.l.vat != null ? r.l.vat : '', id: '', ref_item_id: r.l.id, code: r.l.code || '', name: r.l.name, spec: r.l.spec || '', area: r.l.area || '', name_kh: r.l.name_kh || '', model: r.l.model || '', brand: r.l.brand || '', origin: r.l.origin || '', unit: r.l.unit || '', qty: qv, price: r.l.price, price_offer: r.l.price, cost: r.l.cost_set != null ? (r.l.cost_set > 0 ? r.l.cost_set : '') : r.l.cost, cost_list: r.l.cost_list != null && r.l.cost_list !== '' ? r.l.cost_list : r.l.cost, disc_pct: 0, note: '', source: r.l.source || 'QUOTE' });
           n++;
         }); };
         if (!rows.some(function (r) { return r.ck.checked && num(r.qi.value) > 0; })) return toast('Chưa chọn dòng nào', true);
@@ -1238,7 +1262,7 @@ PAGES.delivery = function (p, q) {
        Từ 2 văn bản trở lên: xem gộp (mỗi PO một cột) hoặc từng dòng PO. Dữ liệu vẫn mỗi PO một dòng. ===== */
     var RB = {}, DM = {}, poc = dv.po_cols && !Array.isArray(dv.po_cols) ? { v: dv.po_cols.v || '', n: Object.assign({}, dv.po_cols.n), g: (dv.po_cols.g || []).slice() } : { v: '', n: {}, g: [] }, mxBox = h('div', { id: 'dlMx' }), drawPick = function () { };
     le.insertBefore(mxBox, le.firstChild);
-    var gItems = function () { return lines.map(function (l) { var r = RB[l.doc_id + '|' + l.doc_item_id] || {}; return { doc_id: l.doc_id, name: l.name, model: l.model || r.model || '', unit: l.unit, part: l.part || '', brand: r.brand || '', spec: r.spec || '', area: r.area || '' }; }); };      // bản 194: so cả hãng, quy cách, khu vực của dòng gốc như lúc in
+    var gItems = function () { return lines.map(function (l) { var r = RB[l.doc_id + '|' + l.doc_item_id] || {}; return { doc_id: l.doc_id, name: l.name, model: l.model || r.model || '', unit: l.unit, part: l.part || '', brand: r.brand || '', spec: r.spec || '', area: r.area || '', name_kh: l.name_kh || '' }; }); };      // bản 194: so cả hãng, quy cách, khu vực của dòng gốc như lúc in
     var docIds = function () { return poGroup_(lines).docs; }, isLk = function () { return le.classList.contains('le-lock'); };
     leftOfL = function (l) { var r = RB[l.doc_id + '|' + l.doc_item_id]; if (!r) return null; var q0 = Math.max(0, r.remaining); return l.part === 'CANH' ? Math.max(0, r.canh_left) : l.part === 'THAN' || !partOk(l) ? q0 : Math.max(0, Math.min(r.remaining, r.canh_left)); };
     var mxOn = function () { return poColsOn_({ po_cols: poc, towers: towers }, docIds().length); };
@@ -1295,7 +1319,7 @@ PAGES.delivery = function (p, q) {
       var owe = function (r) { return r.remaining > 0 || (partOk(r) && r.canh_left > 0); };      // bản 131, 164: còn hàng, hoặc còn nợ cánh tủ
       var left = {}, viaPo = {}; rows.forEach(function (r) { if (owe(r)) left[r.doc_id] = (left[r.doc_id] || 0) + 1; if (r.po_cover > 0) viaPo[r.doc_id] = 1; });      // bản 185: HĐ đã ra PO → PO đứng trước, HĐ chỉ còn phần chưa ra PO
       var dIds = Object.keys(docsMap).filter(function (k) { return left[k] && !viaPo[k]; }).concat(Object.keys(docsMap).filter(function (k) { return left[k] && viaPo[k]; }), Object.keys(docsMap).filter(function (k) { return !left[k]; }));
-      var mk = function (r, pv, qv) { return { id: '', doc_id: r.doc_id, doc_item_id: r.doc_item_id, doc_code: dcode(r), code: r.code, name: partName(r.name, pv), model: r.model, unit: r.unit, qty: qv, note: '', part: pv }; };
+      var mk = function (r, pv, qv) { return { id: '', doc_id: r.doc_id, doc_item_id: r.doc_item_id, doc_code: dcode(r), code: r.code, name: partName(r.name, pv), name_kh: r.name_kh || '', model: r.model, unit: r.unit, qty: qv, note: '', part: pv }; };
       var hasL = function (r) { return lines.some(function (l) { return l.doc_id === r.doc_id && l.doc_item_id === r.doc_item_id; }); };
       /* hàng còn lại của văn bản: thân đã giao đủ mà còn nợ cánh → dòng Cánh; còn lại lấy cả tủ / cả hàng */
       var restOf = function (id) { return rows.filter(function (r) { return r.doc_id === id && owe(r) && !hasL(r); }).map(function (r) { return r.remaining > 0 ? mk(r, '', r.remaining) : mk(r, 'CANH', r.canh_left); }); };
@@ -2060,7 +2084,7 @@ function quickDeliv(doc, g, reload) {
       h('td', { class: 'r' }, N(l.delivered)), h('td', { class: 'r mut' }, l.pending ? N(l.pending) : ''), h('td', { class: 'r' }, N(l.remaining)), h('td', { class: 'r' }, inp)));
   });
   var save = function (force, why) {
-    var items = rows.filter(function (l) { return num(qty[l.doc_item_id]) > 0; }).map(function (l) { return { doc_id: doc.id, doc_item_id: l.doc_item_id, code: l.code, name: l.name, model: l.model, unit: l.unit, qty: num(qty[l.doc_item_id]) }; });
+    var items = rows.filter(function (l) { return num(qty[l.doc_item_id]) > 0; }).map(function (l) { return { doc_id: doc.id, doc_item_id: l.doc_item_id, code: l.code, name: l.name, name_kh: l.name_kh || '', model: l.model, unit: l.unit, qty: num(qty[l.doc_item_id]) }; });
     if (!items.length) return toast('Nhập số lượng giao cho ít nhất 1 dòng', true);
     var rec = { project_id: doc.project_id, date: di.value || today(), status: st.value, place: pl.value.trim(), receiver: rc.value.trim(), copies: S.cfg.bb_copies || 2, copies_a: S.cfg.bb_copies_a || 1, copies_b: S.cfg.bb_copies_b || 1 };
     safe(call('save', { table: 'deliveries', rec: rec, items: items, force: !!force, over_reason: why || '', ask_pay: 1 })).then(function (r) {
