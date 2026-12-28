@@ -38,7 +38,7 @@ let ok = 0, bad = 0; const T = (n, c, x) => { if (c) { ok++; console.log('  ✓'
 
   console.log('— 2. Không tạo tệp thứ hai khi Drive đã có');
   await E(`(()=>{const m=HatoStore.meta();delete m.versions.TASKS;return 1})()`);
-  await A('taskSave', { rec: { title: 'Việc lúc chưa biết tệp', end_date: '2026-12-05' } }); await sync(); await sync();
+  await A('taskSave', { rec: { title: 'Việc lúc chưa biết tệp', end_date: '2099-12-05' } }); await sync(); await sync();
   T('vẫn 1 tệp TASKS.json', (await files('TASKS.json')).length === 1, await files('TASKS.json'));
   n = await titles(); T('đủ 4 việc', n.length === 4, n);
 

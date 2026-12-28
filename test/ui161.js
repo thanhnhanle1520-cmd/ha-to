@@ -13,7 +13,7 @@ const SHOT = process.env.SHOT_DIR || '/tmp';
   const K = (t, k) => t.find(x => x.k === k) || {};
   const cu = (await A('save', { table: 'customers', rec: { name: 'Công ty HSTT 161' } })).data;
   const pj = (await A('save', { table: 'projects', rec: { name: 'DA 161', customer_id: cu.id } })).data;
-  const hd = (await A('save', { table: 'docs', rec: { type: 'HD', project_id: pj.id, customer_id: cu.id, sign_date: '2026-12-01', doc_no: 'HĐ 161', terms: [{ tid: 'T161a', name: 'Thanh toán đợt 1', pct: 100, days: 30, base: 'sign', remind: 7 }], ext: { pay_list: [{ name: 'Giấy đề nghị thanh toán', qty: 1, form: 'Bản gốc' }, { name: 'Hóa đơn GTGT', qty: 1, form: 'Bản gốc' }] } }, items: [{ name: 'Tủ', unit: 'Cái', qty: 1, price: 1000000 }] })).data.doc;
+  const hd = (await A('save', { table: 'docs', rec: { type: 'HD', project_id: pj.id, customer_id: cu.id, sign_date: new Date(Date.now() + 7 * 36e5).toISOString().slice(0, 10), doc_no: 'HĐ 161', terms: [{ tid: 'T161a', name: 'Thanh toán đợt 1', pct: 100, days: 30, base: 'sign', remind: 7 }], ext: { pay_list: [{ name: 'Giấy đề nghị thanh toán', qty: 1, form: 'Bản gốc' }, { name: 'Hóa đơn GTGT', qty: 1, form: 'Bản gốc' }] } }, items: [{ name: 'Tủ', unit: 'Cái', qty: 1, price: 1000000 }] })).data.doc;
   await E(`MEMO={};reloadLookups()`); await sleep(400);
   await go('#/doc/' + hd.id + '/money', 3500);
   let t = await tabs();
