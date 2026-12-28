@@ -523,11 +523,11 @@ function convertModalOpen(qt, ask) {
     paySlot.innerHTML = ''; var t = type.value, d = pay && pay[t]; payBox = null; if (!d) return;
     paySlot.appendChild(h('div', { class: 'fl', id: 'cvPayLb' }, 'Điều kiện thanh toán'));
     if (t === 'PO' && pay.po_hd) { paySlot.appendChild(h('div', { class: 'mut' }, 'PO thuộc ' + pay.po_hd + ': thu tiền theo điều kiện của hợp đồng.')); return; }
-    var cur = paySt[t] || (paySt[t] = { src: d.da ? 'DA' : d.kh ? 'KH' : 'BG' }), nm = 'cvp' + t, list = h('div', { class: 'cvp', role: 'radiogroup', 'aria-labelledby': 'cvPayLb' });
+    var cur = paySt[t] || (paySt[t] = { src: d.bg.own ? 'BG' : d.da ? 'DA' : d.kh ? 'KH' : 'BG' }), nm = 'cvp' + t, list = h('div', { class: 'cvp', role: 'radiogroup', 'aria-labelledby': 'cvPayLb' });
     var opt = function (k, title, sub, tag) { var on = cur.src === k; return h('label', { class: 'cvp-i' + (on ? ' on' : ''), 'data-src': k }, h('input', { type: 'radio', name: nm, value: k, checked: on, onchange: function () { cur.src = k; payDraw(); var e = paySlot.querySelector('.cvp-i.on ' + (k === 'DA' && payBox ? '.pcb input' : 'input')); if (e) e.focus(); } }), h('span', { class: 'cvp-b' }, h('b', null, title), sub), tag ? h('span', { class: 'badge ' + tag[1] }, tag[0]) : null); };
-    var auto = d.src || 'BG', tagOf = function (k) { return k === auto ? ['chọn sẵn', 'b-ok'] : null; };
+    var auto = d.bg.own ? 'BG' : d.src || 'BG', tagOf = function (k) { return k === auto ? ['chọn sẵn', 'b-ok'] : null; };
     if (d.kh) list.appendChild(opt('KH', 'Theo khách hàng', h('span', { class: 'mut' }, d.kh.text), tagOf('KH')));
-    list.appendChild(opt('BG', 'Theo báo giá', h('span', { class: 'mut' }, d.bg.text), d.bg.diff ? ['khác khách hàng', 'b-warn'] : tagOf('BG')));
+    list.appendChild(opt('BG', 'Theo báo giá', h('span', { class: 'mut' }, d.bg.text), d.bg.own ? ['đã chốt ở báo cáo báo giá', 'b-ok'] : d.bg.diff ? ['khác khách hàng', 'b-warn'] : tagOf('BG')));
     if (!pay.le) {
       var on = cur.src === 'DA';
       if (on) { payBox = payCondBox((function () { var o = {}; o[t] = cur.own || (d.da ? d.da.cond : { adv: (d.kh && d.kh.cond.adv) || '', when: 'after', days: 30, base: 'lot' }); return o; })(), { keys: [t], none: 'Nhập điều kiện đã đàm phán', blank: '— chọn —', onChange: function () { if (payBox) cur.own = payBox.get()[t]; } }); payBox.el.classList.add('one'); }
