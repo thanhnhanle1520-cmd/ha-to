@@ -3,7 +3,7 @@
  * Dữ liệu: Google Sheet (script gắn trực tiếp vào file). Giao diện: Index.html
  * Chạy hàm setup() một lần để tạo các sheet, rồi Deploy > Web app.
  */
-const APP_VERSION = '1.188.0';
+const APP_VERSION = '1.189.0';
 const TZ = 'Asia/Ho_Chi_Minh';
 const PRICE_SHEETS = ['DuLieu_Chung', 'Trang tính1']; // sheet bảng giá (cập nhật trực tiếp trên trang tính)
 const CACHE_TTL = 600;      // giây (10 phút); keepWarm làm mới mỗi 5 phút nên cache luôn nóng
@@ -83,6 +83,7 @@ const TABLES = {
   RFQS: ['id', 'code', 'project_id', 'customer_id', 'file_name', 'file_id', 'file_url', 'sheet', 'header_row', 'header_last', 'map', 'opts', 'rows', 'groups', 'quote_id', 'n_rows', 'n_lines', 'created_by', 'created_at', 'updated_at'],
   // Bản 120: Quyết toán. Chi phí dự án KHÔNG chép sang đây: dòng nhóm C chính là COSTS có settle_id (1 nguồn, 2 chiều).
   // status: NHAP (Chưa gửi, chỉ 1 phiếu gom chi phí mới) / DA_GUI (khóa) / DA_TT (đã thanh toán). LINES: kind UNG (tạm ứng đã nhận) / TK (chi phí theo tờ khai, bản 121)
+  OLD_STATS: ['id', 'kind', 'year', 'month', 'customer_id', 'customer_name', 'signed', 'revenue', 'profit', 'n_hd', 'n_po', 'n_kh', 'updated_at'],      // bản 202: số các năm trước nhập tay cho Dashboard (T theo tháng, K theo khách, M mục tiêu năm); ô trống = chưa có số
   SETTLEMENTS: ['id', 'code', 'date', 'to_person', 'requester', 'note', 'status', 'sent_at', 'sent_by', 'send_count', 'paid_at', 'created_by', 'created_at', 'updated_at', 'send_via', 'rev', 'edit_reason'],
   SETTLEMENT_LINES: ['id', 'settle_id', 'kind', 'decl_id', 'type', 'amount', 'date', 'note', 'line_no', 'updated_at'],
   DOC_TPLS: ['id', 'kind', 'ver', 'name', 'html', 'texts', 'active', 'active_from', 'created_by', 'created_at', 'updated_at', 'customer_id', 'doc_id'],      // bản 189: mẫu in HĐ / PLHĐ tải lên, mỗi lần 1 bản · bản 197: customer_id = mẫu riêng của khách, doc_id = chỉ 1 văn bản; cả 2 trống = mẫu chung
@@ -989,7 +990,7 @@ var ACTIONS = {};
 
 // Gộp nhiều lần đọc vào MỘT lượt gọi máy chủ (mỗi lượt gọi Apps Script tốn khoảng 1 giây chờ mạng)
 ACTIONS.batch = function (u, p) {
-  var calls = (p.calls || []).slice(0, 10), READ_OK = { list: 1, dashboard: 1, projectBundle: 1, projectSteps: 1, docHub: 1, deliveryStats: 1, catalogList: 1 };
+  var calls = (p.calls || []).slice(0, 10), READ_OK = { list: 1, dashboard: 1, dashReport: 1, projectBundle: 1, projectSteps: 1, docHub: 1, deliveryStats: 1, catalogList: 1 };
   return calls.map(function (c) {
     try {
       if (!READ_OK[c.a]) throw new Error('Không gộp được: ' + c.a);
@@ -3696,11 +3697,11 @@ function projectFlow_(pid) {
       var q0 = basisDone_(l), left = q0 - (used[k] || 0), q = Math.max(0, Math.min(dq_(it), left));
       if (!(q > 0)) return;
       used[k] = (used[k] || 0) + q;
-      ev.push({ d: String(d.date).slice(0, 10), rev: q * l.price, cogs: q0 > 0 ? l.cogs_a * q / q0 : 0 });
+      ev.push({ d: String(d.date).slice(0, 10), rev: q * l.price, cogs: q0 > 0 ? l.cogs_a * q / q0 : 0, doc: l.doc_id, code: l.code || '', name: l.name || '' });
     });
   });
-  (idx.costsByProject[pid] || []).forEach(function (x) { if (x.payer !== 'KHACH') ev.push({ d: String(x.date || x.created_at || '').slice(0, 10), cost: num_(x.amount) }); });
-  Object.keys(c.docs).forEach(function (id) { var e = c.docs[id], d = e.doc; if (!e.signed) return; ev.push({ d: String(d.sign_date || d.created_at || '').slice(0, 10), signed: e.signed }); });
+  (idx.costsByProject[pid] || []).forEach(function (x) { if (x.payer !== 'KHACH') ev.push({ d: String(x.date || x.created_at || '').slice(0, 10), cost: num_(x.amount), doc: x.doc_id || '' }); });
+  Object.keys(c.docs).forEach(function (id) { var e = c.docs[id], d = e.doc; if (!e.signed) return; ev.push({ d: String(d.sign_date || d.created_at || '').slice(0, 10), signed: e.signed, doc: id }); });
   return ev;
 }
 function monthEnd_(ym) { return addDays_(addMonths_(ym + '-01', 1), -1); }      // ngày cuối tháng thật (30/09, 28/02…)
@@ -3760,6 +3761,312 @@ function dashTrend_(u, p, projects, out) {
     (idx.delByProject[x.id] || []).forEach(function (d) { var dd = String(d.date || '').slice(0, 10); if (d.status === 'NHAP' && dd >= td && (!nextD[x.id] || dd < nextD[x.id])) nextD[x.id] = dd; });
     x.next_date = nextD[x.id] || '';
   });
+}
+
+
+/* ===== Bản 202: Dashboard mới (Tăng trưởng · Khách hàng · Vận hành). Mọi số tính ở đây; giao diện, bản in, Excel chỉ hiện lại. =====
+   Giá trị ký = e.signed của calcProject_ (HĐ có PO → tổng PO). Doanh thu, giá vốn, chi phí = projectFlow_ (theo ngày giao / ngày chi).
+   HĐ đếm theo ngày ký; "PO riêng" = PO không thuộc HĐ; PO thuộc HĐ đếm riêng (pohd), không cộng vào số văn bản. Khách = khách của VĂN BẢN (không phải khách của dự án).
+   OLD_STATS = số các năm trước do người dùng nhập, chỉ để so sánh: T = theo tháng (month 1–12; 0 = cả năm), K = theo khách trong năm, M = mục tiêu năm.
+   Tháng đã có chứng từ trong app thì lấy theo chứng từ, số nhập của tháng đó không dùng → không cộng hai lần. */
+var OLD_NUM_ = ['signed', 'revenue', 'profit', 'n_hd', 'n_po', 'n_kh'];
+function oldNum_(v) { return v === '' || v == null ? null : num_(v); }
+function dashKey_(id, name) { return id || 'n:' + strip_(name).replace(/\s+/g, ' ').trim(); }
+function oldCustN_() { var m = {}; readTable_('CUSTOMERS').forEach(function (c) { [c.name, c.short_name].forEach(function (n) { n = dashKey_('', n).slice(2); if (n && !m[n]) m[n] = c.id; }); }); return m; }      // tên khách (không dấu, bỏ khoảng trắng thừa) → mã khách
+function dashOld_() {
+  var o = { T: {}, K: [], M: {} }, byN = oldCustN_();
+  readTable_('OLD_STATS').forEach(function (r) {
+    var x = { id: r.id, kind: r.kind, year: String(r.year), month: Number(r.month) || 0, customer_id: r.customer_id || '', customer_name: r.customer_name || '' }; OLD_NUM_.forEach(function (k) { x[k] = oldNum_(r[k]); });
+    if (!/^\d{4}$/.test(x.year)) return;
+    if (x.kind === 'M') { if (x.signed > 0) o.M[x.year] = x.signed; return; }
+    if (!OLD_NUM_.some(function (k) { return x[k] != null && (x.kind === 'T' || x[k]); })) return;
+    if (x.kind === 'T') (o.T[x.year] = o.T[x.year] || {})[x.month] = x; else if (x.kind === 'K') { if (!x.customer_id) x.customer_id = byN[dashKey_('', x.customer_name).slice(2)] || ''; x.key = dashKey_(x.customer_id, x.customer_name); o.K.push(x); }
+  });
+  return o;
+}
+function dashBase_(u, p) {
+  var idx = index_(), B = { ev: [], docs: [], quotes: [], cost: canCost_(u), td: today_(), old: dashOld_(), names: {}, first: {}, useS: {}, useR: {}, years: {}, pids: {}, cid: p.customer_id || '', filt: !!(p.customer_id || p.project_id) }, pj = {};
+  readTable_('CUSTOMERS').forEach(function (c) { B.names[c.id] = c.short_name && c.name.length > 60 ? c.short_name : c.name; });
+  var day = function (v) { return String(v || '').slice(0, 10); }, appS = {}, appR = {}, fst = {};
+  B.projects = readTable_('PROJECTS').filter(function (x) { pj[x.id] = x; return !p.project_id || x.id === p.project_id; });
+  readTable_('DOCS').forEach(function (d) {      // lần ký đầu tiên của khách: xét MỌI văn bản, không theo bộ lọc dự án
+    if (d.type === 'PLHD') return; var c = d.customer_id || (pj[d.project_id] || {}).customer_id, dt = day(d.sign_date || d.created_at); if (c && dt && (!fst[c] || dt < fst[c])) fst[c] = dt;
+  });
+  B.projects.forEach(function (pr) {
+    var c = calcProject_(pr.id), cu = function (id) { var d = id && idx.docById[id]; return (d && d.customer_id) || pr.customer_id; };
+    var ok = false;
+    projectFlow_(pr.id).forEach(function (e) {
+      var k = cu(e.doc), m = e.d.slice(0, 7); if (e.signed) appS[m] = 1; if (e.rev) appR[m] = 1;
+      if (B.cid && k !== B.cid) return; ok = true; B.ev.push(Object.assign({ c: k }, e));
+    });
+    Object.keys(c.docs).forEach(function (id) {
+      var d = c.docs[id].doc, k = cu(id), dt = day(d.sign_date || d.created_at); if (d.type === 'PLHD' || !dt) return; appS[dt.slice(0, 7)] = 1;
+      if (B.cid && k !== B.cid) return; ok = true; B.docs.push({ d: dt, c: k, t: d.type === 'HD' ? 'hd' : c.owner[id] ? 'pohd' : 'po' });
+    });
+    if (ok || !B.cid) B.pids[pr.id] = pr;
+  });
+  var by = {}; readTable_('QUOTES').forEach(function (q) { if (!pj[q.project_id] || (p.project_id && q.project_id !== p.project_id)) return; (by[q.code] = by[q.code] || []).push(q); });
+  Object.keys(by).forEach(function (k) {      // mỗi báo giá (mọi phiên bản cùng mã) đếm 1 lần, vào ngày của phiên bản gửi đầu tiên
+    var v = by[k].sort(function (a, b) { return num_(a.version) - num_(b.version); }), last = v[v.length - 1], c = last.customer_id || pj[last.project_id].customer_id; if (B.cid && c !== B.cid) return;
+    var won = v.some(function (q) { return q.converted_to; }), s = v.filter(function (q) { return q.converted_to || q.status === 'Đã gửi' || q.status === 'Không chốt'; })[0]; if (!s) return;
+    B.quotes.push({ d: day(s.date), won: won ? 1 : 0, lost: !won && last.status === 'Không chốt' ? 1 : 0 });
+  });
+  var O = B.old; if (p.project_id) { O.T = {}; O.K = []; } else if (B.cid) { O.T = {}; O.K = O.K.filter(function (x) { return x.key === B.cid; }); }
+  B.appS = appS; B.appR = appR; var yS = {}, yR = {}; Object.keys(appS).forEach(function (m) { yS[m.slice(0, 4)] = 1; }); Object.keys(appR).forEach(function (m) { yR[m.slice(0, 4)] = 1; });
+  if (B.cid) { yS = {}; yR = {}; B.docs.forEach(function (x) { yS[x.d.slice(0, 4)] = 1; }); B.ev.forEach(function (e) { if (e.rev) yR[e.d.slice(0, 4)] = 1; }); }
+  B.yS = yS; B.yR = yR;
+  Object.keys(O.T).forEach(function (y) {
+    var t = O.T[y]; for (var m = 1; m <= 12; m++) { var x = t[m], ym = y + '-' + pad_(m, 2); if (!x) continue; t.has = 1; if (!appS[ym] && (x.signed != null || x.n_hd != null || x.n_po != null)) B.useS[ym] = x; if (!appR[ym] && (x.revenue != null || x.profit != null)) B.useR[ym] = x; }
+  });
+  B.docs.forEach(function (x) { B.years[x.d.slice(0, 4)] = 1; }); B.ev.forEach(function (e) { if (e.d) B.years[e.d.slice(0, 4)] = 1; }); Object.keys(O.T).forEach(function (y) { B.years[y] = 1; }); O.K.forEach(function (x) { B.years[x.year] = 1; });
+  B.first = fst; B.kFirst = {}; O.K.forEach(function (x) { if (!B.kFirst[x.key] || x.year < B.kFirst[x.key]) B.kFirst[x.key] = x.year; if (x.customer_name && !B.names[x.key]) B.names[x.key] = x.customer_name; });
+  var ys = Object.keys(fst).map(function (k) { return fst[k].slice(0, 4); }).concat(O.K.map(function (x) { return x.year; })).sort(); B.y0 = ys[0] || '';      // năm đầu tiên có tên khách: chưa biết ai là khách mới
+  return B;
+}
+function dashAdd_(o, x) {      // cộng số nhập tay của 1 tháng / cả năm
+  if (x.s) { o.signed += num_(x.r.signed); o.hd += num_(x.r.n_hd); o.po += num_(x.r.n_po); }
+  if (x.v) { o.revenue += num_(x.r.revenue); if (x.r.profit == null) { if (x.r.revenue) o.noProfit = 1; } else o.profit += x.r.profit; }
+  o.has = 1; o.old = 1;
+}
+function dashSum_(B, from, to) {      // số của 1 khoảng ngày (2 đầu đều tính)
+  var o = { signed: 0, revenue: 0, cogs: 0, cost: 0, profit: 0, hd: 0, po: 0, pohd: 0, sent: 0, won: 0, lost: 0 }, kh = {}, inR = function (d) { return d && d >= from && d <= to; };
+  B.ev.forEach(function (e) { if (!inR(e.d)) return; var ur = B.useR[e.d.slice(0, 7)]; if (e.signed) { o.signed += e.signed; o.has = 1; } if (e.rev) { o.revenue += e.rev; o.cogs += num_(e.cogs); o.has = 1; } if (e.cost && !ur) { o.cost += e.cost; o.has = 1; } });
+  o.cogs = Math.round(o.cogs); o.revenue = Math.round(o.revenue); o.signed = Math.round(o.signed); o.profit = o.revenue - o.cogs - o.cost;
+  B.docs.forEach(function (x) { if (inR(x.d)) { o[x.t]++; kh[x.c] = 1; o.has = 1; } });
+  B.quotes.forEach(function (q) { if (inR(q.d)) { o.sent++; o.won += q.won; o.lost += q.lost; } });
+  Object.keys(B.useS).concat(Object.keys(B.useR).filter(function (m) { return !B.useS[m]; })).forEach(function (m) { if (m + '-01' >= from && monthEnd_(m) <= to) dashAdd_(o, { r: B.useS[m] || B.useR[m], s: !!B.useS[m], v: !!B.useR[m] }); });
+  var khN = 0;
+  for (var y = Number(from.slice(0, 4)); y <= Number(to.slice(0, 4)) && y - Number(from.slice(0, 4)) < 60; y++) {
+    if (from > y + '-01-01' || to < y + '-12-31') continue;      // số "cả năm" và số theo khách chỉ dùng khi xem trọn năm
+    var t = B.old.T[y] || {}, all = t[0], K = B.old.K.filter(function (x) { return x.year === String(y); }), s = !B.yS[y] && !Object.keys(B.useS).some(function (m) { return m.slice(0, 4) === String(y); }), v = !B.yR[y] && !Object.keys(B.useR).some(function (m) { return m.slice(0, 4) === String(y); });
+    if (all) { if ((s && (all.signed != null || all.n_hd != null || all.n_po != null)) || (v && (all.revenue != null || all.profit != null))) { dashAdd_(o, { r: all, s: s, v: v }); if (all.signed != null || all.n_hd != null || all.n_po != null) s = false; } if (all.n_kh > 0) { khN = Math.max(khN, all.n_kh); o.has = 1; } }
+    K.forEach(function (x) { kh[x.key] = 1; o.has = 1; if (s) dashAdd_(o, { r: x, s: true }); });
+  }
+  o.kh = Math.max(Object.keys(kh).length, khN);
+  o.isNew = null;
+  if (B.y0 && from.slice(0, 4) > B.y0) { var kn = {}, n = 0; Object.keys(kh).forEach(function (k) { if (dashIsNew_(B, k, from, to)) { kn[k] = 1; n++; } }); o.isNew = n; }
+  if (o.noProfit) o.profit = null;
+  return o;
+}
+function dashIsNew_(B, k, from, to) {
+  var a = B.first[k], y = B.kFirst[k]; if (y && (!a || y <= a.slice(0, 4))) return from <= y + '-01-01' && to >= y + '-12-31';
+  return !!a && a >= from && a <= to;
+}
+function dashLast_(B, from, to) {      // cùng kỳ năm trước; kỳ đang chạy thì chỉ so tới hết tháng hiện tại
+  var e = to; if (from <= B.td && to > B.td) e = monthEnd_(B.td.slice(0, 7)) < to ? monthEnd_(B.td.slice(0, 7)) : to;
+  var whole = e === monthEnd_(e.slice(0, 7)), f2 = addMonths_(from, -12), t2 = whole ? monthEnd_(addMonths_(e.slice(0, 7) + '-01', -12).slice(0, 7)) : addMonths_(e, -12), s = dashSum_(B, f2, t2);
+  if (!s.has && e !== to) { var full = monthEnd_(addMonths_(to.slice(0, 7) + '-01', -12).slice(0, 7)), s2 = dashSum_(B, f2, full); if (s2.has) { s = s2; t2 = full; } }
+  s.from = f2; s.to = t2; return s;
+}
+function dashRange_(p, td) {
+  var m = p.mode, a = /^\d{4}-\d{2}-\d{2}$/.test(p.at || '') ? p.at : td, y = a.slice(0, 4);
+  if (m === 'month') return { mode: m, from: a.slice(0, 7) + '-01', to: monthEnd_(a.slice(0, 7)), label: 'Tháng ' + Number(a.slice(5, 7)) + '/' + y, what: 'tháng trước' };
+  if (m === 'quarter') { var q = Math.floor((Number(a.slice(5, 7)) - 1) / 3), f = y + '-' + pad_(q * 3 + 1, 2) + '-01'; return { mode: m, from: f, to: monthEnd_(y + '-' + pad_(q * 3 + 3, 2)), label: 'Quý ' + (q + 1) + '/' + y, what: 'quý trước' }; }
+  if (m === 'custom') { chk_(/^\d{4}-\d{2}-\d{2}$/.test(p.from || '') && /^\d{4}-\d{2}-\d{2}$/.test(p.to || ''), 'Chọn đủ từ ngày và đến ngày.'); chk_(p.from <= p.to, '"Từ ngày" phải trước "đến ngày".'); return { mode: m, from: p.from, to: p.to, label: 'Từ ' + viDate_(p.from) + ' đến ' + viDate_(p.to), what: 'kỳ trước' }; }
+  return { mode: 'year', from: y + '-01-01', to: y + '-12-31', label: 'Năm ' + y, what: 'năm ' + (Number(y) - 1) };
+}
+function dashBacklog_(B) {      // đã ký nhưng chưa giao, tính đến hôm nay (HĐ có PO thì theo PO)
+  var rows = [], idx = index_();
+  Object.keys(B.pids).forEach(function (pid) {
+    var pr = B.pids[pid]; if (pr.archived === '1' || pr.status === 'Hủy') return;
+    docGroups_(calcProject_(pid)).rows.forEach(function (g) {
+      if (!(g.left > 0.5)) return; var d = idx.docById[g.id] || {}, c = d.customer_id || pr.customer_id; if (B.cid && c !== B.cid) return;
+      var fam = {}, next = ''; fam[g.id] = 1; g.pos.forEach(function (x) { fam[x.id] = 1; });
+      (idx.delByProject[pid] || []).forEach(function (x) { var dt = String(x.date || '').slice(0, 10); if (x.status === 'DA_GIAO' || !dt || (next && dt >= next)) return; if ((idx.delItems[x.id] || []).some(function (i) { return fam[i.doc_id]; })) next = dt; });
+      if (!next) g.pos.map(function (x) { return idx.docById[x.id] || {}; }).concat([d]).forEach(function (x) { var dt = String(x.delivery_date || '').slice(0, 10); if (/^\d{4}-\d{2}-\d{2}$/.test(dt) && (!next || dt < next)) next = dt; });
+      rows.push({ id: g.id, no: g.doc_no || g.code, customer: B.names[c] || '', project: pr.kind === 'LE' ? '' : pr.name, left: g.left, next: next });
+    });
+  });
+  rows.sort(function (a, b) { return b.left - a.left; });
+  return { rows: rows, total: rows.reduce(function (a, r) { return a + r.left; }, 0) };
+}
+function dashCust_(B, R) {      // bảng theo khách: kỳ đang xem và cùng kỳ năm trước
+  var by = {}, L = dashLast_(B, R.from, R.to), g = function (k) { return by[k] || (by[k] = { key: k, id: k.indexOf('n:') === 0 ? '' : k, name: B.names[k] || k.replace(/^n:/, '') || 'Chưa có khách', hd: 0, po: 0, pohd: 0, signed: 0, revenue: 0, cogs: 0, cost: 0, ly: 0 }); };
+  var inR = function (d) { return d >= R.from && d <= R.to; }, inL = function (d) { return d >= L.from && d <= L.to; }, lyDoc = {}, cuDoc = {};
+  B.docs.forEach(function (x) { if (inR(x.d)) { g(x.c)[x.t]++; cuDoc[x.c] = 1; } if (inL(x.d)) lyDoc[x.c] = 1; });
+  B.ev.forEach(function (e) { if (inR(e.d)) { var o = g(e.c); o.signed += num_(e.signed); o.revenue += num_(e.rev); o.cogs += num_(e.cogs); o.cost += num_(e.cost); } if (e.signed && inL(e.d)) g(e.c).ly += e.signed; });
+  B.old.K.forEach(function (x) {
+    if (R.from <= x.year + '-01-01' && R.to >= x.year + '-12-31' && !cuDoc[x.key]) { var o = g(x.key); o.signed += num_(x.signed); o.hd += num_(x.n_hd); o.po += num_(x.n_po); o.k = 1; }
+    if (L.from <= x.year + '-01-01' && L.to >= x.year + '-12-31' && !lyDoc[x.key]) g(x.key).ly += num_(x.signed);
+  });
+  var cur = dashSum_(B, R.from, R.to), rows = Object.keys(by).map(function (k) { var o = by[k]; ['signed', 'revenue', 'cogs', 'ly'].forEach(function (f) { o[f] = Math.round(o[f]); }); o.profit = o.revenue - o.cogs - o.cost; o.on = !!(cuDoc[k] || o.k || o.signed); o.isNew = cur.isNew != null && o.on && dashIsNew_(B, k, R.from, R.to); return o; }).filter(function (o) { return o.on || o.ly || o.revenue || o.cost; });
+  rows.sort(function (a, b) { return (b.on ? 1 : 0) - (a.on ? 1 : 0) || b.signed - a.signed || b.ly - a.ly || (a.name < b.name ? -1 : 1); });
+  var sum = function (l, f) { return l.reduce(function (a, r) { return a + r[f]; }, 0); }, off = rows.filter(function (r) { return !r.on; }), T = { n: rows.length - off.length, cur: cur, last: L };
+  T.off = { n: off.length, ly: sum(off, 'ly'), revenue: sum(off, 'revenue'), profit: sum(off, 'profit') };
+  T.rest = { signed: cur.signed - sum(rows, 'signed'), hd: cur.hd - sum(rows, 'hd'), po: cur.po - sum(rows, 'po'), revenue: cur.revenue - sum(rows, 'revenue'), profit: cur.profit == null ? 0 : cur.profit - sum(rows, 'profit'), ly: L.signed - sum(rows, 'ly') };      // số nhập theo tháng nhưng chưa ghi theo khách
+  return { rows: rows.filter(function (r) { return r.on; }), total: T };
+}
+function dashGroups_(B, R) {      // doanh thu đã giao theo nhóm hàng của Bảng giá
+  var cat = catalogOpt_('Dashboard'), code = {}, name = {}, by = {}, tot = 0; cat.forEach(function (x) { code[x.code] = x.group; name[strip_(x.name).trim()] = x.group; });
+  B.ev.forEach(function (e) { if (!e.rev || e.d < R.from || e.d > R.to) return; var g = String((e.code && code[e.code]) || name[strip_(e.name).trim()] || '').trim() || DASH_NOG_; by[g] = (by[g] || 0) + e.rev; tot += e.rev; });
+  return { total: Math.round(tot), rows: Object.keys(by).map(function (g) { return { name: g, value: Math.round(by[g]), share: tot ? by[g] / tot : 0 }; }).sort(function (a, b) { return (a.name === DASH_NOG_ ? 1 : 0) - (b.name === DASH_NOG_ ? 1 : 0) || b.value - a.value; }) };
+}
+var DASH_NOG_ = 'Chưa có nhóm trong Bảng giá';
+function dashMoney_(u, B, R) {      // tiền thu từ khách (gồm VAT): đã thu trong kỳ; còn phải thu và quá hạn tính đến hôm nay
+  var docs = index_().docById, got = 0, all = {}, cu = function (x) { var d = docs[x.doc_id], pr = B.pids[x.project_id]; return (d && d.customer_id) || (pr && pr.customer_id); };
+  readTable_('PAYMENTS').filter(function (x) { return x.kind !== 'PHAI_TRA'; }).concat(readTable_('ADVANCES')).forEach(function (x) {
+    if (!B.pids[x.project_id] || (B.cid && cu(x) !== B.cid)) return; var d = String(x.date || x.created_at || '').slice(0, 10); if (d >= R.from && d <= R.to) got += num_(x.amount); all[x.project_id] = (all[x.project_id] || 0) + num_(x.amount);
+  });
+  var left = 0; Object.keys(B.pids).forEach(function (pid) { var c = calcProject_(pid), rv = !B.cid ? c.revenue_vat : c.lines.reduce(function (a, l) { return a + (l.customer_id === B.cid ? lineGross_(basisDone_(l), l.price, l.vat) : 0); }, 0); left += Math.max(0, rv - (all[pid] || 0)); });
+  var late = payPlan_(u).rows.filter(function (r) { return r.bucket === 'QUA' && B.pids[r.project_id] && (!B.cid || custOfDoc_(docs[r.doc_id]) === B.cid); });
+  return { got: round_(got), left: round_(left), late: round_(late.reduce(function (a, r) { return a + r.left; }, 0)), n_late: late.length };
+}
+function dashReport_(u, p) {
+  need_(u, 'dashboard', 'view');
+  var B = dashBase_(u, p), R = dashRange_(p, B.td), part = p.part || 'growth', y = R.to.slice(0, 4), out = { period: R, year: y, cost: B.cost, today: B.td, target: B.filt ? 0 : B.old.M[y] || 0, y0: B.y0 };
+  var show = function (o) { if (o && !B.cost) { delete o.cogs; delete o.cost; delete o.profit; delete o.noProfit; } return o; };
+  out.cur = dashSum_(B, R.from, R.to);
+  if (R.mode === 'year') out.prev = dashLast_(B, R.from, R.to); else { var pr = prevRange_(R.from, R.to); out.prev = dashSum_(B, pr.from, pr.to); out.prev.from = pr.from; out.prev.to = pr.to; }
+  if (R.mode === 'year' && out.prev.to.slice(5) !== '12-31') R.what = 'cùng kỳ ' + (Number(y) - 1);
+  var row = function (f, t) { var fut = f > B.td; return { from: f, to: t, future: fut, cur: dashSum_(B, f, t), ly: dashLast_(B, f, t) }; };
+  if (part === 'growth' || part === 'all') {
+    out.months = []; out.quarters = [];
+    for (var m = 1; m <= 12; m++) out.months.push(Object.assign({ n: m }, row(y + '-' + pad_(m, 2) + '-01', monthEnd_(y + '-' + pad_(m, 2)))));
+    for (var q = 1; q <= 4; q++) out.quarters.push(Object.assign({ n: q }, row(y + '-' + pad_(q * 3 - 2, 2) + '-01', monthEnd_(y + '-' + pad_(q * 3, 2)))));
+    out.total = row(y + '-01-01', y + '-12-31');
+  }
+  if (part === 'growth' || part === 'cust' || part === 'all') {
+    var ys = Object.keys(B.years).filter(function (x) { return x <= y; }).sort(), a = ys.length ? Math.max(Number(ys[0]), Number(y) - 5) : Number(y); out.years = [];
+    for (var k = a; k <= Number(y); k++) out.years.push({ y: String(k), cur: dashSum_(B, k + '-01-01', k + '-12-31') });
+  }
+  if (part === 'growth' || part === 'ops' || part === 'all') { out.backlog = dashBacklog_(B); if (part !== 'ops') out.backlog.rows = []; }
+  if (part === 'cust' || part === 'all') { out.cust = dashCust_(B, R); if (!B.cost) { out.cust.rows.forEach(show); show(out.cust.total.cur); show(out.cust.total.last); delete out.cust.total.off.profit; delete out.cust.total.rest.profit; } }
+  if (part === 'ops') {
+    out.quarters = [1, 2, 3, 4].map(function (q) { return Object.assign({ n: q }, row(y + '-' + pad_(q * 3 - 2, 2) + '-01', monthEnd_(y + '-' + pad_(q * 3, 2)))); });
+    out.groups = dashGroups_(B, R); if (can_(u, 'payments', 'view')) out.money = dashMoney_(u, B, R);
+  }
+  [out.cur, out.prev, out.total && out.total.cur, out.total && out.total.ly].concat((out.months || []).concat(out.quarters || []).reduce(function (a, r) { return a.concat([r.cur, r.ly]); }, []), (out.years || []).map(function (x) { return x.cur; })).forEach(show);
+  return out;
+}
+ACTIONS.dashReport = function (u, p) { return dashReport_(u, p || {}); };
+/* ---- số các năm trước + mục tiêu năm ---- */
+ACTIONS.oldStatsGet = function (u, p) {
+  need_(u, 'dashboard', 'view'); var B = dashBase_(u, {}), y = String(p.year || ''); chk_(/^\d{4}$/.test(y), 'Năm không hợp lệ.');
+  var t = B.old.T[y] || {}, ms = [];
+  for (var m = 0; m <= 12; m++) { var ym = y + '-' + pad_(m, 2); ms.push({ month: m, row: t[m] || null, appS: m ? !!B.appS[ym] : !!B.yS[y], appR: m ? !!B.appR[ym] : !!B.yR[y] }); }
+  return { year: y, months: ms, target: B.old.M[y] || '', cust: B.old.K.filter(function (x) { return x.year === y; }).map(function (x) { return { id: x.id, customer_id: x.customer_id, name: B.names[x.key] || x.customer_name, n_hd: x.n_hd, n_po: x.n_po, signed: x.signed }; }) };
+};
+function oldClean_(r, y, kind) {
+  var o = { kind: kind, year: y, month: '', customer_id: '', customer_name: '' };
+  OLD_NUM_.forEach(function (k) { var v = r[k]; if (v === '' || v == null) { o[k] = ''; return; } var n = Number(v); chk_(isFinite(n), 'Có ô không phải là số.'); chk_(k === 'profit' || n >= 0, 'Số không được âm (trừ lãi gộp).'); chk_(k.charAt(0) !== 'n' || n === Math.round(n), 'Số HĐ, PO, khách phải là số nguyên.'); o[k] = String(n); });
+  return o;
+}
+/* Ghi giá trị theo mã dòng cố định (năm + tháng / năm + khách) → bấm lưu 2 lần hay 2 máy cùng nhập cũng không nhân đôi. Ô để trống = xóa số cũ của ô đó. */
+ACTIONS.oldStatsSave = function (u, p) {
+  need_(u, 'docs', 'edit'); need_(u, 'dashboard', 'view');
+  var y = String(p.year || ''); chk_(/^(19|20)\d{2}$/.test(y), 'Năm không hợp lệ.');
+  var recs = [], custs = readTable_('CUSTOMERS'), byId = mapBy_(custs, 'id'), byN = oldCustN_(), seen = {};
+  (p.months || []).forEach(function (r) { var m = Number(r.month); chk_(m >= 0 && m <= 12 && m === Math.round(m), 'Tháng không hợp lệ.'); var o = oldClean_(r, y, 'T'); o.month = String(m); o.id = 'NT' + y + pad_(m, 2); recs.push(o); });
+  if (p.target !== undefined) { var t = oldClean_({ signed: p.target }, y, 'M'); t.id = 'NM' + y; recs.push(t); }
+  (p.cust || []).forEach(function (r) {
+    var nm = String(r.name || '').trim(), id = r.customer_id && byId[r.customer_id] ? r.customer_id : byN[strip_(nm).replace(/\s+/g, ' ').trim()] || ''; if (!nm && !id) { chk_(!OLD_NUM_.some(function (k) { return r[k]; }), 'Có dòng có số nhưng chưa ghi tên khách.'); return; }
+    var key = dashKey_(id, nm); chk_(!seen[key], 'Khách "' + (nm || byId[id].name) + '" bị ghi 2 dòng trong năm ' + y + '. Hãy cộng lại thành 1 dòng.'); seen[key] = 1;
+    var o = oldClean_(r, y, 'K'); chk_(num_(o.signed) > 0 || num_(o.n_hd) > 0 || num_(o.n_po) > 0, 'Khách "' + nm + '": nhập số HĐ, PO hoặc giá trị ký.'); o.customer_id = id; o.customer_name = nm || byId[id].name; o.id = 'NK' + y + '_' + key; recs.push(o);
+  });
+  return withLock_(function () {
+    var old = {}, n = 0; readTable_('OLD_STATS').forEach(function (r) { old[r.id] = r; });
+    recs.forEach(function (o) {
+      var c = old[o.id], blank = !OLD_NUM_.some(function (k) { return o[k] !== ''; }); if (!c && blank) return;
+      if (c && ['customer_id', 'customer_name'].concat(OLD_NUM_).every(function (k) { return String(c[k] == null ? '' : c[k]) === String(o[k]); })) return;
+      o.updated_at = now_(); upsert_('OLD_STATS', o); n++;
+    });
+    if (p.cust) Object.keys(old).forEach(function (id) {      // khách bỏ khỏi bảng: xóa trắng số thay vì xóa dòng → máy khác đồng bộ không làm dòng cũ hiện lại
+      var r = old[id]; if (r.kind !== 'K' || String(r.year) !== y || recs.some(function (o) { return o.id === id; }) || !OLD_NUM_.some(function (k) { return r[k] !== '' && r[k] != null; })) return;
+      var o = Object.assign({}, r, { updated_at: now_() }); OLD_NUM_.forEach(function (k) { o[k] = ''; }); upsert_('OLD_STATS', o); n++;
+    });
+    if (n) audit_(u, 'Sửa', 'OLD_STATS', y, '', 'Số liệu Dashboard năm ' + y + ' (' + n + ' dòng)');
+    return { ok: 1, n: n };
+  });
+};
+/* ---- khối hình dùng chung cho màn hình và bản in ---- */
+var DASH_C_ = { cur: '#0b5ca8', ly: '#9cc0e6', nw: '#c8691a', no: '#cbd5e1' };
+var DASH_MET_ = { signed: 'Giá trị ký', revenue: 'Doanh thu đã giao', profit: 'Lãi gộp', count: 'Số HĐ, PO' };
+function dashVal_(o, k) { return !o ? 0 : k === 'count' ? num_(o.hd) + num_(o.po) : num_(o[k]); }
+function dashUnit_(max, k) { return k === 'count' ? { d: 1, t: 'văn bản' } : max >= 1e9 ? { d: 1e9, t: 'tỷ đồng' } : { d: 1e6, t: 'triệu đồng' }; }
+function dashFmt_(v, un) { var x = v / un.d, a = Math.abs(x), n = un.d === 1 ? 0 : un.d === 1e9 ? (a < 10 ? 2 : 1) : a < 100 ? 1 : 0; if (!x) return '0'; return (x < 0 ? '−' : '') + a.toFixed(n).replace('.', ',').replace(/\B(?=(\d{3})+(?!\d))/g, '.'); }
+/* groups: [{ t: nhãn, tip }], series: [{ c: màu, v: [số | null] }]; o: { un, all: ghi số trên mọi cột, axis } */
+function dashBars_(groups, series, W, H, o) {
+  var mx = 0, mn = 0; series.forEach(function (s) { s.v.forEach(function (v) { if (v > mx) mx = v; if (v < mn) mn = v; }); });
+  var span = (mx - mn) || 1, raw = span / 4 / o.un.d, p10 = Math.pow(10, Math.floor(Math.log(raw) / Math.LN10)), st = ([1, 2, 2.5, 5, 10].filter(function (k) { return k * p10 >= raw * 0.999; })[0] || 10) * p10; if (o.un.d === 1) st = Math.max(1, Math.ceil(st)); st *= o.un.d;
+  var top = Math.ceil(mx / st) * st || (mn < 0 ? 0 : st), bot = Math.floor(mn / st) * st, L = o.axis === false ? 4 : 44, T = 20, Bm = 24, ph = H - T - Bm, pw = W - L - 4, band = pw / groups.length, k = series.length, bw = Math.max(3, Math.min(24, (band * 0.8 - 2 * (k - 1)) / k)), y = function (v) { return T + ph * (top - v) / (top - bot); }, f = function (n) { return Math.round(n * 10) / 10; };
+  var s = '<svg xmlns="http://www.w3.org/2000/svg" width="' + W + '" height="' + H + '" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="' + esc_(o.label || 'Biểu đồ') + '">';
+  if (o.axis !== false) for (var g = bot; g <= top + st / 100; g += st) s += '<line x1="' + L + '" x2="' + (W - 4) + '" y1="' + f(y(g)) + '" y2="' + f(y(g)) + '" stroke="#e3e8ee"/><text x="' + (L - 6) + '" y="' + f(y(g) + 4) + '" font-size="11" fill="#52606d" text-anchor="end">' + (Math.round(g / o.un.d * 100) / 100).toLocaleString('vi-VN') + '</text>';
+  var fs = band < 44 ? 9.5 : 11.5, need = o.all ? k : 1;
+  groups.forEach(function (gr, i) {
+    var x0 = L + band * i, cx = x0 + band / 2, tw = k * bw + 2 * (k - 1);
+    series.forEach(function (se, j) {
+      var v = se.v[i]; if (v == null) return; var x = cx - tw / 2 + j * (bw + 2), a = y(Math.max(v, 0)), b = y(Math.min(v, 0)), hh = b - a, r = Math.min(4, bw / 2, hh);
+      if (v) s += v > 0 ? '<path class="b" d="M' + f(x) + ' ' + f(b) + 'V' + f(a + r) + 'q0 ' + f(-r) + ' ' + f(r) + ' ' + f(-r) + 'H' + f(x + bw - r) + 'q' + f(r) + ' 0 ' + f(r) + ' ' + f(r) + 'V' + f(b) + 'Z" fill="' + se.c + '"/>' : '<path class="b" d="M' + f(x) + ' ' + f(a) + 'V' + f(b - r) + 'q0 ' + f(r) + ' ' + f(r) + ' ' + f(r) + 'H' + f(x + bw - r) + 'q' + f(r) + ' 0 ' + f(r) + ' ' + f(-r) + 'V' + f(a) + 'Z" fill="' + se.c + '"/>';
+      var last = j === k - 1; if ((last || o.all) && band / need >= 25 && (v || last)) s += '<text x="' + f(last && k > 1 && !o.all ? x + bw / 2 : x + bw / 2) + '" y="' + f(v < 0 ? b + 11 : a - 5) + '" font-size="' + fs + '" font-weight="' + (last ? 700 : 400) + '" fill="' + (last ? '#1b2430' : '#52606d') + '" text-anchor="middle">' + dashFmt_(v, o.un) + '</text>';
+    });
+    s += '<text x="' + f(cx) + '" y="' + (H - 6) + '" font-size="' + (band < 30 ? 10 : 12) + '" fill="#52606d" text-anchor="middle">' + esc_(gr.t) + '</text>';
+    if (o.hit) s += '<rect class="hit" data-i="' + i + '" x="' + f(x0) + '" y="0" width="' + f(band) + '" height="' + (H - 1) + '" fill="transparent"><title>' + esc_(gr.tip || gr.t) + '</title></rect>';
+  });
+  return s + '<line x1="' + L + '" x2="' + (W - 4) + '" y1="' + f(y(0)) + '" y2="' + f(y(0)) + '" stroke="#9aa7b5"/></svg>';
+}
+function dashTip_(t, a, b, k, y) { var v = function (o) { return o && (o.has || !b) ? (k === 'count' ? dashVal_(o, k) + ' (' + o.hd + ' HĐ, ' + o.po + ' PO)' : money_(dashVal_(o, k))) : 'chưa có số'; }; return t + ': ' + v(a) + (b ? ' · cùng kỳ ' + y + ': ' + v(b) : ''); }
+function dashChart_(d, kind, k, W, H, hit) {      // kind: months | quarters | years
+  var rows = d[kind], ly = String(Number(d.year) - 1), two = kind !== 'years', un, mx = 0; rows.forEach(function (r) { mx = Math.max(mx, Math.abs(dashVal_(r.cur, k)), two ? Math.abs(dashVal_(r.ly, k)) : 0); }); un = dashUnit_(mx, k);
+  var gs = rows.map(function (r) { var t = kind === 'months' ? 'T' + r.n : kind === 'quarters' ? 'Quý ' + r.n : r.y, full = kind === 'months' ? 'Tháng ' + r.n + '/' + d.year : kind === 'quarters' ? 'Quý ' + r.n + '/' + d.year : 'Năm ' + r.y; return { t: t, tip: dashTip_(full, r.cur, r.ly, k, ly) }; });
+  var cur = { c: DASH_C_.cur, v: rows.map(function (r) { return r.future && !dashVal_(r.cur, k) ? null : dashVal_(r.cur, k); }) };
+  return { unit: un.t, none: !mx, tips: gs.map(function (g) { return g.tip; }), svg: dashBars_(gs, two ? [{ c: DASH_C_.ly, v: rows.map(function (r) { return r.ly.has ? dashVal_(r.ly, k) : null; }) }, cur] : [cur], W, H, { un: un, all: !(kind === 'months'), axis: kind === 'months', hit: hit, label: DASH_MET_[k] + (kind === 'months' ? ' từng tháng' : kind === 'quarters' ? ' từng quý' : ' từng năm') }) };
+}
+function dashPct_(a, b) {      // so cùng kỳ, dạng ngắn cho bảng; tăng quá 100% ghi "gấp N lần" như bản 173
+  if (!b || !b.has) return { t: '—', c: '' }; var x = a.v, y = b.v; if (x == null || !y) return { t: '—', c: '' }; if (x === y) return { t: 'bằng', c: '' };
+  var r = (x - y) / Math.abs(y), n = x / y; if (r > 1 && y > 0) return { t: '▲ gấp ' + (n < 10 ? Math.round(n * 10) / 10 : Math.round(n)).toLocaleString('vi-VN') + ' lần', c: 'up' }; if (Math.abs(r) > 1) return { t: r > 0 ? '▲ tăng' : '▼ giảm', c: r > 0 ? 'up' : 'dn' };
+  return { t: (r > 0 ? '▲ +' : '▼ −') + (Math.abs(r) * 100).toFixed(1).replace('.', ',') + '%', c: r > 0 ? 'up' : 'dn' };
+}
+function dashSay_(d) {      // câu tóm tắt đầu trang
+  var a = d.cur, b = d.prev, R = d.period, ty = function (v) { return Math.abs(v) >= 1e9 ? dashFmt_(v, { d: 1e9 }) + ' tỷ' : dashFmt_(v, { d: 1e6 }) + ' triệu'; };
+  if (!a.has) return { b: R.label + ' chưa có số liệu.', t: '' };
+  var t1 = R.label + ' ký ' + ty(a.signed); if (b && b.has && b.signed) { var x = dashPct_({ v: a.signed }, { has: 1, v: b.signed }); t1 += x.c ? ', ' + x.t.replace('▲ +', 'tăng ').replace('▼ −', 'giảm ').replace('▲ ', '') + ' so với ' + R.what : ', bằng ' + R.what; }
+  var t2 = [a.kh + ' khách ký' + (a.isNew ? ', trong đó ' + a.isNew + ' khách mới' : '') + '.'];
+  if (R.mode === 'year' && d.months) { var m = d.months.slice().sort(function (p, q) { return q.cur.signed - p.cur.signed; })[0]; if (m && m.cur.signed > 0) t2.push('Tháng ' + m.n + ' ký cao nhất: ' + ty(m.cur.signed) + '.'); }
+  if (d.cost && a.profit != null && a.revenue) t2.push((a.profit < 0 ? 'Lỗ gộp ' + ty(-a.profit) : 'Lãi gộp ' + ty(a.profit) + ', bằng ' + (a.profit / a.revenue * 100).toFixed(1).replace('.', ',') + '% doanh thu') + '.');
+  return { b: t1 + '.', t: t2.join(' ') };
+}
+function dashP_(a, b) { return b ? (a / b * 100).toFixed(1).replace('.', ',') + '%' : '—'; }
+function dashTblRows_(d) {      // 12 tháng xen 4 quý rồi cả năm: [{ t, cls, r }]
+  var o = []; d.months.forEach(function (m, i) { o.push({ t: 'Tháng ' + m.n, cls: '', r: m }); if (i % 3 === 2) { var q = d.quarters[(i - 2) / 3]; o.push({ t: 'Quý ' + q.n, cls: 'q', r: q }); } }); o.push({ t: 'Cả năm ' + d.year, cls: 'y', r: d.total }); return o;
+}
+function dashBody_(d, who) {      // bản in 1 trang A4 / lưu hình
+  var a = d.cur, b = d.prev, R = d.period, s = dashSay_(d), ly = Number(d.year) - 1, M = money_, W = 960, ch = dashChart_(d, 'months', 'signed', W, 190);
+  var dl = function (k) { if (!b || !b.has) return 'chưa có số ' + R.what; var x = dashPct_({ v: k === 'n' ? a.hd + a.po : a[k] }, { has: 1, v: k === 'n' ? b.hd + b.po : b[k] }); return x.c ? '<span class="' + (x.c === 'up' ? 'good' : 'bad') + '">' + x.t + '</span> so với ' + R.what : x.t === 'bằng' ? 'bằng ' + R.what : '—'; };
+  var kp = function (l, v, n, x) { return '<div><span>' + l + '</span><b>' + v + '</b><span>' + n + '</span><span>' + x + '</span></div>'; };
+  var ks = [kp('Giá trị ký (chưa VAT)', M(a.signed), d.target && R.mode === 'year' ? 'Đạt ' + dashP_(a.signed, d.target) + ' mục tiêu ' + M(d.target) : '&#160;', dl('signed')), kp('Doanh thu hàng đã giao', M(a.revenue), 'Đã ký chưa giao: ' + M(d.backlog.total), dl('revenue'))];
+  if (d.cost) ks.push(kp('Lãi gộp', a.profit == null ? '—' : M(a.profit), a.profit != null && a.revenue ? 'Bằng ' + dashP_(a.profit, a.revenue) + ' doanh thu' : '&#160;', dl('profit')));
+  ks.push(kp('HĐ và PO đã ký', a.hd + ' HĐ · ' + a.po + ' PO', a.hd + a.po ? 'Trung bình ' + M(a.signed / (a.hd + a.po)) : '&#160;', dl('n')), kp('Khách hàng có ký', a.kh + ' khách', a.isNew == null ? '&#160;' : a.isNew + ' khách mới · ' + (a.kh - a.isNew) + ' khách cũ', dl('kh')), kp('Tỷ lệ chốt báo giá', dashP_(a.won, a.sent), a.won + ' chốt / ' + a.sent + ' đã gửi', '&#160;'));
+  var pc = function (x, y, k) { var t = dashPct_({ v: x[k] }, { has: y.has, v: y[k] }); return '<td class="n' + (t.c ? ' ' + (t.c === 'up' ? 'good' : 'bad') : '') + '">' + t.t + '</td>'; };
+  var tr = dashTblRows_(d).map(function (x) {
+    var c = x.r.cur, l = x.r.ly, n = function (v) { return '<td class="n">' + v + '</td>'; }, on = R.mode !== 'year' && x.r.from === R.from && x.r.to === R.to; if (x.r.future && !c.has) return '<tr class="' + x.cls + '"><td>' + x.t + '</td><td colspan="' + (d.cost ? 12 : 10) + '"></td></tr>';
+    return '<tr class="' + x.cls + (on ? ' on' : '') + '"><td>' + x.t + '</td>' + n(c.hd) + n(c.po) + n(c.kh) + n(c.isNew == null ? '—' : c.isNew) + n(M(c.signed)) + pc(c, l, 'signed') + n(M(c.revenue)) + pc(c, l, 'revenue') + (d.cost ? n(c.profit == null ? '—' : M(c.profit)) + n(c.profit == null ? '—' : dashP_(c.profit, c.revenue)) : '') + n(c.sent) + n(dashP_(c.won, c.sent)) + '</tr>';
+  }).join('');
+  return '<div class="qr db"><div class="qr-hd db-hd"><div class="qr-tt">BÁO CÁO KINH DOANH ' + esc_(R.label.toUpperCase()) + '</div><div class="mut">' + esc_((d.who_co || 'Ha To') + (d.filter ? ' · ' + d.filter : '') + (who ? ' · Người lập: ' + who : '')) + ' · ' + viDate_(d.today) + '</div></div>' +
+    '<div class="db-say"><b>' + esc_(s.b) + '</b> ' + esc_(s.t) + '</div><div class="qr-kp db-kp">' + ks.join('') + '</div>' +
+    '<div class="qr-c qr-kb"><div class="qr-h">1. Giá trị ký từng tháng <span class="mut">(' + ch.unit + ')</span></div><div class="db-lg"><i class="qr-sq" style="background:' + DASH_C_.ly + '"></i>' + ly + ' &#160; <i class="qr-sq" style="background:' + DASH_C_.cur + '"></i>' + d.year + '</div>' + (ch.none ? '<p class="mut">Chưa có số liệu.</p>' : ch.svg.replace(/ width="\d+" height="\d+"/, ' width="100%"')) + '</div>' +
+    '<div class="qr-c"><div class="qr-h">2. Số liệu từng tháng, từng quý <span class="mut">(đồng, chưa VAT)</span></div><table class="qr-t"><tr><th>Kỳ</th><th class="n">HĐ</th><th class="n">PO riêng</th><th class="n">Khách ký</th><th class="n">Khách mới</th><th class="n">Giá trị ký</th><th class="n">So ' + ly + '</th><th class="n">Doanh thu<br>đã giao</th><th class="n">So ' + ly + '</th>' + (d.cost ? '<th class="n">Lãi gộp</th><th class="n">% lãi</th>' : '') + '<th class="n">BG gửi</th><th class="n">Tỷ lệ chốt</th></tr>' + tr + '</table></div></div>';
+}
+var DASH_CSS_ = '.db .db-kp span span{display:inline}.db-kp{grid-template-columns:repeat(3,minmax(0,1fr))}.db-say{background:#eef3f9;border-radius:7px;padding:8px 13px;margin-bottom:9px;font-size:1.1em}.db-lg{font-size:.95em;margin:-1px 0 2px}.db svg{display:block}.db table.qr-t tr.q td{background:#eef3f9;font-weight:700}.db table.qr-t tr.on td{background:#fef3c7}.db table.qr-t tr.y td{background:#10294a;color:#fff;font-weight:700}.db table.qr-t th{white-space:nowrap}';
+var DASH_A4_ = '.qr.db{font-size:10px}.db table.qr-t td{padding:2.5px 3px;white-space:nowrap}.db table.qr-t th{padding:3px;font-size:.92em}.db .qr-kp>div{padding:4px 10px}.db .qr-kp b{font-size:1.45em}.db .qr-tt{font-size:1.6em}';
+function dashPrint_(u, p) {
+  var d = dashReport_(u, Object.assign({}, p, { part: 'growth' })), cu = p.customer_id && readTable_('CUSTOMERS').filter(function (x) { return x.id === p.customer_id; })[0], pj = p.project_id && readTable_('PROJECTS').filter(function (x) { return x.id === p.project_id; })[0];
+  d.filter = [cu ? 'Khách: ' + cu.name : '', pj ? 'Dự án: ' + pj.name : ''].filter(Boolean).join(' · '); return d;
+}
+function dashFile_(d) { return 'BaoCaoKinhDoanh_' + (d.period.mode === 'year' ? d.year : d.period.mode === 'custom' ? d.period.from + '_' + d.period.to : strip_(d.period.label).replace(/[^a-z0-9]+/g, '_')); }
+function xlsxDash_(u, p) {
+  var d = dashReport_(u, Object.assign({}, p, { part: 'all' })), pr = dashPrint_(u, p), ly = Number(d.year) - 1, s = dashSay_(d), C = d.cost;
+  var head = function (t) { return [[xc_(t, '', 't')], [xc_(s.b + ' ' + s.t + (pr.filter ? ' (' + pr.filter + ')' : ''), '', 'n')], []]; }, pct = function (a, b) { return b ? xc_(a / b, 'p') : ''; }, m = function (v, b) { return v == null ? '' : xc_(v, 'm', b); };
+  var r1 = head('BÁO CÁO KINH DOANH NĂM ' + d.year), h1 = r1.length; r1.push(['Kỳ', 'HĐ', 'PO riêng', 'Khách ký', 'Khách mới', 'Giá trị ký', 'Giá trị ký ' + ly, 'Doanh thu đã giao', 'Doanh thu ' + ly].concat(C ? ['Lãi gộp', '% lãi', 'Lãi gộp ' + ly] : [], ['BG gửi', 'Chốt', 'Tỷ lệ chốt']));
+  dashTblRows_(d).forEach(function (x) { var c = x.r.cur, l = x.r.ly, b = x.cls ? 'b' : ''; r1.push([xc_(x.t, '', b), c.hd, c.po, c.kh, c.isNew == null ? '' : c.isNew, m(c.signed, b), l.has ? m(l.signed, b) : '', m(c.revenue, b), l.has ? m(l.revenue, b) : ''].concat(C ? [m(c.profit, b), c.profit == null ? '' : pct(c.profit, c.revenue), l.has ? m(l.profit, b) : ''] : [], [c.sent, c.won, pct(c.won, c.sent)])); });
+  var r2 = head('SỐ LIỆU TỪNG NĂM'), h2 = r2.length; r2.push(['Năm', 'Khách ký', 'Khách mới', 'HĐ', 'PO riêng', 'Giá trị ký', 'Trung bình 1 khách', 'Doanh thu đã giao'].concat(C ? ['Lãi gộp', '% lãi'] : []));
+  d.years.forEach(function (x) { var c = x.cur; r2.push([Number(x.y), c.kh, c.isNew == null ? '' : c.isNew, c.hd, c.po, m(c.signed), c.kh ? m(c.signed / c.kh) : '', m(c.revenue)].concat(C ? [m(c.profit), c.profit == null ? '' : pct(c.profit, c.revenue)] : [])); });
+  var T = d.cust.total, r3 = head('HĐ, PO THEO KHÁCH: ' + d.period.label.toUpperCase()), h3 = r3.length; r3.push(['STT', 'Khách hàng', 'Khách mới', 'HĐ', 'PO riêng', 'Giá trị ký', 'Tỷ trọng', 'Giá trị ký cùng kỳ năm trước', 'Doanh thu đã giao'].concat(C ? ['Lãi gộp', '% lãi'] : []));
+  d.cust.rows.forEach(function (r, i) { r3.push([i + 1, r.name, r.isNew ? 'mới' : '', r.hd, r.po, m(r.signed), pct(r.signed, T.cur.signed), m(r.ly), m(r.revenue)].concat(C ? [m(r.profit), pct(r.profit, r.revenue)] : [])); });
+  if (T.off.n) r3.push(['', 'Khách không ký trong kỳ (' + T.off.n + ')', '', '', '', '', '', m(T.off.ly), m(T.off.revenue)].concat(C ? [m(T.off.profit), ''] : []));
+  if (Math.abs(T.rest.signed) > 1 || Math.abs(T.rest.ly) > 1 || Math.abs(T.rest.revenue) > 1) r3.push(['', 'Số nhập tay chưa ghi theo khách', '', T.rest.hd, T.rest.po, m(T.rest.signed), pct(T.rest.signed, T.cur.signed), m(T.rest.ly), m(T.rest.revenue)].concat(C ? [m(T.rest.profit), ''] : []));
+  r3.push(['', xc_('Tổng ' + T.cur.kh + ' khách', '', 'b'), T.cur.isNew == null ? '' : T.cur.isNew, T.cur.hd, T.cur.po, m(T.cur.signed, 'b'), '', m(T.last.signed, 'b'), m(T.cur.revenue, 'b')].concat(C ? [m(T.cur.profit, 'b'), T.cur.profit == null ? '' : pct(T.cur.profit, T.cur.revenue)] : []));
+  var sh = function (n, r, hr, w) { return { name: n, rows: r, widths: w, boldRows: [hr], freeze: hr + 1, landscape: true, fit: 1 }; };
+  return { name: dashFile_(d) + '.xlsx', sheets: [sh('Thang quy nam', r1, h1, [15, 7, 9, 9, 10, 17, 17, 17, 17, 16, 9, 16, 9, 8, 10]), sh('Tung nam', r2, h2, [9, 10, 10, 8, 10, 18, 18, 18, 17, 9]), sh('Theo khach', r3, h3, [6, 46, 10, 7, 9, 17, 10, 18, 17, 16, 9])] };
 }
 
 
@@ -5788,6 +6095,7 @@ var RESET_GROUPS = {
   suppliers: { label: 'Nhà cung cấp', tables: ['SUPPLIERS'], prefixes: ['NCC'] },
   tasks: { label: 'Công việc, nhật ký thao tác, nhật ký lỗi', tables: ['TASKS', 'AUDIT', 'ERRLOG'] },
   pricelist: { label: 'Bảng giá và lịch sử giá', tables: ['PRICEHIST'], price: true },
+  oldstats: { label: 'Số liệu các năm trước và mục tiêu năm (Dashboard)', tables: ['OLD_STATS'] },
   config: { label: 'Cấu hình công ty (thông tin Ha To, mẫu in, logo, con dấu)', tables: ['CONFIG', 'IMAGES', 'DOC_TPLS'] }
 };
 function resetPick_(g) {
@@ -6675,6 +6983,9 @@ function buildExport_(u, p) {
   } else if (kind === 'ptbg') {        // bản 200: báo cáo báo giá – NỘI BỘ (không bao giờ in vào mẫu gửi khách)
     var px = ptbgReport_(u, p); title = 'Báo cáo báo giá ' + quoteNo_(px.q) + ' – nội bộ'; fname = 'PTBG_' + quoteNo_(px.q).replace(/[^A-Za-z0-9.-]/g, '_'); body = ptbgBody_(px.q, px.r, u.name); plain = true;
     opt = { css: QR_CSS_ + QR_A4_, footer: 'Báo cáo báo giá ' + quoteNo_(px.q) + ' · nội bộ' };
+  } else if (kind === 'dash') {        // bản 202: báo cáo kinh doanh in từ Dashboard
+    var dx = dashPrint_(u, p); title = 'Báo cáo kinh doanh ' + dx.period.label; fname = dashFile_(dx); body = dashBody_(dx, u.name); plain = true;
+    opt = { css: QR_CSS_ + QR_A4_ + DASH_CSS_ + DASH_A4_, footer: 'Báo cáo kinh doanh ' + dx.period.label + ' · nội bộ' };
   } else if (kind === 'bcda') {        // bản 58: báo cáo dự án gửi sếp (1 hoặc nhiều dự án)
     need_(u, 'projects', 'view');
     var idsx = projectReportIds_(p), rsx = idsx.map(function (x) { return projectReport_(u, x, idsx.length === 1); });
@@ -6775,6 +7086,7 @@ ACTIONS.exportXlsx = function (u, p) {
   if (p.kind === 'quote') return xlsxQuote_(u, p.id);
   if (p.kind === 'ptbg') return xlsxPtbg_(u, p);
   if (p.kind === 'bcda') return xlsxBcda_(u, p);
+  if (p.kind === 'dash') return xlsxDash_(u, p);
   throw new Error('Chứng từ này chưa có mẫu Excel.');
 };
 function exportFolder_() {   // nhớ ID thư mục "Xuất file" để khỏi dò lại Drive mỗi lần (tiết kiệm 1–2 giây)
