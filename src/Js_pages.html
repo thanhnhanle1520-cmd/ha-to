@@ -37,37 +37,6 @@ function dashTile(o) {      // o: {label, value, sub, delta, href, neg}
   var inner = [h('div', { class: 'l' }, o.label), h('div', { class: 'v' + (o.neg ? ' neg' : '') }, o.value), o.sub ? h('div', { class: 'l' }, o.sub) : null, o.delta];
   return o.href ? h('a', { class: 'kpi dk', href: o.href, title: 'Mở danh sách' }, inner) : h('div', { class: 'kpi dk' }, inner);
 }
-function dashMonths(rows, cost) {      // biểu đồ 12 tháng: cột Giá trị ký + Doanh thu, đường mảnh = doanh thu cùng kỳ năm trước
-  var max = 0; rows.forEach(function (r) { max = Math.max(max, r.signed, r.revenue, r.ly_revenue); });
-  var card = h('div', { class: 'card dsec' }, h('h3', null, '12 tháng gần nhất'));
-  var legend = h('div', { class: 'dleg' }, h('span', null, h('i', { class: 'sw s1' }), 'Giá trị ký (HĐ / PO)'), h('span', null, h('i', { class: 'sw s2' }), 'Doanh thu ghi nhận'), h('span', null, h('i', { class: 'sw ly' }), 'Doanh thu cùng kỳ năm trước'));
-  card.appendChild(legend);
-  if (!max) { card.appendChild(h('div', { class: 'mut', style: 'padding:24px 0;text-align:center' }, 'Chưa có số liệu trong 12 tháng này.')); return card; }
-  var vw = ($('#view') || {}).clientWidth || 720, W = Math.max(300, Math.min(1280, vw - 40)), H = 220, pl = 46, pb = 24, pt = 8, gw = (W - pl) / 12, bw = Math.min(22, gw / 3), ih = H - pb - pt;      // khung vẽ theo bề rộng thật → chữ không bị phóng to
-  var y = function (v) { return pt + ih - ih * v / max; };
-  var g = '<svg viewBox="0 0 ' + W + ' ' + H + '" width="100%" role="img" aria-label="Biểu đồ giá trị ký và doanh thu 12 tháng">';
-  for (var i = 0; i <= 4; i++) { var yy = y(max * i / 4); g += '<line x1="' + pl + '" x2="' + W + '" y1="' + yy + '" y2="' + yy + '" style="stroke:var(--line)"/><text x="' + (pl - 6) + '" y="' + (yy + 3) + '" text-anchor="end" font-size="11" style="fill:var(--mut)">' + esc(dashShort(max * i / 4)) + '</text>'; }
-  rows.forEach(function (r, j) { g += '<rect class="hit" data-i="' + j + '" x="' + (pl + j * gw) + '" y="0" width="' + gw + '" height="' + (H - pb) + '" fill="transparent"><title>' + esc(dashMonthText(r, cost)) + '</title></rect>'; });
-  var pts = [];
-  rows.forEach(function (r, j) {
-    var x0 = pl + j * gw, cx = x0 + gw / 2;
-    [[r.signed, 's1', cx - bw - 1], [r.revenue, 's2', cx + 1]].forEach(function (b) { if (b[0] > 0) { var hh = Math.max(2, ih * b[0] / max); g += '<path class="' + b[1] + '" d="M' + b[2] + ' ' + (pt + ih) + 'v' + (-(hh - 3)) + 'q0 -3 3 -3h' + (bw - 6) + 'q3 0 3 3v' + (hh - 3) + 'z"/>'; } });
-    pts.push(cx + ',' + y(r.ly_revenue));
-    var mm = r.m.slice(5, 7), lb = 'T' + Number(mm) + (mm === '01' || j === 0 ? '/' + r.m.slice(2, 4) : ''), skip = gw < 34 && j % 2 && j !== 11;      // màn hẹp: nhãn tháng cách 1
-    if (!skip) g += '<text x="' + cx + '" y="' + (H - 7) + '" text-anchor="middle" font-size="11" style="fill:var(--mut)">' + lb + '</text>';
-  });
-  g += '<polyline points="' + pts.join(' ') + '" fill="none" class="lyl"/>';
-  var box = h('div', { class: 'dchart', html: g + '</svg>' }), info = h('div', { class: 'dinfo', role: 'status' }, 'Rê chuột hoặc chạm vào một tháng để xem số chính xác.');
-  function pick(i) { var r = rows[i]; info.textContent = dashMonthText(r, cost); box.querySelectorAll('rect.hit').forEach(function (x) { x.classList.toggle('on', Number(x.dataset.i) === i); }); }
-  box.addEventListener('mouseover', function (e) { var t = e.target.closest && e.target.closest('rect.hit'); if (t) pick(Number(t.dataset.i)); });
-  box.addEventListener('click', function (e) { var t = e.target.closest && e.target.closest('rect.hit'); if (t) pick(Number(t.dataset.i)); });
-  card.append(box, info);
-  var hd = ['Tháng', 'Giá trị ký', 'Doanh thu', 'Doanh thu cùng kỳ năm trước'].concat(cost ? ['Lãi gộp'] : []);
-  card.appendChild(h('details', { class: 'dtab' }, h('summary', null, 'Xem dạng bảng'), h('div', { class: 'tw' }, h('table', { class: 't' }, h('thead', null, h('tr', null, hd.map(function (x, i) { return h('th', { class: i ? 'r' : '' }, x); }))),
-    h('tbody', null, rows.map(function (r) { return h('tr', null, [h('td', null, r.m.slice(5) + '/' + r.m.slice(0, 4)), h('td', { class: 'r' }, M(r.signed)), h('td', { class: 'r' }, M(r.revenue)), h('td', { class: 'r' }, M(r.ly_revenue))].concat(cost ? [h('td', { class: 'r' + (r.profit < 0 ? ' neg' : '') }, M(r.profit))] : [])); }))))));
-  return card;
-}
-function dashMonthText(r, cost) { return 'Tháng ' + r.m.slice(5) + '/' + r.m.slice(0, 4) + ': giá trị ký ' + M(r.signed) + ' · doanh thu ' + M(r.revenue) + ' · cùng kỳ năm trước ' + M(r.ly_revenue) + (cost ? ' · lợi nhuận gộp ' + M(r.profit) : ''); }
 function dashProgress(d) {
   var card = h('div', { class: 'card dsec' }, h('h3', null, 'Tiến độ giao hàng'), h('div', { class: 'mut', style: 'font-size:12px;margin:-4px 0 8px' }, d.active.length + ' dự án đang thực hiện, chậm nhất ở trên'));
   if (!d.deliveryProgress.length) { card.appendChild(h('div', { class: 'mut' }, 'Chưa có dự án đang thực hiện.')); return card; }
@@ -148,58 +117,185 @@ PAGES.payplan = function () {
       onRow: function (r) { go('doc/' + r.doc_id + '/money'); } }));
   });
 };
-var DASH_KEY = 'hatoDashPeriod', DASH_WHAT = { month: 'tháng trước', quarter: 'quý trước', year: 'năm trước', custom: 'kỳ trước' };
-PAGES.dashboard = function (p, q) {
-  var saved = null; try { saved = JSON.parse(localStorage.getItem(DASH_KEY) || 'null'); } catch (e) { saved = null; }     // chỉ để nhớ lựa chọn của người xem
-  var ok = saved && (DASH_WHAT[saved.period] || saved.period === 'all'), view = $('#view');
-  var f = { period: ok ? saved.period : 'month', from: ok ? saved.from || '' : '', to: ok ? saved.to || '' : '', customer_id: '', project_id: '' };
-  function range() {
-    var d = new Date(), y = d.getFullYear(), m = d.getMonth(), pad = function (n) { return ('0' + n).slice(-2); }, end = function (yy, mm) { return yy + '-' + pad(mm + 1) + '-' + pad(new Date(yy, mm + 1, 0).getDate()); };
-    if (f.period === 'month') return { from: y + '-' + pad(m + 1) + '-01', to: end(y, m) };
-    if (f.period === 'quarter') { var qs = Math.floor(m / 3) * 3; return { from: y + '-' + pad(qs + 1) + '-01', to: end(y, qs + 2) }; }
-    if (f.period === 'year') return { from: y + '-01-01', to: y + '-12-31' };
-    if (f.period === 'custom') return { from: f.from, to: f.to };
-    return { from: '', to: '' };
-  }
-  function save() { try { localStorage.setItem(DASH_KEY, JSON.stringify({ period: f.period, from: f.from, to: f.to })); } catch (e) { } }
+/* ===== Bản 202: Dashboard 3 tab (Tăng trưởng · Khách hàng · Vận hành). Số lấy từ Code.gs (dashReport_), ở đây chỉ vẽ ===== */
+var DASH_KEY = 'hatoDashPeriod', DASH_MODES = [['month', 'Tháng'], ['quarter', 'Quý'], ['year', 'Năm'], ['custom', 'Tùy chọn']], DASH_TABS = [['growth', 'Tăng trưởng'], ['cust', 'Khách hàng'], ['ops', 'Vận hành']];
+function dashState_() {      // lựa chọn của người xem: kiểu kỳ, tab, chỉ số nhớ trong trình duyệt; kỳ đang xem và bộ lọc giữ khi trang tự vẽ lại
+  if (S.dash) return S.dash;
+  var v = null; try { v = JSON.parse(localStorage.getItem(DASH_KEY) || 'null'); } catch (e) { v = null; }      // dữ liệu nhớ hỏng → về mặc định
+  v = v || {}; var has = function (l, k) { return l.some(function (x) { return x[0] === k; }); };
+  return S.dash = { mode: v.v === 2 && has(DASH_MODES, v.mode) ? v.mode : 'year', from: v.from || '', to: v.to || '', tab: has(DASH_TABS, v.tab) ? v.tab : 'growth', met: DASH_MET_[v.met] ? v.met : 'signed', at: today(), customer_id: '', project_id: '' };
+}
+function dashPay_(f, part) { return { mode: f.mode, at: f.at, from: f.mode === 'custom' ? f.from : '', to: f.mode === 'custom' ? f.to : '', customer_id: f.customer_id, project_id: f.project_id, part: part }; }
+function dashBox(t, sub, body, right) { return h('div', { class: 'card dsec dbx' }, h('div', { class: 'dhd' }, h('h3', null, t), sub ? h('span', { class: 'mut' }, sub) : null, right || null), body); }
+function dashLg(l) { return h('span', { class: 'dleg' }, l.map(function (x) { return h('span', null, h('i', { class: 'sw', style: 'background:' + x[0] }), x[1]); })); }
+function dashPlot(c, info) {      // hình + dòng số chính xác khi rê chuột / chạm
+  var b = h('div', { class: 'dchart dbv', html: c.svg }); if (!info) return b;
+  var pick = function (e) { var t = e.target.closest && e.target.closest('rect.hit'); if (!t) return; info.textContent = c.tips[+t.dataset.i]; b.querySelectorAll('rect.hit').forEach(function (x) { x.classList.toggle('on', x === t); }); };
+  b.addEventListener('mouseover', pick); b.addEventListener('click', pick); return b;
+}
+function dashPctEl(a, b) { var p = dashPct_({ v: a }, { has: b != null, v: b }); return h('span', { class: p.c === 'up' ? 'dup' : p.c === 'dn' ? 'ddn' : 'mut' }, p.t); }
+function dashKhSvg(ys, W, H) {      // cột chồng: khách cũ (dưới) + khách mới (trên)
+  var mx = 1; ys.forEach(function (y) { mx = Math.max(mx, y.cur.kh); }); var bd = (W - 8) / ys.length, bw = Math.min(28, bd * 0.4), ph = H - 48, f = function (n) { return Math.round(n * 10) / 10; }, s = '<svg width="' + W + '" height="' + H + '" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="Số khách có ký từng năm">';
+  ys.forEach(function (y, i) {
+    var c = y.cur, n = c.isNew || 0, o = c.kh - n, x = 4 + bd * i + (bd - bw) / 2, b = H - 26, ho = ph * o / mx, hn = ph * n / mx, gap = o && n ? 2 : 0, side = bd > bw + 34;
+    if (o) s += '<rect x="' + f(x) + '" y="' + f(b - ho) + '" width="' + bw + '" height="' + f(ho) + '" rx="' + (n ? 0 : 3) + '" fill="' + DASH_C_.cur + '"/>'; if (n) s += '<rect x="' + f(x) + '" y="' + f(b - ho - hn) + '" width="' + bw + '" height="' + f(Math.max(1, hn - gap)) + '" rx="3" fill="' + DASH_C_.nw + '"/>';
+    if (side && n && o) s += '<text x="' + f(x + bw + 6) + '" y="' + f(b - ho / 2 + 4) + '" font-size="11" fill="#52606d">' + o + '</text><text x="' + f(x + bw + 6) + '" y="' + f(b - ho - hn / 2 + 4) + '" font-size="11" fill="#52606d">' + n + '</text>';
+    s += '<text x="' + f(x + bw / 2) + '" y="' + f(b - ho - hn - 6) + '" font-size="13" font-weight="700" fill="#1b2430" text-anchor="middle">' + c.kh + '</text><text x="' + f(x + bw / 2) + '" y="' + (H - 8) + '" font-size="12" fill="#52606d" text-anchor="middle">' + y.y + '</text><rect x="' + f(4 + bd * i) + '" y="0" width="' + f(bd) + '" height="' + H + '" fill="transparent"><title>Năm ' + y.y + ': ' + c.kh + ' khách ký' + (c.isNew == null ? '' : ', ' + n + ' khách mới, ' + o + ' khách cũ') + '</title></rect>';
+  });
+  return s + '<line x1="0" x2="' + W + '" y1="' + (H - 26) + '" y2="' + (H - 26) + '" stroke="#9aa7b5"/></svg>';
+}
+function dashTb(hd, rows, cls) {      // hd: [[chữ, 'r' | '']]; rows: [{ cls, c: [ô] }]
+  return h('div', { class: 'tw' }, h('table', { class: 't dtb ' + (cls || '') }, h('thead', null, h('tr', null, hd.map(function (x) { return h('th', { class: x[1] || '' }, x[0]); }))), h('tbody', null, rows.map(function (r) { return h('tr', { class: r.cls || '' }, r.c.map(function (x, i) { return h('td', { class: (hd[i] || [])[1] || '' }, x == null ? '' : x); })); }))));
+}
+function dashShare(v, w) { return h('span', { class: 'dshr' }, h('i', { style: 'width:' + Math.max(1, Math.round(w * 90)) + 'px' }), P(v)); }
+PAGES.dashboard = function () {
+  var f = dashState_(), view = $('#view'), seq = 0;
+  function save() { try { localStorage.setItem(DASH_KEY, JSON.stringify({ v: 2, mode: f.mode, from: f.from, to: f.to, tab: f.tab, met: f.met })); } catch (e) { } }      // không nhớ được thì lần sau về mặc định
   function load() {
-    var r = range(); save();
-    return call('dashboard', { from: r.from, to: r.to, customer_id: f.customer_id, project_id: f.project_id }).then(function (d) { draw(d, r); });
+    save(); var n = ++seq; if (f.mode === 'custom' && !(f.from && f.to)) { draw(null); return Promise.resolve(); }
+    return call('dashReport', dashPay_(f, f.tab)).then(function (d) { if (n === seq) draw(d); });
   }
-  function draw(d, r) {
-    view.innerHTML = '';
-    var seg = h('div', { class: 'dseg', role: 'group', 'aria-label': 'Chọn kỳ' }, [['month', 'Tháng này'], ['quarter', 'Quý này'], ['year', 'Năm nay'], ['all', 'Tất cả'], ['custom', 'Tùy chọn']].map(function (x) {
-      return h('button', { class: 'mini' + (f.period === x[0] ? ' on' : ''), 'aria-pressed': f.period === x[0] ? 'true' : 'false', 'data-p': x[0], onclick: function () { f.period = x[0]; if (x[0] !== 'custom' || (f.from && f.to)) load(); else draw(d, r); } }, x[1]);
-    }));
-    var bar = h('div', { class: 'bar2 dfil' }, seg);
-    if (f.period === 'custom') {
+  var go2 = function () { safe(load()); };
+  function step(n) { var k = { month: 1, quarter: 3, year: 12 }[f.mode] * n; f.at = addMonths_(f.at.slice(0, 7) + '-01', k); go2(); }
+  function bar(d) {
+    var b = h('div', { class: 'bar2 dfil' }, h('div', { class: 'dseg', role: 'group', 'aria-label': 'Chọn kỳ' }, DASH_MODES.map(function (x) { return h('button', { class: 'mini' + (f.mode === x[0] ? ' on' : ''), 'aria-pressed': f.mode === x[0] ? 'true' : 'false', 'data-p': x[0], onclick: function () { if (f.mode === 'custom' && x[0] !== 'custom') f.at = today(); f.mode = x[0]; go2(); } }, x[1]); })));
+    if (f.mode === 'custom') {
       var fi = dateInput(f.from), ti = dateInput(f.to);
-      bar.append(h('label', { class: 'dlab' }, 'Từ ', fi), h('label', { class: 'dlab' }, 'đến ', ti), h('button', { class: 'pri mini', id: 'dGo', onclick: function () { if (!fi.value || !ti.value) return toast('Chọn đủ từ ngày và đến ngày.', true); if (fi.value > ti.value) return toast('"Từ ngày" phải trước "đến ngày".', true); f.from = fi.value; f.to = ti.value; load(); } }, 'Xem'));
-    }
-    bar.append(findSel(sel(opt(S.customers), f.customer_id, function (e) { f.customer_id = e.target.value; f.project_id = ''; load(); }, 'Tất cả khách hàng'))._combo,
-      projSel(sel(S.projects.filter(function (x) { return !f.customer_id || x.customer_id === f.customer_id; }).map(function (x) { return [x.id, projLabel(x)]; }), f.project_id, function (e) { f.project_id = e.target.value; load(); }, 'Tất cả dự án'))._combo);
-    view.appendChild(bar);
-    if (f.period === 'custom' && !(f.from && f.to)) { view.appendChild(h('div', { class: 'card mut' }, 'Chọn từ ngày, đến ngày rồi bấm Xem.')); return; }
-    var k = d.kpi, pe = d.period || { cur: {}, prev: null }, cu = pe.cur, pv = pe.prev, what = DASH_WHAT[f.period] || 'kỳ trước', cost = cu.profit !== undefined;
-    var qf = r.from ? '?from=' + r.from + '&to=' + r.to : '';
-    view.appendChild(h('div', { class: 'dper mut' }, r.from ? 'Kỳ đang xem: ' + D(r.from) + ' – ' + D(r.to) + (pv ? ' · so với ' + D(pe.prev_from) + ' – ' + D(pe.prev_to) : '') : 'Đang xem: tất cả thời gian (không so kỳ trước)'));
-    var tiles = [
-      dashTile({ label: 'Giá trị ký (HĐ / PO, chưa VAT)', value: M(cu.signed), sub: k.hd_count + ' HĐ · ' + k.po_count + ' PO' + (k.plhd_count ? ' · ' + k.plhd_count + ' Phụ lục' : ''), delta: pv && dashDelta(cu.signed, pv.signed, 'money', what), href: S.perms.docs.view ? '#/docs' + qf : null }),
-      dashTile({ label: 'Doanh thu ghi nhận (hàng đã giao)', value: M(cu.revenue), delta: pv && dashDelta(cu.revenue, pv.revenue, 'money', what) })];
-    if (cost) tiles.push(dashTile({ label: 'Lãi gộp', value: M(cu.profit), neg: cu.profit < 0, sub: cu.revenue ? 'Biên ' + P(cu.profit / cu.revenue) + ' · giá vốn ' + dashShort(cu.cogs) + ' · chi phí ' + dashShort(cu.cost) : 'Chưa có doanh thu', delta: pv && dashDelta(cu.profit, pv.profit, 'money', what) }));
-    tiles.push(dashTile({ label: 'Báo giá (bản mới nhất)', value: N(k.quote_count), sub: 'Tổng ' + M(k.quote_total) + ' (chưa VAT)', delta: pv && dashDelta(k.quote_count, pv.quote_count, 'count', what), href: S.perms.quotes.view ? '#/quotes' + qf : null }),
-      dashTile({ label: 'Tỷ lệ chốt báo giá', value: k.quote_sent ? P(k.close_rate) : '—', sub: k.quote_won + ' chốt / ' + k.quote_sent + ' đã gửi', delta: pv && dashDelta(k.close_rate, pv.close_rate, 'pct', what) }),
-      dashTile({ label: 'Dự án đang thực hiện', value: N(k.active_projects), sub: 'Đã giao ' + P(k.delivered_pct_all) + ' theo giá trị', href: S.perms.projects.view ? '#/projects' : null }));
-    view.appendChild(h('div', { class: 'dkpis' }, tiles));
-    if (d.byMonth) view.appendChild(dashMonths(d.byMonth, cost));
-    var two = h('div', { class: 'dtwo' + (d.pnlPeriod ? '' : ' one') }, dashProgress(d));
-    if (d.pnlPeriod) two.appendChild(dashProfit(d.pnlPeriod, !!r.from));
-    view.appendChild(two);
-    if (d.pnl && d.pnl.length) view.appendChild(pnlView(d.pnl));
+      b.append(h('label', { class: 'dlab' }, 'Từ ', fi), h('label', { class: 'dlab' }, 'đến ', ti), h('button', { class: 'pri mini', id: 'dGo', onclick: function () { if (!fi.value || !ti.value) return toast('Chọn đủ từ ngày và đến ngày.', true); if (fi.value > ti.value) return toast('"Từ ngày" phải trước "đến ngày".', true); f.from = fi.value; f.to = ti.value; go2(); } }, 'Xem'));
+    } else { var w = { month: 'tháng', quarter: 'quý', year: 'năm' }[f.mode]; b.append(h('div', { class: 'dstep' }, h('button', { class: 'mini', id: 'dPrev', title: 'Xem ' + w + ' trước', 'aria-label': 'Xem ' + w + ' trước', onclick: function () { step(-1); } }, '◀'), h('b', { id: 'dLabel' }, d ? d.period.label : ''), h('button', { class: 'mini', id: 'dNext', title: 'Xem ' + w + ' sau', 'aria-label': 'Xem ' + w + ' sau', disabled: !d || d.period.to >= today(), onclick: function () { step(1); } }, '▶'))); }
+    b.append(findSel(sel(opt(S.customers), f.customer_id, function (e) { f.customer_id = e.target.value; f.project_id = ''; go2(); }, 'Tất cả khách hàng'))._combo,
+      projSel(sel(S.projects.filter(function (x) { return !f.customer_id || x.customer_id === f.customer_id || x.id === f.project_id; }).map(function (x) { return [x.id, projLabel(x)]; }), f.project_id, function (e) { f.project_id = e.target.value; go2(); }, 'Tất cả dự án'))._combo);
+    if (d) b.append(h('span', { class: 'dper mut' }, d.prev.has ? 'So với ' + D(d.prev.from) + ' – ' + D(d.prev.to) : 'Chưa có số ' + d.period.what));
+    return b;
   }
-  setTitle('Dashboard');
+  function draw(d) {
+    view.innerHTML = ''; view.appendChild(bar(d));
+    view.appendChild(h('div', { class: 'tabs', id: 'dTabs' }, DASH_TABS.map(function (t) { return h('a', { class: f.tab === t[0] ? 'on' : '', 'data-t': t[0], role: 'button', tabindex: '0', onclick: function () { f.tab = t[0]; go2(); } , onkeydown: function (e) { if (e.key === 'Enter') { f.tab = t[0]; go2(); } } }, t[1]); })));
+    if (!d) { view.appendChild(h('div', { class: 'card mut' }, 'Chọn từ ngày, đến ngày rồi bấm Xem.')); return; }
+    ({ growth: growth, cust: cust, ops: ops })[f.tab](d);
+  }
+  var Wd = function (half) { var w = (view.clientWidth || 720) - 26; return Math.max(280, half && w > 700 ? (w - 40) / 2 : w); }, noF = !f.customer_id && !f.project_id;
+  var oldBtn = function (y) { return S.perms.docs.edit ? h('button', { class: 'mini', id: 'dOld', onclick: function () { dashOldModal(y, go2); } }, 'Số các năm trước, mục tiêu') : null; };
+  function growth(d) {
+    var a = d.cur, b = d.prev, R = d.period, s = dashSay_(d), ly = Number(d.year) - 1, pv = b.has, plain = !f.customer_id && !f.project_id && !a.old, qf = '?from=' + R.from + '&to=' + R.to;
+    view.appendChild(h('div', { class: 'dsay' }, h('div', null, h('b', null, s.b), ' ' + s.t), oldBtn(ly)));
+    var dl = function (k, kind) { return pv ? dashDelta(a[k], b[k], kind || 'money', R.what) : h('div', { class: 'dd' }, 'Chưa có số ' + R.what); };
+    var tiles = [dashTile({ label: 'Giá trị ký (HĐ / PO, chưa VAT)', value: M(a.signed), sub: d.target && R.mode === 'year' ? 'Đạt ' + P(a.signed / d.target) + ' mục tiêu ' + M(d.target) : null, delta: dl('signed'), href: plain && S.perms.docs.view ? '#/docs' + qf : null }),
+      dashTile({ label: 'Doanh thu ghi nhận (hàng đã giao)', value: M(a.revenue), sub: 'Đã ký chưa giao: ' + M(d.backlog.total), delta: dl('revenue') })];
+    if (d.cost) tiles.push(dashTile({ label: 'Lãi gộp', value: a.profit == null ? '—' : M(a.profit), neg: a.profit < 0, sub: a.profit == null ? 'Chưa nhập lãi đủ các tháng' : a.revenue ? 'Bằng ' + P(a.profit / a.revenue) + ' doanh thu' : 'Chưa có doanh thu', delta: a.profit == null || (pv && b.profit == null) ? null : dl('profit') }));
+    a.n = a.hd + a.po; b.n = b.hd + b.po;
+    tiles.push(dashTile({ label: 'HĐ và PO đã ký', value: a.hd + ' HĐ · ' + a.po + ' PO', sub: a.n ? 'Trung bình ' + M(a.signed / a.n) + (a.pohd ? ' · thêm ' + a.pohd + ' PO thuộc HĐ' : '') : null, delta: dl('n', 'count'), href: plain && S.perms.docs.view ? '#/docs' + qf : null }),
+      dashTile({ label: 'Khách hàng có ký', value: a.kh + ' khách', sub: a.isNew == null ? 'Chưa tách được khách mới' : a.isNew + ' khách mới · ' + (a.kh - a.isNew) + ' khách cũ', delta: dl('kh', 'count') }),
+      dashTile({ label: 'Tỷ lệ chốt báo giá', value: a.sent ? P(a.won / a.sent) : '—', sub: a.won + ' chốt / ' + a.sent + ' đã gửi', delta: b.sent ? dashDelta(a.sent ? a.won / a.sent : 0, b.won / b.sent, 'pct', R.what) : null, href: plain && S.perms.quotes.view ? '#/quotes' + qf : null }));
+    view.appendChild(h('div', { class: 'dkpis' }, tiles));
+    var host = h('div', { id: 'dCharts' }); view.appendChild(host);
+    var charts = function () {
+      host.innerHTML = ''; if (f.met === 'profit' && !d.cost) f.met = 'signed'; var W = Wd(), W2 = Wd(1), info = h('div', { class: 'dinfo', role: 'status' }, 'Rê chuột hoặc chạm vào một cột để xem số chính xác.'), info2 = h('div', { class: 'dinfo', role: 'status' }), info3 = h('div', { class: 'dinfo', role: 'status' }), m = dashChart_(d, 'months', f.met, W, 250, 1), q = dashChart_(d, 'quarters', f.met, W2, 210, 1), y = dashChart_(d, 'years', f.met, W2, 210, 1), lg = [[DASH_C_.ly, String(ly)], [DASH_C_.cur, d.year]];
+      var seg = h('div', { class: 'dseg dmet', role: 'group', 'aria-label': 'Chọn chỉ số' }, Object.keys(DASH_MET_).filter(function (k) { return k !== 'profit' || d.cost; }).map(function (k) { return h('button', { class: 'mini' + (f.met === k ? ' on' : ''), 'aria-pressed': f.met === k ? 'true' : 'false', 'data-m': k, onclick: function () { f.met = k; save(); charts(); } }, DASH_MET_[k]); }));
+      var none = function (t) { return h('div', { class: 'mut dnone' }, t); }, nm = DASH_MET_[f.met].replace(/^(?!HĐ)./, function (x) { return x.toLowerCase(); });
+      host.append(dashBox('Từng tháng', m.none ? '' : m.unit, m.none ? none('Chưa có số liệu năm ' + ly + ' và ' + d.year + '.') : h('div', null, dashLg(lg), dashPlot(m, info), info), seg),
+        h('div', { class: 'dtwo' }, dashBox('Từng quý', nm + ', ' + q.unit, q.none ? none('Chưa có số liệu.') : h('div', null, dashLg(lg), dashPlot(q, info2), info2)), dashBox('Từng năm', nm + ', ' + y.unit, y.none ? none('Chưa có số liệu.') : h('div', null, d.years.length < 2 ? h('div', { class: 'mut dhint' }, 'Mới có số một năm. Nhập số các năm trước để thấy tăng trưởng.') : null, dashPlot(y, info3), info3))));
+    };
+    charts();
+    var hd = [['Kỳ'], ['HĐ', 'r'], ['PO riêng', 'r'], ['Khách ký', 'r'], ['Khách mới', 'r'], ['Giá trị ký', 'r'], ['So ' + ly, 'r'], ['Doanh thu đã giao', 'r'], ['So ' + ly, 'r']].concat(d.cost ? [['Lãi gộp', 'r'], ['% lãi', 'r']] : [], [['BG gửi', 'r'], ['Tỷ lệ chốt', 'r']]);
+    var rows = dashTblRows_(d).map(function (x) {
+      var r = x.r, c = r.cur, l = r.ly, on = R.mode !== 'year' && r.from === R.from && r.to === R.to; if (r.future && !c.has) return { cls: x.cls + ' dfut', c: [x.t].concat(hd.slice(1).map(function () { return ''; })) };
+      var lk = function (t, v, b2) { return v && !f.customer_id && !f.project_id && !c.old && S.perms[b2].view ? h('a', { href: '#/' + b2 + '?from=' + r.from + '&to=' + r.to, title: 'Mở danh sách ' + x.t.toLowerCase() }, t) : t; }, has = l.has;
+      return { cls: x.cls + (on ? ' on' : ''), c: [x.t, lk(N(c.hd), c.hd, 'docs'), lk(N(c.po), c.po, 'docs'), N(c.kh), c.isNew == null ? '—' : N(c.isNew), lk(M(c.signed), c.signed, 'docs'), dashPctEl(c.signed, has ? l.signed : null), M(c.revenue), dashPctEl(c.revenue, has ? l.revenue : null)].concat(d.cost ? [c.profit == null ? '—' : h('span', { class: c.profit < 0 ? 'neg' : '' }, M(c.profit)), c.profit == null || !c.revenue ? '—' : P(c.profit / c.revenue)] : [], [lk(N(c.sent), c.sent, 'quotes'), c.sent ? P(c.won / c.sent) : '—']) };
+    });
+    view.appendChild(dashBox('Số liệu đầy đủ năm ' + d.year, 'đồng, chưa VAT' + (plain ? '. Bấm số có gạch chân để mở danh sách.' : ''), dashTb(hd, rows, 'dfull')));
+  }
+  function cust(d) {
+    var a = d.cur, T = d.cust.total, L = T.last, R = d.period, yr = R.mode === 'year', lyT = yr ? 'Ký ' + (Number(d.year) - 1) : 'Ký cùng kỳ năm trước', two = h('div', { class: 'dtwo' });
+    view.appendChild(h('div', { class: 'dsay' }, h('div', null, h('b', null, a.kh ? R.label + ' có ' + a.kh + ' khách ký' + (a.isNew ? ', trong đó ' + a.isNew + ' khách mới' : '') + '.' : R.label + ' chưa có khách ký.'), L.has ? ' Cùng kỳ năm trước: ' + L.kh + ' khách.' : ''), oldBtn(Number(d.year) - 1)));
+    var ys = d.years.length ? d.years : [], shown = ys.some(function (y) { return y.cur.isNew != null; });
+    two.append(dashBox('Số khách có ký theo năm', '', ys.length ? h('div', null, dashLg(shown ? [[DASH_C_.cur, 'Khách cũ'], [DASH_C_.nw, 'Khách mới']] : [[DASH_C_.cur, 'Khách có ký']]), h('div', { class: 'dbv', html: dashKhSvg(ys, Wd(1), 230) })) : h('div', { class: 'mut dnone' }, 'Chưa có số liệu.')),
+      dashBox('Theo từng năm', '', h('div', null, dashTb([['Năm'], ['Khách ký', 'r'], ['Khách mới', 'r'], ['HĐ', 'r'], ['PO riêng', 'r'], ['Giá trị ký', 'r'], ['Trung bình 1 khách', 'r']], ys.map(function (y) { var c = y.cur; return { cls: y.y === d.year ? 'y' : '', c: [y.y, N(c.kh), c.isNew == null ? '—' : N(c.isNew), N(c.hd), N(c.po), M(c.signed), c.kh ? M(c.signed / c.kh) : '—'] }; }), 'dyr'),
+        ys.some(function (y) { return y.cur.isNew == null && y.cur.kh; }) ? h('div', { class: 'mut dhint' }, d.y0 + ' là năm đầu có tên khách nên chưa tách được khách mới.') : null)));
+    view.appendChild(two);
+    var rs = d.cust.rows, mx = rs.reduce(function (x, r) { return Math.max(x, r.signed); }, 0), tot = T.cur.signed, pr = d.cost, sh = function (v) { return tot > 0 ? dashShare(v / tot, mx ? v / mx : 0) : '—'; };
+    var hd = [['#', 'r'], ['Khách hàng'], ['HĐ', 'r'], ['PO riêng', 'r'], ['Giá trị ký', 'r'], ['Tỷ trọng'], [lyT, 'r'], ['Tăng, giảm', 'r'], ['Doanh thu đã giao', 'r']].concat(pr ? [['Lãi gộp', 'r'], ['% lãi', 'r']] : []);
+    var gp = function (p, v) { return pr ? [h('span', { class: p < 0 ? 'neg' : '' }, M(p)), v ? P(p / v) : '—'] : []; };
+    var one = function (r, i) { return { c: [i + 1, h('span', null, r.id && S.perms.customers.view ? h('a', { href: '#/customer/' + r.id + '/docs' }, r.name) : r.name, r.isNew ? h('span', { class: 'badge b-ok dnew' }, 'mới') : null), N(r.hd), h('span', { title: r.pohd ? 'Thêm ' + r.pohd + ' PO thuộc HĐ' : null }, N(r.po)), M(r.signed), sh(r.signed), r.ly ? M(r.ly) : '—', r.ly ? dashPctEl(r.signed, r.ly) : h('span', { class: 'mut' }, r.isNew ? 'khách mới' : L.has ? 'kỳ trước không ký' : '—'), M(r.revenue)].concat(gp(r.profit, r.revenue)) }; };
+    var box = h('div'), all = rs.length <= 15, tail = [];
+    if (T.off.n) tail.push({ cls: 'dsub', c: ['', 'Khách không ký trong kỳ (' + T.off.n + ')', 0, 0, 0, '', M(T.off.ly), '', M(T.off.revenue)].concat(gp(T.off.profit, 0)) });
+    if (Math.abs(T.rest.signed) > 1 || Math.abs(T.rest.ly) > 1 || Math.abs(T.rest.revenue) > 1) tail.push({ cls: 'dsub', c: ['', 'Số nhập tay chưa ghi theo khách', N(T.rest.hd), N(T.rest.po), M(T.rest.signed), '', M(T.rest.ly), '', M(T.rest.revenue)].concat(gp(T.rest.profit, 0)) });
+    tail.push({ cls: 'y', c: ['', 'Tổng ' + a.kh + ' khách', N(a.hd), N(a.po), M(a.signed), a.signed ? '100%' : '', L.has ? M(L.signed) : '—', L.has ? dashPctEl(a.signed, L.signed) : '', M(a.revenue)].concat(pr ? [a.profit == null ? '—' : M(a.profit), a.profit != null && a.revenue ? P(a.profit / a.revenue) : '—'] : []) });
+    var put = function () {
+      box.innerHTML = ''; var l = (all ? rs : rs.slice(0, 12)).map(one);
+      if (!all) { var k = rs.slice(12), S2 = function (x) { return k.reduce(function (q, r) { return q + (r[x] || 0); }, 0); }; l.push({ cls: 'dsub', c: ['', h('button', { class: 'mini', id: 'dMore', onclick: function () { all = true; put(); } }, 'Mở ' + k.length + ' khách còn lại'), N(S2('hd')), N(S2('po')), M(S2('signed')), sh(S2('signed')), M(S2('ly')), '', M(S2('revenue'))].concat(gp(S2('profit'), 0)) }); }
+      box.appendChild(dashTb(hd, l.concat(tail), 'dkh'));
+    };
+    put(); view.appendChild(dashBox('HĐ, PO theo khách: ' + R.label.charAt(0).toLowerCase() + R.label.slice(1), 'đồng, chưa VAT. Bấm tên khách để xem các HĐ.', rs.length || T.off.n || T.rest.signed ? box : h('div', { class: 'mut dnone' }, 'Chưa có HĐ, PO trong kỳ này.')));
+  }
+  function ops(d) {
+    var a = d.cur, R = d.period, w = a.sent - a.won - a.lost, two = h('div', { class: 'dtwo' }), t2 = h('div', { class: 'dtwo dtwo2' + (d.money ? '' : ' one') }), GRY = DASH_C_.no;
+    var part = function (n, c, dk) { return n ? h('span', { style: 'flex:' + n + ';background:' + c + (dk ? ';color:#fff' : '') }, N(n)) : null; };
+    two.append(dashBox('Báo giá đã gửi: ' + N(a.sent), '', h('div', null, a.sent ? h('div', { class: 'dstk' }, part(a.won, DASH_C_.cur, 1), part(w, DASH_C_.ly), part(a.lost, GRY)) : h('div', { class: 'mut dnone' }, 'Kỳ này chưa gửi báo giá nào.'), a.sent ? dashLg([[DASH_C_.cur, 'Đã chốt'], [DASH_C_.ly, 'Đang chờ khách'], [GRY, 'Không chốt']]) : null,
+      dashTb([['Quý'], ['Đã gửi', 'r'], ['Đã chốt', 'r'], ['Tỷ lệ chốt', 'r']], d.quarters.map(function (q) { var c = q.cur; return { c: ['Quý ' + q.n + '/' + d.year, q.future ? '' : N(c.sent), q.future ? '' : N(c.won), q.future ? '' : c.sent ? P(c.won / c.sent) : '—'] }; }), 'dq'))));
+    var bl = d.backlog.rows, bb = h('div'), many = bl.length > 6, putB = function () {
+      bb.innerHTML = ''; bb.appendChild(bl.length ? dashTb([['Khách, HĐ / PO'], ['Còn phải giao', 'r'], ['Hẹn giao']], (many ? bl.slice(0, 6) : bl).map(function (r) { return { c: [h('span', null, h('a', { href: '#/doc/' + r.id }, r.no), h('div', { class: 'mut' }, [r.customer, r.project].filter(Boolean).join(' · '))), M(r.left), r.next ? D(r.next) : h('span', { class: 'mut' }, 'chưa hẹn')] }; }), 'dbl') : h('div', { class: 'mut dnone' }, 'Mọi HĐ, PO đã giao đủ.'));
+      if (many) bb.appendChild(h('button', { class: 'mini', id: 'dBlMore', onclick: function () { many = false; putB(); } }, 'Xem đủ ' + bl.length + ' HĐ, PO'));
+    }; putB();
+    two.append(dashBox('Đã ký, chưa giao: ' + M(d.backlog.total), 'tính đến hôm nay, chưa VAT', bb)); view.appendChild(two);
+    var g = d.groups, mx = g.rows.reduce(function (x, r) { return Math.max(x, r.share); }, 0);
+    t2.append(dashBox('Doanh thu theo nhóm hàng', 'hàng đã giao trong kỳ', g.rows.length ? dashTb([['Nhóm hàng'], ['Doanh thu', 'r'], ['Tỷ trọng']], g.rows.map(function (r) { return { c: [r.name, M(r.value), dashShare(r.share, mx ? r.share / mx : 0)] }; }), 'dgr') : h('div', { class: 'mut dnone' }, 'Kỳ này chưa giao hàng.')));
+    if (d.money) t2.append(dashBox('Tiền thu từ khách', 'gồm VAT', dashTb([['Khoản'], ['Số tiền', 'r']], [{ c: ['Đã thu trong kỳ (gồm tạm ứng)', h('b', null, M(d.money.got))] }, { c: ['Hàng đã giao, còn phải thu đến hôm nay', h('b', null, M(d.money.left))] }, { c: ['Quá hạn theo điều kiện thanh toán' + (d.money.n_late ? ' (' + d.money.n_late + ' khoản)' : ''), h('b', { class: d.money.late ? 'neg' : '' }, M(d.money.late))] }], 'dmo')));
+    view.appendChild(t2);
+    var det = h('details', { class: 'card dsec dtbl', id: 'dMoreOps' }, h('summary', null, h('h3', null, 'Tiến độ giao hàng, lãi gộp từng dự án'))), done = 0; view.appendChild(det);
+    det.addEventListener('toggle', function () {
+      if (!det.open || done) return; done = 1; var bx = h('div', { style: 'margin-top:8px' }, h('div', { class: 'mut' }, 'Đang tải…')); det.appendChild(bx);
+      safe(call('dashboard', { from: R.from, to: R.to, customer_id: f.customer_id, project_id: f.project_id })).then(function (o) { bx.innerHTML = ''; if (!o) { done = 0; bx.remove(); det.open = false; return; } var x = h('div', { class: 'dtwo' + (o.pnlPeriod ? '' : ' one') }, dashProgress(o)); if (o.pnlPeriod) x.appendChild(dashProfit(o.pnlPeriod, true)); bx.appendChild(x); if (o.pnl && o.pnl.length) bx.appendChild(pnlView(o.pnl)); });
+    });
+  }
+  var pay = function (x) { return Object.assign(dashPay_(f), { kind: 'dash' }, x || {}); }, okP = function () { if (f.mode === 'custom' && !(f.from && f.to)) { toast('Chọn đủ từ ngày và đến ngày.', true); return false; } return true; }, html = function () { return okP() ? safe(call('export', pay({ format: 'html' }))) : Promise.resolve(null); };
+  setTitle('Dashboard', [h('button', { id: 'btnDaPrint', onclick: function () { html().then(function (x) { if (x) printPreview(x.title, x.html); }); } }, 'In báo cáo'),
+    h('button', { id: 'btnDaPng', onclick: function () { html().then(function (x) { if (!x) return; return htmlPng(QR_CSS_ + DASH_CSS_ + '.qr{width:1080px;padding:26px 30px}', new DOMParser().parseFromString(x.html, 'text/html').querySelector('.qr')).then(function (b) { var n = String(x.name).replace(/\.pdf$/, '') + '.png'; saveBlob(n, b); toast('Đã tạo hình ' + n); }, function (e) { toast(e.message, true); }); }); } }, 'Lưu hình'),
+    h('button', { id: 'btnDaXls', onclick: function () { if (okP()) xlsxExport(pay()); } }, 'Tải Excel')]);
   return load();
 };
+/* Hộp nhập số các năm trước + mục tiêu năm. Dán được cả khối từ Excel (bắt đầu từ ô đang chọn). */
+function dashOldModal(y0, done) {
+  var y = String(y0), dirty = false, T = {}, C = [], tg, body = h('div', { class: 'dold' }), md, F6 = [['n_hd', 'Số HĐ'], ['n_po', 'Số PO riêng'], ['signed', 'Giá trị ký'], ['revenue', 'Doanh thu đã giao'], ['profit', 'Lãi gộp']];
+  var num = function (v, lab, off) { var i = h('input', { type: 'text', inputmode: 'decimal', class: 'r', 'aria-label': lab, disabled: !!off }); i.value = v == null || v === '' ? '' : N(v); i.addEventListener('input', function () { dirty = true; i.classList.remove('dbad'); }); i.addEventListener('change', function () { var n = numVN(i.value); i.classList.toggle('dbad', isNaN(n)); if (n !== '' && !isNaN(n)) i.value = N(n); }); return i; };
+  var val = function (i) { var n = numVN(i.value); i.classList.toggle('dbad', n !== '' && isNaN(n)); if (n !== '' && isNaN(n)) throw new Error('Ô "' + i.getAttribute('aria-label') + '" không phải là số.'); return n; };
+  var pasteGrid = function (tb, more) {
+    tb.addEventListener('paste', function (e) {
+      var t = String((e.clipboardData || window.clipboardData).getData('text') || ''), i0 = e.target.closest('input'); if (!i0 || !/[\t\n]/.test(t.trim())) return; e.preventDefault();
+      var ls = t.replace(/\r/g, '').replace(/\n+$/, '').split('\n'), r0 = [].indexOf.call(tb.rows, i0.closest('tr')), c0 = [].indexOf.call(i0.closest('tr').querySelectorAll('input'), i0), skip = 0;
+      ls.forEach(function (l, k) { if (!tb.rows[r0 + k] && more) more(); var tr = tb.rows[r0 + k]; if (!tr) { skip++; return; } var ip = tr.querySelectorAll('input'); l.split('\t').forEach(function (v, j) { var x = ip[c0 + j]; if (!x) return; if (x.disabled) { if (v.trim()) skip++; return; } x.value = v.trim(); x.dispatchEvent(new Event('change', { bubbles: true })); }); });
+      dirty = true; toast('Đã dán ' + ls.length + ' dòng' + (skip ? '. ' + skip + ' ô bỏ qua vì tháng đó đã có chứng từ hoặc hết dòng.' : '.'));
+    });
+  };
+  var addC = function (r) {
+    var o = { name: h('input', { type: 'text', list: 'dKhList', 'aria-label': 'Tên khách' }), n_hd: num(r && r.n_hd, 'Số HĐ của khách'), n_po: num(r && r.n_po, 'Số PO của khách'), signed: num(r && r.signed, 'Giá trị ký của khách') }; o.name.value = (r && r.name) || ''; o.name.addEventListener('input', function () { dirty = true; });
+    o.tr = h('tr', null, h('td', null, o.name), h('td', null, o.n_hd), h('td', null, o.n_po), h('td', null, o.signed), h('td', null, h('button', { class: 'mini', title: 'Xóa dòng', 'aria-label': 'Xóa dòng', onclick: function (e) { delAsk(e, 'Xóa dòng "' + (o.name.value || 'chưa ghi tên') + '"?', function () { C.splice(C.indexOf(o), 1); o.tr.remove(); dirty = true; }, { empty: !o.name.value && !o.n_hd.value && !o.n_po.value && !o.signed.value }); } }, '✕')));
+    C.push(o); cb.appendChild(o.tr);
+  }, cb;
+  var load = function (ny) {
+    return safe(call('oldStatsGet', { year: String(ny) })).then(function (d) {
+      if (!d) return; y = d.year; dirty = false; T = {}; C = []; body.innerHTML = ''; cb = h('tbody'); tg = num(d.target, 'Mục tiêu giá trị ký năm ' + y);
+      var turn = function (n) { var g = function () { load(Number(y) + n); }; if (dirty) confirmBox('Số năm ' + y + ' chưa lưu. Bỏ các số vừa nhập và chuyển năm?', g, 'Bỏ và chuyển'); else g(); }, tb = h('tbody');
+      body.append(h('div', { class: 'bar2 dfil' }, h('div', { class: 'dstep' }, h('button', { class: 'mini', id: 'doPrev', 'aria-label': 'Năm trước', onclick: function () { turn(-1); } }, '◀'), h('b', { id: 'doYear' }, 'Năm ' + y), h('button', { class: 'mini', id: 'doNext', 'aria-label': 'Năm sau', disabled: Number(y) >= Number(today().slice(0, 4)) + 1, onclick: function () { turn(1); } }, '▶')), h('label', { class: 'dlab' }, 'Mục tiêu giá trị ký cả năm ', tg)),
+        h('p', { class: 'mut' }, 'Chỉ nhập năm chưa có trong app. Tháng đã có HĐ, PO hoặc phiếu giao thì app tự tính, ô bị khóa để không cộng hai lần. Có thể chép cả khối số từ Excel rồi dán vào ô đầu tiên. Không có số từng tháng thì nhập dòng "Cả năm".'));
+      var rows = d.months.slice(1).concat([d.months[0]]); rows.forEach(function (m) {
+        var r = m.row || {}, lb = m.month ? 'Tháng ' + m.month : 'Cả năm', o = {}; F6.forEach(function (k) { o[k[0]] = num(r[k[0]], k[1] + ' ' + lb.toLowerCase(), k[0] === 'revenue' || k[0] === 'profit' ? m.appR : m.appS); }); o.n_kh = m.month ? null : num(r.n_kh, 'Số khách cả năm'); T[m.month] = o;
+        tb.appendChild(h('tr', { class: m.month ? '' : 'q' }, h('td', null, lb), F6.map(function (k) { return h('td', { title: o[k[0]].disabled ? 'Đã có chứng từ trong app' : null }, o[k[0]]); }), h('td', null, o.n_kh)));
+      });
+      pasteGrid(tb); pasteGrid(cb, function () { addC(); });
+      body.append(h('h3', null, 'Theo tháng'), h('div', { class: 'tw' }, h('table', { class: 't' }, h('thead', null, h('tr', null, h('th', null, 'Kỳ'), F6.map(function (k) { return h('th', { class: 'r' }, k[1]); }), h('th', { class: 'r' }, 'Số khách'))), tb)),
+        h('h3', null, 'Theo khách trong năm'), h('p', { class: 'mut' }, 'Nhờ danh sách này app biết ai là khách cũ, ai là khách mới. Khách đã có HĐ, PO trong app của năm đó thì không cần ghi.'),
+        h('div', { class: 'tw' }, h('table', { class: 't' }, h('thead', null, h('tr', null, h('th', null, 'Tên khách'), h('th', { class: 'r' }, 'Số HĐ'), h('th', { class: 'r' }, 'Số PO'), h('th', { class: 'r' }, 'Giá trị ký'), h('th', null, ''))), cb)), h('button', { class: 'mini', id: 'doAdd', onclick: function () { addC(); C[C.length - 1].name.focus(); } }, '+ Thêm khách'),
+        h('datalist', { id: 'dKhList' }, S.customers.map(function (c) { return h('option', { value: c.name }); })));
+      d.cust.forEach(addC); if (!d.cust.length) addC();
+    });
+  };
+  var saveNow = function (close) {
+    var p; try { p = { year: y, target: val(tg), months: Object.keys(T).map(function (m) { var o = T[m], r = { month: Number(m) }; F6.forEach(function (k) { r[k[0]] = val(o[k[0]]); }); r.n_kh = o.n_kh ? val(o.n_kh) : ''; return r; }), cust: C.map(function (o) { return { name: o.name.value.trim(), n_hd: val(o.n_hd), n_po: val(o.n_po), signed: val(o.signed) }; }) }; } catch (e) { toast(e.message, true); return; }
+    return safe(call('oldStatsSave', p)).then(function (r) { if (!r) return; dirty = false; toast(r.n ? 'Đã lưu số năm ' + y : 'Không có gì thay đổi'); if (close) close(); if (done) done(); });
+  };
+  return load(y).then(function () { md = modal({ title: 'Số các năm trước và mục tiêu năm', wide: true, body: body, buttons: [{ label: 'Lưu và đóng', cls: 'pri', id: 'doSave', fn: function (c) { saveNow(c); } }, { label: 'Lưu, nhập tiếp năm khác', id: 'doSave2', fn: function () { saveNow(); } }], closeLabel: 'Đóng' }); return md; });
+}
 
 /* ---- Bảng giá ---- */
 

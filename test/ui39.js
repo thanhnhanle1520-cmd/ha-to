@@ -40,7 +40,7 @@ const SHOT = process.env.SHOT_DIR || '/tmp';
   await E(`location.hash='#/dashboard'`); await sleep(2500);
   const dt = await E(`document.querySelector('#view').textContent`);
   T('Dashboard không còn khối công việc', !(await E(`!!document.querySelector('#view .taskbox')`)) && !/Công việc hằng ngày/.test(dt), dt.slice(0, 200));
-  T('Dashboard có báo cáo', /Dự án đang thực hiện/.test(dt), dt.slice(0, 300));
+  T('Dashboard có báo cáo', /Giá trị ký/.test(dt) && /Tăng trưởng/.test(dt), dt.slice(0, 300));
   await NOPOP(); await pg.shot(SHOT + '/s39_2_dashboard.png');
 
   console.log('— 4. Điện thoại');
