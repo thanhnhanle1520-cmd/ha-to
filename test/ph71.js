@@ -67,7 +67,7 @@ const SHOT = process.env.SHOT_DIR || '/tmp', PART1 = process.env.PART1 === '1';
   const many = await A('quotePriceHistory', { customer_id: cu.id, lines: Array.from({ length: 1001 }, () => ({ name: 'x' })) });
   T('quá 1000 dòng → báo lỗi tiếng Việt', many.ok === false && /Tối đa 1000/.test(many.error || JSON.stringify(many)), many);
   const tabs = await E(`Object.keys(TABLES).join(',')`);
-  T('không thêm bảng / cột mới (QUOTES, QUOTE_ITEMS giữ nguyên)', !/PRICE_Q|QHIST/.test(tabs) && (await E(`TABLES.QUOTES.length`)) === 27);
+  T('không thêm bảng / cột mới cho giá cũ (QUOTES 28 cột, từ bản 201 có thêm plan)', !/PRICE_Q|QHIST/.test(tabs) && (await E(`TABLES.QUOTES.length`)) === 28);
 
   console.log('— 3. Giao diện báo giá mới');
   const q = `document.querySelector('.pick input[type=search]')`;
