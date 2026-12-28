@@ -4219,7 +4219,7 @@ function qrSaved_(q) { return q.plan && !Array.isArray(q.plan) ? q.plan : {}; }
 ACTIONS.quoteReportDef = function (u, p) {      // số lấy sẵn cho màn hình (báo giá mới chưa lưu cũng dùng được)
   need_(u, 'quotes', 'view'); if (!canCost_(u)) throw new Error('Báo cáo báo giá có giá nhập nội bộ, tài khoản này không được xem giá nhập.');
   var sv = p.id ? readTable_('QUOTES').filter(function (x) { return x.id === p.id; })[0] : null;
-  return { plan: sv ? qrSaved_(sv) : {}, def: qrDef_({ project_id: p.project_id || '', customer_id: p.customer_id || '', pay_method: p.pay_method || '', deliver_time: p.deliver_time || '' }) };
+  return { plan: sv ? qrSaved_(sv) : {}, def: qrDef_({ project_id: p.project_id || (sv || {}).project_id || '', customer_id: p.customer_id || (!p.project_id && sv ? sv.customer_id : '') || '', pay_method: p.pay_method || '', deliver_time: p.deliver_time || '' }) };
 };
 /* Bản 201: lưu các ô điều chỉnh theo báo giá (tự lưu khi anh gõ), lần sau mở lại còn đủ. Ô trống không ghi để vẫn theo mặc định. */
 ACTIONS.quotePlanSave = function (u, p) {

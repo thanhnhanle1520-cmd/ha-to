@@ -667,7 +667,7 @@ function ptbgOpen(rec, lines, o, def, plan0) {
       })))));
     var srcT = plan.terms && plan.terms.length;
     box.dot.appendChild(h('div', { class: 'qb-dtf' }, h('button', { type: 'button', id: 'qbAdd', onclick: function () { var a = own(), n = a.length - 1, left = 100; a.slice(0, n).forEach(function (t) { left -= num(t.pct); }); a.splice(n, 0, { name: 'Đợt ' + (n + 1), pct: Math.round(Math.max(0, left) / 2 * 100) / 100, base: 'deliv', days: 30 }); drawTerms(); } }, '+ Thêm đợt'),
-      h('span', { class: 'mut', id: 'qbSrc' }, 'Đợt cuối tự nhận phần % còn lại. ' + (srcT ? 'Đang chỉnh riêng cho báo giá này.' : 'Lấy theo ' + def.terms_src + '.')), srcT ? h('button', { type: 'button', class: 'linkbtn', id: 'qbTermsBack', onclick: function () { delete plan.terms; drawTerms(); } }, 'Lấy lại theo ' + def.terms_src.replace(/^chưa.*$/, 'mặc định')) : null));
+      h('span', { class: 'mut', id: 'qbSrc' }, 'Đợt cuối tự nhận phần % còn lại. ' + (srcT ? 'Đang chỉnh riêng cho báo giá này.' : (/^chưa/.test(def.terms_src) ? 'Khách ' : 'Lấy theo ') + def.terms_src + '.')), srcT ? h('button', { type: 'button', class: 'linkbtn', id: 'qbTermsBack', onclick: function () { delete plan.terms; drawTerms(); } }, 'Lấy lại theo ' + def.terms_src.replace(/^chưa.*$/, 'mặc định')) : null));
     draw();
   }
   function draw() {

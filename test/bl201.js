@@ -17,6 +17,7 @@ const q = mk();
   T('đọc báo giá và danh sách không kèm số nội bộ này', !('plan' in get(q.id).quote) && D('list', { table: 'quotes' }).every(x => !('plan' in x)));
   D('save', { table: 'quotes', rec: Object.assign({}, get(q.id).quote, { note: 'sửa', plan: { pct: 99 } }), items: get(q.id).items });
   T('lưu lại báo giá từ màn hình: các ô báo cáo không mất, không bị ghi đè', plan(q.id).pct === 5, plan(q.id));
+  T('báo giá đã lưu, màn hình chưa kịp có dự án: vẫn lấy đúng điều kiện của khách', D('quoteReportDef', { id: q.id }).def.terms.map(t => t.pct).join() === '20,80');
   const e = A('quotePlanSave', { id: q.id, plan: { pct: 150 } }); T('ô sai thì không lưu', !e.ok && plan(q.id).pct === 5, e);
   T('copy sang báo giá mới: không mang chi phí, giá thử', JSON.stringify(plan(D('copyQuote', { id: q.id }).id)) === '{}');
   T('dữ liệu cũ cột plan là [] vẫn đọc được', JSON.stringify(F('qrSaved_')({ plan: [] })) === '{}' && F('qrOwnTerms_')({ plan: [] }) === null && F('qrOwnTerms_')({}) === null);
