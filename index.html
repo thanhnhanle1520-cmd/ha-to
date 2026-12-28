@@ -379,10 +379,7 @@ td.qiseen { color: var(--ok); font-weight: 600; white-space: nowrap; }
 .qikn { font-size: 12px; white-space: nowrap; margin-left: 6px; }
 .qikn input { vertical-align: -2px; }
 .qisum { margin-top: 8px; font-weight: 600; }
-/* Bản 58: phân tích báo giá nội bộ, báo cáo dự án */
-#ptbg h4{margin:14px 0 6px}#ptbg .tw{overflow:auto}.pt td,.pt th{white-space:nowrap}.pt td:nth-child(2){white-space:normal;min-width:180px}
-tr.pt-low td{background:var(--warn-bg)}tr.pt-loss td{background:var(--bad-bg)}tr.pt-noc td{color:var(--mut)}tr.pt-max td{background:var(--ok-bg)}
-.ptk{display:flex;flex-wrap:wrap;gap:8px 18px;padding:8px 10px;background:var(--soft);border:1px solid var(--line);border-radius:8px}.ptk .i{display:flex;flex-direction:column;min-width:120px}.ptk .i span{font-size:12px;color:var(--mut)}.ptk b.wrn{color:var(--warn)}
+/* Bản 58: báo cáo dự án */
 .wrn{color:var(--warn)}.ptin{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;margin:4px 0 8px}.ptin label{display:inline-flex;align-items:center;gap:6px}.ptnote{margin:0 0 8px}
 button.sm{padding:3px 8px;font-size:12px;min-height:0}
 /* Bản 60: khung nổi khi sửa ô chữ trong bảng dòng hàng */
@@ -634,6 +631,11 @@ table.le th,.card th{font-size:12.5px}
 .ls-ask{margin-top:12px;padding:10px 12px;border:1px solid #e0b84c;border-radius:8px;background:#fdf3cf;color:#6b4300}
 .le-kh{display:inline-flex;align-items:center;gap:7px;margin:0 0 8px;padding:5px 12px;border:1px solid var(--line);border-radius:8px;cursor:pointer;font-weight:500}.le-kh:has(input:checked){border-color:var(--blue);color:var(--blue)}.le-kh input{width:auto;margin:0}.kh-auto{margin:2px 5px;font-size:11px;white-space:normal}.kh-sub{font-size:12px;padding:2px 5px}
 .csy-pl{display:grid;gap:8px;margin-top:12px;padding:10px 12px;border:1px solid var(--line);border-radius:8px}.csy-pl label,.csy-r{display:flex;align-items:flex-start;gap:8px;margin:0;font-weight:400}.csy-pl input,.csy-r input{margin-top:3px;flex:none;width:auto}.csy-pl small{display:block}.csy-pl .badge{margin-left:6px}
+/* bản 200: Báo cáo báo giá. Hình khối bên trong dùng QR_CSS_ (Code.gs) chung với bản in và ảnh */
+#modals .md.qb-md{width:min(1320px,96vw)}.qb-md .mf{position:sticky;bottom:0;z-index:3;background:#fff;border-radius:0 0 10px 10px}.qb.qr{font-size:13.5px}.qb-g{display:grid;grid-template-columns:270px minmax(0,1fr);gap:14px;align-items:start}.qb-m{min-width:0}.qb-card{border:1px solid var(--line);border-radius:8px;padding:11px 14px;margin-bottom:12px;background:#fff}
+.qb-as{position:sticky;top:0}.qb-as label{display:grid;grid-template-columns:minmax(0,1fr) 116px;gap:8px;align-items:center;margin:6px 0;font-weight:400}.qb-as label.full{grid-template-columns:minmax(0,1fr)}.qb-as input,.qb-as select{width:100%;min-width:0}.qb-as input{text-align:right}
+.qb-two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}.qb .qr-sc{overflow-x:auto}
+@media(max-width:820px){.qb-g{display:block}.qb-as{position:static}.qb-two{grid-template-columns:minmax(0,1fr);gap:0}.qb .qr-kp{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.qb .qr-kp b{font-size:1.2em}.qb table.qr-ln{min-width:640px}.qb #qb_dot table{min-width:640px}.qb .qr-cot{min-width:420px}.qb #qb_cmp{overflow-x:auto}}
 </style>
 
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr@4.6.13/dist/flatpickr.min.css">
@@ -806,8 +808,8 @@ document.addEventListener('click', function (e) { if (!spdOn() || !window.hatoSp
 var busyN = 0;
 function busy(d) { busyN += d; var l = $('#loading'); l.style.transform = busyN > 0 ? 'scaleX(.7)' : 'scaleX(1)'; if (busyN <= 0) { busyN = 0; setTimeout(function () { l.style.transform = 'scaleX(0)'; }, 250); } /* bản 47: chạy bằng transform, không đổi width */ }
 /* ---- Gọi máy chủ + bộ nhớ đệm phía trình duyệt (mở trang tức thì, tự cập nhật ngầm) ---- */
-var MEMO = {}, READS = { khNames: 1, khSrc: 1, docTplList: 1, docTplCheck: 1, docTplFile: 1, certItems: 1, deliveryRecvGap: 1, docDelivReport: 1, quotePriceHistory: 1, quoteAnalysis: 1, projectReport: 1, docCopyDraft: 1, projectTimeline: 1, quoteMatchLines: 1, quoteSites: 1, catalogUsage: 1, catalogDupes: 1, stockImportCheck: 1, stockList: 1, stockCard: 1, stockReport: 1, stockNocode: 1, stockVoucherList: 1, stockVoucherGet: 1, stockAt: 1, stockCloses: 1, stockForDoc: 1, dataRows: 1, deletePreview: 1, dupCodes: 1, deliveryBasis: 1, list: 1, get: 1, projectBundle: 1, projectProfit: 1, deliveryStats: 1, deliverable: 1, dashboard: 1, catalogList: 1, catalogSearch: 1, coefGet: 1, hdDefaults: 1, getConfig: 1, history: 1, todayList: 1, taskList: 1, taskHistory: 1, reconcile: 1, catalogHistory: 1, lastPrices: 1, customerBundle: 1, supplierList: 1, purchaseList: 1, purchaseGet: 1, buyableLines: 1, importList: 1, importGet: 1, importPrepare: 1, importLinesFor: 1, importReport: 1, invoiceNames: 1 };
-var WRITES = { khSyncApply: 1, listSave: 1, certSyncApply: 1, docTplSave: 1, docTplUse: 1, docTplSwitch: 1, docPayChk: 1, invoiceSent: 1, invoiceMark: 1, delivPaydoc: 1, settleRemove: 1, settleSend: 1, settleReopen: 1, settlePaid: 1, settleDeclChannel: 1, settleOpen: 1, settleSave: 1, settleLineSave: 1, settleLineRemove: 1, settleCostUnlink: 1, projectAutoStatus: 1, docItemSkip: 1, poLinkSet: 1, quoteApplyDisc: 1, copyPurchase: 1, importAutoAlloc: 1, quoteAliasSave: 1, costBalanceQuote: 1, importSetCodes: 1, purchaseSetCodes: 1, stockNocodeSet: 1, catalogRemove: 1, catalogMerge: 1, catalogAddMany: 1, stockVoucherSave: 1, stockVoucherRemove: 1, stockPickSet: 1, stockLock: 1, deleteRecords: 1, renumberCode: 1, syncDocFromQuote: 1, projectArchive: 1, saveImage: 1, ensureRetail: 1, save: 1, remove: 1, reviseQuote: 1, convertQuote: 1, saveConfig: 1, saveUser: 1, uploadFile: 1, catalogSave: 1, catalogImport: 1, coefSave: 1, copyQuote: 1, copyProject: 1, taskSave: 1, taskDone: 1, taskRemove: 1, setFileKind: 1, supplierSave: 1, supplierRemove: 1, purchaseSave: 1, purchaseRemove: 1, receiptSave: 1, receiptRemove: 1, importSave: 1, importRemove: 1, importAllocSet: 1, endBidding: 1, resetData: 1 };
+var MEMO = {}, READS = { khNames: 1, khSrc: 1, docTplList: 1, docTplCheck: 1, docTplFile: 1, certItems: 1, deliveryRecvGap: 1, docDelivReport: 1, quotePriceHistory: 1, quoteReportDef: 1, projectReport: 1, docCopyDraft: 1, projectTimeline: 1, quoteMatchLines: 1, quoteSites: 1, catalogUsage: 1, catalogDupes: 1, stockImportCheck: 1, stockList: 1, stockCard: 1, stockReport: 1, stockNocode: 1, stockVoucherList: 1, stockVoucherGet: 1, stockAt: 1, stockCloses: 1, stockForDoc: 1, dataRows: 1, deletePreview: 1, dupCodes: 1, deliveryBasis: 1, list: 1, get: 1, projectBundle: 1, projectProfit: 1, deliveryStats: 1, deliverable: 1, dashboard: 1, catalogList: 1, catalogSearch: 1, coefGet: 1, hdDefaults: 1, getConfig: 1, history: 1, todayList: 1, taskList: 1, taskHistory: 1, reconcile: 1, catalogHistory: 1, lastPrices: 1, customerBundle: 1, supplierList: 1, purchaseList: 1, purchaseGet: 1, buyableLines: 1, importList: 1, importGet: 1, importPrepare: 1, importLinesFor: 1, importReport: 1, invoiceNames: 1 };
+var WRITES = { khSyncApply: 1, listSave: 1, certSyncApply: 1, docTplSave: 1, docTplUse: 1, docTplSwitch: 1, docPayChk: 1, invoiceSent: 1, invoiceMark: 1, delivPaydoc: 1, settleRemove: 1, settleSend: 1, settleReopen: 1, settlePaid: 1, settleDeclChannel: 1, settleOpen: 1, settleSave: 1, settleLineSave: 1, settleLineRemove: 1, settleCostUnlink: 1, projectAutoStatus: 1, docItemSkip: 1, poLinkSet: 1, quoteApplyPlan: 1, copyPurchase: 1, importAutoAlloc: 1, quoteAliasSave: 1, costBalanceQuote: 1, importSetCodes: 1, purchaseSetCodes: 1, stockNocodeSet: 1, catalogRemove: 1, catalogMerge: 1, catalogAddMany: 1, stockVoucherSave: 1, stockVoucherRemove: 1, stockPickSet: 1, stockLock: 1, deleteRecords: 1, renumberCode: 1, syncDocFromQuote: 1, projectArchive: 1, saveImage: 1, ensureRetail: 1, save: 1, remove: 1, reviseQuote: 1, convertQuote: 1, saveConfig: 1, saveUser: 1, uploadFile: 1, catalogSave: 1, catalogImport: 1, coefSave: 1, copyQuote: 1, copyProject: 1, taskSave: 1, taskDone: 1, taskRemove: 1, setFileKind: 1, supplierSave: 1, supplierRemove: 1, purchaseSave: 1, purchaseRemove: 1, receiptSave: 1, receiptRemove: 1, importSave: 1, importRemove: 1, importAllocSet: 1, endBidding: 1, resetData: 1 };
 var MEMO_TTL = 300000, REVAL_AFTER = 15000;
 function raw(action, payload, quiet) {
   if (action === 'export' && payload && payload.model == null) payload = Object.assign({}, payload, { model: printModel() });      // bản 105: cột Model khi in theo lựa chọn
@@ -4917,7 +4919,7 @@ PAGES.quote = function (p, q) {
       canConv && { label: 'Chuyển thành HĐ / PO / Phụ lục HĐ', id: 'miConvert', fn: function () { convertModal(qt); } },
       canSync && { label: syncLabel, id: 'miSync', title: 'Đưa dòng hàng, giá, VAT của báo giá này sang văn bản đã chuyển', fn: doSync }].filter(Boolean);
     while (mNew.length && mNew[0].sep) mNew.shift();
-    var mMore = [S.perms.canCost && { label: 'Phân tích nội bộ (lãi, giảm giá)', id: 'miPtbg', title: 'Giá mua, giá bán, lãi từng dòng; tính thử giảm giá — nội bộ, không gửi khách', fn: function () { ptbgModal(Object.assign({}, cur(), { id: isNew ? '' : qt.id, code: qt.code, version: qt.version }), lines, { dirty: !!(S.draftCtl && S.draftCtl.dirty) }); } },
+    var mMore = [S.perms.canCost && { label: 'Báo cáo báo giá (trình sếp)', id: 'miPtbg', title: 'Giá bán, giá nhập, chi phí, lãi, bao lâu thu tiền; tính thử giảm giá. Nội bộ, không gửi khách', fn: function () { ptbgModal(Object.assign({}, cur(), { id: isNew ? '' : qt.id, code: qt.code, version: qt.version }), lines, { dirty: !!(S.draftCtl && S.draftCtl.dirty) }); } },
       S.perms.canCost && { sep: true },
       { label: 'Kiểm tra', id: 'miCheck', title: 'Soát điểm bất thường: thiếu giá, bán dưới giá mua, thiếu thông tin…', fn: doCheck },
       canNew && { label: 'Cân chi phí', id: 'btnCostBal', title: 'Chia chi phí vận chuyển, chi phí ngoài vào đơn giá các dòng hàng (tạo bản sửa mới)', fn: function () { costBalanceModal(qt); } },
@@ -8806,23 +8808,22 @@ function settleBodyA(P) {
 function settleDocA(P) {     // bản in A4
   return '<!doctype html><html><head><meta charset="utf-8"><title>' + esc(P.code) + '</title><style>@page{size:A4;margin:10mm}body{margin:0}' + settleCss() + '.qa{width:auto;padding:0}</style></head><body>' + settleBodyA(P) + '</bo' + 'dy></ht' + 'ml>';      // tách chữ: build.py chèn mã vào thẻ đóng body đầu tiên
 }
-/* ảnh PNG: vẽ mẫu A qua SVG foreignObject (không cần thư viện ngoài) */
-function settlePng(P) {
-  var W = 820, sc = 2, css = settleCss() + '.qa{width:' + W + 'px;padding:30px 36px}';
-  var probe = h('div', { style: 'position:fixed;left:-10000px;top:0;width:' + W + 'px' }); probe.innerHTML = '<style>' + css + '</style>' + settleBodyA(P); document.body.appendChild(probe);
-  var H = Math.ceil(probe.querySelector('.qa').getBoundingClientRect().height) + 2; probe.remove();
-  var svg = '<svg xmlns="http://www.w3.org/2000/svg" width="' + W + '" height="' + H + '"><foreignObject width="100%" height="100%"><div xmlns="http://www.w3.org/1999/xhtml"><style>' + css + '</style>' + settleBodyA(P) + '</div></foreignObject></svg>';
+/* ảnh PNG: vẽ qua SVG foreignObject (không cần thư viện ngoài). el = khối HTML, css phải tự đủ (kể cả bề ngang). Dùng chung cho quyết toán và báo cáo báo giá (bản 200). */
+function htmlPng(css, el) {
+  var probe = h('div', { style: 'position:fixed;left:-10000px;top:0' }), node = document.importNode(el, true), st = h('style'); st.textContent = css; probe.append(st, node); document.body.appendChild(probe);
+  var b = node.getBoundingClientRect(), W = Math.ceil(b.width), H = Math.ceil(b.height) + 2, sc = Math.min(2, 16000 / H), xml = new XMLSerializer().serializeToString(node); probe.remove();
+  var svg = '<svg xmlns="http://www.w3.org/2000/svg" width="' + W + '" height="' + H + '"><foreignObject width="100%" height="100%"><div xmlns="http://www.w3.org/1999/xhtml"><style>' + css.replace(/&/g, '&amp;').replace(/</g, '&lt;') + '</style>' + xml + '</div></foreignObject></svg>';
   return new Promise(function (res, rej) {
-    var img = new Image();
+    var img = new Image(), er = function () { rej(new Error('Không tạo được hình.')); };
     img.onload = function () {
       var cv = document.createElement('canvas'); cv.width = W * sc; cv.height = H * sc; var cx = cv.getContext('2d');
       cx.fillStyle = '#fff'; cx.fillRect(0, 0, cv.width, cv.height); cx.scale(sc, sc); cx.drawImage(img, 0, 0);
-      cv.toBlob(function (b) { if (b) res(b); else rej(new Error('Không tạo được ảnh quyết toán.')); }, 'image/png');
+      cv.toBlob(function (x) { if (x) res(x); else er(); }, 'image/png');
     };
-    img.onerror = function () { rej(new Error('Không tạo được ảnh quyết toán.')); };
-    img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+    img.onerror = er; img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
   });
 }
+function settlePng(P) { var d = h('div'); d.innerHTML = settleBodyA(P); return htmlPng(settleCss() + '.qa{width:820px;padding:30px 36px}', d.querySelector('.qa')); }
 function settleXlsx(P) {
   var R = [], merges = [], bold = [];
   function row(a, m) { R.push(a); if (m) merges.push('A' + R.length + ':C' + R.length); }
@@ -9655,12 +9656,12 @@ function tkAutoAlloc(decl) {
     });
   }, 'Gắn theo mã');
 }
-/* ===== Bản 58: Phân tích báo giá – NỘI BỘ và Báo cáo dự án. Công thức nằm ở Code.gs (quoteAnalysis_, projectReport_, projectReportText_); ở đây chỉ hiển thị. ===== */
+/* ===== Bản 58: Báo cáo dự án. Công thức nằm ở Code.gs (projectReport_, projectReportText_); ở đây chỉ hiển thị. ===== */
 function mailDraft(subject, body) {        // mở email soạn sẵn (Outlook / ứng dụng thư mặc định) — anh xem, đính kèm file rồi tự bấm Gửi
   var href = 'mailto:?subject=' + encodeURIComponent(subject) + '&body=' + encodeURIComponent(body); window.__lastMail = href;
   if (window.__noMail) return; var a = h('a', { href: href, style: 'display:none' }); document.body.appendChild(a); a.click(); a.remove();
 }
-function exportWith(kind, id, format, extra) {     // xuất có tham số (mức giảm, ẩn lãi…): PDF = xem trước rồi In / Tải; Excel = tải file
+function exportWith(kind, id, format, extra) {     // xuất có tham số (ẩn lãi…): PDF = xem trước rồi In / Tải; Excel = tải file
   var p = Object.assign({ kind: kind, id: id }, extra || {});
   if (format === 'xls') return xlsxExport(p);      // bản 67: .xlsx thật thay cho trang HTML đổi đuôi .xls
   return safe(call('export', Object.assign({ format: 'html' }, p))).then(function (r) {
@@ -9668,69 +9669,52 @@ function exportWith(kind, id, format, extra) {     // xuất có tham số (mứ
     printPreview(r.title, r.html, [{ label: 'Tải PDF', fn: function () { safe(call('export', Object.assign({ format: 'pdf', drive: 1 }, p))).then(function (x) { if (x) { dl(x.name, x.mime, x.base64); exportDone(x); } }); } }]);
   });
 }
-var PT_FLAG = { low: 'pt-low', loss: 'pt-loss', nocost: 'pt-noc' };
-function ptRowsTable(rows, id) {
-  return h('div', { class: 'tw' }, h('table', { class: 't pt', id: id }, h('thead', null, h('tr', null, ['#', 'Tên hàng', 'SL', 'Giá mua', 'Đơn giá bán', 'Hệ số', 'Thành tiền', 'Lãi', 'Lãi %'].map(function (x, i) { return h('th', { class: i > 1 ? 'r' : '' }, x); }))),
-    h('tbody', null, rows.map(function (r, i) {
-      return h('tr', { class: PT_FLAG[r.flag] || '' }, h('td', null, i + 1), h('td', null, r.name, r.flag === 'nocost' ? h('small', { class: 'mut' }, ' (chưa có giá mua)') : null), h('td', { class: 'r' }, N(r.qty) + ' ' + (r.unit || '')), h('td', { class: 'r' }, M(r.cost)), h('td', { class: 'r' }, h('b', null, M(r.price))), h('td', { class: 'r' }, N(r.coef)), h('td', { class: 'r' }, M(r.amount)), h('td', { class: 'r' + (r.profit < 0 ? ' neg' : '') }, M(r.profit)), h('td', { class: 'r' }, N(r.pct) + '%'));
-    }))));
-}
-function ptKpis(t, id) {
-  var k = function (l, v, c) { return h('div', { class: 'i' }, h('span', null, l), h('b', { class: c || '' }, v)); };
-  return h('div', { class: 'ptk', id: id }, k('Giá bán (chưa VAT)', M(t.sell)), k('Giá mua', M(t.cost)), k('Lãi gộp', M(t.profit) + ' (' + N(t.pct) + '%)', t.profit < 0 ? 'neg' : t.pct < 10 ? 'wrn' : 'pos'), k('Hệ số TB', N(t.coef)), t.total_vat ? k('Tổng có VAT', M(t.total_vat)) : null);
-}
-/* Phân tích báo giá – NỘI BỘ: rec = báo giá trên màn hình, lines = dòng hàng trên màn hình. Ô tính thử chỉ để xem; "Áp vào báo giá" tạo phiên bản mới. */
+/* ===== Bản 200: Báo cáo báo giá – NỘI BỘ. Công thức và các khối hình nằm ở Code.gs (quoteReport_, qr…_), ở đây chỉ nhận ô nhập và vẽ lại. rec = báo giá trên màn hình, lines = dòng hàng trên màn hình. ===== */
 function ptbgModal(rec, lines, o) {
-  o = o || {};
+  return safe(call('quoteReportDef', { project_id: rec.project_id || '', customer_id: rec.customer_id || '', pay_method: rec.pay_method || '', deliver_time: rec.deliver_time || '' })).then(function (d) { if (d) return ptbgOpen(rec, lines, o || {}, d.def); });
+}
+function ptbgOpen(rec, lines, o, def) {
   var ls = lines.map(function (l) { return { name: l.name, model: l.model, unit: l.unit, qty: num(l.qty), cost: num(l.cost), price: num(l.price), disc_pct: num(l.disc_pct), vat_line: l.vat_line === '' || l.vat_line == null ? '' : num(l.vat_line) }; });
-  var q = { vat_pct: num(rec.vat_pct), disc_mode: rec.disc_mode, disc_value: rec.disc_value }, a;
-  try { a = quoteAnalysis_(q, ls, null); } catch (e) { toast(e.message, true); return; }
-  var n = a.now, cut = null, saved = !o.dirty && !!rec.id;
-  var pctI = h('input', { id: 'ptPct', inputmode: 'decimal', placeholder: '%', 'aria-label': '% giảm', style: 'width:90px' }), amtI = h('input', { id: 'ptAmt', inputmode: 'numeric', placeholder: 'số tiền', 'aria-label': 'Số tiền giảm', style: 'width:150px' });
-  var res = h('div', { id: 'ptRes' }), err = h('div', { class: 'neg', id: 'ptErr', role: 'alert' });
-  function calc() {
-    err.textContent = ''; res.innerHTML = ''; cut = null;
-    var vp = numVN(pctI.value), va = numVN(amtI.value), c = pctI.value.trim() ? { mode: 'pct', value: vp } : amtI.value.trim() ? { mode: 'amt', value: va } : null;
-    if (!c) { res.appendChild(h('p', { class: 'mut' }, 'Điền % giảm hoặc số tiền giảm để xem đơn giá mới từng hạng mục.')); return; }
-    if (c.value === '' || isNaN(c.value)) { err.textContent = 'Mức giảm phải là số.'; return; }
-    try { cut = quoteAnalysis_(q, ls, c).cut; } catch (e) { err.textContent = e.message; return; }
-    res.append(h('h4', null, 'Sau giảm ' + (c.mode === 'amt' ? M(c.value) + 'đ' : N(c.value) + '%') + ': giảm thực ' + M(cut.total.cut) + 'đ (' + N(cut.total.cut_pct) + '%)'), ptKpis(cut.total, 'ptKNew'), ptRowsTable(cut.rows, 'ptNew'));
-    if (cut.total.loss || cut.total.low) res.appendChild(h('p', { class: 'wrn' }, 'Có ' + (cut.total.loss ? cut.total.loss + ' dòng bán dưới giá mua' : '') + (cut.total.loss && cut.total.low ? ', ' : '') + (cut.total.low ? cut.total.low + ' dòng lãi dưới ' + a.min_pct + '%' : '') + '.'));
+  var q = { vat_pct: num(rec.vat_pct), disc_mode: rec.disc_mode, disc_value: rec.disc_value }, plan = {}, r = null, saved = !o.dirty && !!rec.id, box = {}, err = h('div', { class: 'neg', id: 'qbErr', role: 'alert' });
+  var part = function (k, cls) { return box[k] = h('div', { id: 'qb_' + k, class: cls || null }); }, card = function (t, k) { return h('div', { class: 'qb-card' }, h('div', { class: 'qr-h' }, t), part(k)); };
+  function nIn(k, id, lb, ph, money) {      // ô số: gõ tới đâu tính tới đó; ô sai thì báo, giữ kết quả cũ
+    var e = h('input', { id: id, inputmode: money ? 'numeric' : 'decimal', autocomplete: 'off', placeholder: ph || '', value: plan[k] == null || plan[k] === '' ? '' : money ? M(plan[k]) : N(plan[k]) });
+    e.addEventListener('input', function () { var v = numVN(e.value); if (v !== '' && isNaN(v)) { err.textContent = lb + ': phải là số.'; return; } plan[k] = v; if (v !== '' && k === 'want') { plan.pct = ''; pct.value = ''; } if (v !== '' && k === 'pct') { plan.want = ''; want.value = ''; } draw(); });
+    if (money) e.addEventListener('blur', function () { var v = numVN(e.value); if (v !== '' && !isNaN(v)) e.value = M(v); });
+    return e;
   }
-  pctI.addEventListener('input', function () { if (pctI.value.trim()) amtI.value = ''; calc(); });
-  amtI.addEventListener('input', function () { if (amtI.value.trim()) pctI.value = ''; calc(); });
-  amtI.addEventListener('blur', function () { var v = numVN(amtI.value); if (amtI.value.trim() && !isNaN(v)) amtI.value = M(v); });
-  var use = function (p) { pctI.value = String(p).replace('.', ','); amtI.value = ''; calc(); pctI.focus(); };
-  var tries = h('table', { class: 't', id: 'ptTries' }, h('thead', null, h('tr', null, ['Mức giảm', 'Số tiền giảm', 'Giá bán mới', 'Lãi gộp', 'Lãi %', ''].map(function (x, i) { return h('th', { class: i ? 'r' : '' }, x); }))),
-    h('tbody', null, a.tries.concat(a.max ? [{ pct: a.max.pct, total: a.max.total, max: 1 }] : []).map(function (t) {
-      return h('tr', { class: t.max ? 'pt-max' : '' }, h('td', null, t.max ? h('b', null, 'Tối đa còn lãi ' + a.min_pct + '%: ' + N(t.pct) + '%') : 'Giảm ' + t.pct + '%'), h('td', { class: 'r' }, M(t.total.cut)), h('td', { class: 'r' }, M(t.total.sell)), h('td', { class: 'r' + (t.total.profit < 0 ? ' neg' : '') }, M(t.total.profit)), h('td', { class: 'r' }, N(t.total.pct) + '%'),
-        h('td', { class: 'r' }, h('button', { type: 'button', class: 'sm', onclick: function () { use(t.pct); } }, 'Dùng mức này')));
-    })));
-  var body = h('div', { id: 'ptbg' },
-    h('p', { class: 'ptnote' }, h('span', { class: 'badge b-bad' }, 'NỘI BỘ'), ' Có giá mua và lãi — không gửi khách. Bản in tên ', h('b', null, 'PTBG_' + (rec.code ? qNo(rec) : '…') + '.pdf'), ', không in vào mẫu báo giá.'),
-    o.dirty ? h('p', { class: 'wrn', id: 'ptDirty' }, 'Báo giá có thay đổi chưa lưu: bảng dưới tính theo màn hình. Bấm Lưu trước khi Áp / xuất PDF, Excel.') : null,
-    ptKpis(n, 'ptKNow'), n.disc ? h('p', { class: 'mut' }, 'Đã trừ giảm giá tổng hiện có ' + M(n.disc) + 'đ.') : null,
-    n.nocost ? h('p', { class: 'wrn' }, n.nocost + ' dòng chưa có giá mua (tính giá mua = 0, lãi thực sẽ thấp hơn).') : null,
-    h('h4', null, 'Lãi từng hạng mục'), ptRowsTable(a.rows, 'ptNow'),
-    h('h4', null, 'Tính thử giảm giá'), h('div', { class: 'tw' }, tries), a.max ? null : h('p', { class: 'wrn' }, 'Không còn dư địa giảm mà vẫn giữ lãi ' + a.min_pct + '%.'),
-    h('h4', null, 'Điền tay mức giảm'), h('div', { class: 'ptin' }, h('label', null, '% giảm ', pctI), h('span', { class: 'mut' }, 'hoặc'), h('label', null, 'Số tiền giảm (chưa VAT) ', amtI)), err, res,
-    h('p', { class: 'mut', style: 'font-size:12px' }, 'Đơn giá mới = đơn giá hiện tại giảm cùng một tỷ lệ, làm tròn 100đ. Ô tính thử chỉ để xem; bấm "Áp vào báo giá" mới tạo phiên bản báo giá mới, bản cũ giữ nguyên. Dòng vàng: lãi dưới ' + a.min_pct + '%, dòng đỏ: lỗ.'));
-  calc();
-  var ext = function () { return cut ? { mode: cut.mode, value: cut.value } : {}; };
-  var need = function () { if (!saved) { toast('Lưu báo giá trước rồi mới ' + (rec.id ? 'áp / xuất' : 'xuất') + '.', true); return false; } return true; };
+  var pct = nIn('pct', 'qbPct', 'Giảm (%)', '0'), want = nIn('want', 'qbWant', 'Tổng khách chốt', '480.000.000', 1), min = nIn('min', 'qbMin', 'Lãi tối thiểu', N(def.min)), maxT = h('div', { class: 'mut', id: 'qbMax' });
+  var how = h('select', { id: 'qbHow', onchange: function () { plan.how = how.value; draw(); } }, h('option', { value: 'room' }, 'Hàng lãi dày giảm nhiều'), h('option', { value: 'even' }, 'Giảm đều')); if (plan.how) how.value = plan.how;
+  var row = function (lb, el, full) { return h('label', { class: full ? 'full' : null }, h('span', null, lb), el); };
+  var aside = h('div', { class: 'qb-as qb-card' }, h('div', { class: 'qr-h' }, 'Mức giảm'), row('Giảm (%)', pct), row('Hoặc khách chốt tổng gồm VAT', want), row('Cách chia mức giảm', how, 1), row('Lãi tối thiểu mỗi mặt hàng (%)', min), maxT);
+  function draw() {
+    try { r = quoteReport_(q, ls, plan, def); } catch (e) { err.textContent = e.message; return; }
+    err.textContent = ''; box.top.innerHTML = qrSay_(r) + qrWarn_(r) + qrKp_(r); box.dn.innerHTML = qrDonut_(r); box.cp.innerHTML = qrCosts_(r);
+    box.cmp.innerHTML = qrCmp_(r); box.cmp.className = r.cmp.length ? 'qb-card' : ''; box.hang.innerHTML = qrLines_(r); box.ket.innerHTML = qrKet_(r); box.dot.innerHTML = qrSchedTbl_(r);
+    maxT.textContent = r.max_pct == null ? '' : 'Giảm được tối đa ' + qrPc_(r.max_pct) + ' mà mỗi mặt hàng còn lãi ' + qrPc_(r.plan.min) + '.';
+  }
+  var body = h('div', { id: 'ptbg', class: 'qr qb' }, h('style', null, QR_CSS_), h('p', { class: 'ptnote' }, h('span', { class: 'badge b-bad' }, 'NỘI BỘ'), ' Có giá nhập và lãi. Chỉ gửi sếp và ban lãnh đạo.'),
+    o.dirty ? h('p', { class: 'wrn', id: 'ptDirty' }, 'Báo giá có thay đổi chưa lưu, số bên dưới tính theo màn hình. Bấm Lưu báo giá trước khi áp, in hoặc xuất.') : null,
+    h('div', { class: 'qb-g' }, aside, h('div', { class: 'qb-m' }, err, part('top'), h('div', { class: 'qb-two' }, card('100 đồng bán ra thì còn lãi bao nhiêu', 'dn'), card('Chi phí khác', 'cp')), part('cmp'), card('Lãi từng mặt hàng', 'hang'),
+      h('div', { class: 'qb-card' }, h('div', { class: 'qr-h' }, 'Bao lâu thu được tiền'), part('ket'), part('dot'), h('div', { class: 'mut', id: 'qbSrc' }, 'Lấy theo ' + def.terms_src + '.')))));
+  draw(); if (!r) { toast(err.textContent, true); return; }
+  var need = function () { if (!saved) { toast('Lưu báo giá trước rồi mới áp, in hoặc xuất.', true); return false; } if (err.textContent) { toast(err.textContent, true); return false; } return true; };
+  var pay = function (x) { return Object.assign({ kind: 'ptbg', id: rec.id, plan: plan }, x || {}); }, html = function () { return safe(call('export', pay({ format: 'html' }))); };
   var btns = [
-    S.perms.quotes.create && rec.id ? { label: 'Áp vào báo giá', cls: 'pri', fn: function (close) {
-      if (!need()) return; if (!cut) { toast('Chưa điền mức giảm.', true); pctI.focus(); return; }
-      confirmBox('Tạo phiên bản mới của ' + qNo(rec) + ' với đơn giá đã giảm ' + (cut.mode === 'amt' ? M(cut.value) + 'đ' : N(cut.value) + '%') + ' (lãi còn ' + N(cut.total.pct) + '%)? Bản hiện tại giữ nguyên.', function () {
-        safe(call('quoteApplyDisc', { id: rec.id, mode: cut.mode, value: cut.value })).then(function (r) { if (r) { close(); toast('Đã tạo phiên bản v' + r.version + ' với giá đã giảm'); go('quote/' + r.id); } });
+    S.perms.quotes.create && rec.id ? { label: 'Áp vào báo giá', id: 'btnQbApply', cls: 'pri', fn: function (close) {
+      if (!need()) return; if (!r.touched) { toast('Chưa có mức giảm hay giá nào thay đổi.', true); pct.focus(); return; }
+      confirmBox('Tạo phiên bản mới của ' + qNo(rec) + ': giá bán ' + M(r.sell) + 'đ, gồm VAT ' + M(r.total_vat) + 'đ, lãi cuối cùng ' + qrPc_(r.pct) + '? Bản hiện tại giữ nguyên.', function () {
+        safe(call('quoteApplyPlan', { id: rec.id, plan: plan })).then(function (x) { if (x) { close(); toast('Đã tạo phiên bản v' + x.version + ' với giá mới'); go('quote/' + x.id); } });
       }, 'Tạo phiên bản mới');
     } } : null,
-    { label: 'PDF', fn: function () { if (need()) exportWith('ptbg', rec.id, 'pdf', ext()); } },
-    { label: 'Excel', fn: function () { if (need()) exportWith('ptbg', rec.id, 'xls', ext()); } },
-    { label: 'Chép tin Zalo', fn: function () { msgModal('Tin Zalo – phân tích báo giá (nội bộ)', ptbgText_(Object.assign({}, rec, { code: rec.code || '' }), Object.assign({}, a, { cut: cut }))); } },
-    { label: 'Gửi email', fn: function () { mailDraft('Phân tích báo giá ' + (rec.code ? qNo(rec) : '') + ' (nội bộ)', ptbgText_(rec, Object.assign({}, a, { cut: cut })) + '\n\nFile PDF đính kèm: tải bằng nút PDF > Tải PDF rồi kéo vào email.'); } }
+    { label: 'In / Lưu PDF', id: 'btnQbPrint', fn: function () { if (need()) html().then(function (x) { if (x) printPreview(x.title, x.html); }); } },
+    { label: 'Lưu hình', id: 'btnQbPng', fn: function () { if (need()) html().then(function (x) { if (!x) return; return htmlPng(QR_CSS_ + '.qr{width:860px;padding:26px 30px}', new DOMParser().parseFromString(x.html, 'text/html').querySelector('.qr')).then(function (b) { var n = String(x.name).replace(/\.pdf$/, '') + '.png'; saveBlob(n, b); toast('Đã tạo hình ' + n); }, function (e) { toast(e.message, true); }); }); } },
+    { label: 'Excel', fn: function () { if (need()) xlsxExport(pay()); } },
+    { label: 'Chép tin Zalo', fn: function () { msgModal('Tin Zalo: báo cáo báo giá (nội bộ)', ptbgText_(rec, r)); } },
+    { label: 'Gửi email', fn: function () { mailDraft('Báo cáo báo giá ' + (rec.code ? qNo(rec) : '') + ' (nội bộ)', ptbgText_(rec, r) + '\n\nĐính kèm: bấm Lưu hình hoặc In / Lưu PDF rồi kéo tệp vào email.'); } }
   ].filter(Boolean);
-  return modal({ title: 'Phân tích báo giá – NỘI BỘ' + (rec.code ? ' · ' + qNo(rec) : ''), wide: true, body: body, buttons: btns, closeLabel: 'Đóng' });
+  var m = modal({ title: 'Báo cáo báo giá' + (rec.code ? ' ' + qNo(rec) : ''), wide: true, body: body, buttons: btns, closeLabel: 'Đóng' });
+  body.closest('.md').classList.add('qb-md'); return m;
 }
 /* Báo cáo dự án gửi sếp: 1 hoặc nhiều dự án gộp 1 file; ô tick ẩn phần lãi */
 function projectReportModal(ids) {
