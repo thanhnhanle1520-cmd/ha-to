@@ -110,23 +110,22 @@ function settleBodyA(P) {
 function settleDocA(P) {     // bản in A4
   return '<!doctype html><html><head><meta charset="utf-8"><title>' + esc(P.code) + '</title><style>@page{size:A4;margin:10mm}body{margin:0}' + settleCss() + '.qa{width:auto;padding:0}</style></head><body>' + settleBodyA(P) + '</bo' + 'dy></ht' + 'ml>';      // tách chữ: build.py chèn mã vào thẻ đóng body đầu tiên
 }
-/* ảnh PNG: vẽ mẫu A qua SVG foreignObject (không cần thư viện ngoài) */
-function settlePng(P) {
-  var W = 820, sc = 2, css = settleCss() + '.qa{width:' + W + 'px;padding:30px 36px}';
-  var probe = h('div', { style: 'position:fixed;left:-10000px;top:0;width:' + W + 'px' }); probe.innerHTML = '<style>' + css + '</style>' + settleBodyA(P); document.body.appendChild(probe);
-  var H = Math.ceil(probe.querySelector('.qa').getBoundingClientRect().height) + 2; probe.remove();
-  var svg = '<svg xmlns="http://www.w3.org/2000/svg" width="' + W + '" height="' + H + '"><foreignObject width="100%" height="100%"><div xmlns="http://www.w3.org/1999/xhtml"><style>' + css + '</style>' + settleBodyA(P) + '</div></foreignObject></svg>';
+/* ảnh PNG: vẽ qua SVG foreignObject (không cần thư viện ngoài). el = khối HTML, css phải tự đủ (kể cả bề ngang). Dùng chung cho quyết toán và báo cáo báo giá (bản 200). */
+function htmlPng(css, el) {
+  var probe = h('div', { style: 'position:fixed;left:-10000px;top:0' }), node = document.importNode(el, true), st = h('style'); st.textContent = css; probe.append(st, node); document.body.appendChild(probe);
+  var b = node.getBoundingClientRect(), W = Math.ceil(b.width), H = Math.ceil(b.height) + 2, sc = Math.min(2, 16000 / H), xml = new XMLSerializer().serializeToString(node); probe.remove();
+  var svg = '<svg xmlns="http://www.w3.org/2000/svg" width="' + W + '" height="' + H + '"><foreignObject width="100%" height="100%"><div xmlns="http://www.w3.org/1999/xhtml"><style>' + css.replace(/&/g, '&amp;').replace(/</g, '&lt;') + '</style>' + xml + '</div></foreignObject></svg>';
   return new Promise(function (res, rej) {
-    var img = new Image();
+    var img = new Image(), er = function () { rej(new Error('Không tạo được hình.')); };
     img.onload = function () {
       var cv = document.createElement('canvas'); cv.width = W * sc; cv.height = H * sc; var cx = cv.getContext('2d');
       cx.fillStyle = '#fff'; cx.fillRect(0, 0, cv.width, cv.height); cx.scale(sc, sc); cx.drawImage(img, 0, 0);
-      cv.toBlob(function (b) { if (b) res(b); else rej(new Error('Không tạo được ảnh quyết toán.')); }, 'image/png');
+      cv.toBlob(function (x) { if (x) res(x); else er(); }, 'image/png');
     };
-    img.onerror = function () { rej(new Error('Không tạo được ảnh quyết toán.')); };
-    img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+    img.onerror = er; img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
   });
 }
+function settlePng(P) { var d = h('div'); d.innerHTML = settleBodyA(P); return htmlPng(settleCss() + '.qa{width:820px;padding:30px 36px}', d.querySelector('.qa')); }
 function settleXlsx(P) {
   var R = [], merges = [], bold = [];
   function row(a, m) { R.push(a); if (m) merges.push('A' + R.length + ':C' + R.length); }

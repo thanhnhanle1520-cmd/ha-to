@@ -55,14 +55,14 @@ let ok = 0, bad = 0; const T = (n, c, x) => { if (c) { ok++; console.log('  ✓'
   T('Giảm giá (số âm), Cộng sau giảm, VAT từng mức, Tổng: mọi số trên PDF đều có trong Excel', p2.every(v => a2.includes(v)) && a2.some(v => v < 0), { p2, a2 });
   T('không có ô chữ trông như số tiền', numLike(sh).length === 0, numLike(sh));
 
-  console.log('— 3. Phân tích báo giá (nội bộ) → Excel');
-  f = await grab(`exportWith('ptbg',${JSON.stringify(q.id)},'xls',{})`); sh = f && f.sheets['Phan tich BG'];
+  console.log('— 3. Báo cáo báo giá (nội bộ, bản 200) → Excel');
+  f = await grab(`xlsxExport({kind:'ptbg',id:${JSON.stringify(q.id)},plan:{pct:3}})`); sh = f && f.sheets['Bao cao BG'];
   T('file PTBG_….xlsx', f && /^PTBG_.*\.xlsx$/.test(f.name) && f.head === 'PK', f && f.name);
-  const an = (await A('quoteAnalysis', { id: q.id })).data;
+  const qg = (await A('get', { table: 'quotes', id: q.id })).data, an = await E(`quoteReport_(${JSON.stringify(qg.quote)},${JSON.stringify(qg.items)},{pct:3})`);
   const laiPct = Object.values(sh.cells).filter(x => x.t === 'n' && /%/.test(x.z));
-  T('Lãi % là tỷ lệ (Excel hiện %): lãi tổng ' + an.now.pct + '% có trong file', laiPct.some(x => Math.abs(x.v * 100 - an.now.pct) < 1e-6), { want: an.now.pct, got: laiPct.slice(0, 6) });
+  T('% lãi là tỷ lệ (Excel hiện %): ' + an.pct + '% có trong file', laiPct.some(x => Math.abs(x.v * 100 - an.pct) < 1e-3), { want: an.pct, got: laiPct.slice(0, 6) });
   const nsh = Object.values(sh.cells).filter(x => x.t === 'n').map(x => x.v);
-  T('Tổng giá bán / giá mua / lãi gộp = số của Code.gs', [an.now.sell, an.now.cost, an.now.profit].every(v => nsh.includes(Math.round(v))), an.now);
+  T('Giá bán / giá nhập / lãi cuối cùng = số của Code.gs', [an.sell, an.cost, an.profit].every(v => nsh.includes(Math.round(v))), an);
   T('không có ô chữ trông như số tiền', numLike(sh).length === 0, numLike(sh));
 
   console.log('— 4. Báo cáo dự án → Excel (1 và nhiều dự án)');
