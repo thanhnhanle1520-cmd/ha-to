@@ -6942,7 +6942,7 @@ ACTIONS.linePreview = function (u, p) {
   if (num && p.kind === 'hd') h = h.replace('>' + money_(num_(x.qty) * num_(x.price)) + '<', '>' + money_(am) + '<');      // bảng HĐ tự nhân lại thành tiền
   if (num) h = h.replace(num[0], function () { return '\uE000' + num[1] + '\uE001'; });
   if (p.n > 1 && p.kind !== 'cnxx') h = h.replace('<td class="c">1</td>', '<td class="c">' + Math.round(num_(p.n)) + '</td>');
-  return { html: h.replace(/\uE000/g, '<mark>').replace(/\uE001/g, '</mark>'), css: BASE_CSS + 'th{background:#fff}' + (p.kind === 'quote' ? QUOTE_CSS_ : '') };
+  return { html: h.replace(/\uE000/g, '<mark>').replace(/\uE001/g, '</mark>'), css: BASE_CSS + 'th{background:#fff}mark{background:#fde68a;color:inherit}' + (p.kind === 'quote' ? QUOTE_CSS_ : '') };
 };
 function buildExport_(u, p) {
   var draftTpl = function (k) { if (!p.tpl_draft) return null; need_(u, 'docs', 'view'); if (p.tpl_draft.html == null) return tplById_(k, p.tpl_draft.id || ''); var c = tplCheck_(k, p.tpl_draft.html, p.tpl_draft.texts); return { html: c.html, texts: k === 'HD' ? Object.assign(tplTexts_(), c.texts) : c.texts }; };      // bản 189: xem thử mẫu trước khi dùng
