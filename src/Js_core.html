@@ -2364,7 +2364,7 @@ function linePrev(cap, get) {
   function paint(r) {
     var d = fr.contentDocument; if (!d || !d.body) return;
     if (!d.getElementById('lpvCss')) { d.head.innerHTML = '<style id="lpvCss">' + r.css + 'html{background:#fff}body{width:718px;margin:0;padding:14px 16px;box-sizing:border-box}</style>'; }
-    d.body.innerHTML = '<div>' + r.html + '</div>'; var z = Math.min(1, Math.max(0.5, fr.clientWidth / 718)); d.documentElement.style.zoom = z; fr.style.height = Math.min(620, Math.ceil((d.body.firstChild.offsetHeight + 28) * z) + 12) + 'px';
+    d.body.innerHTML = '<div style="display:flow-root">' + r.html + '</div>'; var z = Math.min(1, Math.max(0.5, fr.clientWidth / 718)); d.documentElement.style.zoom = z; var hh = Math.ceil((d.body.firstChild.offsetHeight + 28) * z) + 4; fr.style.height = Math.min(620, hh) + 'px'; d.documentElement.style.overflow = hh > 620 ? 'hidden auto' : 'hidden';
     var m = d.querySelector('mark'); if (m && m.scrollIntoView && m.offsetTop * z > 560) m.scrollIntoView({ block: 'center' });
   }
   function run() { if (!el.isConnected) return; var n = ++seq; raw('linePreview', Object.assign({ model: printModel(), hl: hl }, get()), true).then(function (r) { if (n !== seq || !el.isConnected) return; err.hidden = true; paint(last = r); }, function (e) { if (n !== seq) return; err.hidden = false; err.textContent = 'Không dựng được xem trước: ' + e.message; }); }
