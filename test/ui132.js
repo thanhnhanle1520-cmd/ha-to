@@ -35,7 +35,7 @@ const SHOT = process.env.SHOT_DIR || '/tmp';
   T('Bảo hành mặc định "24 tháng kể từ ngày giao hàng"', await val('Bảo hành') === '24 tháng kể từ ngày giao hàng');
   T('Thanh toán mặc định "Thanh toán 100% trước khi giao hàng"', await val('Phương thức') === 'Thanh toán 100% trước khi giao hàng');
   T('Hiệu lực mặc định "30 ngày kể từ ngày gửi báo giá"', await val('Hiệu lực') === '30 ngày kể từ ngày gửi báo giá');
-  T('Địa điểm gợi ý có "Nơi phương tiện có thể dừng, đỗ được" (không kèm chân công trình)', await E(`[...document.querySelectorAll('#dl_deliver_place option')].map(o=>o.value).join('|')`) === 'Tại chân công trình|Nơi phương tiện có thể dừng, đỗ được|Tại kho Ha To');
+  T('Địa điểm gợi ý có "Nơi phương tiện có thể dừng, đỗ được" (không kèm chân công trình)', await E(`(()=>{const l=[...document.querySelectorAll('.fg label')].find(l=>/^Địa điểm giao hàng/.test(l.textContent));l.querySelector('.cb-btn').click();const s=[...l.querySelectorAll('.cb-it:not(.cb-new)')].map(o=>o.textContent).join('|');l.querySelector('.cb-btn').click();return s})()`) === 'Tại chân công trình|Nơi phương tiện có thể dừng, đỗ được|Tại kho Ha To');
   T('4 ô có nút ▾ chọn nhanh', await E(`['warranty','pay','time','valid'].every(k=>document.getElementById('tqb_'+k))`));
   console.log('— 2. Thanh toán: chọn Sau giao → mới hiện ô số ngày');
   await E(`document.getElementById('tqb_pay').click()`); await sleep(300);

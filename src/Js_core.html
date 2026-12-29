@@ -577,6 +577,10 @@ function projLabel(p) { return p.code + ' · ' + p.name; }
 function pjCustCell(r) { return h('div', { class: 'pjc' }, h('div', { class: 'pjc-p' }, pjCell(r)), r.customer_name ? h('div', { class: 'pjc-k' }, r.customer_name) : null); }
 function pjCustCol() { return { k: 'project_name', label: 'Dự án / Khách hàng', wrap: true, cls: 'pjw', fmt: pjCustCell, xsplit: [{ k: 'project_name', label: 'Dự án', fmt: pjCell }, { k: 'customer_name', label: 'Khách hàng' }] }; }
 function pjCell(r) { return r.project_kind === 'LE' ? h('span', { class: 'badge b-info', title: r.project_name }, 'Theo khách') : r.project_code + ' · ' + r.project_name; }
+/* bản 204: gợi ý nơi giao theo dự án (Code.gs placeList_), địa chỉ dự án có nhãn */
+function projOf(pid) { return by(S.projects, 'id')[pid] || {}; }
+function placeOpts(pid, more) { return (projOf(pid).place_list || []).concat(more || []); }
+function placeTag(pid) { return function (x) { return x === projOf(pid).address ? 'địa chỉ dự án' : ''; }; }
 function projOpts(keep) { return S.projects.filter(function (p) { return !p.archived || p.id === keep; }).map(function (p) { return [p.id, projLabel(p)]; }); }
 function custName(id) { var c = by(S.customers, 'id')[id]; return c ? c.name : ''; }
 function reloadLookups() {
@@ -798,17 +802,19 @@ function diWatch(el, fp) {
 }
 function setVal(e, v) { v = v == null ? '' : v; if (e._flatpickr) e._flatpickr.setDate(v || null, false); else e.value = v; }
 /* Ô vừa chọn vừa gõ: bấm ▾ hiện cả danh sách, gõ chữ thì lọc; chữ không có trong danh sách vẫn được nhận như giá trị mới. */
-function combo(inp, list) {
-  var opts = [], seen = {};
-  (typeof list === 'function' ? list() : list || []).forEach(function (x) { x = String(x == null ? '' : x).trim(); var k = x.toLowerCase(); if (x && !seen[k]) { seen[k] = 1; opts.push(x); } });
+function combo(inp, list, tag) {      // bản 204: list là hàm → lấy lại mỗi lần mở; tag(x) = nhãn nhỏ cạnh dòng
+  var opts = [];
+  function load() { var seen = {}; opts = []; (typeof list === 'function' ? list() : list || []).forEach(function (x) { x = String(x == null ? '' : x).trim(); var k = x.toLowerCase(); if (x && !seen[k]) { seen[k] = 1; opts.push(x); } }); }
+  load();
   var box = h('div', { class: 'cb-list', role: 'listbox' }), wrap = h('div', { class: 'cb' }), cur = -1, all = false;
   var btn = h('button', { type: 'button', class: 'cb-btn', tabindex: '-1', title: 'Chọn từ danh sách', onmousedown: function (e) { e.preventDefault(); }, onclick: function () { if (box.style.display === 'block') close(); else { if (document.activeElement !== inp) inp.focus(); all = true; open(); } } }, '▾');
   inp.setAttribute('autocomplete', 'off'); inp.setAttribute('role', 'combobox');
   wrap.append(inp, btn, box); inp._combo = wrap;
   function items() { var q = strip(inp.value); return all || !q ? opts : opts.filter(function (x) { return strip(x).indexOf(q) >= 0; }); }
   function open() {
+    if (typeof list === 'function') load();
     var it = items(), v = inp.value.trim(); box.innerHTML = ''; cur = -1;
-    it.slice(0, 200).forEach(function (x) { box.appendChild(h('div', { class: 'cb-it' + (x === v ? ' on' : ''), onmousedown: function (e) { e.preventDefault(); pick(x); } }, x)); });
+    it.slice(0, 200).forEach(function (x) { box.appendChild(h('div', { class: 'cb-it' + (x === v ? ' on' : ''), onmousedown: function (e) { e.preventDefault(); pick(x); } }, x, tag && tag(x) ? h('span', { class: 'badge cb-tag' }, tag(x)) : null)); });
     if (v && !opts.some(function (x) { return x.toLowerCase() === v.toLowerCase(); })) box.appendChild(h('div', { class: 'cb-it cb-new', onmousedown: function (e) { e.preventDefault(); pick(v); } }, 'Dùng giá trị mới: «' + v + '»'));
     if (!box.children.length) box.appendChild(h('div', { class: 'cb-it mut' }, 'Chưa có — gõ để thêm mới'));
     box.style.display = 'block';
@@ -1124,7 +1130,7 @@ function form(fields, vals) {
     else if (f.type === 'number') el = h('input', { type: 'number', value: v == null ? '' : v, min: f.min != null ? f.min : null, max: f.max != null ? f.max : null });
     else if (f.type === 'date') el = dateInput(v);
     else el = h('input', { type: 'text', value: v == null ? '' : v, placeholder: f.ph || '' });
-    if (f.list) el = combo(el, f.list);
+    if (f.list) el = combo(el, f.list, f.tag);
     if (f.disabled) el.disabled = true;
     if (f.type === 'select' && (f.search || f.k === 'project_id')) el = selSearch(el, f.subs || (f.k === 'project_id' ? projSubs() : null));        // bản 69; bản 127: ô Dự án nào cũng gõ lọc
     if (f.oninput) el.addEventListener('input', f.oninput);
