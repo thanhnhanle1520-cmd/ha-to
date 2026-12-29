@@ -12,7 +12,7 @@ const SHOT = process.env.SHOT_DIR || '/tmp';
   const fld = lb => `[...document.querySelectorAll('label')].filter(l=>l.offsetParent&&l.textContent.startsWith(${JSON.stringify(lb)})).pop()`;
   const val = lb => E(`((${fld(lb)}||{querySelector(){}}).querySelector('input')||{}).value`), put = (lb, v) => E(`(()=>{const i=${fld(lb)}.querySelector('input');i.value=${JSON.stringify(v)};i.dispatchEvent(new Event('input',{bubbles:true}));i.dispatchEvent(new Event('change',{bubbles:true}));return true})()`);
   const B = await build(A, n => E(`addD(today(),${n})`)), AD = 'Khu CT-01, đường Số 1, phường Mẫu, TP. Hà Nội';
-  await pg.send('Emulation.setDeviceMetricsOverride', { width: 1366, height: 900, deviceScaleFactor: 1, mobile: false });
+  await pg.send('Emulation.setDeviceMetricsOverride', { width: 1366, height: 900, deviceScaleFactor: +process.env.DSF || 1, mobile: false });
   const d0 = (await A('list', { table: 'deliveries', project_id: B.pj.id })).data[0], g0 = (await A('get', { table: 'deliveries', id: d0.id })).data;
   await A('save', { table: 'deliveries', force: true, rec: Object.assign({}, g0.delivery, { place: AD, date: await E('today()') }), items: g0.items });
   await E('reloadLookups()'); await sleep(500);

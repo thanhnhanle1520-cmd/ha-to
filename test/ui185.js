@@ -44,7 +44,9 @@ const SHOT = process.env.SHOT_DIR || '/tmp';
   await go('#/project/' + pj.id + '/certs');
   const gx = (await A('save', { table: 'deliveries', rec: { project_id: pj.id, date: '2026-12-06', status: 'NHAP' }, items: [{ name: N1, unit: 'Cái', qty: 60 }, { name: N2, unit: 'Cái', qty: 40 }, { name: 'Bình bột MFZL4', unit: 'Bình', qty: 10 }] })).data.delivery;
   await E(`entityModal('certs',${JSON.stringify(pj.id)},{delivery_id:${JSON.stringify(gx.id)}},function(){})`); await sleep(2500);
-  const cx = await E(`(()=>{const t=[...document.querySelectorAll('#modals table.le')];return {q:[...t[0].querySelectorAll('tbody tr')].map(r=>r.querySelectorAll('input')[2].value),p:t.slice(1).map(x=>[...x.querySelectorAll('tbody tr')].map(r=>r.querySelectorAll('input')[1].value))}})()`);
+  /* bản 205: mở từng thiết bị, đọc bảng điền */
+  const readCert = async () => { const o = [], n = await E(`document.querySelectorAll('#certList tr[data-i]').length`); for (let i = 0; i < n; i++) { await E(`document.querySelectorAll('#certList tr[data-i]')[${i}].dispatchEvent(new MouseEvent('dblclick',{bubbles:true}))`); await sleep(250); o.push(await E(`(()=>{const m=document.querySelector('#certListMd'),v=k=>(m.querySelector('#lcm_'+k)||{}).value;return {name:v('name'),spec:v('spec'),qty:v('qty'),p:[...m.querySelectorAll('.cert-tw tbody tr')].map(r=>[...r.querySelectorAll('input')].map(x=>x.value))}})()`)); await E(`[...document.querySelectorAll('#modals .ov')].pop()._close()`); await sleep(80); } return o; };
+  const c5 = await readCert(), cx = { q: c5.map(x => x.qty), p: c5.map(x => x.p.map(r => r[1])) };
   T('3 thiết bị 60 / 40 / 10; kích thước từng tủ đúng', cx.q.join() === '60,40,10' && cx.p[0][0] === '600 x 1500 x 350 (mm)' && cx.p[1][0] === '700 x 1200 x 250 (mm)' && cx.p[2].length === 1, cx);
   await E(`document.querySelectorAll('#toasts .toast').forEach(x=>x.remove())`); await pg.shot(SHOT + '/s185_1_xuat_xuong.png'); await NOPOP(); await A('remove', { table: 'deliveries', id: gx.id });
 

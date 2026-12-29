@@ -1,0 +1,34 @@
+// Bản 205: xem trước 1 dòng (linePreview) dùng đúng hàm của bản in; ô đang sửa tô vàng; tách hàm bảng không làm đổi bản in.
+const path = require('path'); const { makeEnv } = require('./harness2');
+let ok = 0, bad = 0; const T = (n, c, x) => { if (c) { ok++; console.log('  ✓', n); } else { bad++; console.log('  ✗ FAIL:', n, JSON.stringify(x === undefined ? '' : x).slice(0, 900)); } };
+const E = makeEnv(path.join(__dirname, '../src/Code.gs'), { now: new Date('2026-12-29T10:00:00+07:00') }), R = (a, p) => E.X.api(a, p), A = (a, p) => { const r = R(a, p); if (!r.ok) throw new Error(a + ': ' + r.error); return r.data; };
+const get = (t, id) => A('get', { table: t, id }), PV = p => A('linePreview', p).html, row = h => h.slice(h.lastIndexOf('<tr>')), X = (kind, id) => A('export', { kind, id, format: 'html', party: 'A' }).html;
+const cu = A('save', { table: 'customers', rec: { name: 'CÔNG TY MẪU' } }), pj = A('save', { table: 'projects', rec: { name: 'Chung cư CT-01', customer_id: cu.id, address: 'Số 1, Hà Nội' } });
+const it = [{ name: 'Cánh cho tủ H800x1200x210mm', spec: 'dày 1,2 mm', model: 'CT-1', brand: 'Ha To', origin: 'Việt Nam', unit: 'Cái', qty: 25, price: 1250000, note: 'Màu đỏ' }, { name: 'Tủ <A&B>', unit: 'Bộ', qty: 2, price: 3000000 }];
+const q = A('save', { table: 'quotes', rec: { project_id: pj.id, vat_pct: 10 }, items: it.map(x => Object.assign({ disc_pct: 10 }, x)) }).quote;
+const hd = A('save', { table: 'docs', rec: { type: 'HD', project_id: pj.id, vat_pct: 10, doc_no: 'HD-1', sign_date: '2026-12-01' }, items: it }).doc, di = get('docs', hd.id).items;
+const g = A('save', { table: 'deliveries', force: true, rec: { project_id: pj.id, date: '2026-12-20', status: 'NHAP' }, items: di.map(x => ({ doc_id: hd.id, doc_item_id: x.id, name: x.name, spec: x.spec, model: x.model, brand: x.brand, origin: x.origin, unit: x.unit, qty: x.qty, note: x.note })) }).delivery;
+const dev = { name: 'Cánh tủ', spec: 'loại A', qty: 140, unit: 'Cái', params: [{ desc: 'Kích thước / Dimension:', value: 'H1240 x W840 (mm)', result: 'Pass/Đạt', note: '' }, { desc: 'Màu sơn / Color:', value: 'Sơn trắng', result: '', note: 'EH17153' }] };
+const ct = A('save', { table: 'certs', rec: { project_id: pj.id, delivery_id: g.id, issue_date: '2026-12-19', site: 'CT-01', address: 'Số 1, Hà Nội', items: [dev] } });
+const w = A('save', { table: 'warranties', rec: { project_id: pj.id, delivery_id: g.id, start_date: '2026-12-20', months: 12, items: [{ name: 'Cánh tủ', model: 'CT-1', qty: 5, note: 'Lô 1' }, { name: 'Tủ', model: '', qty: 2, note: '' }] } });
+
+console.log('— 1. Dòng xem trước y hệt dòng trong bản in');
+const inPrint = (h, r) => { const s = row(r).replace('</table>', ''); return s.length > 60 && h.includes(s); };
+const Q = get('quotes', q.id).items, D = get('deliveries', g.id).items;
+T('báo giá (giá sau chiết khấu, thành tiền)', inPrint(X('quote', q.id), PV({ kind: 'quote', item: Q[0], n: 1, rec: { vat_pct: 10 } })), row(PV({ kind: 'quote', item: Q[0], n: 1, rec: { vat_pct: 10 } })));
+T('hợp đồng', inPrint(X('hd', hd.id), PV({ kind: 'hd', item: di[0], n: 1 })), row(PV({ kind: 'hd', item: di[0], n: 1 })));
+T('BBGH và TBGH', ['bbgh', 'tbgh'].every(k => inPrint(X(k, g.id), PV({ kind: 'delivery', item: D[0], n: 1 }))), row(PV({ kind: 'delivery', item: D[0], n: 1 })));
+T('xuất xưởng: cả bảng thiết bị', (() => { const p = PV({ kind: 'cnxx', item: ct.items[0], rec: ct }), t = p.slice(p.indexOf('<table')); return X('cnxx', ct.id + '#1').replace(/<table border="1" width="100%" cellspacing="0" cellpadding="4"/g, '<table').includes(t); })());
+T('bảo hành, đúng số thứ tự dòng 2', inPrint(X('bh', w.id), PV({ kind: 'bh', item: w.items[1], n: 2 })), row(PV({ kind: 'bh', item: w.items[1], n: 2 })));
+console.log('— 2. Tô vàng ô đang sửa');
+const un = h => h.replace(/<\/?mark>/g, ''), hl = (p, k) => { const h = PV(Object.assign({}, p, { hl: k })), m = [...h.matchAll(/<mark>(.*?)<\/mark>/gs)].map(x => x[1]); return { m, same: un(h) === PV(p) }; };
+const cx = { kind: 'cnxx', item: ct.items[0], rec: ct };
+[['name', 'Cánh tủ'], ['spec', 'loại A'], ['qty', '140'], ['unit', 'Cái'], ['p:0:value', 'H1240 x W840 (mm)'], ['p:1:note', 'EH17153'], ['p:1:desc', 'Màu sơn / Color:']].forEach(x => { const r = hl(cx, x[0]); T('xuất xưởng ' + x[0], r.m.join() === x[1] && r.same, r); });
+[['quote', Q[0], 'price', '1.125.000'], ['quote', Q[0], 'qty', '25'], ['hd', di[0], 'price', '1.250.000'], ['hd', di[0], 'qty', '25'], ['delivery', D[0], 'model', 'CT-1'], ['delivery', D[0], 'qty', '25'], ['bh', w.items[0], 'note', 'Lô 1']].forEach(x => { const r = hl({ kind: x[0], item: x[1], n: 1, rec: { vat_pct: 10 } }, x[2]); T(x[0] + ' ' + x[2] + ': tô đúng ô, số khác không đổi', r.m.join().replace(/<wbr>/g, '') === x[3] && r.same, r); });
+T('ô trống, ô lạ: không tô, không lỗi', hl(cx, 'p:0:note').m.length === 0 && hl(cx, 'p:9:value').m.length === 0 && hl(cx, 'params').m.length === 0 && hl(cx, 'khong_co').m.length === 0);
+T('ký tự < & trong tên vẫn an toàn khi tô', /<mark>Tủ &lt;A&amp;B&gt;<\/mark>/.test(PV({ kind: 'hd', item: di[1], n: 2, hl: 'name' })));
+console.log('— 3. An toàn');
+T('mẫu lạ → báo lỗi', !R('linePreview', { kind: 'xyz' }).ok); T('dòng rỗng vẫn dựng được', ['cnxx', 'bh', 'quote', 'hd', 'delivery'].every(k => PV({ kind: k, item: {} }).includes('<table')));
+T('xem trước không ghi gì vào dữ liệu', JSON.stringify(get('deliveries', g.id).items) === JSON.stringify(D) && A('list', { table: 'certs', project_id: pj.id }).length === 1);
+T('phiếu giao có cột tháp', /Tháp A/.test(PV({ kind: 'delivery', item: { name: 'Tủ', qty: 5, tq: [2, 3] }, towers: ['Tháp A', 'Tháp B'] })));
+console.log(ok + ' đạt, ' + bad + ' lỗi'); process.exit(0);
