@@ -65,7 +65,7 @@ const SHOT = process.env.SHOT_DIR || '/tmp';
 
   console.log('— 3. Tạo bảo hành, xuất xưởng từ đợt giao (điền sẵn)');
   await E(`document.querySelectorAll('#docDeliv tbody tr')[4].querySelector('button.hub-add').click()`); await sleep(2500);
-  const wm = await E(`(()=>{const o=[...document.querySelectorAll('#modals .ov')].pop();const sel=[...o.querySelectorAll('select')].find(s=>[...s.options].some(x=>x.value===${JSON.stringify(dl1.id)}));return {sel:sel&&sel.value,rows:[...o.querySelectorAll('input')].filter(i=>i.value==='Bình chữa cháy ABC 4kg').length,start:[...o.querySelectorAll('input')].map(i=>i.value).filter(v=>/04\\/12\\/2026|2026-12-04/.test(v)).length}})()`);
+  const wm = await E(`(()=>{const o=[...document.querySelectorAll('#modals .ov')].pop();const sel=[...o.querySelectorAll('select')].find(s=>[...s.options].some(x=>x.value===${JSON.stringify(dl1.id)}));return {sel:sel&&sel.value,rows:[...o.querySelectorAll('#bhList tr[data-i] b')].filter(i=>i.textContent==='Bình chữa cháy ABC 4kg').length,start:[...o.querySelectorAll('input')].map(i=>i.value).filter(v=>/04\\/12\\/2026|2026-12-04/.test(v)).length}})()`);
   T('phiếu bảo hành mới: chọn sẵn đợt giao, điền hàng và ngày bắt đầu theo ngày giao', wm.sel === dl1.id && wm.rows === 1 && wm.start >= 1, wm);
   await modalBtn('Lưu bảo hành'); await sleep(2500);
   T('lưu xong → bảng tự cập nhật, dòng bảo hành có số BH', await E(`(()=>{const r=document.querySelectorAll('#docDeliv tbody tr')[4];return r.className===''&&/BH\\d/.test(r.textContent)})()`), await E(`document.querySelectorAll('#docDeliv tbody tr')[4].textContent`));
