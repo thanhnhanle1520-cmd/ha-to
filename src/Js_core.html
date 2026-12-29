@@ -356,32 +356,28 @@ function exportDone(r) {          // báo kết quả xuất file: có liên k�
 }
 /* Bản 67: Excel = file .xlsx thật (số tiền là số, Excel tự hiện dấu nghìn theo máy). Số liệu lấy từ Code.gs (exportXlsx), ở đây chỉ ghi file. */
 function xlsxExport(p) { return safe(call('exportXlsx', p)).then(function (r) { if (!r) return null; XlsxWrite.download(r.name, r.sheets); toast('Đã tạo file ' + r.name); return r; }); }
-/* Bản 70: HĐ có "công ty nhận hồ sơ" → máy chủ trả { ask } → hỏi In cho A / In cho B (nhớ lựa chọn theo HĐ, Enter = lần trước), rồi gọi lại với party.
-   callExport(p) = call('export') có xử lý câu hỏi đó; bấm Đóng → null (không xuất). bulk:true → không hỏi, dùng lựa chọn đã nhớ (chưa có = A). */
-function partyKey(ask) { return 'hatoParty:' + (ask.hd || ''); }
-function partyPick(ask) {
-  var last = null; try { last = localStorage.getItem(partyKey(ask)); } catch (e) { console.warn('[HATO] không đọc được lựa chọn In cho A / B', e); }
-  return new Promise(function (res) {
-    var done = false, pick = function (pt, close) { done = true; try { localStorage.setItem(partyKey(ask), pt); } catch (e) { console.warn('[HATO] không nhớ được lựa chọn In cho A / B', e); } close(); res(pt); };
-    var row = function (pt, nm, sub) { return { label: pt === 'A' ? 'In cho A' : 'In cho B', on: (last || 'A') === pt, pt: pt, nm: nm, sub: sub }; };
-    var opts = [row('A', ask.a, 'bên ký hợp đồng'), row('B', ask.b, 'công ty nhận hồ sơ')];
-    var m = modal({ title: 'In chứng từ cho công ty nào?', noKey: true, body: h('div', { id: 'partyBox', class: 'party-list' }, opts.map(function (o) {
-        var bt = h('button', { type: 'button', class: 'party-it' + (o.on ? ' on' : ''), onclick: function () { pick(o.pt, function () { m.close(); }); } }, h('b', null, o.label + ': ' + o.nm), h('small', { class: 'mut' }, o.sub)); bt.setAttribute('data-pt', o.pt); return bt;
-      }), h('p', { class: 'mut', style: 'margin:6px 0 0' }, 'Hợp đồng gốc vẫn in tên bên ký (A). Lần sau ô đã chọn được tô sẵn, bấm Enter để in.')),
-      buttons: [], closeLabel: 'Đóng', onclose: function () { if (!done) res(null); } });
-    var on = document.querySelector('#partyBox .party-it.on'); if (on) on.focus();
-  });
-}
+/* Bản 70, 203: văn bản có công ty thứ 2 → cửa sổ xem trước có ô sổ xuống "In cho công ty" (mặc định bên mua). Chỉ tên công ty đổi, thông tin khác giữ nguyên.
+   callExport(p) = call('export'); máy chủ trả { ask } khi chưa chọn công ty: bấm Word → mở cửa sổ xem trước để chọn; bulk:true → in cho bên mua. */
 function callExport(p, bulk) {
   var go = bulk ? raw : call;
   return go('export', p, bulk || undefined).then(function (r) {
     if (!r || !r.ask) return r;
-    var pt0 = null; if (bulk) { try { pt0 = localStorage.getItem(partyKey(r.ask)); } catch (e) { console.warn('[HATO] không đọc được lựa chọn In cho A / B', e); } }
-    return (bulk ? Promise.resolve(pt0 || 'A') : partyPick(r.ask)).then(function (pt) {
-      if (!pt) return null;
-      return go('export', Object.assign({}, p, { party: pt }), bulk || undefined).then(function (x) { if (x) x._party = pt; return x; });
-    });
+    if (bulk) return go('export', Object.assign({}, p, { party: 'A' }), bulk);
+    previewExport(p.kind, p.id); return null;
   });
+}
+function partySel(parties, both, on) {      // ô chọn công ty; both = thêm "Cả 2 công ty"
+  return h('select', { class: 'party-sel', 'aria-label': 'In cho công ty' }, [['A', parties.a + ' (bên mua)'], ['B', parties.b + ' (công ty thứ 2)']].concat(both ? [['AB', 'Cả 2 công ty']] : []).map(function (o) { return h('option', { value: o[0], selected: o[0] === (on || 'A') }, o[1]); }));
+}
+/* thân cửa sổ xem trước dùng chung cho Js_core và overrides.js: { body, party(), word: nút Tải Word (chỉ khi có công ty thứ 2) } */
+function previewBody(kind, id, r, fr) {
+  var ps = r.parties ? partySel(r.parties) : null, seq = 0, cur = function () { return ps ? ps.value : ''; }; if (ps) ps.id = 'pvParty';
+  if (ps && r._party) ps.value = r._party;
+  var load = function () { var n = ++seq; return safe(call('export', { kind: kind, id: id, format: 'html', party: cur() })).then(function (x) { if (x && x.html && n === seq) fr.srcdoc = x.html; }); };
+  var pm = /^(quote|hd|tbgh|bbgh)$/.test(kind) ? h('select', { id: 'pvModel', 'aria-label': 'Cột Model khi in', onchange: function () { printModelSet(pm.value); load(); } }, Object.keys(PM_LB).map(function (k) { return h('option', { value: k, selected: printModel() === k }, PM_LB[k]); })) : null;
+  if (ps) ps.addEventListener('change', load);
+  return { party: cur, body: ps || pm ? h('div', null, h('div', { class: 'bar2', style: 'margin-bottom:6px' }, ps ? h('label', { class: 'party-lb' }, 'In cho công ty: ', ps) : null, pm ? h('label', null, 'Cột Model: ', pm) : null), fr) : fr,
+    word: ps ? [{ label: 'Tải Word', id: 'pvWord', fn: function () { safe(call('export', { kind: kind, id: id, format: 'doc', party: cur() }).then(function (x) { return x && DocxWrite.convert(x); })).then(function (x) { if (x) { dl(x.name, x.mime, x.base64); exportDone(x); } }); } }] : [] };
 }
 function doExport(kind, id, format) {
   if (kind === 'cnxx' && !/#/.test(String(id)) && (format === 'pdf' || format === 'doc')) return cnxxPick(id, format);      // bản 105: mỗi dòng hàng 1 file
@@ -389,18 +385,18 @@ function doExport(kind, id, format) {
   if (format === 'xls') return xlsxExport({ kind: kind, id: id });     // PDF: xem trước ngay trên màn hình, rồi in hoặc tải
   return safe(callExport({ kind: kind, id: id, format: format, drive: 1 }).then(function (r) { return r && window.DocxWrite ? DocxWrite.convert(r) : r; })).then(function (r) { if (r) { dl(r.name, r.mime, r.base64); exportDone(r); } });
 }
-function previewExport(kind, id) {
-  return safe(callExport({ kind: kind, id: id, format: 'html' })).then(function (r) {
+function previewExport(kind, id, party) {
+  return safe(callExport({ kind: kind, id: id, format: 'html', party: party || 'A' })).then(function (r) {
     if (!r) return;
+    r._party = party || 'A';
     var fr = h('iframe', { style: 'width:100%;height:72vh;border:1px solid var(--line-in);background:#fff' }); fr.srcdoc = r.html;
-    var pm = h('select', { id: 'pvModel', 'aria-label': 'Cột Model khi in', onchange: function () { printModelSet(pm.value); safe(callExport({ kind: kind, id: id, format: 'html', party: r._party || '' })).then(function (x) { if (x && x.html) fr.srcdoc = x.html; }); } }, Object.keys(PM_LB).map(function (k) { return h('option', { value: k, selected: printModel() === k }, PM_LB[k]); }));
-    var pvBody = /^(quote|hd|tbgh|bbgh)$/.test(kind) ? h('div', null, h('div', { class: 'bar2', style: 'margin-bottom:6px' }, h('label', null, 'Cột Model: ', pm)), fr) : fr;
+    var pv = previewBody(kind, id, r, fr);
     modal({
-      title: r.title, wide: true, body: pvBody,
+      title: r.title, wide: true, body: pv.body,
       buttons: [
         { label: 'In', cls: 'pri', fn: function () { try { hatoPrint(fr.contentWindow); } catch (e) { toast('Trình duyệt chặn in, hãy bấm Tải PDF.', true); } } },
-        { label: 'Tải PDF', fn: function () { safe(call('export', { kind: kind, id: id, format: 'pdf', drive: 1, party: r._party || '' })).then(function (x) { if (x) { dl(x.name, x.mime, x.base64); exportDone(x); } }); } }
-      ], closeLabel: 'Đóng'
+        { label: 'Tải PDF', fn: function () { safe(call('export', { kind: kind, id: id, format: 'pdf', drive: 1, party: pv.party() })).then(function (x) { if (x) { dl(x.name, x.mime, x.base64); exportDone(x); } }); } }
+      ].concat(pv.word), closeLabel: 'Đóng'
     });
   });
 }
@@ -419,24 +415,26 @@ function fileSafe(s) { return strip(s).replace(/[^a-z0-9]+/g, '_').replace(/^_+|
 function bulkExport(kind, ids, fmt, base) {
   return bulkExportJobs((ids || []).filter(Boolean).map(function (id) { return { kind: kind, id: id }; }), fmt, base);
 }
-/* Bản 90: xuất nhiều chứng từ KHÁC LOẠI cùng lúc (HĐ + TBGH + BBGH + BBGNCT + xuất xưởng + bảo hành…). jobs: [{ kind, id, label? }] */
+/* Bản 90: xuất nhiều chứng từ KHÁC LOẠI cùng lúc (HĐ + TBGH + BBGH + BBGNCT + xuất xưởng + bảo hành…). jobs: [{ kind, id, label?, party? }] */
 /* Bản 105: chứng nhận xuất xưởng — mỗi dòng hàng 1 file. 1 dòng: in thẳng. Nhiều dòng: bảng chọn từng dòng (PDF / Word), hoặc Word tất cả (zip). */
 function cnxxPick(id, format) {
   return safe(call('certItems', { id: id })).then(function (c) {
     if (!c) return;
     if (c.items.length <= 1) return doExport('cnxx', id + '#1', format);
+    var ps = c.parties ? partySel(c.parties, true) : null, one = function (no, f) { return ps ? previewExport('cnxx', id + '#' + no, ps.value === 'B' ? 'B' : 'A') : doExport('cnxx', id + '#' + no, f); };      // bản 203: chọn công ty 1 lần cho mọi dòng
+    if (ps) ps.id = 'cnxxParty';
     var nm = c.lot || c.code, base = 'XX_' + String(c.code).replace(/[^A-Za-z0-9_-]/g, '');
     var tb = h('tbody', null, c.items.map(function (x) {
       var lb = 'dòng ' + x.no + ' ' + x.name;
       return h('tr', null, h('td', { class: 'c' }, x.no), h('td', null, x.name, x.model ? h('div', { class: 'mut', style: 'font-size:12px' }, 'Model: ' + x.model) : null), h('td', { class: 'r' }, N(x.qty) + (x.unit ? ' ' + x.unit : '')),
-        h('td', { class: 'c' }, h('span', { class: 'hp' }, h('button', { type: 'button', class: 'mini', 'aria-label': 'PDF ' + lb, title: 'Xem trước / in PDF ' + lb, onclick: function () { doExport('cnxx', id + '#' + x.no, 'pdf'); } }, 'PDF'),
-          h('button', { type: 'button', class: 'mini', 'aria-label': 'Word ' + lb, title: 'Tải Word ' + lb, onclick: function () { doExport('cnxx', id + '#' + x.no, 'doc'); } }, 'Word'))));
+        h('td', { class: 'c' }, h('span', { class: 'hp' }, h('button', { type: 'button', class: 'mini', 'aria-label': 'PDF ' + lb, title: 'Xem trước / in PDF ' + lb, onclick: function () { one(x.no, 'pdf'); } }, 'PDF'),
+          h('button', { type: 'button', class: 'mini', 'aria-label': 'Word ' + lb, title: 'Tải Word ' + lb, onclick: function () { one(x.no, 'doc'); } }, 'Word'))));
     }));
-    var jobs = c.items.map(function (x) { return { kind: 'cnxx', id: id + '#' + x.no, label: 'Xuất xưởng ' + nm + ' dòng ' + x.no }; });
+    var jobs = function () { var o = []; (ps ? ps.value : 'A').split('').forEach(function (pt) { c.items.forEach(function (x) { o.push({ kind: 'cnxx', id: id + '#' + x.no, label: 'Xuất xưởng ' + nm + ' dòng ' + x.no, party: pt }); }); }); return o; };
     modal({ title: 'Chứng nhận xuất xưởng ' + nm + ' · mỗi dòng 1 file', wide: true, dismiss: true,
-      body: h('div', { id: 'cnxxPick' }, h('p', { class: 'mut' }, c.items.length + ' dòng hàng. Mỗi dòng in ra 1 phiếu riêng, cùng số ' + nm + '.'), h('div', { class: 'tw' }, h('table', { class: 't' }, h('thead', null, h('tr', null, h('th', { class: 'c' }, 'STT'), h('th', null, 'Thiết bị'), h('th', { class: 'r' }, 'SL'), h('th', { class: 'c' }, 'In'))), tb))),
-      buttons: [{ label: 'Word tất cả (zip)', id: 'btnCnxxZip', cls: format === 'doc' ? 'pri' : '', fn: function () { bulkExportJobs(jobs, 'doc', base); } },
-        { label: 'PDF tất cả (mỗi dòng 1 trang)', id: 'btnCnxxPdf', fn: function () { bulkExportJobs(jobs, 'pdf', base); } }] });
+      body: h('div', { id: 'cnxxPick' }, h('p', { class: 'mut' }, c.items.length + ' dòng hàng. Mỗi dòng in ra 1 phiếu riêng, cùng số ' + nm + '.'), ps ? h('div', { class: 'bar2' }, h('label', { class: 'party-lb' }, 'In cho công ty: ', ps)) : null, h('div', { class: 'tw' }, h('table', { class: 't' }, h('thead', null, h('tr', null, h('th', { class: 'c' }, 'STT'), h('th', null, 'Thiết bị'), h('th', { class: 'r' }, 'SL'), h('th', { class: 'c' }, 'In'))), tb))),
+      buttons: [{ label: 'Word tất cả (zip)', id: 'btnCnxxZip', cls: format === 'doc' ? 'pri' : '', fn: function () { bulkExportJobs(jobs(), 'doc', base); } },
+        { label: 'PDF tất cả (mỗi dòng 1 trang)', id: 'btnCnxxPdf', fn: function () { bulkExportJobs(jobs(), 'pdf', base); } }] });
   });
 }
 function bulkExportJobs(jobs, fmt, base) {
@@ -448,7 +446,7 @@ function bulkExportJobs(jobs, fmt, base) {
     if (i >= jobs.length) return Promise.resolve();
     var jb = jobs[i++], kind = jb.kind, id = jb.id; st.textContent = 'Đang xuất ' + i + '/' + jobs.length + '…';
     var job = fmt === 'xls' ? raw('exportXlsx', { kind: kind, id: id }, true).then(function (x) { return XlsxWrite.build(x.sheets).arrayBuffer().then(function (ab) { return { name: x.name, bytes: new Uint8Array(ab) }; }); })      // bản 67: .xlsx thật
-      : callExport({ kind: kind, id: id, format: fmt === 'pdf' ? 'html' : fmt }, true);      // bản 70: HĐ có công ty nhận hồ sơ → theo lựa chọn In cho A / B đã nhớ
+      : callExport({ kind: kind, id: id, format: fmt === 'pdf' ? 'html' : fmt, party: jb.party || 'A' }, true);      // bản 203: jb.party = in cho công ty nào
     return job.then(function (r) { return fmt === 'doc' && window.DocxWrite ? DocxWrite.convert(r) : r; }).then(function (r) { out.push(r); }, function (e) { errs.push((jb.label ? jb.label + ': ' : '') + ((e && e.message) || String(e))); }).then(step);
   }
   return step().then(function () {

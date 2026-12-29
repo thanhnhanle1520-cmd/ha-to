@@ -11,14 +11,13 @@ function doExport(kind, id, format) {
   if (format === 'xls') return xlsxExport({ kind: kind, id: id });     // bản 67: .xlsx thật (Js_core)
   return safe(callExport({ kind: kind, id: id, format: format }).then(function (r) { return r && DocxWrite.convert(r); })).then(function (r) { if (r) { dl(r.name, r.mime, r.base64); exportDone(r); } });     // Word: 1 file .docx
 }
-function previewExport(kind, id) {                   // PDF = xem trước rồi In → Lưu thành PDF (tức thì, không qua máy chủ)
-  return safe(callExport({ kind: kind, id: id, format: 'html' })).then(function (r) {
+function previewExport(kind, id, party) {            // PDF = xem trước rồi In → Lưu thành PDF (tức thì, không qua máy chủ)
+  return safe(callExport({ kind: kind, id: id, format: 'html', party: party || 'A' })).then(function (r) {
     if (!r) return;
+    r._party = party || 'A';
     var fr = h('iframe', { style: 'width:100%;height:72vh;border:1px solid #d1d5db;background:#fff' }); fr.srcdoc = r.html;
-    // bản 105: chọn in cột Model ngay trong xem trước (nhớ trên máy, Js_core printModel)
-    var pm = h('select', { id: 'pvModel', 'aria-label': 'Cột Model khi in', onchange: function () { printModelSet(pm.value); safe(callExport({ kind: kind, id: id, format: 'html', party: r._party || '' })).then(function (x) { if (x && x.html) fr.srcdoc = x.html; }); } }, Object.keys(PM_LB).map(function (k) { return h('option', { value: k, selected: printModel() === k }, PM_LB[k]); }));
-    var body = /^(quote|hd|tbgh|bbgh)$/.test(kind) ? h('div', null, h('div', { class: 'bar2', style: 'margin-bottom:6px' }, h('label', null, 'Cột Model: ', pm)), fr) : fr;
-    modal({ title: r.title, wide: true, body: body, buttons: [{ label: 'In / Lưu PDF', cls: 'pri', fn: function () { try { hatoPrint(fr.contentWindow); } catch (e) { toast('Trình duyệt chặn in.', true); } } }], closeLabel: 'Đóng' });
+    var pv = previewBody(kind, id, r, fr);      // bản 203: ô In cho công ty, ô Cột Model (Js_core)
+    modal({ title: r.title, wide: true, body: pv.body, buttons: [{ label: 'In / Lưu PDF', cls: 'pri', fn: function () { try { hatoPrint(fr.contentWindow); } catch (e) { toast('Trình duyệt chặn in.', true); } } }].concat(pv.word), closeLabel: 'Đóng' });
   });
 }
 
