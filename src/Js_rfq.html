@@ -121,12 +121,12 @@ PAGES.rfq = function (p, q) {
       });
       s.style.width = '100%'; if (f) s.style.borderColor = COL[mapInfo.conf[f]] || ''; if (f) s.style.borderWidth = '2px';
       grid.appendChild(h('div', { style: 'min-width:150px;max-width:190px;border:1px solid var(--line);border-radius:8px;padding:6px;background:#fff' },
-        h('div', { class: 'mut', style: 'font-size:11px' }, 'Cột ' + rfqColName(c)), h('div', { style: 'font-weight:600;font-size:12px;min-height:30px;white-space:pre-wrap;overflow:hidden;max-height:48px' }, String(R.texts[c] || '(không tiêu đề)')), s,
-        h('div', { class: 'mut', style: 'font-size:11px;margin-top:4px;max-height:44px;overflow:hidden' }, vals.slice(0, 3).map(function (x) { return String(x).replace(/\s+/g, ' ').slice(0, 40); }).join(' · '))));
+        h('div', { class: 'mut', style: 'font-size:var(--t-s)' }, 'Cột ' + rfqColName(c)), h('div', { style: 'font-weight:600;font-size:var(--t-s);min-height:30px;white-space:pre-wrap;overflow:hidden;max-height:48px' }, String(R.texts[c] || '(không tiêu đề)')), s,
+        h('div', { class: 'mut', style: 'font-size:var(--t-s);margin-top:4px;max-height:44px;overflow:hidden' }, vals.slice(0, 3).map(function (x) { return String(x).replace(/\s+/g, ' ').slice(0, 40); }).join(' · '))));
     })(c);
     mapCard.appendChild(grid);
-    mapCard.appendChild(h('div', { class: 'mut', style: 'font-size:12px' }, 'Viền xanh lá: nhận chắc chắn · xanh dương: theo lần trước / bạn chọn · cam: cần kiểm tra. Cách ghép được nhớ cho khách này khi lưu.'));
-    mapInfo.warn.forEach(function (w) { mapCard.appendChild(h('div', { class: 'neg', style: 'font-size:13px;margin-top:4px' }, '⚠ ' + w)); });
+    mapCard.appendChild(h('div', { class: 'mut', style: 'font-size:var(--t-s)' }, 'Viền xanh lá: nhận chắc chắn · xanh dương: theo lần trước / bạn chọn · cam: cần kiểm tra. Cách ghép được nhớ cho khách này khi lưu.'));
+    mapInfo.warn.forEach(function (w) { mapCard.appendChild(h('div', { class: 'neg', style: 'font-size:var(--t-s);margin-top:4px' }, '⚠ ' + w)); });
   }
   function defaultGroupsKeep() { var ok = byR(); R.groups = R.groups.filter(function (g) { return g.rows.every(function (r) { return ok[r]; }); }); R.groups.forEach(function (g) { if (g.rows.length === 1 && !g.edited) { var n = lineFrom(g.rows); ['name', 'spec', 'unit', 'qty', 'model', 'brand', 'origin', 'note'].forEach(function (k) { g[k] = n[k]; }); } }); }
   var KB = { item: ['Hàng', 'b-info'], section: ['Mục', ''], text: ['Chữ', ''], total: ['Tổng', ''] };
@@ -157,7 +157,7 @@ PAGES.rfq = function (p, q) {
       var tr = h('tr', { style: isSec ? 'background:var(--blue-bg);font-weight:600' : (x.kind === 'item' ? '' : 'color:var(--mut)') },
         h('td', null, x.kind === 'item' ? cb : (isSec || x.kind === 'text' ? h('a', { href: 'javascript:void(0)', title: 'Chọn tất cả dòng hàng thuộc mục này', onclick: function () { selectUnder(x); } }, 'chọn mục') : '')),
         h('td', { class: 'mut' }, x.r), h('td', null, kb[0] ? h('span', { class: 'badge ' + kb[1] }, kb[0]) : ''), h('td', null, x.stt),
-        h('td', { style: 'min-width:260px;white-space:pre-wrap' }, (x.full || '').slice(0, 300)), h('td', { style: 'min-width:160px;white-space:pre-wrap;font-size:12px' }, (x.spec || '').slice(0, 200)),
+        h('td', { style: 'min-width:260px;white-space:pre-wrap' }, (x.full || '').slice(0, 300)), h('td', { style: 'min-width:160px;white-space:pre-wrap;font-size:var(--t-s)' }, (x.spec || '').slice(0, 200)),
         h('td', null, x.unit), h('td', { class: 'r' }, x.qty != null ? N(x.qty) : ''),
         h('td', null, gi != null ? h('span', { class: 'badge b-ok', title: R.groups[gi].name }, 'HM ' + (gi + 1) + (R.groups[gi].rows.length > 1 ? ' (gộp)' : '')) : ''));
       tb.appendChild(tr);
@@ -178,20 +178,20 @@ PAGES.rfq = function (p, q) {
   function drawLines() {
     lineCard.innerHTML = ''; if (!R.rows.length) return;
     var tot = 0; R.groups.forEach(function (g) { tot += num(g.qty) * num(g.price); });
-    lineCard.appendChild(h('h3', null, '4. Hạng mục đưa vào báo giá (' + R.groups.length + ')', h('span', { class: 'mut', style: 'font-weight:400;font-size:13px;margin-left:8px' }, S.perms.canPrice && tot ? 'Tạm tính theo Bảng giá: ' + M(tot) : '')));
+    lineCard.appendChild(h('h3', null, '4. Hạng mục đưa vào báo giá (' + R.groups.length + ')', h('span', { class: 'mut', style: 'font-weight:400;font-size:var(--t-s);margin-left:8px' }, S.perms.canPrice && tot ? 'Tạm tính theo Bảng giá: ' + M(tot) : '')));
     if (!R.groups.length) { lineCard.appendChild(h('p', { class: 'mut' }, 'Chưa có hạng mục. Tích chọn các dòng ở bước 3 rồi bấm “Gộp thành 1 hạng mục” hoặc “Đưa vào báo giá”.')); return; }
     var tb = h('tbody');
     R.groups.forEach(function (g, i) {
       function inp(k, w, type) { var e = h(type === 'ta' ? 'textarea' : 'input', { type: type === 'n' ? 'number' : 'text', value: g[k] == null ? '' : g[k], style: 'width:' + w + (type === 'ta' ? ';min-height:34px' : '') }); e.oninput = function () { g[k] = type === 'n' ? num(e.value) : e.value; g.edited = 1; setDirty(); if (k === 'qty' || k === 'price') { var t2 = 0; R.groups.forEach(function (x) { t2 += num(x.qty) * num(x.price); }); } }; return e; }
       var catBtn = h('button', { onclick: function () { pickCat(g); } }, g.code ? g.code : 'Tìm mã');
-      tb.appendChild(h('tr', null, h('td', { class: 'mut' }, i + 1), h('td', { class: 'mut', style: 'font-size:12px;white-space:nowrap' }, rfqSrcLabel(g.rows)),
+      tb.appendChild(h('tr', null, h('td', { class: 'mut' }, i + 1), h('td', { class: 'mut', style: 'font-size:var(--t-s);white-space:nowrap' }, rfqSrcLabel(g.rows)),
         h('td', null, inp('name', '260px', 'ta')), h('td', null, inp('spec', '200px', 'ta')), h('td', null, inp('unit', '60px')), h('td', null, inp('qty', '70px', 'n')),
-        h('td', null, catBtn, g.cat ? h('div', { class: 'mut', style: 'font-size:11px;max-width:180px' }, g.cat) : null), S.perms.canPrice ? h('td', null, inp('price', '110px', 'n')) : null,
+        h('td', null, catBtn, g.cat ? h('div', { class: 'mut', style: 'font-size:var(--t-s);max-width:180px' }, g.cat) : null), S.perms.canPrice ? h('td', null, inp('price', '110px', 'n')) : null,
         h('td', null, g.rows.length > 1 ? h('button', { title: 'Tách lại thành từng dòng', onclick: function () { var rs = g.rows; R.groups.splice(i, 1); rs.forEach(function (r) { R.groups.push(lineFrom([r])); }); sortGroups(); setDirty(); autoMatch(); drawRows(); drawLines(); } }, 'Tách') : null,
           h('button', { class: 'dng', title: 'Bỏ hạng mục này', 'aria-label': 'Bỏ hạng mục ' + (i + 1), onclick: function (ev) { delAsk(ev, 'Bỏ hạng mục ' + (i + 1) + (g.name ? ' “' + String(g.name).slice(0, 60) + '”' : '') + '?', function () { R.groups.splice(i, 1); setDirty(); drawRows(); drawLines(); }, { label: 'Bỏ', note: 'Dòng gốc trong tệp vẫn giữ, có thể gộp lại.' }); } }, '✕'))));
     });
     lineCard.appendChild(h('div', { class: 'tw' }, h('table', { class: 't' }, h('thead', null, h('tr', null, ['#', 'Nguồn', 'Tên hạng mục', 'Quy cách', 'ĐVT', 'SL', 'Mã Bảng giá'].concat(S.perms.canPrice ? ['Đơn giá'] : []).concat(['']).map(function (t) { return h('th', null, t); }))), tb)));
-    lineCard.appendChild(h('div', { class: 'mut', style: 'font-size:12px;margin-top:6px' }, 'Có model trùng Bảng giá thì app tự gắn mã và giá. Giá, hệ số, chiết khấu chỉnh tiếp trong báo giá. Khi xuất theo mẫu khách: hạng mục gộp ghi “Trọn gói” ở dòng đầu, các dòng còn lại ghi “Bao gồm trong mục trên”; dòng không báo giá để trống.'));
+    lineCard.appendChild(h('div', { class: 'mut', style: 'font-size:var(--t-s);margin-top:6px' }, 'Có model trùng Bảng giá thì app tự gắn mã và giá. Giá, hệ số, chiết khấu chỉnh tiếp trong báo giá. Khi xuất theo mẫu khách: hạng mục gộp ghi “Trọn gói” ở dòng đầu, các dòng còn lại ghi “Bao gồm trong mục trên”; dòng không báo giá để trống.'));
   }
   function pickCat(g) {
     var res = h('div', { style: 'max-height:340px;overflow:auto' }), q0 = h('input', { type: 'search', value: g.model || g.name.slice(0, 40), style: 'width:100%' });

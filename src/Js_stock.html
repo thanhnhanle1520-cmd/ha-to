@@ -22,7 +22,7 @@ PAGES.stock = function (p, q) {
 };
 function stkNewMenu() {
   var m = modal({ title: 'Lập phiếu kho', dismiss: true, body: h('div', null, h('p', { class: 'mut', style: 'margin-top:0' }, 'Hàng nhập theo tờ khai, đơn mua (đợt hàng về) và xuất theo BBGH đã tự vào sổ kho, không cần lập phiếu. Phiếu tay chỉ dùng cho:'),
-    h('div', { style: 'display:grid;gap:8px' }, Object.keys(STK_KIND).map(function (k) { return h('button', { type: 'button', style: 'text-align:left;padding:9px 12px', onclick: function () { closeModals(); go('stockv/new?kind=' + k); } }, h('b', null, STK_KIND[k]), h('div', { class: 'mut', style: 'font-size:12px' }, { DAU_KY: 'Số tồn thực tế khi bắt đầu dùng sổ kho (kèm giá vốn).', NHAP_KHAC: 'Hàng vào kho không qua tờ khai / đơn mua (hàng tặng, mượn…).', NHAP_TRA: 'Khách trả lại hàng đã giao.', XUAT_KHAC: 'Xuất hủy, hàng mẫu, dùng nội bộ, trả nhà cung cấp…', KIEM_KE: 'Đếm thực tế, hệ thống tự ghi chênh lệch thừa / thiếu.' }[k])); }))) });
+    h('div', { style: 'display:grid;gap:8px' }, Object.keys(STK_KIND).map(function (k) { return h('button', { type: 'button', style: 'text-align:left;padding:9px 12px', onclick: function () { closeModals(); go('stockv/new?kind=' + k); } }, h('b', null, STK_KIND[k]), h('div', { class: 'mut', style: 'font-size:var(--t-s)' }, { DAU_KY: 'Số tồn thực tế khi bắt đầu dùng sổ kho (kèm giá vốn).', NHAP_KHAC: 'Hàng vào kho không qua tờ khai / đơn mua (hàng tặng, mượn…).', NHAP_TRA: 'Khách trả lại hàng đã giao.', XUAT_KHAC: 'Xuất hủy, hàng mẫu, dùng nội bộ, trả nhà cung cấp…', KIEM_KE: 'Đếm thực tế, hệ thống tự ghi chênh lệch thừa / thiếu.' }[k])); }))) });
   return m;
 }
 /* ---- Tồn kho + khả dụng ---- */
@@ -37,7 +37,7 @@ function stkTon(v, tabs) {
     v.appendChild(h('div', { class: 'grid g3', style: 'margin-bottom:12px' }, kp.map(function (k) { return h('div', { class: 'kpi' }, h('div', { class: 'l' }, k[0]), h('div', { class: 'v' }, k[1]), h('div', { class: 'l' }, k[2])); })));
     if (r.nocode) v.appendChild(h('div', { class: 'card tkchk warn' }, h('b', null, '⚠ ' + r.nocode + ' dòng chứng từ chưa có mã hàng nên chưa vào sổ kho. '), h('button', { type: 'button', class: 'mini', id: 'btnStkNocode', onclick: function () { stkNocodeModal(function () { route(); }); } }, 'Xem và gán mã')));
     if (r.lock) v.appendChild(h('div', { class: 'mut', style: 'margin-bottom:6px' }, icx('lock'), ' Sổ kho đã khóa đến ngày ' + D(r.lock) + '.'));
-    v.appendChild(h('div', { class: 'mut', style: 'font-size:12px;margin-bottom:6px' }, 'Khả dụng = Tồn thực + Đang về − Xuất dự kiến. Đang về: đơn mua "Đã đặt" chưa về đủ. Xuất dự kiến: dòng HĐ / PO / PLHĐ còn hiệu lực chưa giao (dự án chưa hoàn thành). Bấm 1 dòng để xem thẻ kho.'));
+    v.appendChild(h('div', { class: 'mut', style: 'font-size:var(--t-s);margin-bottom:6px' }, 'Khả dụng = Tồn thực + Đang về − Xuất dự kiến. Đang về: đơn mua "Đã đặt" chưa về đủ. Xuất dự kiến: dòng HĐ / PO / PLHĐ còn hiệu lực chưa giao (dự án chưa hoàn thành). Bấm 1 dòng để xem thẻ kho.'));
     var cols = [{ k: 'code', label: 'Mã' }, { k: 'name', label: 'Tên hàng', max: 46, maxw: '380px' }, { k: 'model', label: 'Model', max: 18 }, { k: 'unit', label: 'ĐVT' },
       { k: 'qty', label: 'Tồn thực', cls: 'r', fmt: function (x) { return h('b', { class: x.qty < 0 ? 'neg' : '' }, N(x.qty)); } }];
     cols.push({ k: 'inc', label: 'Nhập dự kiến', cls: 'r', fmt: function (x) { return x.inc ? N(x.inc) : ''; } }, { k: 'out', label: 'Xuất dự kiến', cls: 'r', fmt: function (x) { return x.out ? N(x.out) : ''; } },
@@ -66,7 +66,7 @@ function stkNocodeModal(after, dirty) {
       rows.length ? h('div', { class: 'tw', style: 'max-height:60vh;overflow:auto' }, h('table', { class: 't stknc' }, h('thead', null, h('tr', null, ['Nguồn', 'Ngày', 'Chứng từ', 'Hàng', 'SL', 'Gán mã'].map(function (x) { return h('th', null, x); }))),
         h('tbody', null, rows.map(function (x) {
           var canCat = S.perms.pricelist && S.perms.pricelist.create;
-          return h('tr', { 'data-src': x.src }, h('td', null, SRC[x.src] || x.src), h('td', null, D(x.date)), h('td', null, stkLink(x.link, x.ref)), h('td', { class: 'wr' }, x.name, x.model ? h('div', { class: 'mut', style: 'font-size:12px' }, 'Model ' + x.model + (x.brand ? ' · ' + x.brand : '')) : null), h('td', { class: 'r' }, N(x.qty) + ' ' + (x.unit || '')),
+          return h('tr', { 'data-src': x.src }, h('td', null, SRC[x.src] || x.src), h('td', null, D(x.date)), h('td', null, stkLink(x.link, x.ref)), h('td', { class: 'wr' }, x.name, x.model ? h('div', { class: 'mut', style: 'font-size:var(--t-s)' }, 'Model ' + x.model + (x.brand ? ' · ' + x.brand : '')) : null), h('td', { class: 'r' }, N(x.qty) + ' ' + (x.unit || '')),
             h('td', null, x.suggest ? h('div', { class: 'tksug', style: 'margin:0 0 4px' }, 'Gợi ý: ', h('b', null, x.suggest.code), ' ', x.suggest.name || '', h('button', { type: 'button', class: 'mini', style: 'display:block;margin-top:3px', onclick: function () { setRows([{ r: x, code: x.suggest.code }]); } }, 'Gán')) : null,
               h('div', { style: 'display:flex;gap:4px;flex-wrap:wrap' }, h('button', { type: 'button', class: 'mini', title: 'Tìm mã trong Bảng giá', onclick: function () { catPick(x.model || String(x.name).slice(0, 30), function (t) { setRows([{ r: x, code: t.code }]); }); } }, 'Tìm mã'),
                 canCat ? h('button', { type: 'button', class: 'mini', onclick: function () { puCatAdd([{ name: x.src === 'TK' ? String(x.name).slice(0, 120) : x.name, model: x.model, brand: x.brand, unit: x.unit, price: x.price }], function (res) { if (res.length) setRows([{ r: x, code: res[0].code }]); }); } }, '+ Bảng giá') : null)));
@@ -93,10 +93,10 @@ function stkCardModal(code) {
     var lotTxt = function (m) { return (m.lots || []).map(function (l) { return l.ref + ': ' + N(l.qty) + (cost ? ' × ' + M(l.cost) : ''); }).join('\n'); };
     var tb = h('tbody', null, mv.map(function (m) {
       var locked = c.lock && String(m.date) <= c.lock;
-      return h('tr', null, h('td', null, D(m.date)), h('td', null, stkLink(m.link, m.ref)), h('td', null, stkMv(m.kind), m.note ? h('div', { class: 'mut', style: 'font-size:11px' }, m.note) : null),
-        h('td', { class: 'r' }, m.dir > 0 ? N(m.qty) : ''), h('td', { class: 'r' }, m.dir < 0 ? N(m.qty) : '', m.short ? h('div', { class: 'neg', style: 'font-size:11px' }, 'thiếu ' + N(m.short)) : null), h('td', { class: 'r' }, h('b', { class: m.bal < 0 ? 'neg' : '' }, N(m.bal))),
+      return h('tr', null, h('td', null, D(m.date)), h('td', null, stkLink(m.link, m.ref)), h('td', null, stkMv(m.kind), m.note ? h('div', { class: 'mut', style: 'font-size:var(--t-s)' }, m.note) : null),
+        h('td', { class: 'r' }, m.dir > 0 ? N(m.qty) : ''), h('td', { class: 'r' }, m.dir < 0 ? N(m.qty) : '', m.short ? h('div', { class: 'neg', style: 'font-size:var(--t-s)' }, 'thiếu ' + N(m.short)) : null), h('td', { class: 'r' }, h('b', { class: m.bal < 0 ? 'neg' : '' }, N(m.bal))),
         cost ? h('td', { class: 'r' }, M(m.cost)) : null, cost ? h('td', { class: 'r' }, M(m.value)) : null,
-        h('td', { style: 'font-size:12px;white-space:pre-line;min-width:230px' }, m.dir < 0 ? lotTxt(m) : '', m.picked ? h('span', { class: 'badge b-info', style: 'font-size:10px;margin-left:4px' }, 'chọn tay') : null,
+        h('td', { style: 'font-size:var(--t-s);white-space:pre-line;min-width:230px' }, m.dir < 0 ? lotTxt(m) : '', m.picked ? h('span', { class: 'badge b-info', style: 'font-size:var(--t-s);margin-left:4px' }, 'chọn tay') : null,
           m.dir < 0 && m.key && canPick && !locked ? h('div', null, h('button', { type: 'button', class: 'mini', onclick: function () { stkPickModal(c, m); } }, 'Chọn lô')) : null));
     }));
     var lots = c.lots.filter(function (l) { return l.rem > 1e-9; });
@@ -139,14 +139,14 @@ function stkNxt(v, tabs) {
     st.from = fr.value; st.to = to.value; st.by = by.value; st.grp = fg.value; st.brand = fb.value;
     return call('stockReport', { from: st.from, to: st.to }).then(function (r) {
       host.innerHTML = ''; var c = r.can_cost;
-      if (r.diffs && r.diffs.length) host.appendChild(h('div', { class: 'card tkchk warn' }, h('b', null, '⚠ Số tồn đến ngày khóa sổ ' + D(r.lock) + ' đã thay đổi so với lúc khóa (' + r.diffs.length + ' mã)'), h('div', { class: 'mut', style: 'font-size:13px' }, 'Có chứng từ gốc (tờ khai, đơn mua, BBGH) trước ngày khóa bị sửa sau đó: ' + r.diffs.slice(0, 8).map(function (x) { return x.code + ' ' + N(x.locked) + ' → ' + N(x.now); }).join(' · '))));
+      if (r.diffs && r.diffs.length) host.appendChild(h('div', { class: 'card tkchk warn' }, h('b', null, '⚠ Số tồn đến ngày khóa sổ ' + D(r.lock) + ' đã thay đổi so với lúc khóa (' + r.diffs.length + ' mã)'), h('div', { class: 'mut', style: 'font-size:var(--t-s)' }, 'Có chứng từ gốc (tờ khai, đơn mua, BBGH) trước ngày khóa bị sửa sau đó: ' + r.diffs.slice(0, 8).map(function (x) { return x.code + ' ' + N(x.locked) + ' → ' + N(x.now); }).join(' · '))));
       var uq = function (k) { var m = {}; r.rows.forEach(function (x) { if (x[k]) m[x[k]] = 1; }); return Object.keys(m).sort(); };
       fillSel(fg, uq('group'), st.grp, 'Mọi nhóm'); fillSel(fb, uq('brand'), st.brand, 'Mọi thương hiệu');
       var rows = r.rows.filter(function (x) { return (!st.grp || x.group === st.grp) && (!st.brand || x.brand === st.brand); }).map(function (x) { x.id = x.code; return x; }), T = { ov: 0, iv: 0, xv: 0, cv: 0 };
       /* bản 35: số lượng trước, giá trị sau (ô "Hiện giá trị"); thêm Nhập / Xuất / Tồn dự kiến (tính đến hôm nay) */
       var showV = c && !!st.val, past = st.to && r.today && st.to < r.today, dkNote = past ? ' *' : '';
       if (c) { valCk.checked = showV; valWrap.style.display = ''; } else valWrap.style.display = 'none';
-      if (past) host.appendChild(h('div', { class: 'mut', style: 'margin-bottom:6px;font-size:12px' }, '* Nhập / Xuất / Tồn dự kiến luôn tính đến hôm nay (' + D(r.today) + '), không theo kỳ đã chọn.'));
+      if (past) host.appendChild(h('div', { class: 'mut', style: 'margin-bottom:6px;font-size:var(--t-s)' }, '* Nhập / Xuất / Tồn dự kiến luôn tính đến hôm nay (' + D(r.today) + '), không theo kỳ đã chọn.'));
       var kpi = function (list) { return h('div', { class: 'grid g3 stkkpi', style: 'margin-bottom:12px' }, list.map(function (k) { return h('div', { class: 'kpi' + (k[3] ? ' ' + k[3] : '') }, h('div', { class: 'l' }, k[0]), h('div', { class: 'v' }, k[1]), h('div', { class: 'l' }, k[2])); })); };
       var nI = rows.filter(function (x) { return x.iq; }).length, nX = rows.filter(function (x) { return x.xq; }).length, nS = rows.filter(function (x) { return x.fq < 0; }).length;
       if (st.by !== 'code') {      // gộp: số lượng khác đơn vị không cộng được → đếm số mã; giá trị cộng được
@@ -218,8 +218,8 @@ PAGES.stockv = function (p, q) {
     var rows = g.items.map(function (x) { return Object.assign({}, x); });
     v.innerHTML = '';
     var f = form([{ k: 'date', label: 'Ngày', type: 'date', req: true }, { k: 'note', label: 'Ghi chú / lý do', full: true }], vc);
-    v.appendChild(h('div', { class: 'card' }, h('div', { class: 'bar2', style: 'margin-bottom:8px' }, h('span', { style: 'font-size:18px;font-weight:700' }, STK_KIND[kind] + (vc.code ? ' ' + vc.code : ' (mới)')), locked ? h('span', { class: 'badge b-warn' }, icx('lock'), ' Trong kỳ đã khóa sổ') : null),
-      h('div', { class: 'mut', style: 'font-size:12px;margin-bottom:6px' }, { DAU_KY: 'Nhập số tồn thực tế và giá vốn/đvt của từng mã tại ngày bắt đầu dùng sổ kho. Mỗi dòng là 1 lô.', NHAP_KHAC: 'Mỗi dòng là 1 lô mới với giá vốn nhập vào.', NHAP_TRA: 'Hàng khách trả lại vào kho. Giá vốn: lấy giá lúc xuất (xem thẻ kho).', XUAT_KHAC: 'Xuất ra khỏi kho; giá vốn tự lấy theo lô cũ nhất (chọn lô tay ở thẻ kho).', KIEM_KE: 'Bấm "Lấy tồn sổ sách" để có danh sách theo ngày kiểm kê, nhập số đếm thực tế. Chênh lệch tự ghi: thừa thành lô mới (theo đơn giá), thiếu xuất theo lô cũ nhất.' }[kind]), f.el));
+    v.appendChild(h('div', { class: 'card' }, h('div', { class: 'bar2', style: 'margin-bottom:8px' }, h('span', { style: 'font-size:var(--t-h);font-weight:700' }, STK_KIND[kind] + (vc.code ? ' ' + vc.code : ' (mới)')), locked ? h('span', { class: 'badge b-warn' }, icx('lock'), ' Trong kỳ đã khóa sổ') : null),
+      h('div', { class: 'mut', style: 'font-size:var(--t-s);margin-bottom:6px' }, { DAU_KY: 'Nhập số tồn thực tế và giá vốn/đvt của từng mã tại ngày bắt đầu dùng sổ kho. Mỗi dòng là 1 lô.', NHAP_KHAC: 'Mỗi dòng là 1 lô mới với giá vốn nhập vào.', NHAP_TRA: 'Hàng khách trả lại vào kho. Giá vốn: lấy giá lúc xuất (xem thẻ kho).', XUAT_KHAC: 'Xuất ra khỏi kho; giá vốn tự lấy theo lô cũ nhất (chọn lô tay ở thẻ kho).', KIEM_KE: 'Bấm "Lấy tồn sổ sách" để có danh sách theo ngày kiểm kê, nhập số đếm thực tế. Chênh lệch tự ghi: thừa thành lô mới (theo đơn giá), thiếu xuất theo lô cũ nhất.' }[kind]), f.el));
     var tb = h('tbody'), card = h('div', { class: 'card' });
     function drawRows() {
       tb.innerHTML = '';
@@ -306,7 +306,7 @@ function docCostCard(doc) {
     return call('list', { table: 'costs', project_id: doc.project_id }).then(function (all) {
       var rows = (all || []).filter(function (r) { return r.doc_id === doc.id; }).sort(function (a, b) { return String(a.date).localeCompare(String(b.date)); });
       card.innerHTML = '';
-      card.appendChild(h('div', { class: 'bar2' }, h('h3', { style: 'margin:0' }, 'Chi phí của văn bản này'), h('span', { class: 'mut', style: 'font-size:12px' }, 'Không in ra chứng từ, không cộng vào giá vốn hàng; trừ vào lãi dự án.'), h('span', { class: 'sp' }),
+      card.appendChild(h('div', { class: 'bar2' }, h('h3', { style: 'margin:0' }, 'Chi phí của văn bản này'), h('span', { class: 'mut', style: 'font-size:var(--t-s)' }, 'Không in ra chứng từ, không cộng vào giá vốn hàng; trừ vào lãi dự án.'), h('span', { class: 'sp' }),
         canAdd ? h('button', { type: 'button', class: 'vl-fold-btn', id: 'btnCostOpen', onclick: function () { addOpen = true; var r = card.querySelector('tr.costadd'); if (r) { r.classList.add('vl-open'); var a = r.querySelector('input[aria-label="Số tiền"]'); if (a) a.focus(); } } }, '+ Thêm chi phí') : null,      // bản 151
         h('a', { href: '#/project/' + doc.project_id + '/costs' }, 'Mọi chi phí dự án')));
       var t = 0, k = 0, tb = h('tbody');

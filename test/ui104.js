@@ -52,7 +52,7 @@ const iso = d => new Date(d.getTime() - d.getTimezoneOffset() * 6e4).toISOString
   T('BG: sau khi Sửa, ô trong bảng hàng nhập được', qa);
   // Lưu xong về lại chế độ xem
   await E(`[...document.querySelectorAll('#acts button')].find(b=>/^\\s*Lưu/.test(b.textContent)&&!b.hidden).click();1`); await sleep(2500); await NOPOP();
-  T('BG: bấm Lưu → lưu xong về danh sách như cũ', !/^#\/quote\//.test(await E('location.hash')), await E('location.hash'));
+  T('BG: bấm Lưu → ở lại báo giá, ô mờ (bản 206)', /^#\/quote\//.test(await E('location.hash')), await E('location.hash'));
   await go('#/quote/' + q.id, 3000); s = await ST();
   T('BG: mở lại sau khi lưu → vẫn ở chế độ xem (khóa)', s.locked && s.edit && s.saveShown === 0, s);
 

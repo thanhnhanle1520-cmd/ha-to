@@ -53,7 +53,7 @@ function settleDeclPick(sid, have, done) {
           onclick: had ? null : function () { m.close(); done(r); }, onkeydown: had ? null : function (e) { if (e.key === 'Enter') { e.preventDefault(); m.close(); done(r); } } },
           h('td', null, h('b', null, r.decl_no || r.code)), h('td', null, r.reg_date ? D(r.reg_date) : ''), h('td', null, r.bill_no || ''), h('td', { class: 'wr' }, r.supplier || ''),
           h('td', { class: 'r' }, r.packages ? N(r.packages) + ' ' + (r.package_unit || '') : ''), h('td', { class: 'r' }, r.gross_kg ? N(r.gross_kg) : ''), h('td', null, chBadge(r.channel) || ''),
-          h('td', { class: 'mut', style: 'font-size:12px' }, had ? 'Đã có trong quyết toán này' : other)));
+          h('td', { class: 'mut', style: 'font-size:var(--t-s)' }, had ? 'Đã có trong quyết toán này' : other)));
       });
       if (!n) tb.appendChild(h('tr', null, h('td', { colspan: 8, class: 'mut' }, rows.length ? 'Không có tờ khai khớp.' : 'Chưa có tờ khai nào. Nhập tờ khai ở Hải quan → Tờ khai nhập khẩu.')));
     }
@@ -343,7 +343,7 @@ PAGES.settle = function (p) {
     var tfC = h('tfoot', null, cAll.length ? h('tr', null, h('td', { colspan: 4, class: 'r' }, h('b', null, 'Cộng chi phí')), h('td', { class: 'r' }, h('b', null, M(s.totals.pj))), h('td')) : null);
     if (!lock && d.can_edit) tfC.appendChild(h('tr', { class: 'st-addrow' }, settleDateTd(cDate, 'Ngày chi phí'), h('td', { class: 'st-pj' }, cPj._combo || cPj), h('td', null, cType), h('td', null, cNote), h('td', { class: 'r' }, cAmt), h('td', null, h('button', { class: 'pri', id: 'btnCostAddSt', onclick: addCost }, 'Thêm'))));
     card.appendChild(grp('Chi phí dự án / chi phí chung', 'Chọn dự án: Gửi quyết toán thì chi phí vào dự án. Để "(Không thuộc dự án)": chi phí chung, chỉ nằm trong quyết toán', d.can_edit ? addBtn('+ Thêm chi phí', 'btnCostFocus', function () { return cAmt; }) : null));
-    if (!d.can_cost && !lock && d.can_edit) card.appendChild(h('div', { class: 'mut', style: 'font-size:12px;margin-bottom:6px' }, 'Chi phí gắn dự án chỉ Quản trị / Giám đốc nhập; bạn nhập được chi phí không thuộc dự án.'));
+    if (!d.can_cost && !lock && d.can_edit) card.appendChild(h('div', { class: 'mut', style: 'font-size:var(--t-s);margin-bottom:6px' }, 'Chi phí gắn dự án chỉ Quản trị / Giám đốc nhập; bạn nhập được chi phí không thuộc dự án.'));
     card.appendChild(h('div', { class: 'tw' }, h('table', { class: 't', id: 'stCosts' }, h('thead', null, h('tr', null, h('th', { style: 'width:110px' }, 'Ngày'), h('th', { style: 'width:260px' }, 'Dự án'), h('th', { style: 'width:190px' }, 'Loại chi phí'), h('th', null, 'Diễn giải'), h('th', { class: 'r', style: 'width:160px' }, 'Số tiền'), h('th', { style: 'width:70px' }))), tbC, tfC)));
     v.appendChild(card);
 

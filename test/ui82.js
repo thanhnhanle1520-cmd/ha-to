@@ -27,10 +27,10 @@ let ok = 0, bad = 0; const T = (n, c, x) => { if (c) { ok++; console.log('  ✓'
   await E(`(document.getElementById('btnEdit')||{click(){}}).click();1`); await sleep(400);      // bản 183: bấm Sửa mới có ô nhập
   const fm = await E(`(()=>{const lb=[...document.querySelectorAll('#view .fcard .fg label')].find(l=>/^Số PO/.test(l.textContent));const fl=lb.querySelector('.fl'),inp=lb.querySelector('input');const a=fl.getBoundingClientRect(),b=inp.getBoundingClientRect();
     const hd=document.querySelector('#view .fcard>.fhead');return {left:a.right<=b.left+1,mid:Math.abs((a.top+a.bottom)/2-(b.top+b.bottom)/2)<8,h:Math.round(b.height),hbg:getComputedStyle(hd).backgroundColor}})()`);
-  T('form: nhãn bên trái ô, cùng hàng', fm.left && fm.mid, fm);
+  T('form: nhãn nằm trên ô ở mọi màn hình (bản 206)', !fm.left && !fm.mid, fm);
   T('form: ô nhập cao 32px (bản 190)', fm.h >= 32 && fm.h <= 34, fm);
-  T('chữ form 13px', await E(`getComputedStyle(document.querySelector('#view .fcard .fg input')).fontSize`) === '13px');
-  T('tiêu đề khối có nền xám', fm.hbg === 'rgb(232, 237, 243)', fm);
+  T('chữ form 14px (bản 206)', await E(`getComputedStyle(document.querySelector('#view .fcard .fg input')).fontSize`) === '14px');
+  T('tiêu đề khối nền trắng, kẻ dưới (bản 206)', fm.hbg === 'rgb(255, 255, 255)', fm);
   await pg.shot('/tmp/s82_po.png');
   // Chi tiết dòng vẫn còn Nguồn / Giá bảng giá
   await E(`${LE}.querySelector('tbody .le-no').click()`); await sleep(600);

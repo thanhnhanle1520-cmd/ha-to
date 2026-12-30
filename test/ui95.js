@@ -10,6 +10,8 @@ let ok = 0, bad = 0; const T = (n, c, x) => { if (c) { ok++; console.log('  ✓'
   const save = async () => { await E(`[...document.querySelectorAll('#acts button, .acts button, button')].find(b=>b.textContent.trim()==='Lưu').click()`); await sleep(2500);
     if (await E(`!![...document.querySelectorAll('#modals .ov button')].find(b=>b.textContent.trim()==='Vẫn lưu')`)) { await E(`[...document.querySelectorAll('#modals .ov button')].find(b=>b.textContent.trim()==='Vẫn lưu').click()`); await sleep(2500); } };
   const H = () => E('location.hash');
+  // bản 206: lưu xong ở lại chứng từ (ô mờ); nút "Quay lại" trên thông báo về đúng chỗ đã mở
+  const back = async () => { const stay = /^#\/(delivery|doc)\//.test(await H()) && await E(`!!(S.viewLock&&S.viewLock.locked)`); T('lưu xong ở lại chứng từ, đã khóa mờ', stay, await H()); await E(`[...document.querySelectorAll('.toast .ta')].filter(b=>b.textContent==='Quay lại').pop().click()`); await sleep(2500); };
   const cu = (await A('save', { table: 'customers', rec: { name: 'Công ty Thử 95' } })).data;
   const pj = (await A('save', { table: 'projects', rec: { name: 'Dự án thử 95', customer_id: cu.id } })).data;
   await E(`MEMO={};reloadLookups()`); await sleep(400);
@@ -20,15 +22,15 @@ let ok = 0, bad = 0; const T = (n, c, x) => { if (c) { ok++; console.log('  ✓'
   console.log('— Dự án → PO (tab Giao hàng) → phiếu giao → Lưu');
   await go('#/project/' + pj.id); await go('#/doc/' + po.id); await E(`document.querySelector('#docTabs .dtab[data-k="giao"]').click()`); await sleep(800);
   T('đang ở tab Giao hàng của PO', await H() === '#/doc/' + po.id + '/giao', await H());
-  await go('#/delivery/' + dl.id, 3000); await save();
+  await go('#/delivery/' + dl.id, 3000); await save(); await back();
   T('lưu phiếu giao → về lại tab Giao hàng & hồ sơ của PO', await H() === '#/doc/' + po.id + '/giao', await H());
-  await save();
+  await save(); await back();
   T('lưu PO → về lại trang dự án (không phải chính phiếu giao)', (await H()).indexOf('#/project/' + pj.id) === 0, await H());
   console.log('— Mở phiếu giao từ trang dự án → Lưu');
-  await go('#/project/' + pj.id + '/deliveries'); await go('#/delivery/' + dl.id, 3000); await save();
+  await go('#/project/' + pj.id + '/deliveries'); await go('#/delivery/' + dl.id, 3000); await save(); await back();
   T('lưu phiếu giao → về lại tab Giao hàng của dự án', await H() === '#/project/' + pj.id + '/deliveries', await H());
   console.log('— Mở thẳng (không có chỗ trước) → như cũ, về danh sách');
-  await E(`S.editFrom={};S.lastList='#/deliveries'`); await go('#/delivery/' + dl.id, 3000); await E(`S.editFrom={}`); await save();
+  await E(`S.editFrom={};S.lastList='#/deliveries'`); await go('#/delivery/' + dl.id, 3000); await E(`S.editFrom={}`); await save(); await back();
   T('không biết mở từ đâu → về danh sách phiếu giao như cũ', await H() === '#/deliveries', await H());
   const errs = pg.logs.filter(x => !/ERR_TUNNEL|Failed to load resource|sheet bảng giá/.test(x));
   T('không có lỗi JavaScript', !errs.length, errs);
