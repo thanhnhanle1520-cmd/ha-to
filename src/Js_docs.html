@@ -946,7 +946,7 @@ PAGES.doc = function (p, q) {
             var busy = []; if (pick.terms && terms.length) busy.push('điều kiện thanh toán (' + terms.length + ' đợt)'); if (pick.att && attached.length) busy.push('chứng từ giao hàng'); if (pick.docs && hdc.hasLists()) busy.push('hồ sơ tạm ứng / thanh toán');
             var run = function () {
               if (pick.terms) { terms.length = 0; src.terms.forEach(function (t) { terms.push(Object.assign({}, t)); }); hdc.copyIn({ pay_tpl: src.pay_tpl || '' });
-                ['late_penalty', 'pay_method'].forEach(function (k) { if (f.inputs[k] && src[k]) { f.inputs[k].value = src[k]; f.inputs[k].dispatchEvent(new Event('input', { bubbles: true })); } }); }
+                ['late_penalty', 'pay_method'].forEach(function (k) { if (f.inputs[k] && src[k]) { f.inputs[k].value = src[k]; f.inputs[k].dispatchEvent(new Event('input', { bubbles: true })); } }); payWaySync(); }
               if (pick.att) { attached.length = 0; src.attached.forEach(function (r) { attached.push(Object.assign({}, r)); }); at.draw(); }
               if (pick.docs) hdc.copyIn({ pay_list: src.pay_list, adv_list: src.adv_list });
               drawT(); tsLater(); v.dispatchEvent(new Event('input', { bubbles: true }));
@@ -960,13 +960,15 @@ PAGES.doc = function (p, q) {
     if (TM) TM.onChk = function () { if (typeof tsLater === 'function') tsLater(); };      // bản 161: tích chứng từ → cập nhật chấm vàng tab
     /* bản 157: HĐ đã có đợt thanh toán → ô Hình thức thanh toán + Phạt chậm chuyển sang tab Điều khoản thanh toán (cùng ô, cùng dữ liệu, in như cũ: Điều 3 "Phương thức thanh toán: …");
        Tiền tệ VND thì ẩn (in "Đồng Việt Nam"). HĐ chưa có đợt: khối Thanh toán ở Thông tin chung như cũ. */
-    var payWayC = null;
-    if (doc.type === 'HD' && f.inputs.currency && terms.length > 0) {
-      var lbOf = function (k) { return f.inputs[k] ? f.inputs[k].closest('label') : null; }, curL = lbOf('currency'), grpE = curL && curL.previousElementSibling;
-      payWayC = h('div', { class: 'card fg fg12', id: 'payWay' }, h('div', { class: 'fgrp full' }, 'Phạt chậm thanh toán'), h('div', { class: 'full mut vl-tip' }, 'Phạt chậm in ở Điều 5 (trống = câu có sẵn trong mẫu HĐ). Hình thức (chuyển khoản / tiền mặt) + tiền tệ in ở Điều 3. Điều kiện thanh toán nhập ở khối trên.'));      // bản 169
+    /* bản 215: không hiện khối này nữa (mẫu Ha To in câu phạt chậm có sẵn + "chuyển khoản"); chỉ hiện khi HĐ đã ghi mức phạt riêng, hình thức khác chuyển khoản hoặc tiền tệ khác VND */
+    var payWayC = null, payWaySync = function () {};
+    if (doc.type === 'HD' && f.inputs.currency) {
+      var lbOf = function (k) { return f.inputs[k] ? f.inputs[k].closest('label') : null; }, curL = lbOf('currency'), grpE = curL && curL.previousElementSibling, curX = String(f.inputs.currency.value || 'VND').trim().toUpperCase() !== 'VND', pwOwn = { late_penalty: function (x) { return !!x; }, pay_method: function (x) { return !!x && !/^chuyển khoản$/i.test(x); } };
+      payWayC = h('div', { class: 'card fg fg12', id: 'payWay' }, h('div', { class: 'fgrp full' }, 'Phạt chậm thanh toán'), h('div', { class: 'full mut vl-tip' }, 'HĐ này ghi riêng, khác mẫu. Xóa trống thì in câu phạt chậm có sẵn ở Điều 5 và "chuyển khoản" ở Điều 3.'));      // bản 169
       ['late_penalty', 'pay_method'].forEach(function (k) { var L = lbOf(k); if (L) payWayC.appendChild(L); });
-      if (grpE && grpE.classList.contains('fgrp')) grpE.style.display = 'none';
-      if (String(f.inputs.currency.value || 'VND').trim().toUpperCase() === 'VND') curL.style.display = 'none'; else payWayC.appendChild(curL);
+      if (terms.length > 0) { if (grpE && grpE.classList.contains('fgrp')) grpE.style.display = 'none'; if (curX) payWayC.appendChild(curL); else curL.style.display = 'none'; }
+      payWaySync = function (first) { var n = 0; Object.keys(pwOwn).forEach(function (k) { var L = lbOf(k), on = pwOwn[k](String(f.inputs[k].value || '').trim()) || (!first && !L.hidden); L.hidden = !on; if (on) n++; }); payWayC.hidden = !n && !(curX && terms.length > 0); };      // đang mở thì xóa trống ô cũng không tự biến mất
+      payWaySync(true);
       v.insertBefore(payWayC, chungC);
     }
     var drawT = function () { if (payCondC) docMoneyFill(payCondC, doc, HUB, loadHub, TM, 'edit'); };

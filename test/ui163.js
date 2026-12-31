@@ -33,7 +33,7 @@ const SHOT = process.env.SHOT_DIR || '/tmp';
   T('HĐ cũ đã ghi Phạt chậm → vẫn hiện để xem / sửa', await E(`(()=>{const l=${LB('Phạt chậm thanh toán')};return !!l&&l.offsetParent!==null})()`));
   await go('#/docs', 1500);
   await go('#/doc/' + hd.id, 3000); await edit();
-  T('bản 169: ô Phạt chậm trống vẫn hiện (in vào Điều 5)', await E(`(()=>{const l=${LB('Phạt chậm thanh toán')};return !!l&&l.offsetParent!==null})()`));
+  T('bản 215: ô Phạt chậm trống thì không hiện (Điều 5 in câu có sẵn)', await E(`(()=>{const l=${LB('Phạt chậm thanh toán')};return !l||l.offsetParent===null})()`));
   T('đã có bảng Chứng từ thanh toán → ẩn ô chữ "Hồ sơ thanh toán" cũ', await E(`(()=>{const l=[...document.querySelectorAll('#hdText2 label')].find(x=>/^Hồ sơ thanh toán/.test(x.textContent));return !!l&&l.style.display==='none'})()`));
   T('Điều 3 viết tay trống → không báo', await E(`document.getElementById('payTxtWarn').hidden`));
   await E(`(()=>{document.getElementById('hdText2').open=true;const t=[...document.querySelectorAll('#hdText2 label')].find(x=>/^Điều 3 viết tay/.test(x.textContent)).querySelector('textarea');t.value='Thanh toán 100% trong 30 ngày';t.dispatchEvent(new Event('input',{bubbles:true}));return 1})()`); await sleep(200);

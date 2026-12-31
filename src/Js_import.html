@@ -245,7 +245,10 @@ var QI_KEY = 'hatoQiRoles', QI_NEW = { cost: 'Giá mua', coef: 'Hệ số', disc
 function qiGuess(t) {      // tiêu đề cột → vai trò ('' = không nhận ra, '-' = STT/bỏ qua)
   var k = normKey(t); if (!k) return '';
   if (/^(stt|tt|no|so tt)$/.test(k)) return '-';
-  if (/^(sl|so luong|khoi luong|kl|k luong|qty|quantity)\b/.test(k)) return 'qty';
+  if (/^(ma |ma so |item )?(ref|reference|tham chieu)\b/.test(k)) return '-';      // bản 215: "MA reference No." là số tham chiếu của khách, không phải mã hàng
+  if (/^unit (price|rate)\b/.test(k)) return 'price';      // bản 215: trước đây bị nhận thành ĐVT vì bắt đầu bằng "unit"
+  if (/^unit cost\b/.test(k)) return 'cost';
+  if (/^(sl|so luong|khoi luong|kl|k luong|qty|q ty|quantity)\b/.test(k)) return 'qty';
   if (/^(dvt|don vi|unit|uom)\b/.test(k)) return 'unit';
   if (/^(ghi chu|luu y|note|remark)/.test(k)) return 'note';
   if (/^(khu vuc|vi tri lap|zone|area|location)\b/.test(k)) return 'area';      // bản 155
@@ -254,7 +257,7 @@ function qiGuess(t) {      // tiêu đề cột → vai trò ('' = không nhận
   if (/^(he so|coef)\b/.test(k)) return 'coef';
   if (/^(ck|chiet khau|giam gia|discount)$/.test(k)) return 'disc_pct';
   if (/^(vat|thue suat|thue vat|thue gtgt|thue suat vat|thue suat gtgt)$/.test(k)) return 'vat_line';
-  if (/^(thanh tien|tong|tien)\b/.test(k)) return '-';
+  if (/^(thanh tien|tong|tien|total|amount)\b/.test(k)) return '-';
   if (/^(don gia|gia ban|gia chao|gia|unit price|price)\b/.test(k)) return 'price';      // bản 74
   if (/^(model|ky hieu|ma hieu|part)\b/.test(k)) return 'model';                          // bản 74: cột Model riêng
   if (/^(ma|code)/.test(k)) return 'code';
@@ -333,13 +336,14 @@ function qiAreas(rows, roles, grid) {
 }
 function qiSig(grid, hi) { return hi >= 0 ? 'h:' + (grid[hi] || []).map(normKey).join('|') : 'n:' + grid.reduce(function (m, r) { return Math.max(m, (r || []).length); }, 0); }
 function qiSaved() { var v = S.cfg && S.cfg.excel_cols; if (!v) return []; if (typeof v !== 'string') return v; try { return JSON.parse(v) || []; } catch (e) { console.warn('[HATO] mẫu Excel đã nhớ bị hỏng', e); return []; } }
+function qiMemBad(sig, roles) { return !!roles && sig.slice(0, 2) === 'h:' && sig.slice(2).split('|').some(function (t, i) { return /^unit (price|rate|cost)\b/.test(t) && roles[i] === 'unit'; }); }      // bản 215: cách chọn cột nhớ từ lúc app còn nhận nhầm "Unit price" là ĐVT
 function qiMem(sig, roles) {
   try {
     var m = JSON.parse(localStorage.getItem(QI_KEY) || '{}');
-    if (!roles) { var sv = (qiSaved().filter(function (x) { return x.sig === sig; })[0] || {}).roles; if (sv) return sv.slice(); }      // bản 208: nhớ trong dữ liệu chung (Cấu hình), máy nào cũng dùng
+    if (!roles) { var sv = (qiSaved().filter(function (x) { return x.sig === sig; })[0] || {}).roles; if (sv && !qiMemBad(sig, sv)) return sv.slice(); }      // bản 208: nhớ trong dữ liệu chung (Cấu hình), máy nào cũng dùng
     if (!roles) {      // bản 206: cách chọn cột nhớ từ bản cũ chưa có Giá mua / Hệ số / VAT → bỏ, đoán lại theo tiêu đề
       var old = m[sig]; if (old && !m[sig + '@v2'] && sig.slice(0, 2) === 'h:' && sig.slice(2).split('|').some(function (t) { return QI_NEW[qiGuess(t)]; })) return null;
-      return old || null;
+      return old && !qiMemBad(sig, old) ? old : null;
     }
     m[sig + '@v2'] = 1;
     m[sig] = roles; var ks = Object.keys(m).filter(function (k) { return !/@v2$/.test(k); }); if (ks.length > 20) { delete m[ks[0]]; delete m[ks[0] + '@v2']; }
@@ -436,19 +440,21 @@ function qiTemplate() {
    o = { mode, customerId, text } */
 function excelPaste(le, o) {
   var mode = o.mode, customerId = o.customerId || '', RL = qiRolesFor(mode), okRole = {}, match = mode !== 'delivery' && !!(S.perms.quotes && S.perms.quotes.view); RL.forEach(function (r) { okRole[r[0]] = r[1]; });
-  var grid = [], hi = -1, roles = [], rows = [], unsure = [], sig = '', busy = false, touched = false, nArea = 0, mem0 = false, canCat = match && !!(S.perms.pricelist && S.perms.pricelist.create);     // bản 74: hàng chưa có → thêm vào Bảng giá
+  var grid = [], hi = -1, roles = [], rows = [], unsure = [], sig = '', busy = false, touched = false, nArea = 0, mem0 = false, keepAll = false, canCat = match && !!(S.perms.pricelist && S.perms.pricelist.create);     // bản 74: hàng chưa có → thêm vào Bảng giá
   var ta = h('textarea', { id: 'qiPaste', rows: 4, placeholder: 'Bôi đen cả bảng trong Excel, bấm Ctrl+C rồi dán vào đây. Không cần sửa file', 'aria-label': 'Dán vùng ô từ Excel', style: 'width:100%' });
   var fi = h('input', { type: 'file', accept: '.xlsx,.xls,.csv', 'aria-label': 'Chọn file Excel' });
   var info = h('div', { class: 'qinfo', role: 'status' }), warnB = h('div', { class: 'qiwarn', hidden: true }), hr = h('tr'), tb = h('tbody'), sum = h('div', { class: 'qisum' });
+  var knI = h('input', { type: 'checkbox', id: 'qiKeepAll', onchange: function (e) { keepAll = e.target.checked; diffN().forEach(function (r) { r.keepName = keepAll; }); draw(); } }), knT = h('span'), knB = h('label', { class: 'qikall', hidden: true }, knI, knT);      // bản 215: giữ tên trong file cho mọi dòng một lần, vẫn sửa được từng dòng
+  function diffN() { return rows.filter(function (r) { return r.kind === 'item' && r.pick && r.name && normKey(r.name) !== normKey(r.pick.name); }); }
   var body = h('div', { class: 'qi' },
     h('div', { class: 'mut', style: 'margin-bottom:6px' }, 'Bôi đen cả bảng trong Excel, bấm Ctrl+C rồi dán vào đây. Không cần sửa file. Chỉ cần cột Tên hàng hoặc Model.'), ta,
     h('div', { class: 'qisrc bar2' }, h('span', { class: 'mut' }, 'Hoặc chọn file'), fi, h('button', { type: 'button', class: 'lnk', onclick: qiTemplate }, 'Tải file mẫu')),
-    info, warnB, h('div', { class: 'tw qitw', hidden: true }, h('table', { class: 't qit' }, h('thead', null, hr), tb)), sum);
+    info, warnB, knB, h('div', { class: 'tw qitw', hidden: true, tabindex: 0, role: 'region', 'aria-label': 'Bảng xem trước' }, h('table', { class: 't qit' }, h('thead', null, hr), tb)), sum);
   var rep = h('input', { type: 'checkbox', id: 'qiRep' }), n0 = le.lines().length;
   var md = modal({ title: 'Dán bảng Excel, mẫu nào cũng được', wide: true, body: body, buttons: [
     { label: 'Thêm, để trống mã các dòng cần chọn', cls: 'qiforce', fn: function (close) { addAll(close, true); } },
     { label: 'Thêm dòng', cls: 'pri', fn: function (close) { addAll(close, false); } }], closeLabel: 'Đóng' });
-  md.el.classList.add('md-dr'); md.el.parentNode.classList.add('ov-dr');
+  md.el.classList.add('md-dr', 'md-qi'); md.el.parentNode.classList.add('ov-dr');
   var bOk = md.el.querySelector('.mf button.pri'), bForce = md.el.querySelector('.mf button.qiforce');
   if (n0) md.el.querySelector('.mf').insertBefore(h('label', { class: 'qirep' }, rep, ' Thay toàn bộ ' + n0 + ' dòng cũ'), md.el.querySelector('.mf').firstChild);
   function load(g) {
@@ -464,8 +470,8 @@ function excelPaste(le, o) {
   function drawRoles() {
     hr.innerHTML = ''; if (!roles.length) return; hr.appendChild(h('th', null, 'Dòng'));
     roles.forEach(function (k, c) {
-      var nm = hi >= 0 ? String(grid[hi][c] || '').trim() : '', s = sel(RL, k, function (e) { roles[c] = e.target.value; touched = true; unsure = unsure.filter(function (x) { return x !== c; }); s.parentNode.classList.remove('q'); s.parentNode.classList.toggle('off', !roles[c]); qiMem(sig, roles); parse(); }, null, (nm ? 'Cột “' + nm + '”' : 'Cột ' + (c + 1)) + ' là');
-      hr.appendChild(h('th', { class: 'qirc' + (k ? '' : ' off') + (unsure.indexOf(c) >= 0 ? ' q' : '') }, s));
+      var nm = hi >= 0 ? String(grid[hi][c] || '').trim() : '', s = sel(RL, k, function (e) { roles[c] = e.target.value; touched = true; unsure = unsure.filter(function (x) { return x !== c; }); s.parentNode.classList.remove('q'); s.parentNode.classList.toggle('off', !roles[c]); s.parentNode.classList.toggle('nm', roles[c] === 'name'); qiMem(sig, roles); parse(); }, null, (nm ? 'Cột “' + nm + '”' : 'Cột ' + (c + 1)) + ' là');
+      hr.appendChild(h('th', { class: 'qirc' + (k ? '' : ' off') + (k === 'name' ? ' nm' : '') + (unsure.indexOf(c) >= 0 ? ' q' : '') }, s));
     });
     if (match) hr.appendChild(h('th', { class: 'qimc' }, 'Mã khớp trong Bảng giá'));
   }
@@ -510,7 +516,12 @@ function excelPaste(le, o) {
       canCat ? h('button', { type: 'button', class: 'lnk', onclick: function () { r.pick = null; r.nocode = true; r.newCat = true; r.open = false; draw(); } }, 'Thêm mới vào Bảng giá') : null,
       h('button', { type: 'button', class: 'lnk', onclick: function () { r.pick = null; r.nocode = true; r.newCat = false; r.open = false; draw(); } }, 'Để dòng không mã')), res);
   }
+  function drawKeep() {
+    var a = diffN(), k = a.filter(function (r) { return r.keepName; }).length; knB.hidden = !a.length; if (!a.length) return;
+    knI.checked = k === a.length; knI.indeterminate = k > 0 && k < a.length; knT.textContent = 'Giữ tên trong file cho tất cả ' + a.length + ' dòng khác tên Bảng giá' + (k && k < a.length ? ' (đang giữ ' + k + ')' : '');
+  }
   function draw() {
+    rows.forEach(function (r) { if (r.pick && r.keepName === undefined) r.keepName = keepAll; }); drawKeep(); body.classList.toggle('qi-on', !!grid.length);
     tb.innerHTML = ''; tb.closest('.tw').hidden = !grid.length;
     var n = { ok: 0, pick: 0, none: 0, skip: 0, err: 0 }, by = {}, inTo = {}, no = 0, nT = 0, W = roles.length; rows.forEach(function (r) { by[r.row] = r; (r.merged || []).forEach(function (x) { inTo[x.row] = r; }); });
     var cells = function (g) { return g.map(function (v, c) { return h('td', { class: roles[c] ? QI_NUMS[roles[c]] ? 'r' : '' : 'mut' }, show(v, roles[c])); }); }, tail = function () { return match ? h('td') : null; };
@@ -533,7 +544,7 @@ function excelPaste(le, o) {
       if (st === 'err') cell = h('span', { class: 'badge b-bad' }, r.err);
       else if (st === 'wait') cell = h('span', { class: 'mut' }, busy ? 'Đang khớp mã…' : '');
       else if (st === 'ok') cell = h('div', null, h('span', { class: 'badge b-ok' }, r.pick && r.pick !== (r.m.item || null) ? 'Đã chọn' : ({ ma: 'Khớp mã', nho: 'Đã nhớ', model: 'Khớp model', ten: 'Khớp tên' })[r.m.by] || 'Khớp'), ' ', h('span', { class: 'code' }, r.pick.code), ' ', h('span', null, r.pick.name + (r.pick.size ? ' · ' + r.pick.size : '')), r.pick.status === 'Ngừng' ? h('span', { class: 'badge b-warn' }, 'Ngừng bán') : null, ' ', h('button', { type: 'button', class: 'lnk', onclick: function () { r.open = !r.open; if (!r.m.cands) r.m.cands = []; draw(); } }, 'Đổi'),
-        r.name && normKey(r.name) !== normKey(r.pick.name) ? h('label', { class: 'qikn mut', style: 'display:block;margin:2px 0 0' }, h('input', { type: 'checkbox', checked: !!r.keepName, onchange: function (e) { r.keepName = e.target.checked; } }), ' Giữ tên trong file') : null);      // bản 74: mặc định dùng tên Bảng giá
+        r.name && normKey(r.name) !== normKey(r.pick.name) ? h('label', { class: 'qikn mut', style: 'display:block;margin:2px 0 0' }, h('input', { type: 'checkbox', checked: !!r.keepName, onchange: function (e) { r.keepName = e.target.checked; drawKeep(); } }), ' Giữ tên trong file') : null);      // bản 74: mặc định dùng tên Bảng giá
       else if (st === 'pick') cell = h('div', null, h('span', { class: 'badge b-warn' }, 'Cần chọn (' + r.m.cands.length + ' mã)'), r.m.note ? h('span', { class: 'mut' }, ' ' + r.m.note) : null, ' ', h('button', { type: 'button', class: 'lnk', onclick: function () { r.open = !r.open; draw(); } }, r.open ? 'Thu lại' : 'Chọn mã'));
       else cell = h('div', null, h('span', { class: 'badge' }, r.nocode && !r.newCat ? 'Không mã' : 'Chưa có mã'), ' ',
         canCat ? h('label', { class: 'qikn mut' }, h('input', { type: 'checkbox', 'aria-label': 'Thêm dòng ' + r.row + ' vào Bảng giá', checked: !!r.newCat, onchange: function (e) { r.newCat = e.target.checked; draw(); } }), ' Thêm vào Bảng giá') : null, ' ',

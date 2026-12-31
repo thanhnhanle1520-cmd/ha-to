@@ -3,7 +3,7 @@
  * Dữ liệu: Google Sheet (script gắn trực tiếp vào file). Giao diện: Index.html
  * Chạy hàm setup() một lần để tạo các sheet, rồi Deploy > Web app.
  */
-const APP_VERSION = '1.201.0';
+const APP_VERSION = '1.202.0';
 const TZ = 'Asia/Ho_Chi_Minh';
 const PRICE_SHEETS = ['DuLieu_Chung', 'Trang tính1']; // sheet bảng giá (cập nhật trực tiếp trên trang tính)
 const CACHE_TTL = 600;      // giây (10 phút); keepWarm làm mới mỗi 5 phút nên cache luôn nóng
@@ -4407,7 +4407,6 @@ function xlsxDash_(u, p) {
 // ---------- Tìm kiếm chung, giá gần nhất, sao chép, việc cần xử lý, gói đối chiếu ----------
 function dayDiff_(a, b) { return Math.round((new Date(String(b).slice(0, 10) + 'T00:00:00Z') - new Date(String(a).slice(0, 10) + 'T00:00:00Z')) / 864e5); }
 function addDays_(s, n) { var d = new Date(String(s).slice(0, 10) + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); }
-function addMonths_(s, n) { var d = new Date(String(s).slice(0, 10) + 'T00:00:00Z'); d.setUTCMonth(d.getUTCMonth() + n); return d.toISOString().slice(0, 10); }
 ACTIONS.search = function (u, p) {
   var toks = strip_(p.q || '').split(/\s+/).filter(Boolean), out = { customers: [], projects: [], quotes: [], docs: [], deliveries: [], items: [], imports: [], purchases: [], suppliers: [], errors: [] };
   if (!toks.length) return out;
@@ -7339,10 +7338,10 @@ function buildExport_(u, p) {
     var w = readTable_('WARRANTIES').filter(function (x) { return x.id === id; })[0]; if (!w) throw new Error('Không tìm thấy phiếu bảo hành.');
     var pcw = projectCtx_(w.project_id, custOfRef_(w)), endD = '';
     var askw = partyApply_(p, pcw, docOfRef_(w)); if (askw) return { ask: askw };
-    if (w.start_date && num_(w.months) > 0) { var d0 = new Date(w.start_date + 'T00:00:00'); d0.setMonth(d0.getMonth() + num_(w.months)); endD = Utilities.formatDate(d0, TZ, 'yyyy-MM-dd'); }
+    if (w.start_date && num_(w.months) > 0) endD = addMonths_(w.start_date, w.months);
     title = 'Phiếu bảo hành ' + w.code; fname = 'BH_' + w.code;
     var wt = bhTable_(w.items);
-    body = letterhead_() + '<h1>PHIẾU BẢO HÀNH</h1><p style="text-align:center">Số: ' + esc_(w.code) + '</p><p><b>Khách hàng:</b> ' + esc_(pcw.cu.name || '') + (prNamePrint_(pcw.pr) ? '<br><b>Công trình:</b> ' + esc_(prNamePrint_(pcw.pr)) : '') + '<br><b>Thời hạn bảo hành:</b> ' + qty_(w.months) + ' tháng, từ ' + esc_(viDate_(w.start_date)) + (endD ? ' đến ' + esc_(viDate_(endD)) : '') + '</p>' + wt +
+    body = letterhead_() + '<h1>PHIẾU BẢO HÀNH</h1><p style="text-align:center">Số: ' + esc_(w.code) + '</p><p><b>Khách hàng:</b> ' + esc_(pcw.cu.name || '') + (prNamePrint_(pcw.pr) ? '<br><b>Công trình:</b> ' + esc_(prNamePrint_(pcw.pr)) : '') + '<br><b>Thời hạn bảo hành:</b> ' + (num_(w.months) > 0 ? qty_(w.months) + ' tháng' : '……') + ', từ ' + esc_(viDate_(w.start_date)) + (endD ? ' đến ' + esc_(viDate_(endD)) : '') + '</p>' + wt +
       '<p class="small">Điều kiện bảo hành: bảo hành miễn phí lỗi do nhà sản xuất trong thời hạn nêu trên. Không áp dụng đối với hư hỏng do lắp đặt, sử dụng sai hướng dẫn, thiên tai, hỏa hoạn hoặc tự ý sửa chữa.</p>' + sigRight_('ĐẠI DIỆN ' + String(cfg_().company_name).toUpperCase());
     plain = true;
   } else if (kind === 'cnxx') {

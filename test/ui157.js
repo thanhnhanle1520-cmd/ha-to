@@ -23,7 +23,7 @@ const SHOT = process.env.SHOT_DIR || '/tmp';
   await E(`MEMO={};reloadLookups()`); await sleep(400);
   const terms = [{ kind: 'TU', name: 'Tạm ứng', pct: 30, days: 7, base: 'sign' }, { kind: 'TRUOC', name: 'Còn lại', pct: 70, days: 0, base: 'deliv' }];
   const it = [{ name: 'Tủ chữa cháy', unit: 'Cái', qty: 2, price: 5000000 }];
-  const ha = (await A('save', { table: 'docs', rec: { type: 'HD', project_id: pa.id, customer_id: cu.id, sign_date: '2026-12-10', doc_no: 'HĐ-157A', currency: 'VND', pay_method: 'Chuyển khoản', terms }, items: it })).data.doc;
+  const ha = (await A('save', { table: 'docs', rec: { type: 'HD', project_id: pa.id, customer_id: cu.id, sign_date: '2026-12-10', doc_no: 'HĐ-157A', currency: 'VND', pay_method: 'Chuyển khoản', late_penalty: '0,1%/ngày', terms }, items: it })).data.doc;
   const hb = (await A('save', { table: 'docs', rec: { type: 'HD', project_id: pb.id, customer_id: cu.id, sign_date: '2026-12-10', doc_no: 'HĐ-157B', currency: 'USD', terms }, items: it })).data.doc;
   const hc = (await A('save', { table: 'docs', rec: { type: 'HD', project_id: pc.id, customer_id: cu.id, sign_date: '2026-12-10', doc_no: 'HĐ-157C', pay_method: 'Tiền mặt', terms: [] }, items: it })).data.doc;
 
@@ -46,7 +46,7 @@ const SHOT = process.env.SHOT_DIR || '/tmp';
 
   console.log('— 3. HĐ chưa có đợt: như cũ');
   await go('#/doc/' + hc.id); await edit();
-  T('không có #payWay; ô Hình thức thanh toán ở Thông tin chung', await E(`!document.getElementById('payWay')`) && await E(`(()=>{const l=${LB('Hình thức thanh toán')};return !!l&&l.offsetParent!==null})()`));
+  T('bản 215: HĐ ghi Tiền mặt → vẫn thấy ô Hình thức thanh toán', (await vis('#payWay')) && await E(`(()=>{const l=${LB('Hình thức thanh toán')};return !!l&&l.offsetParent!==null})()`));
   await pg.shot(SHOT + '/s157_2_chua_co_dot.png');
   console.log(`\n${ok} đạt, ${bad} lỗi`); await c.close?.(); process.exit(bad ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1); });
