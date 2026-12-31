@@ -75,6 +75,7 @@
       b2.onclick = function () { d.close(); ask('Dùng bản trên Drive cho bảng ' + n + '? Dữ liệu bảng này trên máy sẽ bị thay (đã tự sao lưu trước).', function () { HatoStore.backupNow('HA TO trước khi xử lý ' + n + ' ' + Date.now() + '.json').catch(function () { }).then(function () { return HatoStore.useRemote(n); }); }); };
       w.appendChild(b1); w.appendChild(b2); card.appendChild(w);
     });
+    if (HatoStore.quoteConf.list().length && typeof quoteConfList === 'function') btn('📄 Báo giá sửa ở hai máy (' + HatoStore.quoteConf.list().length + ')', function () { d.close(); quoteConfList(); });
     btn('⟳ Đồng bộ ngay', function () { d.close(); HatoStore.syncNow(); });
     btn('💾 Sao lưu ngay (lên Drive)', function () { d.close(); HatoStore.backupNow('HA TO sao lưu tay ' + Utilities.formatDate(new Date(), 'Asia/Ho_Chi_Minh', 'yyyy-MM-dd HH-mm') + '.json').then(function () { if (window.toast) toast('Đã sao lưu lên Drive'); }, function (e) { if (window.toast) toast('Sao lưu lỗi: ' + e.message, true); }); });
     btn('🗂 Khôi phục từ bản sao lưu…', function () { d.close(); openRestore(); });

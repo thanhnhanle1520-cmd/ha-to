@@ -117,7 +117,8 @@
     if (bar && chip.parentNode !== bar) { bar.appendChild(chip); chip.className = 'inbar'; }
     chip.innerHTML = '';
     var nd = Object.keys(meta.dirty).length, txt, full, col = '#16a34a';
-    if (state.conflict) { txt = 'Xung đột dữ liệu'; full = 'Dữ liệu trên Drive đã đổi ở thiết bị khác'; col = '#dc2626'; }
+    var qn = confPending().length;
+    if (qn) { txt = 'Chọn bản báo giá'; full = qn + ' báo giá đã sửa ở hai máy, cần chọn bản để giữ'; col = '#d97706'; }
     else if (state.bad && state.bad.length) { txt = 'Tệp lỗi trên Drive'; full = 'Bỏ qua tệp lỗi trên Drive: ' + state.bad.join(', ') + ' — đang giữ dữ liệu máy này. Bấm để xử lý.'; col = '#dc2626'; }
     else if (state.note) { txt = 'Đã gộp thay đổi'; full = state.note; col = '#2563eb'; }
     else if (state.needLogin) { txt = 'Chưa đồng bộ'; full = 'Chưa đồng bộ — cần đăng nhập Google' + (nd ? ' (' + nd + ' bảng chỉ mới lưu trên máy)' : ''); col = '#d97706'; }
@@ -131,7 +132,7 @@
     chip.appendChild(el('span', { class: 'dot', style: 'background:' + col + ';width:8px;height:8px;border-radius:50%;display:inline-block' }));
     chip.appendChild(el('span', { class: 'tx' }, txt));
     if (state.needLogin) chip.appendChild(el('button', { style: 'border:0;background:#0b5ca8;color:#fff;border-radius:6px;padding:2px 9px;cursor:pointer', onclick: function () { signIn(true).then(function () { return syncNow(); }); } }, 'Đăng nhập'));
-    if (state.conflict) chip.appendChild(el('button', { style: 'border:0;background:#dc2626;color:#fff;border-radius:6px;padding:2px 9px;cursor:pointer', onclick: resolveConflict }, 'Xử lý'));
+    if (qn) chip.appendChild(el('button', { id: 'btnQConf', style: 'border:0;background:#0b5ca8;color:#fff;border-radius:6px;padding:2px 9px;cursor:pointer', onclick: function () { askConf(true); } }, 'Chọn'));
     chip.title = full + (state.msg && state.msg !== full ? '\n' + state.msg : '') + '\nBấm để mở menu Dữ liệu và đồng bộ'; chip.setAttribute('aria-label', full); chip.style.cursor = 'pointer';
     chip.onclick = function (e) { if (e.target.tagName !== 'BUTTON' && window.HatoMigrate) HatoMigrate.openMenu(); };
   }
@@ -490,7 +491,7 @@
     attempt = typeof attempt === 'number' ? attempt : 0;
     if (state.conflict) return Promise.resolve();
     var ts = Date.now(), net0 = netN; if (Object.keys(meta.dirty).length) setState({ phase: 'syncing' });     // hỏi Drive định kỳ không làm nhấp nháy biểu tượng
-    var merged = [], pulled = false, bad = [], pushed = [], got = [], stale = [], ctx = { pulled: false, trash: [], bad: bad };
+    var merged = [], pulled = false, bad = [], pushed = [], got = [], stale = [], ctx = { pulled: false, trash: [], bad: bad, q: {} };
     return signIn(false).then(function () { return Drive.init(); }).then(function () { return Drive.list(); }).then(function (remote) { return fixDupes(remote, ctx); }).then(function (remote) {
       if (ctx.pulled) pulled = true;
       var tasks = [];
@@ -510,11 +511,13 @@
           if (t.n === TOMB) { tombUnion(p); meta.versions[t.n] = { id: t.x.id, version: t.x.version, sha: String(t.x.sha256Checksum || '').toLowerCase() }; return IDB.set('meta', clone(meta)); }
           var dirtyNow = !!(meta.dirty[t.n] || (wb.dirty && wb.dirty[t.n]));     // bản 39: xét lại lúc dữ liệu về — người dùng có thể vừa lưu trong lúc đang tải từ Drive
           if (dirtyNow && !t.merge) { t.merge = true; logEv('merge', t.n + ': có thay đổi mới trong lúc đang tải từ Drive → gộp, không ghi đè'); }
-          if (!t.merge) { applyPayload(t.n, p); meta.versions[t.n] = { id: t.x.id, version: t.x.version, sha: String(t.x.sha256Checksum || '').toLowerCase() }; pulled = true; got.push(t.n); return saveBase(t.n, p).then(function () { return persistLocal([t.n]); }); }
+          if (!t.merge) { if (t.n === 'QUOTE_ITEMS' && wb.sheets[t.n]) { var c0 = wb.sheets[t.n].exportRows(); ctx.q[t.n] = { b: c0, l: c0, r: p.rows }; } applyPayload(t.n, p); meta.versions[t.n] = { id: t.x.id, version: t.x.version, sha: String(t.x.sha256Checksum || '').toLowerCase() }; pulled = true; got.push(t.n); return saveBase(t.n, p).then(function () { return persistLocal([t.n]); }); }
           if (t.n === '_props') { wb.props = Object.assign({}, p.props || {}, wb.props || {}); meta.versions[t.n] = { id: t.x.id, version: t.x.version, sha: String(t.x.sha256Checksum || '').toLowerCase() }; pulled = true; return persistLocal([t.n]); }
           return IDB.get('base:' + t.n).then(function (b) {
             var loc = wb.sheets[t.n] ? wb.sheets[t.n].exportRows() : [];
+            if (t.n === 'QUOTES' || t.n === 'QUOTE_ITEMS') ctx.q[t.n] = { b: b && b.rows, l: loc, r: p.rows, merged: true };
             applyPayload(t.n, { rows: mergeRows(t.n, b && b.rows, loc, p.rows || [], tombOf(t.n)) });
+            if (t.n === 'QUOTES') ctx.q[t.n].out = wb.sheets[t.n].exportRows();
             meta.versions[t.n] = { id: t.x.id, version: t.x.version, sha: String(t.x.sha256Checksum || '').toLowerCase() }; pulled = true; merged.push(t.n); return persistLocal([t.n]);
           });
         }, function (e) {
@@ -523,7 +526,7 @@
           bad.push(t.n); logEv('error', t.n + '.json trên Drive ' + e.message + ' — giữ dữ liệu máy này, không ghi đè');
         });
       });
-    }).then(function () {
+    }).then(function () { return quoteStep(ctx); }).then(function () {
       if (pulled) { hatoSpeed('velai', 0, 'Có dữ liệu mới từ Drive (' + got.concat(merged).join(', ') + ') → hỏi lại trang đang xem'); env.resetCache(); try { if (typeof refreshIfPageChanged === 'function') refreshIfPageChanged(); else if (typeof softRefresh === 'function') softRefresh(); if (window.refreshReminders) refreshReminders(); } catch (e) { } }     // bản 39: hỏi lại dữ liệu trang đang xem (không dùng bản nhớ cũ)
       return tombDetect(Object.keys(meta.dirty));
     }).then(function () {          // dòng đã xóa (ở đâu đó) mà máy này vẫn còn (tab cũ, máy cũ) → bỏ trước khi gửi
@@ -566,7 +569,7 @@
       PERF.syncs = PERF.syncs.concat([{ t: Date.now(), ms: Date.now() - ts, n: got.length + merged.length + pushed.length }]).slice(-20);
       if (pushed.length || got.length || merged.length || Date.now() - ts >= 3000) hatoSpeed('dongbo', Date.now() - ts, (pushed.length ? 'Gửi: ' + pushed.join(', ') + '. ' : '') + (got.length ? 'Nhận: ' + got.join(', ') + '. ' : '') + (merged.length ? 'Gộp: ' + merged.join(', ') + '. ' : '') + (netN - net0) + ' lượt gọi Drive');
       return IDB.set('meta', clone(meta)).then(maybeBackup);
-    }).then(function () { setState({ phase: 'idle', needLogin: false, msg: bad.length ? 'Tệp lỗi trên Drive: ' + bad.join(', ') : '', err: false, bad: bad }); }, function (e) {
+    }).then(function () { setState({ phase: 'idle', needLogin: false, msg: bad.length ? 'Tệp lỗi trên Drive: ' + bad.join(', ') : '', err: false, bad: bad }); askConf(false); }, function (e) {
       if (e === LOCKED) { setState({ phase: 'idle' }); return; }
       if (e === RETRY) { if (attempt < 3) return doSync(attempt + 1); setState({ phase: 'idle', msg: 'Thiết bị khác đang ghi liên tục — sẽ thử lại.' }); setTimeout(syncNow, 15000); return; }
       var m = String((e && e.message) || e), login = /popup|access_denied|immediate_failed|login|consent|401|Client ID|đăng nhập/i.test(m);
@@ -574,18 +577,63 @@
       setState({ phase: 'idle', needLogin: login, msg: m, err: !login }); if (!login && !LOCAL) setTimeout(function () { if (Object.keys(meta.dirty).length) syncNow(); }, 30000);
     });
   }
-  function resolveConflict() {
-    var names = state.conflictNames || [];
-    var box = el('div', { style: 'position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:10000;display:flex;align-items:center;justify-content:center;font:15px system-ui,sans-serif' }, [el('div', { style: 'background:#fff;border-radius:12px;padding:20px;max-width:440px;margin:16px' }, [
-      el('h3', { style: 'margin:0 0 8px' }, 'Dữ liệu đã đổi ở thiết bị khác'),
-      el('p', null, 'Bảng: ' + names.join(', ') + '. Chọn bản muốn giữ:'),
-      el('p', { style: 'color:#6b7280;font-size:13px' }, 'Nên chọn “Lấy bản trên Drive” nếu bạn vừa sửa ở máy khác. Các thay đổi chưa lưu ở máy này sẽ mất.'),
-      el('div', { style: 'display:flex;gap:8px;flex-wrap:wrap' }, [
-        el('button', { style: 'padding:8px 14px;border-radius:8px;border:0;background:#2563eb;color:#fff;cursor:pointer', onclick: function () { names.forEach(function (n) { delete meta.dirty[n]; delete meta.versions[n]; }); state.conflict = false; box.remove(); syncNow(); } }, 'Lấy bản trên Drive'),
-        el('button', { style: 'padding:8px 14px;border-radius:8px;border:1px solid #d1d5db;background:#fff;cursor:pointer', onclick: function () { names.forEach(function (n) { if (meta.versions[n]) meta.versions[n].version = '*'; }); Drive.list().then(function (rm) { rm.forEach(function (x) { var n = x.name.replace(/\.json$/, ''); if (names.indexOf(n) >= 0) meta.versions[n] = { id: x.id, version: x.version }; }); state.conflict = false; box.remove(); syncNow(); }); } }, 'Ghi đè bằng bản máy này'),
-        el('button', { style: 'padding:8px 14px;border-radius:8px;border:1px solid #d1d5db;background:#fff;cursor:pointer', onclick: function () { box.remove(); } }, 'Để sau')])])]);
-    document.body.appendChild(box);
+  /* ---------- Bản 212: hai máy cùng sửa một báo giá ----------
+     Gộp theo dòng có thể trộn nửa bản này nửa bản kia. Với báo giá: lấy TRỌN một bản (thông tin + dòng hàng), bản sửa sau cùng được dùng tạm;
+     hai máy sửa khác nhau thì giữ cả hai bản trong meta.qconf và hỏi người dùng. Chỉ một bên sửa nội dung → lấy bên đó, không hỏi. */
+  function rowObj(hdr, r) { var o = {}; (hdr || []).forEach(function (c, i) { if (c) o[c] = r[i] == null ? '' : r[i]; }); return o; }
+  function qSide(sd, id) { var hq = sd.hq, hi = sd.hi, qi = hi.indexOf('quote_id'); var q = null; sd.q.some(function (r, i) { if (i && r && String(r[0]) === id) { q = r; return true; } }); return { q: q, it: sd.i.filter(function (r, i) { return i && r && String(r[qi]) === id; }), hq: hq, hi: hi }; }
+  function qSig(s) {
+    var skip = { updated_at: 1, plan: 1, converted_to: 1, status: 1 }, f = function (h, r) { return rowSig(h.map(function (c, i) { return skip[c] ? '' : r[i] == null ? '' : r[i]; })); };
+    return JSON.stringify([f(s.hq, s.q), s.it.map(function (r) { return f(s.hi, r); }).sort()]);
   }
+  function quoteMerge3(b, l, r) {        // b, l, r: qSide của bản nền, máy này, Drive
+    var hq = l.hq.length >= r.hq.length ? l.hq : r.hq, ti = hq.indexOf('updated_at'), sl = qSig(l), sr = qSig(r), sb = qSig(b), ts = function (s) { return String(s.q[ti] || ''); };
+    var newer = ts(r) > ts(l) ? 'r' : 'l', win = sl === sr ? newer : sl === sb ? 'r' : sr === sb ? 'l' : newer, W = win === 'l' ? l : r, O = win === 'l' ? r : l, row = W.q.slice();
+    ['plan', 'converted_to', 'status'].forEach(function (c) { var i = hq.indexOf(c); if (i < 0) return; var v = function (s) { return s.q[i] == null ? '' : s.q[i]; }; if (v(W) === v(b) && v(O) !== v(b)) row[i] = v(O); });      // cột hệ thống: bên nào đổi thì lấy bên đó
+    if (ts(O) > ts(W)) row[ti] = O.q[ti];
+    return { win: win, conf: sl !== sr && sl !== sb && sr !== sb, row: row, it: W.it };
+  }
+  /* QUOTE_CONF_END */
+  function putRows(n, id, col, rows) {      // thay các dòng của một báo giá trong bảng n; id dòng đã có trong danh sách xóa thì cấp id mới (không thì bị bỏ khi đồng bộ)
+    var all = wb.sheets[n].exportRows(), hdr = all[0], ci = hdr.indexOf(col), t = tombOf(n) || {}, k = 0;
+    applyPayload(n, { rows: [hdr].concat(all.slice(1).filter(function (r) { return !(r && String(r[ci]) === id); }), rows.map(function (r) { r = r.slice(); if (n === 'QUOTE_ITEMS' && t[String(r[0])]) r[0] = 'QI' + Date.now().toString(36) + (k++) + Math.random().toString(36).slice(2, 7); return r; })) });
+  }
+  function addConf(c) {
+    var a = (meta.qconf || []).filter(function (x) { return !x.done || Date.now() - x.t < 30 * 864e5; });
+    a.forEach(function (x) { if (x.id === c.id) x.done = true; });       // chỉ hỏi lần mới nhất; lần trước vẫn xem lại được
+    c.t = Date.now(); c.k = 'c' + c.t + Math.random().toString(36).slice(2, 6); a.push(clone(c));
+    while (a.length > 40) { var i = a.findIndex(function (x) { return x.done; }); a.splice(i < 0 ? 0 : i, 1); }
+    meta.qconf = a; return c.k;
+  }
+  function quoteStep(ctx) {        // chạy sau khi gộp xong các bảng, trước khi gửi lên Drive
+    var Q = ctx.q.QUOTES; if (!Q || !Q.merged || !Q.b || !wb.sheets.QUOTE_ITEMS) return Promise.resolve();
+    var I0 = ctx.q.QUOTE_ITEMS, cand = [], B = mapRows(Q.b).m, L = mapRows(Q.l).m, R = mapRows(Q.r).m, tq = tombOf('QUOTES') || {};
+    Object.keys(L).forEach(function (k) { if (R[k] && B[k] && !tq[k] && rowSig(L[k]) !== rowSig(B[k]) && rowSig(R[k]) !== rowSig(B[k]) && rowSig(L[k]) !== rowSig(R[k])) cand.push(k); });
+    if (!cand.length) return Promise.resolve();
+    return (I0 ? Promise.resolve(I0) : IDB.get('base:QUOTE_ITEMS').then(function (b) { var cur = wb.sheets.QUOTE_ITEMS.exportRows(); b = b && b.rows; return { b: b || cur, l: cur, r: b || cur }; })).then(function (I) {
+      if (!I.b) I.b = I.l; var hdr = I.l[0] && I.l[0].length ? I.l[0] : I.r[0] || [], ask = [];
+      cand.forEach(function (id) {
+        var sd = function (s) { return qSide({ q: Q[s], i: I[s], hq: Q[s][0], hi: I[s][0] || hdr }, id); }, l = sd('l'), r = sd('r'), m;
+        var now = qSide({ q: wb.sheets.QUOTES.exportRows(), i: wb.sheets.QUOTE_ITEMS.exportRows(), hq: Q.l[0], hi: hdr }, id), was = mapRows(Q.out).m[id];
+        if (now.q && was && rowSig(now.q) !== rowSig(was)) l = now;      // vừa lưu thêm trong lúc đang gộp → lấy nội dung mới nhất của máy này
+        m = quoteMerge3(sd('b'), l, r);
+        putRows('QUOTES', id, 'id', [m.row]); putRows('QUOTE_ITEMS', id, 'quote_id', m.it); meta.dirty.QUOTES = 1; meta.dirty.QUOTE_ITEMS = 1;
+        if (!m.conf) return;
+        var ob = function (s) { var q = rowObj(s.hq, s.q); delete q.plan; return { quote: q, items: s.it.map(function (x) { return rowObj(s.hi, x); }) }; }, o = { id: id, code: String(l.q[Q.l[0].indexOf('code')] || ''), a: ob(l), b: ob(r), win: m.win === 'l' ? 'a' : 'b', done: false };
+        addConf(o); ask.push(o.code);
+      });
+      if (ask.length) logEv('merge', 'Hai máy cùng sửa báo giá ' + ask.join(', ') + ' → đang dùng bản sửa sau cùng, giữ cả hai bản để chọn');
+      env.resetCache(); return persistLocal(['QUOTES', 'QUOTE_ITEMS']);
+    });
+  }
+  function confPending() { return (meta.qconf || []).filter(function (x) { return !x.done; }); }
+  function askConf(force) { if (window.quoteConfOpen && confPending().length) window.quoteConfOpen(force); }
+  var QC = {
+    list: function () { return clone(meta.qconf || []); }, pending: function () { return clone(confPending()); },
+    add: function (c) { var k = addConf(c); drawChip(); IDB.set('meta', clone(meta)).catch(function (e) { logEv('error', 'Chưa ghi được bản báo giá giữ lại vào máy: ' + e.message); }); return k; },
+    set: function (k, p) { (meta.qconf || []).forEach(function (x) { if (x.k === k) Object.assign(x, p); }); drawChip(); return IDB.set('meta', clone(meta)); },
+    fresh: function (s) { s = clone(s); var t = tombOf('QUOTE_ITEMS') || {}; s.items.forEach(function (x) { if (t[x.id]) x.id = ''; }); return s; }      // dòng đã bị xóa trước đó: cấp id mới khi ghi lại
+  };
 
   /* ---------- Sao lưu ---------- */
   /* Bản sao lưu được chụp NGAY lúc gọi (không phải lúc tải lên), giữ 30 bản mới nhất + 1 bản/tháng trong thư mục "HA TO/Sao lưu". */
@@ -762,7 +810,8 @@
   function useLocal(n) {
     return Drive.init().then(function () { return Drive.list(); }).then(function (rm) {
       rm.forEach(function (x) { if (x.name === FILE(n)) meta.versions[n] = { id: x.id, version: x.version }; });
-      meta.dirty[n] = 1; logEv('restore', 'Chọn ghi bản máy này lên Drive cho ' + n); return syncNow();
+      meta.dirty[n] = 1; logEv('restore', 'Chọn ghi bản máy này lên Drive cho ' + n);
+      return IDB.del('base:' + n).then(function () { return syncNow(); });      // bản 212: bỏ bản nền, không thì máy này chưa sửa gì sẽ bị coi là "đã đồng bộ" và tệp lỗi trên Drive còn nguyên
     });
   }
   /* File gốc của khách (nhập Excel): lưu lên Drive + giữ một bản trong máy để dùng khi mất mạng / xuất ngược nhanh */
@@ -781,7 +830,7 @@
       return signIn(false).then(function () { return Drive.download(driveId); }).then(function (ab) { IDB.set('file:' + key, { bin: ab }).catch(function () { }); return ab; });
     });
   }
-  window.HatoStore = { auth: { left: tokenLeft, set: function (t) { token = t; }, renew: renewOnGesture, silent: silentToken, get: function () { return { token: token, renewing: !!renewing, failAt: renewFailAt }; } }, perf: perfInfo, putFile: putFile, getFile: getFile, useRemote: useRemote, useLocal: useLocal, queueBackup: queueBackup, backupNow: backupNow, listBackups: listBackups, restoreBackup: restoreBackup, signOut: signOut, syncNow: syncNow, meta: function () { return meta; }, state: state, env: env, ready: readyP, signIn: signIn, isLocal: LOCAL,
+  window.HatoStore = { quoteConf: QC, auth: { left: tokenLeft, set: function (t) { token = t; }, renew: renewOnGesture, silent: silentToken, get: function () { return { token: token, renewing: !!renewing, failAt: renewFailAt }; } }, perf: perfInfo, putFile: putFile, getFile: getFile, useRemote: useRemote, useLocal: useLocal, queueBackup: queueBackup, backupNow: backupNow, listBackups: listBackups, restoreBackup: restoreBackup, signOut: signOut, syncNow: syncNow, meta: function () { return meta; }, state: state, env: env, ready: readyP, signIn: signIn, isLocal: LOCAL,
     importWorkbook: function (snap) { wb.load(snap); env.resetCache(); Object.keys(wb.sheets).forEach(function (n) { meta.dirty[n] = 1; }); meta.dirty._props = 1; return persistLocal(Object.keys(wb.sheets).concat(['_props'])).then(function () { return syncNow(); }); } };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
   if ('serviceWorker' in navigator && !LOCAL) {

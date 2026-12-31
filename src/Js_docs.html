@@ -358,7 +358,7 @@ function syncDocOpen(qt, docs, ask) {
 PAGES.quote = function (p, q) {
   var id = p[1], isNew = id === 'new', v = $('#view');
   return (isNew ? Promise.resolve({ quote: { project_id: q.project || '', vat_pct: 10, valid_text: '30 ngày kể từ ngày gửi báo giá', date: today(), note: '', deliver_place: projOf(q.project).address || TQ_PLACES[0], pay_method: 'Thanh toán 100% trước khi giao hàng', warranty_text: '24 tháng kể từ ngày giao hàng', status: 'Nháp' }, items: [], versions: [] }) : call('get', { table: 'quotes', id: id })).then(function (d) {
-    var qt = d.quote, lines = d.items.map(function (x) { return Object.assign({}, x); }), canEdit = isNew ? S.perms.quotes.create : S.perms.quotes.edit;
+    var rev = d.rev || '', qt = d.quote, lines = d.items.map(function (x) { return Object.assign({}, x); }), canEdit = isNew ? S.perms.quotes.create : S.perms.quotes.edit;
     v.innerHTML = '';
     if (!isNew) v.appendChild(pjBarDoc(qt.project_id, 'quotes'));     // bản 207
     var pjCustOf = function (pid) { return ((S.projects || []).filter(function (x) { return x.id === pid; })[0] || {}).customer_id || ''; };
@@ -417,7 +417,7 @@ PAGES.quote = function (p, q) {
     function save(after) {
       if (!pf.check()) return Promise.resolve();      // bản 211: thiếu ô nào báo đỏ ngay ô đó
       var rec = cur();
-      return safe(call('save', { table: 'quotes', rec: rec, items: lines })).then(function (r) { if (r) { if (S.draftCtl) S.draftCtl.clear(); le.clearUndo(); var wn = quoteIssues(r.quote, lines).length; reloadLookups(); toast('Đã lưu báo giá ' + r.quote.code + (wn ? ' — còn ' + wn + ' điểm cần xem lại (bấm Kiểm tra)' : ''), false, after ? null : savedAct('quotes')); after ? after(r.quote) : stayOn('quote', r.quote.id); } });
+      return safe(call('save', { table: 'quotes', rec: rec, items: lines, rev: rev })).then(function (r) { if (r) { rev = r.rev || ''; if (S.draftCtl) S.draftCtl.clear(); le.clearUndo(); var wn = quoteIssues(r.quote, lines).length; reloadLookups(); toast('Đã lưu báo giá ' + r.quote.code + (wn ? ' — còn ' + wn + ' điểm cần xem lại (bấm Kiểm tra)' : ''), false, after ? null : savedAct('quotes')); after ? after(r.quote) : stayOn('quote', r.quote.id); } });
     }
     var title = isNew ? 'Báo giá mới' : qNo(qt);
     /* Thanh nút gọn (bản 42): luôn hiện Lưu · In / PDF · Gửi báo giá; việc tạo mới gom vào "Tạo từ báo giá ▾", việc ít dùng vào "⋯ Thêm".
@@ -453,17 +453,79 @@ PAGES.quote = function (p, q) {
     if (!isNew) acts.push(h('button', { id: 'btnQPrint', title: 'Xem trước, in, tải PDF / Word / Excel', onclick: function () { quotePrint(qt); } }, 'In / Xuất'));
     if (canEdit) acts.push(h('button', { class: 'pri', onclick: function () { save(); } }, 'Lưu'));
     setTitle(title, acts);
-    if (!isNew) v.appendChild(quoteStBar(qt, { edit: canEdit, conv: canConv, linked: linked, versions: d.versions || [], onConvert: doConvert, onSet: function (st) { setVal(pf.inputs.status, st); if (S.draftCtl) S.draftCtl.rebase(); } }));
+    if (!isNew) v.appendChild(quoteStBar(qt, { edit: canEdit, conv: canConv, linked: linked, versions: d.versions || [], onConvert: doConvert, onSet: function (st, r) { if (r && r.rev0 === rev) rev = r.rev; setVal(pf.inputs.status, st); if (S.draftCtl) S.draftCtl.rebase(); } }));
     v.appendChild(formCard('Thông tin báo giá', pf, 'qtHead'));
     v.appendChild(h('div', { class: 'card' }, h('h3', null, 'Dòng hàng'), le));
     if (S.perms.files.view) v.appendChild(refFilesCard(qt.project_id, 'quote', isNew ? '' : qt.id, 'BG', qt.code));
     if (!canEdit) v.querySelectorAll('input,select,textarea,button.pri').forEach(function (e) { if (!e.closest('.pick')) e.disabled = true; });
     else S.draftCtl = draftWatch({ id: 'quote/' + (isNew ? 'new:' + (q.project || '') : id), label: 'Báo giá ' + (isNew ? 'mới' : qt.code + ' v' + qt.version), hash: location.hash, root: v,
-      get: function () { return { f: pf.get(), lines: lines.map(function (x) { return Object.assign({}, x); }) }; },
-      set: function (d) { formSet(pf, d.f); lines.length = 0; (d.lines || []).forEach(function (x) { lines.push(x); }); le.redraw(); } });
+      get: function () { return { f: pf.get(), lines: lines.map(function (x) { return Object.assign({}, x); }), rev: rev }; },
+      set: function (d) { if (d.rev) rev = d.rev; formSet(pf, d.f); lines.length = 0; (d.lines || []).forEach(function (x) { lines.push(x); }); le.redraw(); } });      // rev theo bản nháp: máy khác sửa sau lúc nhập nháp vẫn được hỏi
     if (canEdit && !isNew) viewLock({ parts: [v.querySelector('#qtHead'), le], les: [le] });      // bản 104: báo giá đã lưu → chế độ xem, bấm Sửa
   });
 };
+/* ---------- Bản 212: hai máy sửa cùng một báo giá: so hai bản, chọn bản giữ ----------
+   o: { a, b: {quote, items}, na, nb: tên cột, pri: 'a'|'b' (bản mới hơn), note, btn: [[nhãn nút, 'a'|'b']], close, pick(bên) } */
+function quoteConfBox(o) {
+  return call('quoteCmp', { a: o.a, b: o.b }).then(function (c) {
+    if (c.gone) { if (o.gone) o.gone(); throw new Error('Báo giá ' + c.no + ' đã bị xóa, không còn gì để chọn.'); }
+    var MN = { 'Đơn giá': 1, 'Giá mua': 1 }, val = function (f, v) { return v === '' || v == null ? '(trống)' : typeof v === 'number' ? N(v) + (MN[f] ? '\u00a0đ' : '') : v; };
+    var row = function (l, a, b, cls) { return h('tr', { class: cls || null }, h('th', { scope: 'row' }, l), h('td', null, a), h('td', null, b)); }, rows = [], MAX = 14;
+    c.head.forEach(function (x) { rows.push(row(x.f, val(x.f, x.a), val(x.f, x.b))); });
+    c.lines.forEach(function (x) {
+      var q = function () { return N(x.qty) + ' × ' + N(x.price) + '\u00a0đ'; };
+      if (x.only) rows.push(row(x.name, x.only === 'a' ? q() : 'Không có dòng này', x.only === 'b' ? q() : 'Không có dòng này'));
+      else rows.push(row(x.name, h('div', null, x.d.map(function (d) { return h('div', null, d.f + ': ' + val(d.f, d.a)); })), h('div', null, x.d.map(function (d) { return h('div', null, d.f + ': ' + val(d.f, d.b)); }))));
+    });
+    var more = rows.length - MAX, bd = h('tbody', null, row('Sửa lúc', o.ta || vnTs(c.a.at), o.tb || vnTs(c.b.at)), row('Tổng tiền (có VAT)', N(c.a.total) + '\u00a0đ', N(c.b.total) + '\u00a0đ', 'qc-t'), row('Số dòng hàng', N(c.a.n), N(c.b.n)), rows.slice(0, MAX));
+    if (more > 0) bd.appendChild(h('tr', { id: 'qcMore' }, h('td', { colspan: 3 }, h('button', { type: 'button', class: 'linkbtn', onclick: function (e) { e.target.closest('tr').remove(); rows.slice(MAX).forEach(function (r) { bd.appendChild(r); }); } }, 'Xem thêm ' + more + ' chỗ khác nhau'))));
+    if (!rows.length) bd.appendChild(h('tr', null, h('td', { colspan: 3 }, 'Hai bản có nội dung giống nhau.')));
+    var done = false;
+    modal({ title: o.title || 'Báo giá ' + c.no + ' đã sửa ở hai máy', noKey: true, body: h('div', { id: 'qConf' }, h('p', null, (c.project ? c.project + '. ' : '') + (o.note || '')), h('div', { class: 'tw' }, h('table', { class: 'qc' }, h('thead', null, h('tr', null, h('th', { scope: 'col' }, 'Chỗ khác nhau'), h('th', { scope: 'col' }, o.na), h('th', { scope: 'col' }, o.nb))), bd))),
+      buttons: o.btn.map(function (b) { return { label: b[0], id: 'qcKeep' + b[1].toUpperCase(), cls: b[1] === o.pri ? 'pri' : '', fn: function (close) { done = true; close(); o.pick(b[1], c); } }; }),
+      closeLabel: o.close || 'Để sau', onclose: function () { if (!done && o.cancel) o.cancel(); } });
+  });
+}
+function vnTs(s) { s = String(s || ''); return s ? s.slice(11, 16) + ' ' + D(s) : ''; }      // "2026-12-31 14:05:00" → "14:05 31/12/2026"
+/* Lúc bấm Lưu: máy khác đã sửa báo giá này sau khi mở trang. Bản không giữ vẫn nằm trong "Báo giá sửa ở hai máy". */
+function quoteConfSave(action, payload, cf) {
+  return new Promise(function (res, rej) {
+    var stop = function (m) { var e = new Error(m); e.shown = true; rej(e); }, mine = { quote: Object.assign({}, cf.cur.quote, payload.rec), items: payload.items.map(function (x, i) { return Object.assign({}, x, { line_no: i + 1 }); }) }; delete mine.quote.retail; delete mine.quote.plan; if (!mine.quote.project_id) mine.quote.project_id = cf.cur.quote.project_id;
+    quoteConfBox({ a: mine, b: cf.cur, na: 'Bản đang nhập', nb: 'Bản máy kia', ta: 'Chưa lưu', pri: 'a', title: 'Báo giá ' + cf.no + ' vừa được sửa ở máy khác', note: 'Máy khác đã lưu báo giá này sau khi mở trang. Chọn bản để giữ, bản còn lại vẫn xem lại được trong 30 ngày.',
+      btn: [['Lưu bản đang nhập', 'a'], ['Lấy bản máy kia', 'b']], close: 'Sửa tiếp', cancel: function () { stop('Chưa lưu.'); },
+      pick: function (w) {
+        HatoStore.quoteConf.add({ id: cf.id, code: cf.no, a: mine, b: cf.cur, win: w, done: true });
+        if (w === 'a') return askRun(action, Object.assign({}, payload, { rev_ok: 1 })).then(res, rej);
+        stop('Đã lấy bản máy kia.'); if (S.draftCtl) S.draftCtl.clear(); draftStatus(''); toast('Đã lấy bản máy kia, bỏ bản đang nhập'); S.vlSaved = location.hash; route();
+      } }).catch(rej);
+  });
+}
+/* Sau khi đồng bộ: có báo giá chờ chọn thì tự mở hộp hỏi (đang gõ hoặc đang mở hộp khác thì chờ, nút Chọn ở góc trên vẫn có) */
+function quoteConfOpen(force) {
+  var l = HatoStore.quoteConf.pending(), k = S.qcSeen = S.qcSeen || {}; if (!S.user || !l.length || document.getElementById('qConf')) return;
+  if (!force) { l = l.filter(function (x) { return !k[x.k]; }); var a = document.activeElement; if (!l.length || document.querySelector('#modals .ov') || a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && !a.readOnly) return; }
+  k[l[0].k] = 1; quoteConfPick(l[0], true);
+}
+function quoteConfPick(c, ask) {
+  var QC = HatoStore.quoteConf, nm = { a: 'bản máy này', b: 'bản máy kia' }, sg = function (s) { return [s.quote, s.items]; };
+  safe(quoteConfBox({ a: c.a, b: c.b, na: 'Máy này', nb: 'Máy kia', pri: c.win, gone: function () { QC.set(c.k, { done: true }); },
+    note: ask ? 'App đang dùng ' + nm[c.win] + ' vì sửa sau. Chọn bản để giữ, bản còn lại vẫn xem lại được trong 30 ngày.' : 'Đang giữ ' + nm[c.win] + '. Chọn bản kia thì báo giá được ghi lại theo bản đó; nội dung hiện tại cũng được giữ để xem lại.',
+    btn: [['Giữ bản máy này', 'a'], ['Giữ bản máy kia', 'b']], close: ask ? 'Để sau' : 'Đóng',
+    pick: function (w) {
+      var fin = function () { QC.set(c.k, { done: true, win: w }); toast('Đã giữ ' + nm[w] + ' của báo giá ' + c.code); if (/^#\/(quote|quotes|project)\b/.test(location.hash) && !(S.draftCtl && S.draftCtl.changed && S.draftCtl.changed())) route(); setTimeout(function () { quoteConfOpen(false); }, 400); };
+      if (w === c.win) return fin();
+      safe(call('quotePick', { side: QC.fresh(c[w]), label: nm[w] })).then(function (r) {
+        if (!r) return;
+        var was = c[c.win]; safe(call('quoteCmp', { a: r.before, b: was })).then(function (d) { if (d && (d.head.length || d.lines.length)) QC.add({ id: c.id, code: c.code, a: r.before, b: c[w], win: 'b', done: true }); fin(); });      // đã sửa tiếp sau lần gộp: giữ thêm nội dung vừa bị thay
+      });
+    } }));
+}
+/* Menu Dữ liệu và đồng bộ → Báo giá sửa ở hai máy: xem lại, đổi sang bản kia */
+function quoteConfList() {
+  var l = HatoStore.quoteConf.list().reverse(), m = modal({ title: 'Báo giá sửa ở hai máy', body: h('div', { id: 'qConfList' }, h('p', { class: 'mut' }, 'Giữ 30 ngày trên máy này. Mở ra để xem chỗ khác nhau hoặc đổi sang bản kia.'), l.map(function (c) {
+    return h('div', { class: 'qc-l' }, h('div', null, h('b', null, c.code), h('div', { class: 'mut' }, fmtTs(c.t) + (c.done ? ', đang giữ ' + (c.win === 'a' ? 'bản máy này' : 'bản máy kia') : ', chưa chọn'))), h('button', { type: 'button', onclick: function () { m.close(); quoteConfPick(c, !c.done); } }, c.done ? 'Xem' : 'Chọn bản'));
+  })) });
+}
 /* Xóa báo giá (bản 23): báo giá đã chốt cũng xóa được sau khi xác nhận; xóa 1 phiên bản hoặc tất cả phiên bản cùng mã */
 function quoteDelete(qt, versions) {
   var all = versions.length > 1, conv = versions.filter(function (x) { return x.converted_to; }).map(function (x) { return 'v' + x.version + ' → ' + x.converted_to; });
@@ -533,7 +595,7 @@ function quoteStBar(qt, o) {
     if (busy || st === (qt.status || 'Nháp')) return;
     if (st === 'Đã chốt') return o.onConvert();
     busy = true;
-    safe(call('quoteStatus', { id: qt.id, status: st })).then(function (r) { busy = false; if (!r) return; qt.status = r.status; qt.updated_at = r.updated_at; draw(); o.onSet(r.status); toast('Báo giá ' + qNo(qt) + ': ' + r.status); });
+    safe(call('quoteStatus', { id: qt.id, status: st })).then(function (r) { busy = false; if (!r) return; qt.status = r.status; qt.updated_at = r.updated_at; draw(); o.onSet(r.status, r); toast('Báo giá ' + qNo(qt) + ': ' + r.status); });
   }
   seg.append.apply(seg, btns); draw();
   var LB = { HD: 'HĐ', PO: 'PO', PLHD: 'Phụ lục' };

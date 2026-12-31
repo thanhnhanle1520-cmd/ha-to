@@ -3,7 +3,7 @@
  * Dữ liệu: Google Sheet (script gắn trực tiếp vào file). Giao diện: Index.html
  * Chạy hàm setup() một lần để tạo các sheet, rồi Deploy > Web app.
  */
-const APP_VERSION = '1.198.0';
+const APP_VERSION = '1.199.0';
 const TZ = 'Asia/Ho_Chi_Minh';
 const PRICE_SHEETS = ['DuLieu_Chung', 'Trang tính1']; // sheet bảng giá (cập nhật trực tiếp trên trang tính)
 const CACHE_TTL = 600;      // giây (10 phút); keepWarm làm mới mỗi 5 phút nên cache luôn nóng
@@ -1438,7 +1438,7 @@ ACTIONS.get = function (u, p) {
     var vIds = {}; versions.forEach(function (x) { vIds[x.id] = 1; });
     var linked = (index_().docsByProject[q.project_id] || []).filter(function (d) { return vIds[d.source_quote_id]; }).map(function (d) { return { id: d.id, code: d.code, type: d.type, doc_no: d.doc_no || '', block: docLockReason_(d) }; });
     q = Object.assign({}, q); delete q.plan;      // chi phí, giá thử: chỉ quoteReportDef trả về, có kiểm quyền xem giá nhập
-    return { quote: q, items: items, totals: quoteTotals_(q, items), versions: versions, linked_docs: linked, lock_project: !!quoteLock_(q.code) };
+    return { quote: q, items: items, totals: quoteTotals_(q, items), versions: versions, linked_docs: linked, lock_project: !!quoteLock_(q.code), rev: quoteRev_(q) };
   }
   if (t === 'docs') {
     need_(u, 'docs', 'view');
@@ -2387,6 +2387,8 @@ function saveProject_(u, p) {
 function saveQuote_(u, p) {
   var r = Object.assign({}, p.rec), items = p.items || [];
   var rec = readTable_('QUOTES').filter(function (c) { return c.id === r.id; })[0], isNew = !rec;
+  if (p.rev && r.id && !rec && !p.as_new) return askQ_({ key: 'as_new', title: 'Báo giá đã bị xóa ở máy khác', lines: ['Nội dung đang nhập chưa lưu. Lưu thành báo giá mới (mã mới)?'], opts: [{ label: 'Lưu thành báo giá mới', pri: true, set: { as_new: 1 } }] });
+  if (rec && p.rev && !p.rev_ok && p.rev !== quoteRev_(rec)) return { quoteConf: { id: rec.id, no: quoteNo_(rec), cur: quoteSnap_(rec) } };      // bản 212: từ lúc mở trang, máy khác đã sửa báo giá này → hỏi, không ghi đè
   // bản 52: chọn "theo khách" → hồ sơ theo khách của khách nhận báo giá; hồ sơ theo khách mà đổi khách → sang hồ sơ của khách mới
   if (r.retail) { if (!r.customer_id) throw new Error('Báo giá theo khách: chưa chọn khách hàng nhận báo giá.'); r.project_id = retailOf_(u, r.customer_id).id; }
   delete r.retail;
@@ -2418,7 +2420,7 @@ function saveQuote_(u, p) {
   if (isNew) { out.id = newId_('Q'); out.code = nextCode_('BG', true, out.date); out.version = 1; out.created_by = u.email; out.created_at = now_(); out.converted_to = ''; }
   var recs = items.map(function (it, i) {
     var o = normItem_(it, i, { price: function (x) { return num_(x.price); }, cost: function (x) { return num_(x.cost); }, disc_pct: function (x) { return num_(x.disc_pct); }, coef: function (x) { return Math.max(0, num_(x.coef)); } });
-    o.id = it.id || newId_('QI'); o.quote_id = out.id; return o;
+    o.id = (!isNew && it.id) || newId_('QI'); o.quote_id = out.id; return o;      // báo giá mới không dùng lại id dòng cũ: id đã xóa bị đồng bộ bỏ đi
   });
   if (!recs.length) throw new Error('Báo giá chưa có dòng hàng.');
   chkVat_(out.vat_pct); chkLinesMoney_(recs, { disc: true });
@@ -2436,8 +2438,60 @@ function saveQuote_(u, p) {
       if (js !== (cu.terms_pref || '')) { upsert_('CUSTOMERS', Object.assign({}, cu, { terms_pref: js })); }
     }
   } catch (e) { warn_('Đã lưu báo giá, nhưng chưa nhớ được điều kiện riêng của khách: ' + errMsg_(e)); }
-  return { quote: out, totals: quoteTotals_(out, recs) };
+  return { quote: out, totals: quoteTotals_(out, recs), rev: quoteRev_(out) };
 }
+/* ---------- Bản 212: hai máy sửa cùng một báo giá ----------
+   Dấu nội dung (rev) = thông tin + dòng hàng, bỏ các cột hệ thống tự đổi (giờ sửa, liên kết văn bản, ô chỉnh của Báo cáo báo giá).
+   Trang báo giá giữ rev lúc mở; lúc lưu rev khác = máy khác vừa sửa. store.js dùng cùng quy tắc khi gộp dữ liệu Drive. */
+const QUOTE_SYS_ = ['updated_at', 'plan', 'converted_to'];
+function quoteItems_(id) { return readTable_('QUOTE_ITEMS').filter(function (x) { return x.quote_id === id; }).sort(byLine_); }
+function quoteSnap_(q) { var o = Object.assign({}, q); delete o.plan; return { quote: o, items: quoteItems_(q.id) }; }
+function quoteRev_(q) {
+  var cur = readTable_('QUOTES').filter(function (x) { return x.id === q.id; })[0] || q;
+  var pick = function (t, x) { return TABLES[t].filter(function (c) { return QUOTE_SYS_.indexOf(c) < 0; }).map(function (c) { return x[c] == null ? '' : String(x[c]); }); };
+  var raw = JSON.stringify([pick('QUOTES', cur), quoteItems_(cur.id).map(function (x) { return pick('QUOTE_ITEMS', x); })]);
+  return Utilities.base64EncodeWebSafe(Utilities.computeDigest(Utilities.DigestAlgorithm.MD5, raw)).slice(0, 22);
+}
+/* So hai bản của một báo giá cho hộp chọn: tổng tiền, số dòng, chỗ khác nhau. Dòng hàng ghép theo id, dòng chưa có id ghép theo tên. */
+ACTIONS.quoteCmp = function (u, p) {
+  need_(u, 'quotes', 'view'); var cost = canCost_(u);
+  var side = function (s) { if (!s || !s.quote || !Array.isArray(s.items)) throw new Error('Không đọc được bản báo giá cần so.'); return { q: s.quote, it: s.items.slice().sort(byLine_) }; }, a = side(p.a), b = side(p.b);
+  var sum = function (s) { return { at: s.q.updated_at || '', total: quoteTotals_(s.q, s.it).total, n: s.it.length }; };
+  var NUMF = { vat_pct: 1, coef: 1, disc_value: 1, qty: 1, price: 1, cost: 1, disc_pct: 1, vat_line: 1 };
+  var val = function (k, x) { if (k === 'customer_id' || k === 'project_id') { var t = readTable_(k === 'customer_id' ? 'CUSTOMERS' : 'PROJECTS').filter(function (y) { return y.id === (k === 'customer_id' ? x[k] || pjCust_(x.project_id) : x[k]); })[0]; return t ? t.name : ''; } if (k === 'disc_mode') return x[k] === 'pct' ? '%' : x[k] === 'amt' ? 'số tiền' : ''; return NUMF[k] ? (x[k] === '' || x[k] == null ? '' : num_(x[k])) : String(x[k] == null ? '' : x[k]).trim(); };
+  var cmp = function (fs, x, y) { return fs.filter(function (f) { var m = val(f[0], x), n = val(f[0], y); return m !== n && !(NUMF[f[0]] && num_(m) === num_(n)); }).map(function (f) { return { f: f[1], a: val(f[0], x), b: val(f[0], y) }; }); };
+  var head = cmp([['project_id', 'Dự án'], ['customer_id', 'Khách nhận báo giá'], ['site', 'Công trình'], ['date', 'Ngày báo giá'], ['status', 'Trạng thái'], ['valid_text', 'Hiệu lực'], ['contact_name', 'Người nhận'], ['contact_phone', 'Số điện thoại'], ['contact_email', 'Email'], ['warranty_text', 'Bảo hành'], ['deliver_place', 'Địa điểm giao'], ['deliver_time', 'Thời gian giao'], ['pay_method', 'Thanh toán'], ['disc_mode', 'Kiểu giảm giá'], ['disc_value', 'Giảm giá'], ['note', 'Ghi chú']].concat(cost ? [['coef', 'Hệ số riêng']] : []), a.q, b.q);
+  var LF = [['name', 'Tên hàng'], ['name_kh', 'Tên theo khách'], ['spec', 'Quy cách'], ['model', 'Model'], ['brand', 'Thương hiệu'], ['origin', 'Xuất xứ'], ['unit', 'ĐVT'], ['qty', 'Số lượng'], ['price', 'Đơn giá'], ['disc_pct', 'CK %'], ['vat_line', 'VAT %'], ['area', 'Khu vực'], ['note', 'Ghi chú']].concat(cost ? [['cost', 'Giá mua'], ['coef', 'Hệ số']] : []);
+  var used = {}, lines = [];
+  a.it.forEach(function (x) {
+    var j = -1; b.it.some(function (y, i) { if (!used[i] && x.id && y.id === x.id) { j = i; return true; } });
+    if (j < 0) b.it.some(function (y, i) { if (!used[i] && !a.it.some(function (z) { return z.id && z.id === y.id; }) && lnNorm_(y.name) === lnNorm_(x.name) && lnNorm_(y.model) === lnNorm_(x.model)) { j = i; return true; } });
+    if (j < 0) return lines.push({ name: x.name, only: 'a', qty: num_(x.qty), price: num_(x.price) });
+    used[j] = 1; var d = cmp(LF, x, b.it[j]); if (d.length) lines.push({ name: x.name, d: d });
+  });
+  b.it.forEach(function (y, i) { if (!used[i]) lines.push({ name: y.name, only: 'b', qty: num_(y.qty), price: num_(y.price) }); });
+  var same = readTable_('QUOTES').filter(function (x) { return x.id === a.q.id; })[0];
+  return { no: quoteNo_(a.q), a: sum(a), b: sum(b), head: head, lines: lines, gone: !same, project: val('project_id', same || a.q), rev: same ? quoteRev_(same) : '' };
+};
+/* Ghi trọn một bản đã chọn (thông tin + dòng hàng). Mã, bản sửa, người lập, liên kết HĐ / PO, ô chỉnh của Báo cáo báo giá giữ theo dữ liệu đang có. */
+ACTIONS.quotePick = function (u, p) {
+  need_(u, 'quotes', 'edit');
+  return withLock_(function () {
+    RT = { user: RT.user, ss: RT.ss };
+    var s = p.side || {}, r = s.quote, its = s.items, rec = r && readTable_('QUOTES').filter(function (x) { return x.id === r.id; })[0];
+    if (!r || !Array.isArray(its) || !its.length) throw new Error('Bản báo giá được chọn không đủ dữ liệu.');
+    if (!rec) throw new Error('Báo giá này đã bị xóa, không ghi lại được.');
+    var before = quoteSnap_(rec), out = keepSystemCols_(Object.assign({}, rec, r), rec, ['id', 'code', 'version', 'created_by', 'created_at', 'converted_to', 'plan', 'rfq_id']);
+    if (rec.converted_to || !readTable_('PROJECTS').some(function (x) { return x.id === out.project_id; })) { out.project_id = rec.project_id; out.customer_id = rec.customer_id; }
+    if (rec.converted_to) out.status = rec.status;
+    out.updated_at = now_();
+    upsert_('QUOTES', out);
+    replaceChildren_('QUOTE_ITEMS', 'quote_id', out.id, its.map(function (x, i) { return Object.assign({}, x, { id: x.id || newId_('QI'), quote_id: out.id, line_no: i + 1 }); }));
+    if (out.project_id !== rec.project_id) quoteMove_(u, out, rec.project_id);
+    audit_(u, 'Chọn bản', 'QUOTES', out.id, out.project_id, quoteNo_(out) + ': giữ ' + (String(p.label || '').slice(0, 60) || 'bản đã chọn') + ' khi hai máy cùng sửa');
+    return { id: out.id, before: before, rev: quoteRev_(out) };
+  });
+};
 function validTerms_(terms) {
   var t = (terms || []).map(function (x, i) { return termNorm_(x, i); });
   var ck = termsCheck_(t); if (t.length && !ck.ok) throw new Error(ck.msg);
@@ -3446,9 +3500,9 @@ ACTIONS.quoteStatus = function (u, p) {
     var q = readTable_('QUOTES').filter(function (x) { return x.id === p.id; })[0]; if (!q) throw new Error('Không tìm thấy báo giá.');
     if (q.converted_to) throw new Error('Báo giá đã chốt, đã chuyển thành ' + q.converted_to + ' nên không đổi trạng thái được.');
     if ((q.status || 'Nháp') === p.status) return { id: q.id, status: p.status, updated_at: q.updated_at };
-    var o = Object.assign({}, q, { status: p.status, updated_at: now_() }); upsert_('QUOTES', o);
+    var rev0 = quoteRev_(q), o = Object.assign({}, q, { status: p.status, updated_at: now_() }); upsert_('QUOTES', o);
     audit_(u, 'Đổi trạng thái', 'QUOTES', q.id, q.project_id, q.code + ': ' + (q.status || 'Nháp') + ' → ' + p.status);
-    return { id: q.id, status: o.status, updated_at: o.updated_at };
+    return { id: q.id, status: o.status, updated_at: o.updated_at, rev0: rev0, rev: quoteRev_(o) };
   });
 };
 /* Bản 209: đầu việc gợi ý khi chốt báo giá, theo loại văn bản. Không có việc nhắc thu tiền / hóa đơn (anh bỏ từ bản 150).
