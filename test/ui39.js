@@ -16,7 +16,7 @@ const SHOT = process.env.SHOT_DIR || '/tmp';
 
   console.log('— 1. Menu Tổng quan có 2 mục');
   const nav = await E(`[...document.querySelectorAll('#nav a[data-k]')].slice(0,2).map(a=>a.dataset.k+':'+a.textContent.trim())`);
-  T('Tổng quan: Công việc hằng ngày, Dashboard', /^tasks:Công việc hằng ngày/.test(nav[0]) && /^dashboard:Dashboard/.test(nav[1]), nav);
+  T('nhóm Hằng ngày (bản 207): Dashboard, Công việc', /^dashboard:Dashboard/.test(nav[0]) && /^tasks:Công việc/.test(nav[1]), nav);
   T('mở app vào thẳng trang Công việc', await E(`location.hash===''||/tasks/.test(location.hash)`) && /Công việc hằng ngày/.test(await E(`document.querySelector('#title').textContent`)));
   T('menu Công việc có số việc cần chú ý', /\d/.test(await E(`(document.querySelector('#nav a[data-k="tasks"] .cnt')||{}).textContent||''`)));
 

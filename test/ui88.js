@@ -12,8 +12,7 @@ const SHOT = process.env.SHOT_DIR || '/tmp';
     if (await E(`!!document.getElementById('leaveBox')`)) { await E(`[...document.querySelectorAll('#modals .ov button')].find(b=>b.textContent.trim()==='Bỏ thay đổi').click()`); }
     await sleep(w || 2800); };
   const NOTOAST = () => E(`document.querySelectorAll('#toasts .toast').forEach(x=>x.remove());1`);
-  const tab = k => E(`(()=>{const b=document.querySelector('#docTabs .dtab[data-k="${k}"]');return b?{st:['ok','need','off'].find(c=>b.classList.contains(c))||'',n:b.querySelector('.dt-n').textContent,tip:b.title||''}:null})()`);
-  const click = k => E(`document.querySelector('#docTabs .dtab[data-k="${k}"]').click()`);
+  const tab = () => E(`(()=>{const e=document.getElementById('scpState');return e?{st:e.classList.contains('need')?'need':'',n:e.textContent,tip:e.title}:null})()`);      // bản 207: nhãn trạng thái của bước đang mở
   const modalBtn = t => E(`(()=>{const b=[...document.querySelectorAll('#modals .ov button')].find(b=>b.textContent.trim()===${JSON.stringify(t)});if(b)b.click();return !!b})()`);
   const closeModals = () => E(`document.querySelectorAll('#modals .ov').forEach(x=>x.remove());1`);
 
@@ -57,7 +56,7 @@ const SHOT = process.env.SHOT_DIR || '/tmp';
   T('đợt nháp: xuất xưởng / bảo hành xám "chưa cần"', rows[8].c === 'hub-off' && rows[9].c === 'hub-off' && /chưa cần/.test(rows[8].t), rows.slice(5).map(r => r.c + ':' + r.t));
   T('mỗi mẫu có nút PDF / Word', await E(`document.querySelectorAll('#docDeliv button[aria-label^="PDF "]').length`) === 6 && await E(`!!document.querySelector('#docDeliv button[aria-label="Word BBGH ${dl1.code}"]')`));
   T('còn link mở phiếu giao đầy đủ; hàng còn lại đã nằm trong đợt nháp nên không hiện bảng nhập nhanh', await E(`!!document.getElementById('lnkDlFull')&&!document.getElementById('quickDeliv')`));
-  T('bản 159: khối hồ sơ kèm theo chuyển lên Thông tin chung', await E(`document.getElementById('pane-info').contains(document.getElementById('attFold'))`));
+  T('bản 207: đang ở bước Giao hàng của dự án, riêng HĐ này', await E(`location.hash`) === '#/project/' + pj.id + '/deliveries/' + hd.id);
   await NOTOAST(); await pg.shot(SHOT + '/s88_1_giao_ho_so.png');
   await E(`document.querySelector('#docDeliv button[aria-label="PDF BBGH ${dl1.code}"]').click()`); await sleep(1500);
   T('bấm PDF → mở xem trước Biên bản giao hàng của đúng đợt', await E(`(()=>{const o=[...document.querySelectorAll('#modals .ov')].pop();return !!o&&!!o.querySelector('iframe')&&o.textContent.includes(${JSON.stringify(dl1.code)})})()`));
@@ -82,7 +81,7 @@ const SHOT = process.env.SHOT_DIR || '/tmp';
   T('BBGNCT nhãn "theo HĐ" khi đợt giao không khai riêng (bản 162: nhãn + Sửa riêng đợt)', await E(`document.querySelectorAll('#docDeliv tbody tr')[2].textContent.includes('theo HĐ')&&!!document.querySelectorAll('#docDeliv tbody tr')[2].querySelector('.att-src .badge')`));
 
   console.log('— 4. Tab Thu tiền');
-  await click('money'); await sleep(300);
+  await go('#/doc/' + hd.id + '/money');
   const mr = await E(`[...document.querySelectorAll('#hubTerms .pt-blk[data-term]')].map(b=>({k:b.dataset.term,name:(b.querySelector('.pt-name')||{}).value||((b.querySelector('.pt-t div')||{}).textContent||''),m:(b.querySelector('.pt-m')||{}).textContent||'',t:b.textContent}))`);      // bản 147: mỗi đợt 1 khối
   T('đợt 1 tạm ứng 30% đã thu đủ "0 ✓"; đợt 2 còn lại; dòng "Đã thu chưa gắn đợt" (bản 96: bảng Điều khoản thanh toán)', /0 ✓/.test(mr[0].m) && mr[1].name === 'Thanh toán sau giao hàng' && /còn [\d.]+$/.test(mr[1].m) && mr[2].k === 'other' && /Đã thu chưa gắn đợt/.test(mr[2].t), mr);
   T('bảng "Đã ghi" có tạm ứng + thanh toán phải thu, không có phải trả; mỗi dòng có in ĐNTU / ĐNTT', await E(`document.querySelectorAll('#hubRecs tbody tr').length`) === 2 && await E(`document.querySelectorAll('#hubRecs button[aria-label^="PDF ĐNTU"]').length===1&&document.querySelectorAll('#hubRecs button[aria-label^="PDF ĐNTT"]').length===1`));
@@ -97,12 +96,12 @@ const SHOT = process.env.SHOT_DIR || '/tmp';
   await go('#/doc/' + hd.id + '/money');
   m = await tab('money');
   T('giao đủ hàng mà còn phải thu → Thu tiền vàng chấm đỏ', m.st === 'need' && /còn phải thu/.test(m.tip), m);
-  g = await tab('giao');
+  await go('#/doc/' + hd.id + '/giao'); g = await tab('giao');
   T('đợt 2 vừa giao xong thiếu xuất xưởng / bảo hành → Giao hàng nhắc lại', g.st === 'need' && g.tip.includes(dl2.code), g);
 
   console.log('— 5. PO mới chưa lưu');
   await go('#/doc/new?type=PO&project=' + pj.id);
-  T('PO mới: Thu tiền xám', (await tab('money')).st === 'off');
+  T('PO mới: không có phần thanh toán (chưa lưu)', !(await E(`!!document.getElementById('docMoney')`)));
   T('PO mới: không gọi bảng đợt giao (chưa lưu)', !(await E(`!!document.getElementById('docDeliv')`)));
 
   console.log('— 6. Nhập nhanh đợt giao ngay trong tab (anh chọn cách "bảng nhập nhanh theo dòng")');

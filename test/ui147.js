@@ -14,6 +14,7 @@ const iso = d => new Date(d.getTime() - d.getTimezoneOffset() * 6e4).toISOString
     if (await E(`!!document.getElementById('leaveBox')`)) { await E(`[...document.querySelectorAll('#modals .ov button')].find(b=>b.textContent.trim()==='Bỏ thay đổi').click()`); }
     await sleep(w || 2800); };
   const NOTOAST = () => E(`document.querySelectorAll('#toasts .toast').forEach(x=>x.remove());1`);
+  const hub = () => E(`[...document.querySelectorAll('#hubTerms .pt-blk[data-kind]')].map(b=>b.dataset.kind)`);
   const blocks = () => E(`[...document.querySelectorAll('#payCondTerms .pt-blk[data-kind]')].map(b=>b.dataset.kind)`);
   const pctOf = k => E(`(()=>{const b=document.querySelector('#payCondTerms .pt-blk[data-kind="${k}"]');const i=b&&b.querySelector('input[aria-label^="Tỷ lệ %"]');return i?Number(i.value):null})()`);
   const pick = async (sel, v) => { await E(`document.querySelector(${JSON.stringify(sel)}).click();1`); await sleep(250); await E(`document.querySelector('.spf.qp .qp-i[data-v="${v}"]').click();1`); await sleep(400); };
@@ -28,21 +29,22 @@ const iso = d => new Date(d.getTime() - d.getTimezoneOffset() * 6e4).toISOString
 
   console.log('— 1. Chế độ xem (chưa bấm Sửa): cùng bố cục khối, chỉ đọc');
   await go('#/doc/' + hd.id + '/money', 3500);
-  T('xem: 2 khối Tạm ứng + Theo từng đợt giao', (await blocks()).join(',') === 'TU,DOT', await blocks());
+  T('xem: 2 khối Tạm ứng + Theo từng đợt giao', (await hub()).join(',') === 'TU,DOT', await hub());
   T('xem: không có ô nhập, không có ô mẫu', await E(`!document.querySelector('#hubTerms input:not([type=checkbox])')&&!document.getElementById('paySel')`));
   const v1 = await E(`document.querySelector('#hubTerms .pt-blk[data-kind="TU"]').textContent`);
   T('xem: tạm ứng ghi 30% = 324.000.000 đ, nút BLTU: có, Khấu trừ 30%/đợt', /30% giá trị HĐ/.test(v1) && /324\.000\.000 đ/.test(v1) && /BLTU: có/.test(v1) && /Khấu trừ: 30%\/đợt/.test(v1), v1);
   T('bỏ 2 nút "Ghi tạm ứng / Ghi thanh toán" ở đầu', await E(`!document.getElementById('btnHubAdv')&&!/Ghi thanh toán/.test(document.querySelector('#docMoney .bar2').textContent)`));
   T('dòng đợt giao nằm trong khối từng đợt, có + Thu', await E(`(()=>{const l=document.querySelector('#hubTerms .pt-blk[data-kind="DOT"] .lot-r');return !!l&&/\\+ Thu/.test(l.textContent)})()`));
-  T('tổng: "Tạm ứng 30% (trừ dần) + từng đợt đến 100% → đủ 100%"', /Tạm ứng 30% \(trừ dần\) \+ từng đợt đến 100% → đủ 100%/.test(await E(`document.getElementById('termSum').textContent`)), await E(`document.getElementById('termSum').textContent`));
   await E(`document.querySelector('#hubTerms .pt-blk[data-kind="TU"] .pt-tg[data-tg="guar"]').click();1`); await sleep(200);
   T('bấm BLTU → mở lớp con bảo lãnh tạm ứng', await E(`!document.querySelector('#hubTerms .pt-blk[data-kind="TU"] .pt-sub[data-sub="guar"]').hidden`));
   await NOTOAST(); await pg.shot(SHOT + '/s147_1_xem.png');
 
   console.log('— 2. Sửa: lớp con, % tự đổi, thêm đợt');
+  await go('#/doc/' + hd.id, 3500);
+  T('tổng: "Tạm ứng 30% (trừ dần) + từng đợt đến 100% → đủ 100%"', /Tạm ứng 30% \(trừ dần\) \+ từng đợt đến 100% → đủ 100%/.test(await E(`document.getElementById('termSum').textContent`)), await E(`document.getElementById('termSum').textContent`));
   await SUA();
   T('sửa: cùng 2 khối, có ô mẫu + "+ Thêm đợt"', (await blocks()).join(',') === 'TU,DOT' && await E(`!!document.getElementById('paySel')&&!!document.getElementById('btnTermAdd')`));
-  T('lớp con BLTU vẫn mở sau khi bấm Sửa (nhớ trạng thái)', await E(`!document.querySelector('#payCondTerms .pt-blk[data-kind="TU"] .pt-sub[data-sub="guar"]').hidden`));
+  T('sang trang HĐ, lớp con BLTU vẫn mở (nhớ trạng thái)', await E(`!document.querySelector('#payCondTerms .pt-blk[data-kind="TU"] .pt-sub[data-sub="guar"]').hidden`));
   T('lớp con khấu trừ đóng sẵn (gọn)', await E(`document.querySelector('#payCondTerms .pt-blk[data-kind="TU"] .pt-sub[data-sub="ded"]').hidden`));
   await E(`(()=>{const i=document.querySelector('#payCondTerms .pt-blk[data-kind="TU"] input[aria-label^="Tỷ lệ %"]');i.value='20';i.dispatchEvent(new Event('input',{bubbles:true}))})();1`); await sleep(200);
   T('đổi tạm ứng 20% → số tiền tự tính 216.000.000 đ', /216\.000\.000 đ/.test(await E(`document.querySelector('#payCondTerms .pt-blk[data-kind="TU"] .pt-amt').textContent`)));

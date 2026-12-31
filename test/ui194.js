@@ -30,7 +30,7 @@ const SHOT = process.env.SHOT_DIR || '/tmp';
   T('lưu 5 dòng riêng từng PO + lựa chọn Để riêng', dl.items && dl.items.length === 5 && (dl.delivery.po_cols.g || [])[0] && dl.delivery.po_cols.g[0][2] === 'R', dl.delivery && dl.delivery.po_cols);
   await E(`location.hash='#/delivery/${dl.delivery.id}'`); await sleep(2500); T('mở lại xem: vẫn gộp 3 hàng, không hỏi', (await mx()).length === 3 && !(await E(`!!document.querySelector('#dlNear')`)), await mx());
   console.log('— Báo cáo giao hàng của PO.02'); await E(`location.hash='#/doc/${b.id}'`); await sleep(2000);
-  await E(`(()=>{const t=[...document.querySelectorAll('[role=tab],.tabs button')].find(x=>/Báo cáo/.test(x.textContent));if(t)t.click()})()`); await sleep(1800);
+  await E(`document.querySelector('#pjTabs a[data-step=delivery]').click()`); await sleep(3000);      // bản 207: báo cáo giao nằm ở bước Giao hàng
   const rows = () => E(`document.querySelectorAll('#repDelivT tbody tr').length`); T('bảng gộp 3 dòng còn 2', await rows() === 2, await rows()); await shot('s194_2_bao_cao.png');
   await E(`document.querySelector('#repSplit').click()`); await sleep(300); T('bật "Tách 2 dòng giống nhau" → 3 dòng', await rows() === 3 && /Tách 2 dòng giống nhau/.test(await E(`document.querySelector('#repSplit').parentNode.textContent`)), await rows());
   await E(`document.querySelector('#repSplit').click()`); await sleep(200); await E(`document.querySelector('#repDelivT tbody .btnSkip').click()`); await sleep(300); T('bấm Không giao ở dòng gộp → tự tách để chọn đúng dòng', await rows() === 3);

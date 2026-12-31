@@ -53,7 +53,7 @@ const iso = d => new Date(d.getTime() - d.getTimezoneOffset() * 6e4).toISOString
   const cp = await E(`window.__cp`);
   T('Chép tin tuần này: gom theo khách, có số HĐ, khoản, QUÁ HẠN, tổng', cp.includes('Công ty Xây dựng Kế hoạch 141') && cp.includes('HĐ-141') && /QUÁ HẠN/.test(cp) && /Tổng: /.test(cp), cp);
   await E(`[...document.querySelectorAll('#view table.t tbody tr')].find(r=>r.textContent.includes(${JSON.stringify(D1.code)})).click();1`); await sleep(2500);
-  T('bấm dòng → mở tab Điều khoản thanh toán của HĐ', await E(`location.hash`) === '#/doc/' + hd.id + '/money');
+  T('bấm dòng → mở phần thanh toán của HĐ ở bước Tài chính (bản 207)', await E(`location.hash`) === '#/project/' + hd.project_id + '/money/' + hd.id);
   T('không lỗi console', !pg.logs.length, pg.logs);
   console.log(`\n${ok} đạt, ${bad} lỗi`); c.proc.kill(); process.exit(0);
 })().catch(e => { console.log('CRASH', e); process.exit(1); });

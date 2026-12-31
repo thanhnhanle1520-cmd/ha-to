@@ -36,7 +36,7 @@ let ok = 0, bad = 0; const T = (n, c, x) => { if (c) { ok++; console.log('  ✓'
   const po = (await A('save', { table: 'docs', rec: { type: 'PO', project_id: pj.id, customer_id: cu.id, vat_pct: 10, sign_date: '2026-12-01' }, items: [{ name: 'Bình ABC 4kg', unit: 'Bình', qty: 10, price: 415000 }] })).data.doc;
   await E(`MEMO={};location.hash='#/doc/${po.id}'`); await sleep(2500); await SUA();
   const bt = await E(`[...document.querySelectorAll('#acts button, #bar button')].map(b=>b.textContent.trim())`);
-  T('1. bỏ nút "Về dự án"; vẫn về dự án qua thanh quy trình', !bt.includes('Về dự án') && await E(`!!document.querySelector('.sbm-pj[href*="project/${pj.id}"]')`), bt);
+  T('1. bỏ nút "Về dự án"; vẫn về dự án qua mã dự án ở đầu thanh bước', !bt.includes('Về dự án') && await E(`!!document.querySelector('.st-pj[href*="project/${pj.id}"]')`), bt);
   T('2. dự án chưa có HĐ → ẩn mục "Lấy dòng hàng từ HĐ"', await E(`(()=>{const b=document.querySelector('#view details.pobox');return !b||b.hidden})()`));
   T('3. không còn nút "DS xuất hóa đơn" trên bảng; nằm trong In / Xuất', await E(`!document.querySelector('#btnInvList') && !!document.querySelector('#btnDocPrint')`));
   await E(`document.querySelector('#btnDocPrint').click()`); await sleep(300);

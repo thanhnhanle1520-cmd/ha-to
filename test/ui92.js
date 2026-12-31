@@ -16,7 +16,7 @@ let ok = 0, bad = 0; const T = (n, c, x) => { if (c) { ok++; console.log('  ✓'
   const keys = await E(`[...document.querySelectorAll('#nav a[data-k]')].map(a=>a.dataset.k)`);
   T('menu không còn Giao hàng, Xuất xưởng, Bảo hành, Chi phí dự án, Tạm ứng, Thanh toán', !['deliveries', 'certs', 'warranties', 'costs', 'advances', 'payments'].some(k => keys.includes(k)), keys);
   T('menu vẫn có Kho, HĐ/PO, Mua hàng, Tờ khai', ['stock', 'docs', 'purchases', 'imports'].every(k => keys.includes(k)), keys);
-  T('nhóm "Tài chính" bỏ, nhóm Kho còn', await E(`(()=>{const g=[...document.querySelectorAll('#nav .grp')].map(e=>e.textContent);return !g.includes('Tài chính')&&g.includes('Kho')})()`));
+  T('bản 207: nhóm Hàng hóa có Kho', await E(`(()=>{const g=[...document.querySelectorAll('#nav .grp')].map(e=>e.textContent);return !g.includes('Tài chính')&&g.includes('Hàng hóa')})()`));
 
   const cu = (await A('save', { table: 'customers', rec: { name: 'Công ty Thử Bản 92' } })).data;
   const pj = (await A('save', { table: 'projects', rec: { name: 'Nhà máy thử 92', customer_id: cu.id } })).data;
@@ -30,16 +30,13 @@ let ok = 0, bad = 0; const T = (n, c, x) => { if (c) { ok++; console.log('  ✓'
   for (const hs of ['#/deliveries', '#/costs', '#/payments', '#/advances', '#/certs', '#/warranties']) { await go(hs, 1500); T(hs + ' vẫn mở được, menu sáng HĐ/PO', await E(`!!document.querySelector('#view').children.length && (document.querySelector('#nav a.on')||{}).dataset?.k==='docs'`), hs); }
 
   console.log('— 93. Tab ít cột thì hẹp');
-  await go('#/doc/' + po.id + '/giao'); await SUA();
-  const wGiao = await E(`document.getElementById('pane-giao').getBoundingClientRect().width`), wLines = await E(`document.getElementById('pane-lines').style.maxWidth`);
-  T('tab Giao hàng & hồ sơ rộng tối đa 1100px (màn 1600px)', wGiao <= 1100 && wGiao > 600, wGiao);
-  T('tab Dòng hàng không giới hạn rộng', wLines === '', wLines);
+  await go('#/doc/' + po.id); await SUA();
+  T('tab Dòng hàng không giới hạn rộng', await E(`document.getElementById('pane-lines').style.maxWidth`) === '');
   await E(`document.querySelectorAll('details.fold').forEach(d=>d.open=true)`); await sleep(300);
   await E(`(document.querySelector('#docTabs .dtab[data-k="info"]')||{click(){}}).click()`); await sleep(300);
   const at = await E(`(()=>{const t=document.querySelector('#pane-info #attFold table.le-fit');if(!t)return null;const i=t.querySelector('tbody input');return {tw:t.getBoundingClientRect().width,iw:i.getBoundingClientRect().width,cw:i.closest('td').getBoundingClientRect().width}})()`);
   T('bảng Chứng từ kèm theo co theo cột (< 950px), ô nhập lấp đầy ô bảng', at && at.tw < 950 && at.iw >= at.cw - 8, at);
-  for (const k of ['costs', 'money']) { await go('#/doc/' + po.id + '/' + k, 2000); const w = await E(`document.getElementById('pane-${k}').getBoundingClientRect().width`); const mx = 1280;      // bản 152: Chi phí 1000 → 1280 (bảng không tràn ngang)
- T('tab ' + k + ' rộng tối đa ' + mx + 'px (bản 96: Điều khoản thanh toán 1280)', w <= mx && w > 500, w); }
+  for (const k of ['giao', 'costs', 'money']) { await go('#/doc/' + po.id + '/' + k, 2600); T('bản 207: phần ' + k + ' của PO ở trang dự án không tràn ngang', await E(`document.documentElement.scrollWidth<=innerWidth&&!!document.querySelector('#docDeliv,#docMoney')`)); }
 
   console.log('— 94. Phiếu giao gọn');
   await go('#/delivery/' + dl.id, 3500); await SUA();

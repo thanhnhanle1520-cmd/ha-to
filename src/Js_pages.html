@@ -109,12 +109,12 @@ PAGES.payplan = function () {
       cols: [{ k: 'due_date', label: 'Hạn', fmt: function (r) { return r.due_date ? h('span', null, D(r.due_date), r.kind === 'TRUOC' ? h('div', { class: 'mut', style: 'font-size:var(--t-s)' }, 'giao dự kiến') : null) : h('span', { class: 'mut' }, '—'); } },
         { k: 'state', label: 'Trạng thái', val: function (r) { return (PP_ST[r.state] || [])[1]; }, fmt: function (r) { var s = PP_ST[r.state] || ['', r.state]; return h('span', { class: 'badge ' + s[0] }, s[1] + (r.state === 'QUA' ? ' ' + (-r.gap) + ' ngày' : r.state === 'SAP' ? ' · còn ' + r.gap + ' ngày' : '')); } },
         { k: 'customer', label: 'Khách hàng', max: 34 }, { k: 'project', label: 'Dự án', max: 30 },
-        { k: 'doc_code', label: 'Văn bản', fmt: function (r) { return h('a', { href: '#/doc/' + r.doc_id + '/money', onclick: function (e) { e.stopPropagation(); } }, drefEl(r.doc_code, r.doc_no)); } },
+        { k: 'doc_code', label: 'Văn bản', fmt: function (r) { return h('a', { href: '#/project/' + r.project_id + '/money/' + r.doc_id, onclick: function (e) { e.stopPropagation(); } }, drefEl(r.doc_code, r.doc_no)); } },
         { k: 'name', label: 'Khoản thu', fmt: function (r) { return h('span', null, ppName(r), r.lot_code ? h('div', { class: 'mut', style: 'font-size:var(--t-s)' }, '↳ ' + r.lot_code + (r.paydoc_date ? ' · đã gửi HS ' + D(r.paydoc_date) : r.docs_late ? ' · chưa gửi HS (hạn ' + D(r.docs_late) + ')' : '')) : null); } },
         { k: 'due', label: 'Phải thu', cls: 'r', fmt: function (r) { return M(r.due); } }, { k: 'got', label: 'Đã thu', cls: 'r', fmt: function (r) { return r.got ? M(r.got) : ''; } },
         { k: 'left', label: 'Còn lại', cls: 'r', fmt: function (r) { return h('b', { class: r.state === 'QUA' ? 'neg' : '' }, M(r.left)); } }],
       foot: function (rows) { var t = rows.reduce(function (a, r) { return a + r.left; }, 0); return h('tr', null, h('td', { colSpan: 8, style: 'text-align:right' }, 'Cộng ' + rows.length + ' khoản'), h('td', { class: 'r' }, h('b', null, M(t)))); },
-      onRow: function (r) { go('doc/' + r.doc_id + '/money'); } }));
+      onRow: function (r) { go('project/' + r.project_id + '/money/' + r.doc_id); } }));
   });
 };
 /* ===== Bản 202: Dashboard 3 tab (Tăng trưởng · Khách hàng · Vận hành). Số lấy từ Code.gs (dashReport_), ở đây chỉ vẽ ===== */

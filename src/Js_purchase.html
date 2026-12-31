@@ -320,10 +320,11 @@ function receiptModal(pu, d, rc) {
 
 /* ---- Tab Mua hàng trong dự án ---- */
 TABS.purchases = function (host, b) {
+  if (b.scope) return pjDocPart(host, b, 'buy');
   var pj = b.project, rows = [];
   (b.flow && b.flow.purchases || []).forEach(function (pu) { pu.lines.forEach(function (l) { rows.push(Object.assign({ pu: pu }, l)); }); });
   var plan = {}; (b.lines || []).forEach(function (l) { plan[l.id] = l.cost_plan != null ? l.cost_plan : l.cost; });
-  if (S.perms.purchases.create) host.appendChild(h('div', { class: 'bar2' }, h('button', { class: 'pri', onclick: function () { go('purchase/new?project=' + pj.id); } }, '+ Đơn mua cho dự án này'), h('span', { class: 'mut' }, 'Có thể gom hàng của nhiều dự án trong cùng 1 đơn ở trang Mua hàng.')));
+  host.appendChild(pjScopeBar(b, 'purchases', S.perms.purchases.create ? h('button', { class: 'pri', title: 'Muốn gom hàng của nhiều dự án vào một đơn: tạo ở trang Mua hàng', onclick: function () { go('purchase/new?project=' + pj.id); } }, '+ Đơn mua cho dự án này') : null));
   host.appendChild(table({ rows: rows, empty: 'Chưa có đơn mua nào cho dự án này.', search: function (r) { return [r.pu.code, r.pu.supplier_name, r.name, r.model].join(' '); },
     cols: [{ k: 'code', label: 'Đơn mua', val: function (r) { return r.pu.code; }, fmt: function (r) { return h('span', { class: 'code' }, r.pu.code); } }, { k: 'sup', label: 'Nhà cung cấp', val: function (r) { return r.pu.supplier_name; }, fmt: function (r) { return r.pu.supplier_name; } },
       { k: 'date', label: 'Ngày đặt', val: function (r) { return r.pu.order_date; }, fmt: function (r) { return D(r.pu.order_date); } }, { k: 'name', label: 'Hàng hóa', fmt: function (r) { return r.name + (r.model ? ' · ' + r.model : ''); } }, { k: 'unit', label: 'ĐVT' },

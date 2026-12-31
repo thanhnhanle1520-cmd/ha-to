@@ -18,8 +18,7 @@ const SHOT = process.env.SHOT_DIR || '/tmp';
   const hd = (await A('save', { table: 'docs', rec: { type: 'HD', project_id: pj.id, customer_id: cu.id, vat_pct: 10, sign_date: '2026-12-01' }, items: [{ name: 'Bình bột 8kg', unit: 'Bình', qty: 10, price: 300000 }] })).data;
   const hid = (hd.doc || hd).id;
   await E(`MEMO={};reloadLookups()`); await sleep(400);
-  await E(`location.hash='#/doc/${hid}'`); await sleep(3000);
-  await E(`[...document.querySelectorAll('button,[role=tab]')].find(b=>b.textContent.trim()==='Chi phí').click();1`); await sleep(800);
+  await E(`location.hash='#/project/${pj.id}/money/${hid}'`); await sleep(3500);      // bản 207: chi phí của HĐ ở bước Tài chính
   await E(`(document.getElementById('btnCostOpen')||{click(){}}).click();1`); await sleep(300);      // bản 151: đang xem → dòng nhập chi phí gập
   const cc = await E(`(()=>{const r=document.querySelector('#docCosts .costadd');if(!r)return {row:false};const d=r.querySelector('td input'),a=d&&d._flatpickr&&d._flatpickr.altInput&&d._flatpickr.altInput.isConnected?d._flatpickr.altInput:null;return {row:true,alt:!!a,vis:a?a.offsetWidth>0:false,val:a?a.value:''}})()`);
   T('hàng thêm chi phí HĐ: ô ngày hiện, mặc định hôm nay', cc.row && cc.alt && cc.vis && /^\d\d\/\d\d\/\d{4}$/.test(cc.val), cc);

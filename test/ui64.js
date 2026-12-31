@@ -22,7 +22,7 @@ const SHOT = process.env.SHOT_DIR || '/tmp';
 
   console.log('— 2. Điện thoại 390px');
   await pg.send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 2, mobile: true });
-  await go('#/project/' + B.pj.id + '/deliveries', 3000);
+  await go('#/project/' + B.pj.id, 3000);
   const hd = await E(`(()=>{const e=document.getElementById('pjHead'),r=e.getBoundingClientRect();return {pos:getComputedStyle(e).position,h:Math.round(r.height),over:document.documentElement.scrollWidth>window.innerWidth+1}})()`);
   T('bản 190, trang dự án: khối đầu trang không dính, cao ≤ 460px, trang không tràn ngang', hd.pos === 'static' && hd.h <= 460 && !hd.over, hd);
   await pg.shot(SHOT + '/s64_1_dien_thoai_dau_trang.png');

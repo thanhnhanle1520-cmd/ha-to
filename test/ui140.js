@@ -32,12 +32,13 @@ const iso = d => new Date(d.getTime() - d.getTimezoneOffset() * 6e4).toISOString
   T('đợt giao đã giao hiện dưới "Theo từng đợt giao" (1 dòng, có Đã gửi HS / + Thu)', lots.length === 1 && /Đã gửi HS|Chưa gửi HS/.test(lots[0]) && /\+ Thu/.test(lots[0]), lots);
   const H = (await A('docHub', { id: hd.id })).data.money;
   T('máy chủ: đợt giao 40 cái = 95% × 432tr − khấu trừ tạm ứng 10% × 400tr', (L => L && L[0] && L[0].pct_amt === 410400000 && L[0].deduct === 40000000)((H.terms.find(t => t.kind === 'DOT') || {}).lots), H.terms);
-  T('tab không báo lỗi tổng %', !/phải bằng 100%/.test(await E(`(document.querySelector('#docTabs .dtab[data-k="money"]')||{}).title||''`)));
+  T('nhãn trạng thái không báo lỗi tổng %', !/phải bằng 100%/.test(await E(`document.getElementById('scpState').title`)));
   await NOTOAST(); await pg.shot(SHOT + '/s140_1_mau_C.png');
   // Đã gửi HS
   await E(`document.querySelector('#hubTerms .lot-r button[aria-label^="Đã gửi hồ sơ"]').click();1`); await sleep(1800);
   T('bấm Đã gửi HS → hiện nhãn "HS dd/mm"', /HS \d\d\/\d\d/.test(await E(`document.querySelector('#hubTerms .lot-r').textContent`)));
-  // QT 90 < DOT 95 → báo lỗi
+  // QT 90 < DOT 95 → báo lỗi (sửa điều kiện ở trang HĐ)
+  await go('#/doc/' + hd.id, 3200); await SUA();
   await E(`(()=>{const i=document.querySelector('#payCondTerms .pt-blk[data-kind="QT"] input[aria-label^="Tỷ lệ %"]');i.value='90';i.dispatchEvent(new Event('input',{bubbles:true}));i.dispatchEvent(new Event('change',{bubbles:true}))})();1`); await sleep(500);
   const tip = await E(`(document.querySelector('#docTabs .dtab[data-k="info"]')||{}).title||''`);
   T('quyết toán 90% < từng đợt 95% → tab Thông tin chung báo cần sửa (bản 159)', /Quyết toán/.test(tip), tip);
@@ -59,8 +60,9 @@ const iso = d => new Date(d.getTime() - d.getTimezoneOffset() * 6e4).toISOString
   const pj2 = (await A('save', { table: 'projects', rec: { name: 'Dự án PO 140', customer_id: cu2.id, status: 'Đang thực hiện' } })).data;
   const po = (await A('save', { table: 'docs', rec: { type: 'PO', project_id: pj2.id, customer_id: cu2.id, sign_date: addD(-2), doc_no: 'PO-140', terms: [{ kind: 'TRUOC', name: 'Thanh toán 100% trước khi giao hàng', pct: 100 }] }, items: [{ name: 'Bình bột 4kg', unit: 'Bình', qty: 10, price: 300000, vat_line: 8 }] })).data.doc;
   T('PO riêng lưu giữ điều khoản TRUOC', (po.terms || []).length === 1 && po.terms[0].kind === 'TRUOC', po.terms);
-  await go('#/doc/' + po.id + '/money'); await SUA();
+  await go('#/doc/' + po.id, 3200); await SUA();
   T('PO riêng: Thông tin chung có khối Điều kiện thanh toán + ô mẫu (bản 159)', await E(`!!document.querySelector('#pane-info #payCondTerms .pt-blk[data-term]')&&!!document.querySelector('#pane-info #paySel')`));
+  await go('#/doc/' + po.id + '/money', 3200);
   const due = await E(`document.querySelector('#hubTerms .pt-blk[data-term="1"]').textContent`);
   T('đợt "Trước khi giao hàng": hạn ghi "trước khi giao"', /trước khi giao/i.test(due), due);
   await NOTOAST(); await pg.shot(SHOT + '/s140_3_po_rieng.png');

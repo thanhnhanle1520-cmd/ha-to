@@ -37,7 +37,7 @@ const iso = d => new Date(d.getTime() - d.getTimezoneOffset() * 6e4).toISOString
   await go('#/doc/' + hd.id + '/money', 3500);
   await E(`(document.getElementById('btnEdit')||{click(){}}).click();1`); await sleep(500);
   T('điều khoản (đang sửa) không còn nút "Nhắc"', await E(`!document.querySelector('#hubTerms .pt-tg[data-tg="remind"]') && !/Nhắc:/.test(document.getElementById('hubTerms').textContent)`));
-  T('thẻ tab điều khoản vẫn báo đợt quá hạn', /Quá hạn|Đến hạn/.test(await E(`document.querySelector('.dtab[data-k="money"]').textContent`)), await E(`document.querySelector('.dtab[data-k="money"]').textContent`));
+  T('nhãn ở bước Tài chính vẫn báo đợt quá hạn', /Quá hạn|Đến hạn/.test(await E(`document.getElementById('scpState').textContent`)), await E(`document.getElementById('scpState').textContent`));
 
   console.log('— 3. Đợt giao: bỏ nút Zalo kế toán, vẫn ghi số hóa đơn');
   await go('#/doc/' + hd.id + '/giao', 3500);
@@ -56,7 +56,7 @@ const iso = d => new Date(d.getTime() - d.getTimezoneOffset() * 6e4).toISOString
   T('ghi vào 🔔 Thông báo', await E(`noteList().some(x=>/theo điều khoản thanh toán/.test(x.m))`));
   await NOTOAST(); await pg.shot(SHOT + '/s150_bao_sau_khi_giao.png');
   await E(`document.getElementById('btnPayInfoGo').click();1`); await sleep(2500);
-  T('"Mở điều khoản thanh toán" → tab điều khoản của HĐ', await E(`location.hash`) === '#/doc/' + hd.id + '/money', await E(`location.hash`));
+  T('"Mở điều khoản thanh toán" → phần thanh toán của HĐ', await E(`location.hash`) === '#/project/' + pj.id + '/money/' + hd.id, await E(`location.hash`));
 
   console.log('— 5. PO không có đợt tính từ giao → giao xong không hiện hộp; vẫn hỏi trước giao (bản 142)');
   await go('#/doc/' + po.id + '/giao', 3500);

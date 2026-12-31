@@ -31,9 +31,9 @@ const iso = d => new Date(d.getTime() - d.getTimezoneOffset() * 6e4).toISOString
 
   console.log('— 2. Dự án: Báo cáo ▾, ⋯, 7 nhóm tab');
   await go('#/project/' + pj.id, 3200);
-  const g = await E(`[...document.querySelectorAll('#pjTabs a')].map(a=>a.textContent)`);
-  T('7 nhóm tab: Tổng quan · Chứng từ · Mua hàng · Giao hàng & hồ sơ · Tài chính · Công việc & dòng thời gian · Hồ sơ tệp', g.join('|') === 'Tổng quan|Chứng từ|Mua hàng|Giao hàng & hồ sơ|Tài chính|Công việc & dòng thời gian|Hồ sơ tệp', g);
-  T('bỏ khối "Quy trình dự án" trùng; còn thanh quy trình trên đầu', !(await E(`/Quy trình dự án/.test(document.getElementById('view').textContent)`)) && await E(`!!document.getElementById('salesBar')`));
+  const g = await E(`[...document.querySelectorAll('#pjTabs a .st-t')].map(a=>a.textContent)`);
+  T('bản 207: Tổng quan · 5 bước (Báo giá → Tài chính) · Công việc · Hồ sơ tệp', g.join('|') === 'Tổng quan|Báo giá|Đơn hàng|Mua hàng|Giao hàng|Tài chính|Công việc|Hồ sơ tệp', g);
+  T('bỏ khối "Quy trình dự án" trùng; còn một thanh bước trên đầu', !(await E(`/Quy trình dự án/.test(document.getElementById('view').textContent)`)) && await E(`document.querySelectorAll('#pjTabs a[data-step]').length===5`));
   T('tên chuẩn ở đầu trang: "Lãi gộp", chú thích có Chi phí khác và cách tính', await E(`(()=>{const t=document.getElementById('pjHead').textContent,tip=[...document.querySelectorAll('#pjHead [title]')].map(x=>x.title).join(' ');return /Lãi gộp/.test(t)&&/Chi phí khác|chưa có giá vốn/.test(tip)&&!/Lợi nhuận gộp|Chi phí phát sinh/.test(t+tip)&&/Doanh thu ghi nhận/.test(tip)})()`), await E(`[...document.querySelectorAll('#pjHead [title]')].map(x=>x.title)`));
   await E(`document.getElementById('btnReport').click()`); await sleep(200);
   T('"Báo cáo ▾": Báo cáo dự án, Gói đối chiếu, Tóm tắt 1 trang', (await E(`[...document.querySelectorAll('.pop button')].map(b=>b.textContent)`)).join('|') === 'Báo cáo dự án (A4, Excel, Zalo)|Gói đối chiếu|Tóm tắt 1 trang');
@@ -47,9 +47,9 @@ const iso = d => new Date(d.getTime() - d.getTimezoneOffset() * 6e4).toISOString
 
   console.log('— 3. Tab con, đường dẫn cũ');
   await go('#/project/' + pj.id + '/certs', 2800);
-  T('link cũ …/certs → nhóm "Giao hàng & hồ sơ", tab con Xuất xưởng đang chọn', await E(`document.querySelector('#pjTabs a.on').textContent`) === 'Giao hàng & hồ sơ' && await E(`document.querySelector('#pjSub a.on').textContent`) === 'Xuất xưởng' && (await E(`[...document.querySelectorAll('#pjSub a')].map(a=>a.textContent)`)).join('|') === 'Giao hàng|Xuất xưởng|Bảo hành');
+  T('link cũ …/certs → bước Giao hàng, tab con Xuất xưởng đang chọn', await E(`document.querySelector('#pjTabs a.on').dataset.step`) === 'delivery' && await E(`document.querySelector('#pjSub a.on').textContent`) === 'Xuất xưởng' && (await E(`[...document.querySelectorAll('#pjSub a')].map(a=>a.textContent)`)).join('|') === 'Giao hàng|Xuất xưởng|Bảo hành');
   await go('#/project/' + pj.id + '/costs', 2800);
-  T('Tài chính: Lãi gộp · Chi phí khác · Tạm ứng · Thanh toán', (await E(`[...document.querySelectorAll('#pjSub a')].map(a=>a.textContent)`)).join('|') === 'Lãi gộp|Chi phí khác|Tạm ứng|Thanh toán');
+  T('link cũ …/costs → Tài chính: Tổng hợp · Lãi gộp · Chi phí khác · Tạm ứng · Thanh toán', (await E(`[...document.querySelectorAll('#pjSub a')].map(a=>a.textContent)`)).join('|') === 'Tổng hợp|Lãi gộp|Chi phí khác|Tạm ứng|Thanh toán');
   await NOTOAST(); await pg.shot(SHOT + '/s101_3_tab_con.png');
   T('Lỗi console: không có', !pg.logs.length, pg.logs);
   if (pg.logs.length) console.log('Lỗi console: ' + JSON.stringify(pg.logs));

@@ -20,11 +20,11 @@ let ok = 0, bad = 0; const T = (n, c, x) => { if (c) { ok++; console.log('  ✓'
   const dl = (await A('save', { table: 'deliveries', force: true, rec: { project_id: pj.id, date: '2026-12-08', status: 'NHAP' }, items: [{ doc_id: po.id, doc_item_id: its[0].id, name: its[0].name, unit: 'Bình', qty: 4 }] })).data.delivery;
 
   console.log('— Dự án → PO (tab Giao hàng) → phiếu giao → Lưu');
-  await go('#/project/' + pj.id); await go('#/doc/' + po.id); await E(`document.querySelector('#docTabs .dtab[data-k="giao"]').click()`); await sleep(800);
-  T('đang ở tab Giao hàng của PO', await H() === '#/doc/' + po.id + '/giao', await H());
+  await go('#/project/' + pj.id); await go('#/doc/' + po.id, 3000); await E(`document.querySelector('#pjTabs a[data-step="delivery"]').click()`); await sleep(2500);
+  T('PO, bấm bước Giao hàng → phần giao hàng của riêng PO', await H() === '#/project/' + pj.id + '/deliveries/' + po.id, await H());
   await go('#/delivery/' + dl.id, 3000); await save(); await back();
-  T('lưu phiếu giao → về lại tab Giao hàng & hồ sơ của PO', await H() === '#/doc/' + po.id + '/giao', await H());
-  await save(); await back();
+  T('lưu phiếu giao → về lại phần giao hàng của PO', await H() === '#/project/' + pj.id + '/deliveries/' + po.id, await H());
+  await go('#/project/' + pj.id); await go('#/doc/' + po.id, 3000); await save(); await back();
   T('lưu PO → về lại trang dự án (không phải chính phiếu giao)', (await H()).indexOf('#/project/' + pj.id) === 0, await H());
   console.log('— Mở phiếu giao từ trang dự án → Lưu');
   await go('#/project/' + pj.id + '/deliveries'); await go('#/delivery/' + dl.id, 3000); await save(); await back();

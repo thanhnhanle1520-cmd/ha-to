@@ -52,7 +52,7 @@ const SHOT = process.env.SHOT_DIR || '/tmp';
 
   console.log('— 3. Báo cáo giao hàng của HĐ');
   await go('#/doc/' + hd.d.id, 3000);
-  await E(`(()=>{const b=[...document.querySelectorAll('button,a,[role=tab]')].find(x=>/^Báo cáo/.test(x.textContent.trim()));b&&b.click()})()`); await sleep(2000);
+  await E(`document.querySelector('#pjTabs a[data-step=delivery]').click()`); await sleep(3000);      // bản 207: báo cáo giao nằm ở bước Giao hàng
   const rows = () => E(`[...document.querySelectorAll('#repDelivT tbody tr')].map(r=>({c:r.className,t:[...r.cells].map(x=>x.textContent.trim())}))`);
   let R = await rows();
   T('dòng tủ tách 2 dòng Thân / Cánh', R.length === 4 && R[1].c === 'rep-canh' && /Cánh/.test(R[1].t[1]) && /Thân/.test(R[0].t[1]), R);

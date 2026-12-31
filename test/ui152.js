@@ -47,7 +47,7 @@ const SHOT = process.env.SHOT_DIR || '/tmp';
   await go('#/doc/' + plId + '/money', 3500);
   const nb = await E(`(document.getElementById('payNeg')||{}).textContent||''`);
   T('phụ lục giảm: báo "giảm giá trị (−6.480.000 đ)", không đợt thu, không nút Thu', /giảm giá trị \(-6\.480\.000 đ\)/.test(nb) && await E(`!document.getElementById('hubTerms') && ![...document.querySelectorAll('#view button')].some(b=>/^\\+?\\s*Thu$/.test(b.textContent.trim()))`), nb);
-  T('có liên kết sang điều khoản HĐ gốc', await E(`document.querySelector('#payNeg a').getAttribute('href')`) === '#/doc/' + hd.id + '/money');
+  T('có liên kết sang điều khoản HĐ gốc', await E(`document.querySelector('#payNeg a').getAttribute('href')`) === '#/project/' + pj.id + '/money/' + hd.id);
   await NOTOAST(); await pg.shot(SHOT + '/s152_3_phu_luc_giam.png');
   T('không lỗi console', !pg.logs.length, pg.logs);
   console.log(`\n${ok} đạt, ${bad} lỗi`); c.proc.kill(); process.exit(0);

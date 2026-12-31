@@ -42,7 +42,7 @@ let PGL = null;
   T('gõ 5 dòng → ô tự giãn (> 80px)', await E(`${FI('Ghi chú')}.offsetHeight`) > 80);
   await E(`(()=>{const t=${FI('Ghi chú')};t.value='';t.dispatchEvent(new Event('input',{bubbles:true}))})()`); await sleep(1500);
   let o = await order();
-  T('thứ tự: Thông tin → Dòng hàng → Chứng từ kèm theo → … → Tệp đính kèm cuối cùng', o[0] === 'docHead' && o.indexOf('docChung') > 0 && o.indexOf('docLines') > 0 && o[o.length - 1] === 'docFiles', o);
+  T('thứ tự (bản 207): tab Thông tin chung có Thông tin → … → Chứng từ → Tệp đính kèm ở cuối; tab Dòng hàng', o[0] === 'docHead' && o.indexOf('docChung') > 0 && o.indexOf('docFiles') === o.indexOf('docChung') + 1 && o[o.length - 1] === 'docLines', o);
   T('kho / chi phí nằm trên Tệp đính kèm', o.indexOf('docCosts') < 0 || o.indexOf('docCosts') < o.indexOf('docFiles'), o);
   const af = await E(`(()=>{const d=document.querySelector('#attFold');return {s:d.querySelector('h4').textContent}})()`);
   T('bản 159: Chứng từ giao hàng (khối Chứng từ), tóm tắt "chưa khai báo"', /Chứng từ giao hàng/.test(af.s) && /chưa khai báo/.test(af.s), af);
@@ -62,7 +62,7 @@ let PGL = null;
   const g2 = await E(`[...document.querySelectorAll('#docHead .fgrp')].map(x=>x.textContent)`);
   T('HĐ: nhóm "Bên mua", "Số và ngày", "Thanh toán"', g2.join('|') === 'Bên mua|Số và ngày|Thanh toán', [g2, await E(`document.querySelector('#docHead h3').textContent+' / '+location.hash+' / '+[...document.querySelectorAll('#docHead .fl')].map(x=>x.textContent).join(',')`)]);
   o = await order();
-  T('HĐ: Dòng hàng ngay sau Thông tin (nội dung HĐ thuộc Thông tin chung từ bản 96), Hồ sơ tệp cuối', o.filter(x => ['hdText', 'payCond', 'payWay', 'docChung'].indexOf(x) < 0)[1] === 'docLines' && o[o.length - 1] === 'docFiles', o);
+  T('HĐ: tab Thông tin chung kết thúc bằng Tệp đính kèm, rồi tab Dòng hàng', o.filter(x => ['hdText', 'payCond', 'payWay', 'docChung'].indexOf(x) < 0).join() === 'docHead,docFiles,docLines', o);
   await full('s72_2_hd.png');
 
   console.log('— 3. Phiếu giao: nhóm, trạng thái 3 nút, chọn văn bản trong khối Hàng giao, mục in gập');

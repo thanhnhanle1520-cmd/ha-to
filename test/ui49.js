@@ -27,7 +27,7 @@ const SHOT = process.env.SHOT_DIR || '/tmp';
 
   console.log('— 1. Tab Lãi');
   await E(`location.hash='#/project/${pj.id}'`); await sleep(2000);
-  T('bản 101: nhóm "Tài chính" có tab con Lãi gộp, Chi phí khác, Tạm ứng, Thanh toán', (await E(`location.hash='#/project/${pj.id}/costs'`), await sleep(2000), await E(`[...document.querySelectorAll('#pjSub a')].map(x=>x.textContent).join('|')`)) === 'Lãi gộp|Chi phí khác|Tạm ứng|Thanh toán' && await E(`document.querySelector('#pjTabs a.on').textContent`) === 'Tài chính');
+  T('bản 101: bước Tài chính có tab con Tổng hợp, Lãi gộp, Chi phí khác, Tạm ứng, Thanh toán', (await E(`location.hash='#/project/${pj.id}/costs'`), await sleep(2000), await E(`[...document.querySelectorAll('#pjSub a')].map(x=>x.textContent).join('|')`)) === 'Tổng hợp|Lãi gộp|Chi phí khác|Tạm ứng|Thanh toán' && await E(`document.querySelector('#pjTabs a.on').dataset.step`) === 'money');
   await E(`location.hash='#/project/${pj.id}/profit'`); await sleep(2000);
   T('cảnh báo "1 dòng chưa có giá vốn"', /1 dòng chưa có giá vốn, lãi đang cao hơn thực tế/.test(await E(`(document.querySelector('.profitbox .pwarn')||{}).textContent||''`)));
   const docs = await E(`[...document.querySelectorAll('.profitbox tr.pdoc')].map(r=>r.textContent)`);

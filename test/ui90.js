@@ -83,6 +83,7 @@ const SHOT = process.env.SHOT_DIR || '/tmp';
   const po = (await A('save', { table: 'docs', rec: { type: 'PO', project_id: pj.id, customer_id: cu.id, sign_date: '2026-12-06', doc_no: 'PO 90' }, items: [{ code: 'BCC-4', name: 'Bình chữa cháy ABC 4kg', unit: 'Bình', qty: 2, price: 400000, vat_line: 10 }] })).data.doc;
   await go('#/doc/' + po.id + '/giao');
   T('PO chưa có đợt giao: tab Giao không có nút In hàng loạt', !(await E(`!!document.getElementById('btnHubBulk')`)));
+  await go('#/doc/' + po.id);
   await E(`document.getElementById('btnDocPrint').click()`); await sleep(300); await E(`document.querySelector('.pop #miBulk').click()`); await sleep(2500);
   T('PO: hộp không có ô Hợp đồng, báo "Chưa có đợt giao nào"', !(await E(`!!document.getElementById('bpHd')`)) && /Chưa có đợt giao nào/.test(await E(`document.getElementById('bpDl').textContent`)) && await E(`document.getElementById('bpSum').textContent`) === 'Chưa chọn chứng từ nào.');
   await closeModals();

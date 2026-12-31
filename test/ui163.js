@@ -22,7 +22,7 @@ const SHOT = process.env.SHOT_DIR || '/tmp';
   await E(`MEMO={};reloadLookups()`); await sleep(400);
   console.log('— 162. Hồ sơ giao hàng');
   await go('#/doc/' + hd.id + '/giao', 3500);
-  T('tab tên "Hồ sơ giao hàng"', await E(`document.querySelector('#docTabs .dtab[data-k="giao"] .dt-t').textContent`) === 'Hồ sơ giao hàng');
+  T('bản 207: phần giao hàng của HĐ ở bước Giao hàng của dự án', await E(`location.hash`) === '#/project/' + pj.id + '/deliveries/' + hd.id && await E(`document.querySelector('#pjTabs a.on').dataset.step`) === 'delivery');
   const row = code => `[...document.querySelectorAll('#docDeliv tbody tr')].find(r=>r.textContent.includes('BBGNCT')&&r.textContent.includes(${JSON.stringify(code)}))`;
   T('đợt không khai riêng: nhãn "theo HĐ" + 1 chứng từ + link "Sửa riêng đợt"', await E(`(()=>{const r=${row(d1.code)};return !!r&&r.querySelector('.att-src .badge').textContent==='theo HĐ'&&/1 chứng từ/.test(r.textContent)&&r.querySelector('a.att-ed').textContent==='Sửa riêng đợt'&&r.querySelector('a.att-ed').getAttribute('href')==='#/delivery/${d1.id}'})()`));
   T('đợt có danh sách riêng: nhãn "riêng đợt" + link "Sửa"', await E(`(()=>{const r=${row(d2.code)};return !!r&&r.querySelector('.att-src .badge').textContent==='riêng đợt'&&r.querySelector('a.att-ed').textContent==='Sửa'})()`));

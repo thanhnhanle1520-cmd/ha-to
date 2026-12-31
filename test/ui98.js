@@ -26,7 +26,7 @@ const iso = d => new Date(d.getTime() - d.getTimezoneOffset() * 6e4).toISOString
   const d2 = (await A('save', { table: 'deliveries', force: true, rec: { project_id: pj.id, date: addD(2), status: 'NHAP' }, items: [{ doc_id: hd.id, doc_item_id: its[0].id, name: its[0].name, unit: 'Cái', qty: 8 }] })).data.delivery;
 
   console.log('— 1. Bảng giao hàng ở tab Báo cáo');
-  await go('#/doc/' + hd.id + '/report', 3800);
+  await go('#/doc/' + hd.id + '/giao', 3800);
   const head = await E(`[...document.querySelectorAll('#repDelivT thead th')].map(x=>x.textContent.trim())`);
   T('cột: STT, Tên hàng, Thương hiệu / Xuất xứ, ĐVT, SL HĐ, 2 cột đợt (mã + ngày), Tổng đã giao, Không giao, Còn lại, Ghi chú', head[0] === 'STT' && head[2] === 'Thương hiệu / Xuất xứ' && head[4] === 'SL HĐ' && head[5].startsWith(d1.code) && head[6].startsWith(d2.code) && /dự kiến/.test(head[6]) && head.slice(7, 11).join('|') === 'Tổng đã giao|Không giao|Còn lại|Ghi chú', head);
   let R = await rows();
@@ -49,7 +49,7 @@ const iso = d => new Date(d.getTime() - d.getTimezoneOffset() * 6e4).toISOString
   T('dòng 2 xám: Không giao 30, còn lại 0, ghi chú "Không giao · Khách không mua"', /rep-skip/.test(R[1].c) && R[1].t[8] === '30' && R[1].t[9] === '0' && /Không giao · Khách không mua/.test(R[1].t[10]), R[1]);
   T('nút đổi thành "Sửa không giao"', R[1].t[11] === 'Sửa không giao');
   T('dưới bảng: 1 dòng không giao trị giá 7.500.000, nhắc làm Phụ lục HĐ', /1 dòng có phần không giao, trị giá 7\.500\.000/.test(await E(`document.getElementById('repSkipNote').textContent`)) && /Phụ lục HĐ/.test(await E(`document.getElementById('repSkipNote').textContent`)));
-  T('thẻ số thêm "Giá trị thực hiện (chưa VAT)" 30.000.000', /Giá trị thực hiện[\s\S]*30\.000\.000/.test(await E(`document.querySelector('#repKpi .kpi-exec').textContent`)));
+  T('dưới bảng ghi giá trị thực hiện 30.000.000 (chưa VAT)', /Giá trị thực hiện 30\.000\.000/.test(await E(`document.getElementById('repSkipNote').textContent`)));
   T('tiêu đề: đã giao 65% (số nguyên, bản 190) theo giá trị thực hiện (19.600.000 / 30.000.000)', /đã giao 65% theo/.test(await E(`document.querySelector('#repDeliv h4').textContent`)), await E(`document.querySelector('#repDeliv h4').textContent`));
   await NOTOAST(); await E(`document.getElementById('repDeliv').scrollIntoView()`); await pg.shot(SHOT + '/s98_1_bao_cao_giao.png');
 
@@ -67,15 +67,15 @@ const iso = d => new Date(d.getTime() - d.getTimezoneOffset() * 6e4).toISOString
   console.log('— 4. Ảnh hưởng tab Giao hàng + bỏ đánh dấu');
   await go('#/doc/' + hd.id + '/giao', 3500);
   T('nhập nhanh đợt giao không còn dòng bình bột (đã không giao)', !(await E(`[...document.querySelectorAll('#qdLines tbody tr')].some(r=>/Bình bột/.test(r.textContent))`)));
-  await go('#/doc/' + hd.id + '/report', 3800);
+  await go('#/doc/' + hd.id + '/giao', 3800);
   await E(`document.querySelector('#repDelivT tbody tr[data-id="${its[1].id}"] .btnSkip').click()`); await sleep(500);
   await E(`${btn('Bỏ đánh dấu')}.click()`); await sleep(3500);
   R = await rows();
-  T('Bỏ đánh dấu → dòng 2 còn lại 30 như cũ, mất thẻ Giá trị thực hiện', R[1].t[9] === '30' && !(await E(`!!document.querySelector('#repKpi .kpi-exec')`)), R[1].t);
+  T('Bỏ đánh dấu → dòng 2 còn lại 30 như cũ, mất dòng Giá trị thực hiện', R[1].t[9] === '30' && !(await E(`!!document.getElementById('repSkipNote')`)), R[1].t);
 
   console.log('— 5. Điện thoại');
   await pg.send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
-  await go('#/doc/' + hd.id + '/report', 3500);
+  await go('#/doc/' + hd.id + '/giao', 3500);
   T('điện thoại: trang không tràn ngang, bảng cuộn trong khung', await E(`document.documentElement.scrollWidth<=392&&!!document.querySelector('#repDelivT').closest('.tw')`));
   T('Lỗi console: không có', !pg.logs.length, pg.logs);
   if (pg.logs.length) console.log('Lỗi console: ' + JSON.stringify(pg.logs));

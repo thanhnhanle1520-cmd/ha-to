@@ -12,7 +12,7 @@ const SHOT = process.env.SHOT_DIR || '/tmp';
     if (await E(`!!document.getElementById('leaveBox')`)) { await E(`[...document.querySelectorAll('#modals .ov button')].find(b=>b.textContent.trim()==='Bỏ thay đổi').click()`); }
     await sleep(w || 3000); };
   const NOTOAST = () => E(`document.querySelectorAll('#toasts .toast').forEach(x=>x.remove());1`);
-  const tab = k => E(`(()=>{const b=document.querySelector('#docTabs .dtab[data-k="${k}"]');return b?{st:['ok','need','off'].find(c=>b.classList.contains(c))||'',n:b.querySelector('.dt-n').textContent,tip:b.title||''}:null})()`);
+  const tab = () => E(`(()=>{const e=document.getElementById('scpState');return e?{st:e.classList.contains('need')?'need':'',n:e.textContent,tip:e.title}:null})()`);      // bản 207: nhãn trạng thái của bước đang mở
   const keys = () => E(`[...document.querySelectorAll('#docTabs .dtab')].map(b=>b.dataset.k).join()`);
   const num = s => Number(String(s).replace(/\./g, '').replace(/[^\d-]/g, ''));
 
@@ -30,9 +30,9 @@ const SHOT = process.env.SHOT_DIR || '/tmp';
 
   console.log('— 1. Tab Mua hàng');
   await go('#/doc/' + hd.id + '/buy');
-  T('HĐ có tab Mua hàng (sau Điều khoản thanh toán) và Báo cáo (trước Hồ sơ tệp) — bản 96 gộp Điều khoản + Thu tiền', await keys() === 'info,lines,money,buy,giao,costs,report,files', await keys());
+  T('đường dẫn cũ …/buy → bước Mua hàng của dự án, riêng HĐ này (bản 207)', await E(`location.hash`) === '#/project/' + pj.id + '/purchases/' + hd.id);
   const b = await tab('buy');
-  T('1 dòng chưa có giá vốn → tab Mua hàng vàng chấm đỏ, ghi số dòng', b.st === 'need' && b.n === 'Thiếu giá vốn 1 dòng', b);
+  T('1 dòng chưa có giá vốn → nhãn vàng, ghi số dòng', b.st === 'need' && b.n === 'Thiếu giá vốn 1 dòng', b);
   const rows = await E(`[...document.querySelectorAll('#buyLines tbody tr')].map(r=>({c:r.className,t:[...r.cells].map(x=>x.textContent)}))`);
   T('dòng có đơn mua: giá vốn 300.000, nguồn "Đơn mua", ghi số đơn mua', rows[0].t[6] === '300.000' && rows[0].t[10] === 'Đơn mua' && rows[0].t[11].includes(pu.code) && rows[0].c === '', rows[0]);
   T('dòng chưa có giá vốn: nền vàng, nguồn "Chưa có giá vốn"', rows[1].c === 'hub-miss' && rows[1].t[10] === 'Chưa có giá vốn', rows[1]);
@@ -59,7 +59,7 @@ const SHOT = process.env.SHOT_DIR || '/tmp';
   await A('save', { table: 'docs', rec: g.doc, items: g.items.map(x => /Lắp đặt/.test(x.name) ? Object.assign({}, x, { cost: 1200000 }) : x) });
   await go('#/doc/' + hd.id + '/buy');
   const b2 = await tab('buy');
-  T('nhập giá mua tay cho dòng còn lại → tab Mua hàng ✓, nguồn "Nhập tay"', b2.st === 'ok' && await E(`document.querySelectorAll('#buyLines tbody tr')[1].cells[10].textContent`) === 'Nhập tay', b2);
+  T('nhập giá mua tay cho dòng còn lại → hết nhãn vàng, nguồn "Nhập tay"', b2.st === '' && !b2.n && await E(`document.querySelectorAll('#buyLines tbody tr')[1].cells[10].textContent`) === 'Nhập tay', b2);
 
   console.log('— 4. PO thuộc HĐ (không dùng tính lãi)');
   const po = (await A('save', { table: 'docs', rec: { type: 'PO', project_id: pj.id, customer_id: cu.id, parent_id: hd.id, sign_date: '2026-12-06', doc_no: 'PO 89' }, items: [{ code: 'BCC-4', name: 'Bình chữa cháy ABC 4kg', unit: 'Bình', qty: 2, price: 400000, vat_line: 10 }] })).data.doc;
@@ -71,13 +71,13 @@ const SHOT = process.env.SHOT_DIR || '/tmp';
   console.log('— 5. Người không xem được chi phí / lãi');
   await E(`S.perms.canCost=false`);
   await go('#/doc/' + hd.id + '/report');
-  T('không có tab Mua hàng', !(await keys()).includes('buy'), await keys());
-  T('Báo cáo vẫn có giao hàng / thu tiền nhưng không có giá vốn, lãi', await E(`document.querySelectorAll('#repKpi .kpi').length`) === 4 && !(await E(`!!document.getElementById('repProfit')`)) && !(await E(`/Giá vốn|Lãi/.test(document.getElementById('docReport').textContent)`)));
+  T('không có bảng Lãi, không có bảng giá vốn', await E(`!document.getElementById('pjProfit')&&!document.getElementById('buyLines')`));
+  T('vẫn có phần thanh toán, không có giá vốn, lãi', await E(`!!document.getElementById('docMoney')&&!document.getElementById('repProfit')&&!document.getElementById('docReport')`) && !(await E(`/Giá vốn|Lãi/.test(document.getElementById('view').textContent)`)));
   await E(`S.perms.canCost=true`);
 
   console.log('— 6. HĐ mới chưa lưu');
   await go('#/doc/new?type=HD&project=' + pj.id);
-  T('HĐ mới: Mua hàng, Báo cáo xám', (await tab('buy')).st === 'off' && (await tab('report')).st === 'off');
+  T('HĐ mới: chỉ có 2 tab nhập, không có Mua hàng, Báo cáo', await keys() === 'info,lines' && await E(`!document.getElementById('docReport')&&!document.getElementById('docBuy')`), await keys());
 
   console.log('— 7. Điện thoại');
   await pg.send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 1, mobile: true });

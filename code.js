@@ -3,7 +3,7 @@
  * Dữ liệu: Google Sheet (script gắn trực tiếp vào file). Giao diện: Index.html
  * Chạy hàm setup() một lần để tạo các sheet, rồi Deploy > Web app.
  */
-const APP_VERSION = '1.193.0';
+const APP_VERSION = '1.194.0';
 const TZ = 'Asia/Ho_Chi_Minh';
 const PRICE_SHEETS = ['DuLieu_Chung', 'Trang tính1']; // sheet bảng giá (cập nhật trực tiếp trên trang tính)
 const CACHE_TTL = 600;      // giây (10 phút); keepWarm làm mới mỗi 5 phút nên cache luôn nóng
@@ -1804,11 +1804,62 @@ function salesSteps_(pr) {
   for (var j = out.length - 1; j >= 0; j--) if (out[j].state === 'todo' || out[j].state === 'part') { out[j].now = true; break; }
   return out;
 }
+/* ===== Bản 207: 5 bước của dự án (thanh bước ở trang dự án và trên BG / HĐ / PO / phiếu giao) =====
+   Báo giá, Đơn hàng, Giao hàng lấy đúng trạng thái của salesSteps_; Mua hàng theo % đã đặt (calcProject_ buy); Tài chính theo số đã thu so với giá trị ký có VAT.
+   state giống salesSteps_: done | part | todo | off. Chỉ đọc. */
+function pjPaid_(pid) {      // tiền khách đã trả: thanh toán (trừ phiếu phải trả) + tạm ứng
+  var o = { paid: 0, adv: 0 };
+  readTable_('PAYMENTS').forEach(function (x) { if (x.project_id === pid && x.kind !== 'PHAI_TRA') o.paid += num_(x.amount); });
+  readTable_('ADVANCES').forEach(function (x) { if (x.project_id === pid) o.adv += num_(x.amount); });
+  o.got = round_(o.paid + o.adv); return o;
+}
+function pjSteps_(pr, sales) {
+  var c = calcProject_(pr.id), by = {}, got = pjPaid_(pr.id).got; (sales || salesSteps_(pr)).forEach(function (x) { by[x.key] = x; });
+  var has = c.value > 0, b = c.buy, shipped = by.delivery.state === 'done', vv = round_(c.value_vat);
+  return [
+    { key: 'quote', state: by.quote.state },
+    { key: 'doc', state: by.doc.state, pct: by.doc.pct },
+    { key: 'buy', state: !has ? 'off' : b.ordered_pct >= 0.999 || shipped ? 'done' : b.any ? 'part' : 'todo', pct: b.ordered_pct },
+    { key: 'delivery', state: by.delivery.state, pct: by.delivery.pct },
+    { key: 'money', state: !has && !got ? 'off' : vv > 0 && got >= vv - 1 ? 'done' : got > 0 || c.revenue > 0 ? 'part' : 'todo', pct: vv > 0 ? Math.min(1, got / vv) : 0 }
+  ];
+}
+/* Bản 207: số liệu bước Tài chính của cả dự án — các đợt thanh toán (đọc lại payMoney_ của từng HĐ / PO riêng) và lãi lúc báo giá so với hiện tại. */
+ACTIONS.projectMoney = function (u, p) {
+  need_(u, 'projects', 'view');
+  var pr = readTable_('PROJECTS').filter(function (x) { return x.id === p.id; })[0]; if (!pr) throw new Error('Không tìm thấy dự án.');
+  var c = calcProject_(pr.id), td = today_(), ix = index_(), res = { pay: null, profit: null };
+  if (can_(u, 'payments', 'view') || can_(u, 'advances', 'view')) {
+    var rows = [], g = pjPaid_(pr.id);
+    (ix.docsByProject[pr.id] || []).forEach(function (d) {
+      if (!(d.type === 'HD' || (d.type === 'PO' && !d.parent_id))) return;
+      var m = docHub_(d, u).money; if (!m) return;
+      var put = function (t, o) {
+        var r = Object.assign({ doc_id: d.id, doc_code: d.code, doc_no: d.doc_no || '', idx: t.idx, kind: t.kind || '', name: t.name, auto: !!m.auto, due_date: t.due_date || '', due: round_(t.due), got: round_(t.got), left: round_(t.left), wait: !!t.wait, remind: t.remind }, o || {});
+        r.gap = r.due_date ? dayGap_(r.due_date, td) : null; r.state = r.due > 0 && r.left <= 0 ? 'THU' : payState_(r); rows.push(r);
+      };
+      m.terms.forEach(function (t) {
+        if (t.kind !== 'DOT') return put(t);
+        if (!(t.lots || []).length) return put(t, { wait: true });
+        t.lots.forEach(function (l) { put(Object.assign({}, t, { due_date: l.due_date, due: l.due, got: l.got, left: l.left }), { lot_code: l.code, delivery_id: l.delivery_id }); });
+      });
+    });
+    res.pay = { rows: rows, due: round_(rows.reduce(function (a, r) { return a + r.due; }, 0)), got: g.got, adv: round_(g.adv), value_vat: round_(c.value_vat), revenue_vat: round_(c.revenue_vat), owe: round_(c.revenue_vat - g.got) };
+  }
+  if (canCost_(u)) {
+    var plan = 0; c.basis_lines.forEach(function (l) { plan += lExec_(l) * (l.cost_plan != null ? l.cost_plan : l.cost); });
+    var col = function (v, k, o) { return { value: round_(v), cost: round_(k), other: round_(o), profit: round_(v - k - o), margin: v > 0 ? (v - k - o) / v : 0 }; };
+    res.profit = { plan: col(c.value_exec, plan, 0), now: col(c.value_exec, c.cost_goods_exec, c.cost_hato), done: col(c.revenue, c.cogs, c.cost_hato),
+      missing: c.lines.filter(function (l) { return l.in_basis && noCost_(l); }).length };
+  }
+  return res;
+};
 ACTIONS.projectSteps = function (u, p) {
   need_(u, 'projects', 'view');
   var pr = readTable_('PROJECTS').filter(function (x) { return x.id === p.id; })[0];
   if (!pr) throw new Error('Không tìm thấy dự án.');
-  return { project: { id: pr.id, code: pr.code, name: pr.name }, steps: salesSteps_(pr) };
+  var st = salesSteps_(pr);
+  return { project: { id: pr.id, code: pr.code, name: pr.name }, steps: st, five: pjSteps_(pr, st) };
 };
 /* Bản 88: chứng từ liên kết của một HĐ / PO / PLHĐ cho các tab trong trang văn bản (chỉ đọc, không đổi dữ liệu):
    - đợt giao có hàng của văn bản (TBGH / BBGH / BBGNCT cùng số GH), xuất xưởng + bảo hành theo đợt, hồ sơ kèm theo;
@@ -1979,6 +2030,7 @@ function payMoney_(d, ix, c, e, total, deliv) {
 /* ===== Bản 141: kế hoạch thu tiền — mọi khoản còn phải thu của HĐ / PO riêng (có điều khoản), mỗi đợt giao "theo từng đợt" là 1 khoản.
    state: QUA quá hạn · SAP tới lúc nhắc · SAU chưa tới lúc nhắc · TRUOC thu trước khi giao (hạn = ngày giao dự kiến gần nhất) · CHUA chưa có hạn.
    bucket theo hạn: QUA · TUAN (tới Chủ nhật tuần này) · THANG (hết tháng này) · THANG_SAU · SAU · CHUA. Chỉ đọc lại payMoney_ (không tính riêng). */
+function payState_(r) { return r.gap == null ? (r.kind === 'TRUOC' ? 'TRUOC' : 'CHUA') : r.gap < 0 ? 'QUA' : r.kind === 'TRUOC' ? 'TRUOC' : r.remind != null && r.gap <= r.remind ? 'SAP' : 'SAU'; }
 function payPlan_(u) {
   var td = today_(), projs = mapBy_(readTable_('PROJECTS'), 'id'), rows = [], dedLeft = {};
   var wd = new Date(td + 'T00:00:00Z').getUTCDay(), weekEnd = addDays_(td, wd === 0 ? 0 : 7 - wd), monEnd = addDays_(addMonths_(td.slice(0, 8) + '01', 1), -1), mon2End = addDays_(addMonths_(td.slice(0, 8) + '01', 2), -1);
@@ -2001,7 +2053,7 @@ function payPlan_(u) {
   rows.forEach(function (r) {
     r.id = r.key;                                   // bản 144: bảng chọn dòng theo id → mỗi khoản 1 id riêng (trước đây không có id nên tích 1 = chọn hết)
     r.gap = r.due_date ? dayGap_(r.due_date, td) : null;
-    r.state = r.gap == null ? (r.kind === 'TRUOC' ? 'TRUOC' : 'CHUA') : r.gap < 0 ? 'QUA' : r.kind === 'TRUOC' ? 'TRUOC' : r.remind != null && r.gap <= r.remind ? 'SAP' : 'SAU';
+    r.state = payState_(r);
     r.bucket = !r.due_date ? 'CHUA' : r.due_date < td ? 'QUA' : r.due_date <= weekEnd ? 'TUAN' : r.due_date <= monEnd ? 'THANG' : r.due_date <= mon2End ? 'THANG_SAU' : 'SAU';
   });
   rows.sort(function (a, b) { return String(a.due_date || '9999').localeCompare(String(b.due_date || '9999')) || String(a.customer).localeCompare(String(b.customer)) || a.idx - b.idx; });
@@ -2211,7 +2263,7 @@ ACTIONS.projectBundle = function (u, p) {
     payments: readTable_('PAYMENTS').filter(function (x) { return x.project_id === pr.id && x.kind !== 'PHAI_TRA'; }).map(function (x) { return { id: x.id, date: x.date, amount: num_(x.amount), note: x.note || '' }; }).sort(function (a, b) { return String(a.date).localeCompare(String(b.date)); })
   };
   flow.purchases = purchasesOfProject_(pr.id);
-  steps.buy = c.buy;
+  steps.buy = c.buy; var sales = salesSteps_(pr);
   if (cost) flow.costs = (index_().costsByProject[pr.id] || []).map(function (x) { return { id: x.id, date: x.date, type: x.type, amount: num_(x.amount), payer: x.payer, note: x.note || '' }; }).sort(function (a, b) { return String(a.date).localeCompare(String(b.date)); });
   var custs = projectCustomers_(pr, c, docsOut, qsP, cost);
   flow.quotes.forEach(function (q) { var x = qsP.filter(function (y) { return y.id === q.id; })[0]; q.customer_id = custOfQuote_(x); q.customer_name = customerName_(q.customer_id); });
@@ -2222,7 +2274,7 @@ ACTIONS.projectBundle = function (u, p) {
   Object.keys(lk).forEach(function (k) { lk[k].links.forEach(function (x) { lkOf[x.it.id] = x.m.to; }); });
   c.lines.forEach(function (l) { if (l.doc_type === 'PO') l.ref_link = lkOf[l.id] || ''; });
   if (cost) { c.n_nocost = c.lines.filter(function (l) { return l.in_basis && l.delivered > 0 && noCost_(l); }).length; c.n_nocost_plan = c.lines.filter(function (l) { return l.in_basis && noCost_(l); }).length; }      // bản 190: còn dòng chưa có giá vốn thì không hiện lãi
-  return { deliv_def: { place: placeDef_(pr, hdE.place), receiver: hdE.receiver || '' }, project: pr, customer: cust, summary: maskProjectCalc_(u, c), lines: c.lines, lines_merged: linesMerge_(c.lines.filter(function (l) { return l.in_basis !== false; }), ['qty', 'ordered', 'received', 'delivered', 'skip', 'remaining']), docs: docsOut, breakdown: breakdown, money: mon, steps: steps, flow: flow, sales: salesSteps_(pr), customers: custs, imports: imports, imp_warn: cost ? impTaxDupWarn_(pr.id) : null };
+  return { deliv_def: { place: placeDef_(pr, hdE.place), receiver: hdE.receiver || '' }, project: pr, customer: cust, summary: maskProjectCalc_(u, c), lines: c.lines, lines_merged: linesMerge_(c.lines.filter(function (l) { return l.in_basis !== false; }), ['qty', 'ordered', 'received', 'delivered', 'skip', 'remaining']), docs: docsOut, breakdown: breakdown, money: mon, steps: steps, flow: flow, sales: sales, five: pjSteps_(pr, sales), customers: custs, imports: imports, imp_warn: cost ? impTaxDupWarn_(pr.id) : null };
 };
 
 // ---------- Lưu ----------

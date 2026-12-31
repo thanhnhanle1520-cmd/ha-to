@@ -184,7 +184,7 @@ document.addEventListener('click', function (e) { if (!spdOn() || !window.hatoSp
 var busyN = 0;
 function busy(d) { busyN += d; var l = $('#loading'); l.style.transform = busyN > 0 ? 'scaleX(.7)' : 'scaleX(1)'; if (busyN <= 0) { busyN = 0; setTimeout(function () { l.style.transform = 'scaleX(0)'; }, 250); } /* bản 47: chạy bằng transform, không đổi width */ }
 /* ---- Gọi máy chủ + bộ nhớ đệm phía trình duyệt (mở trang tức thì, tự cập nhật ngầm) ---- */
-var MEMO = {}, READS = { khNames: 1, khSrc: 1, docTplList: 1, docTplCheck: 1, docTplFile: 1, certItems: 1, deliveryRecvGap: 1, docDelivReport: 1, quotePriceHistory: 1, quoteReportDef: 1, projectReport: 1, docCopyDraft: 1, projectTimeline: 1, quoteMatchLines: 1, quoteSites: 1, catalogUsage: 1, catalogDupes: 1, stockImportCheck: 1, stockList: 1, stockCard: 1, stockReport: 1, stockNocode: 1, stockVoucherList: 1, stockVoucherGet: 1, stockAt: 1, stockCloses: 1, stockForDoc: 1, dataRows: 1, deletePreview: 1, dupCodes: 1, deliveryBasis: 1, list: 1, get: 1, projectBundle: 1, projectProfit: 1, deliveryStats: 1, deliverable: 1, dashboard: 1, dashReport: 1, oldStatsGet: 1, catalogList: 1, catalogSearch: 1, coefGet: 1, hdDefaults: 1, getConfig: 1, history: 1, todayList: 1, taskList: 1, taskHistory: 1, reconcile: 1, catalogHistory: 1, lastPrices: 1, customerBundle: 1, supplierList: 1, purchaseList: 1, purchaseGet: 1, buyableLines: 1, importList: 1, importGet: 1, importPrepare: 1, importLinesFor: 1, importReport: 1, invoiceNames: 1 };
+var MEMO = {}, READS = { projectMoney: 1, khNames: 1, khSrc: 1, docTplList: 1, docTplCheck: 1, docTplFile: 1, certItems: 1, deliveryRecvGap: 1, docDelivReport: 1, quotePriceHistory: 1, quoteReportDef: 1, projectReport: 1, docCopyDraft: 1, projectTimeline: 1, quoteMatchLines: 1, quoteSites: 1, catalogUsage: 1, catalogDupes: 1, stockImportCheck: 1, stockList: 1, stockCard: 1, stockReport: 1, stockNocode: 1, stockVoucherList: 1, stockVoucherGet: 1, stockAt: 1, stockCloses: 1, stockForDoc: 1, dataRows: 1, deletePreview: 1, dupCodes: 1, deliveryBasis: 1, list: 1, get: 1, projectBundle: 1, projectProfit: 1, deliveryStats: 1, deliverable: 1, dashboard: 1, dashReport: 1, oldStatsGet: 1, catalogList: 1, catalogSearch: 1, coefGet: 1, hdDefaults: 1, getConfig: 1, history: 1, todayList: 1, taskList: 1, taskHistory: 1, reconcile: 1, catalogHistory: 1, lastPrices: 1, customerBundle: 1, supplierList: 1, purchaseList: 1, purchaseGet: 1, buyableLines: 1, importList: 1, importGet: 1, importPrepare: 1, importLinesFor: 1, importReport: 1, invoiceNames: 1 };
 var WRITES = { oldStatsSave: 1, khSyncApply: 1, listSave: 1, certSyncApply: 1, docTplSave: 1, docTplUse: 1, docTplSwitch: 1, docPayChk: 1, invoiceSent: 1, invoiceMark: 1, delivPaydoc: 1, settleRemove: 1, settleSend: 1, settleReopen: 1, settlePaid: 1, settleDeclChannel: 1, settleOpen: 1, settleSave: 1, settleLineSave: 1, settleLineRemove: 1, settleCostUnlink: 1, projectAutoStatus: 1, docItemSkip: 1, poLinkSet: 1, quoteApplyPlan: 1, quotePlanSave: 1, copyPurchase: 1, importAutoAlloc: 1, quoteAliasSave: 1, costBalanceQuote: 1, importSetCodes: 1, purchaseSetCodes: 1, stockNocodeSet: 1, catalogRemove: 1, catalogMerge: 1, catalogAddMany: 1, stockVoucherSave: 1, stockVoucherRemove: 1, stockPickSet: 1, stockLock: 1, deleteRecords: 1, renumberCode: 1, syncDocFromQuote: 1, projectArchive: 1, saveImage: 1, ensureRetail: 1, save: 1, remove: 1, reviseQuote: 1, convertQuote: 1, saveConfig: 1, saveUser: 1, uploadFile: 1, catalogSave: 1, catalogImport: 1, coefSave: 1, copyQuote: 1, copyProject: 1, taskSave: 1, taskDone: 1, taskRemove: 1, setFileKind: 1, supplierSave: 1, supplierRemove: 1, purchaseSave: 1, purchaseRemove: 1, receiptSave: 1, receiptRemove: 1, importSave: 1, importRemove: 1, importAllocSet: 1, endBidding: 1, resetData: 1 };
 var MEMO_TTL = 300000, REVAL_AFTER = 15000;
 function raw(action, payload, quiet) {
@@ -561,7 +561,7 @@ function actsNorm_(acts) {
   }
   return acts.map(function (b, i) { return { b: b, i: i, r: actRank_(b) }; }).sort(function (x, y) { return x.r - y.r || x.i - y.i; }).map(function (x) { return x.b; });
 }
-function setTitle(t, acts) { $('#title').textContent = t; $('#title').title = ''; var a = $('#acts'); a.innerHTML = ''; actsNorm_(acts).forEach(function (x) { a.appendChild(x); }); document.title = t + ' - HA TO'; barFit(); }
+function setTitle(t, acts) { var cr = $('#crumb'); if (cr) cr.remove(); $('#title').textContent = t; $('#title').title = ''; var a = $('#acts'); a.innerHTML = ''; actsNorm_(acts).forEach(function (x) { a.appendChild(x); }); document.title = t + ' - HA TO'; barFit(); }
 /* Bản 195: đầu trang không đủ chỗ (máy tính bảng, cửa sổ thu nhỏ) → nút phụ dồn vào ⋯ theo thứ tự việc phụ, In / Xuất; nút Lưu / Sửa / nút chính luôn ở ngoài.
    Điện thoại (≤ 760px) giữ hàng nút vuốt ngang như cũ. Nút gốc chỉ ẩn, mục trong ⋯ bấm hộ nút gốc. */
 var BARF = { busy: false, t: 0 };
@@ -2622,11 +2622,11 @@ function menuBtn(label, items, attrs, noCaret) {
   return b;
 }
 /* Menu theo nhóm nghiệp vụ */
-var MENU_GROUPS = [     // bản 33: xếp theo dòng công việc: bán → mua → kho / giao → tiền
-  ['Tổng quan', [['tasks', 'Công việc hằng ngày'], ['dashboard', 'Dashboard']]],     // bản 39: công việc có trang riêng, Dashboard chỉ báo cáo
-  ['Kinh doanh', [['customers', 'Khách hàng'], ['projects', 'Dự án'], ['quotes', 'Báo giá'], ['docs', 'HĐ / PO / Phụ lục HĐ'], ['settles', 'Quyết toán']]],     // bản 148: bỏ Kế hoạch thu tiền khỏi menu (anh Nhân 18/12: nghiệp vụ không ở đây; trang vẫn mở được bằng #/payplan)     // bản 120: Quyết toán     // bản 61: khách → dự án → báo giá → HĐ liền mạch
-  ['Hàng hóa & Mua hàng', [['pricelist', 'Bảng giá'], ['purchases', 'Mua hàng'], ['imports', 'Tờ khai nhập khẩu']]],     // bản 61: Bảng giá về nhóm hàng hóa (mã hàng, giá mua, NCC)
-  ['Kho', [['stock', 'Kho Nhập - Xuất - Tồn']]],     // bản 92: Giao hàng, Xuất xưởng, Bảo hành, Chi phí, Tạm ứng, Thanh toán vào qua tab trong PO/HĐ (và tab Dự án); trang cũ vẫn mở bằng đường dẫn
+var MENU_GROUPS = [     // bản 207: việc hằng ngày → nơi làm việc (Dự án) → danh sách để tra cứu → hàng hóa. Khóa trang và quyền giữ nguyên
+  ['Hằng ngày', [['dashboard', 'Dashboard'], ['tasks', 'Công việc']]],
+  ['Làm việc', [['projects', 'Dự án'], ['customers', 'Khách hàng']]],
+  ['Tra cứu', [['quotes', 'Báo giá'], ['docs', 'HĐ / PO / Phụ lục'], ['purchases', 'Mua hàng'], ['settles', 'Quyết toán']]],     // Kế hoạch thu tiền, phiếu giao, xuất xưởng, bảo hành, chi phí, tạm ứng, thanh toán: vào từ Dự án; trang cũ vẫn mở bằng đường dẫn
+  ['Hàng hóa', [['pricelist', 'Bảng giá'], ['imports', 'Tờ khai'], ['stock', 'Kho']]],
   ['Hệ thống', [['config', 'Cấu hình']]]
 ];
 function permKey(k) { return k === 'tasks' ? 'dashboard' : k === 'payplan' ? 'payments' : k; }     // bản 141: Kế hoạch thu tiền theo quyền Thanh toán     // trang Công việc dùng chung quyền với Tổng quan

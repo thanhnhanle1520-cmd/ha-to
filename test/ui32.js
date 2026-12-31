@@ -156,15 +156,16 @@ const SHOT = process.env.SHOT_DIR || '/tmp';
   T('BBGH trước ngày khóa bị sửa → báo cáo cảnh báo số lệch so với lúc khóa', nx2.diffs.some(x => x.code === 'SP0001'), nx2.diffs);
 
   console.log('— 5. Trang HĐ: chi phí nhập tại chỗ + tình trạng kho');
-  await E(`MEMO={};location.hash='#/doc/${hd.id}'`); await sleep(2200);
+  await E(`MEMO={};location.hash='#/project/${pj.id}/money/${hd.id}'`); await sleep(3500);
   T('HĐ có thẻ "Chi phí của văn bản này" với dòng nhập nhanh', await E(`!!document.querySelector('#docCosts') && !!document.querySelector('#btnCostAdd')`));
   await E(`(()=>{const tr=document.querySelector('#docCosts tr.costadd');tr.querySelector('input[data-num]').value='1500000';tr.querySelector('input[aria-label="Diễn giải"]').value='Xe tải giao đợt 1';document.querySelector('#btnCostAdd').click()})()`); await sleep(1800);
   T('thêm chi phí → hiện trong bảng, gắn đúng HĐ', await E(`/Xe tải giao đợt 1/.test(document.querySelector('#docCosts').textContent) && /1\\.500\\.000/.test(document.querySelector('#docCosts').textContent)`));
   const costs = (await A('list', { table: 'costs', project_id: pj.id })).data;
   T('chi phí lưu vào sổ chi phí dự án với doc_id = HĐ', costs.length === 1 && costs[0].doc_id === hd.id && costs[0].amount === 1500000, costs);
   T('thêm chi phí không làm HĐ thành "bản nháp chưa lưu"', await E(`!document.querySelector('#draftst') || !/chưa lưu/.test(document.querySelector('#draftst').textContent)`));
+  await E(`location.hash='#/project/${pj.id}/deliveries/${hd.id}'`); await sleep(3500);
   T('HĐ có thẻ tình trạng kho cho dòng chưa giao (tủ: Thiếu hàng)', await E(`/Thiếu hàng/.test(document.querySelector('#docStock').textContent) && /SP0003/.test(document.querySelector('#docStock').textContent)`), await E(`document.querySelector('#docStock') && document.querySelector('#docStock').textContent.slice(0,300)`));
-  await E(`document.querySelector('#docCosts').scrollIntoView()`); await sleep(300);
+  await E(`document.querySelector('#docStock').scrollIntoView()`); await sleep(300);
   await pg.shot(SHOT + '/s32_5_hd_chi_phi_va_kho.png');
 
   console.log('— Giao diện kho');

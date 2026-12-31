@@ -19,11 +19,11 @@ const SHOT = process.env.SHOT_DIR || '/tmp';
 
   console.log('— 1. Giao hàng: đang xem → ô nhập đợt giao mới gập');
   await go('#/doc/' + po.id + '/giao', 3500);
-  T('đang xem: body.vl-lk, nút Sửa hiện', await E(`document.body.classList.contains('vl-lk')&&!document.getElementById('btnEdit').hidden`));
+  T('đang xem: body.vl-lk', await E(`document.body.classList.contains('vl-lk')`));
   T('ô "Nhập đợt giao mới" gập (không thấy)', await E(`!!document.getElementById('quickDeliv')`) && !(await vis('#quickDeliv')));
   await NOTOAST(); await pg.shot(SHOT + '/s151_1_giao_xem.png');
   await E(`document.getElementById('btnDlAdd').click();1`); await sleep(600);
-  T('bấm "+ Thêm đợt giao" → mở ô nhập nhanh tại chỗ (không sang trang khác), con trỏ ở ô SL', await vis('#quickDeliv') && await E(`location.hash`) === '#/doc/' + po.id + '/giao' && await E(`document.activeElement.classList.contains('qd-q')`));
+  T('bấm "+ Thêm đợt giao" → mở ô nhập nhanh tại chỗ (không sang trang khác), con trỏ ở ô SL', await vis('#quickDeliv') && await E(`location.hash`) === '#/project/' + pj.id + '/deliveries/' + po.id && await E(`document.activeElement.classList.contains('qd-q')`));
   T('ô nhập đợt giao mở ra vẫn nhập được (không bị khóa)', await E(`!document.querySelector('#quickDeliv .qd-q').readOnly && !document.getElementById('btnQdSave').disabled`));
 
   console.log('— 2. Chi phí: dòng nhập gập, "+ Thêm chi phí" mở');
@@ -39,16 +39,13 @@ const SHOT = process.env.SHOT_DIR || '/tmp';
   await go('#/doc/' + po.id + '/money', 3500);
   const bc = await E(`getComputedStyle(document.querySelector('#hubTerms .pt-tg')).borderTopColor`);
   T('nút lớp con (BLTU…) không viền khi đang xem', /rgba\(0, 0, 0, 0\)|transparent/.test(bc), bc);
+  await go('#/doc/' + po.id, 3500);
   T('thông tin chung: ô mờ, chỉ đọc', await E(`(()=>{const i=document.querySelector('#docHead input[aria-label],#docHead input:not([type=hidden])');return !!i&&(i.readOnly||i.disabled)&&!!i.closest('.vl-on')})()`));
   await NOTOAST(); await pg.shot(SHOT + '/s151_3_dieu_khoan_xem.png');
 
   console.log('— 4. Bấm Sửa → mở hết');
   await E(`document.getElementById('btnEdit').click();1`); await sleep(600);
-  T('Sửa: bỏ vl-lk, nút lớp con có viền lại', await E(`!document.body.classList.contains('vl-lk')`) && !/rgba\(0, 0, 0, 0\)/.test(await E(`getComputedStyle(document.querySelector('#hubTerms .pt-tg')).borderTopColor`)));
-  await E(`document.querySelector('.dtab[data-k="giao"]').click();1`); await sleep(800);
-  T('Sửa: ô nhập đợt giao hiện sẵn', await vis('#quickDeliv'));
-  await E(`document.querySelector('.dtab[data-k="costs"]').click();1`); await sleep(800);
-  T('Sửa: dòng nhập chi phí hiện sẵn, nút "+ Thêm chi phí" ẩn', await vis('#docCosts tr.costadd') && !(await vis('#btnCostOpen')));
+  T('Sửa: bỏ vl-lk, ô nhập được', await E(`!document.body.classList.contains('vl-lk')&&!document.querySelector('#docHead [data-vl]')`));
   await go('#/tasks', 2500);
   T('rời trang → bỏ vl-lk', await E(`!document.body.classList.contains('vl-lk')`));
   T('không lỗi console', !pg.logs.length, pg.logs);

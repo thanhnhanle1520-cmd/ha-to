@@ -13,7 +13,7 @@ const SHOT = process.env.SHOT_DIR || '/tmp';
   await A('save', { table: 'costs', rec: { project_id: p1.id, date: '2026-12-08', type: 'In hồ sơ đệ trình', amount: 680000, payer: 'HATO', note: 'In màu hồ sơ đệ trình – Tủ ngoài nhà' } });
   await E(`MEMO={};reloadLookups()`); await sleep(400);
   const nav = await E(`[...document.querySelectorAll('#nav a')].map(a=>a.getAttribute('data-k'))`);
-  T('menu Kinh doanh có "Quyết toán" sau HĐ / PO', nav.indexOf('settles') === nav.indexOf('docs') + 1, nav);
+  T('menu Tra cứu có "Quyết toán" sau Mua hàng (bản 207)', nav.indexOf('settles') === nav.indexOf('purchases') + 1, nav);
   await E(`location.hash='#/settles'`); await sleep(1500);
   const rows = await E(`[...document.querySelectorAll('#view tbody tr')].map(r=>r.textContent)`);
   T('chi phí nhập ở dự án đã tự vào quyết toán Chưa gửi', rows.length === 1 && /QT\d{4}-001/.test(rows[0]) && /Chưa gửi/.test(rows[0]) && /680\.000/.test(rows[0]), rows);

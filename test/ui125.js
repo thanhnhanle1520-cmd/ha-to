@@ -34,8 +34,7 @@ const SHOT = process.env.SHOT_DIR || '/tmp';
   T('dự án: dòng tổng Ha To TT 300.000 (chưa tính chờ), ghi riêng chờ 700.000', /Ha To TT: 300\.000/.test(pc.foot) && /Chờ gửi QT \(chưa tính\): 700\.000/.test(pc.foot), pc.foot);
   await pg.shot(SHOT + '/s125_2_du_an_cho_gui.png');
   console.log('— chi phí của HĐ');
-  await E(`location.hash='#/doc/${hid}'`); await sleep(3000);
-  await E(`[...document.querySelectorAll('button,[role=tab]')].find(b=>b.textContent.trim()==='Chi phí').click();1`); await sleep(1200);
+  await E(`location.hash='#/project/${pj.id}/money/${hid}'`); await sleep(3500);      // bản 207: chi phí của HĐ ở bước Tài chính
   const dc = await E(`(()=>{const r=[...document.querySelectorAll('#docCosts tbody tr')];return {draft:r.filter(x=>x.classList.contains('st-drow')).length,foot:(document.querySelector('#docCosts tfoot tr')||{}).textContent||''}})()`);
   T('HĐ: chi phí chờ mờ, Cộng = 0, ghi chờ 200.000', dc.draft === 1 && /Cộng0/.test(dc.foot.replace(/\s/g, '')) && /Chờ gửi QT \(chưa tính\) 200\.000/.test(dc.foot), dc);
   console.log('— gửi quyết toán → chính thức');

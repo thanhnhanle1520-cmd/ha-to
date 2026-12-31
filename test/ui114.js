@@ -30,7 +30,7 @@ const SHOT = process.env.SHOT_DIR || '/tmp';
   await E(`S.draftCtl&&S.draftCtl.clear();document.querySelectorAll('#modals .ov').forEach(x=>x.remove());1`);
   console.log('— Nhập nhanh đợt giao (tab Giao hàng của HĐ)');
   await E(`MEMO={};location.hash='#/doc/${hd.id}'`); await sleep(3200);
-  await E(`(()=>{const b=[...document.querySelectorAll('.tabbar button, [role=tab]')].find(x=>/Hồ sơ giao hàng|Giao hàng/.test(x.textContent));b&&b.click();return 1})()`); await sleep(1500);
+  await E(`document.querySelector('#pjTabs a[data-step=delivery]').click()`); await sleep(3000);      // bản 207: bước Giao hàng, riêng HĐ này
   await E(`(()=>{const q=document.getElementById('quickDeliv');if(q&&!q.getClientRects().length)document.getElementById('btnDlAdd').click();return 1})()`); await sleep(400);      // bản 151: đang xem → ô nhập đợt giao gập, bấm + Thêm đợt giao
   const q = await E(`(()=>{const td=[...document.querySelectorAll('#view td.nm')].find(x=>x.offsetParent);if(!td)return null;const tw=td.closest('.tw');return {sw:tw.scrollWidth,cw:tw.clientWidth,sub:[...document.querySelectorAll('#view td.nm .nm-sub')].map(x=>x.textContent)}})()`);
   T('nhập nhanh đợt giao: tên gọn, không cuộn ngang, model ở dòng nhỏ', q && q.sw <= q.cw + 2 && q.sub.includes('CV50-20/16'), q);
