@@ -3,7 +3,7 @@
  * Dữ liệu: Google Sheet (script gắn trực tiếp vào file). Giao diện: Index.html
  * Chạy hàm setup() một lần để tạo các sheet, rồi Deploy > Web app.
  */
-const APP_VERSION = '1.196.0';
+const APP_VERSION = '1.197.0';
 const TZ = 'Asia/Ho_Chi_Minh';
 const PRICE_SHEETS = ['DuLieu_Chung', 'Trang tính1']; // sheet bảng giá (cập nhật trực tiếp trên trang tính)
 const CACHE_TTL = 600;      // giây (10 phút); keepWarm làm mới mỗi 5 phút nên cache luôn nóng
@@ -102,6 +102,7 @@ const DEFAULT_CONFIG = {
   settle_tk_types: JSON.stringify(['Hải quan', 'Vận chuyển cảng / sân bay về kho', 'Bốc xếp', 'Phí lưu kho', 'Khác']),     // bản 120: loại chi phí theo tờ khai trong quyết toán
   cert_params: JSON.stringify(['Vật liệu / Material:||', 'Độ dày / Thickness:||', 'Màu sơn / Color:||', 'Kiểu lắp / Installation:||']),
   inv_days: '2', inv_person: '', inv_phone: '',      // bản 143: nhắc xuất hóa đơn sau ngày giao N ngày; người xuất hóa đơn + SĐT Zalo
+  dash_task_days: '3', dash_stuck_days: '5', dash_money_days: '15', dash_margin_drop: '3',      // bản 210: ngưỡng của Dashboard điều hành
   drive_root_id: '', data_version: APP_VERSION
 };
 /* Bản 191: HD_TPL = chữ mẫu HĐ theo luật hiện hành (12/2026), dùng cho HĐ tạo từ bản 191 (ext.tpl = TPL_LAW_).
@@ -3471,7 +3472,7 @@ function quoteTasks_(u, list, q, doc) {
   var n = 0; if (!can_(u, 'dashboard', 'view')) return 0;
   (Array.isArray(list) ? list : []).slice(0, 10).forEach(function (t) {
     var title = String(t && t.title || '').trim(), ed = String(t && t.end_date || '').slice(0, 10); if (!title) return; 
-    var o = { id: newId_('T'), kind: 'TASK', ref: '', title: title + ' (' + String(doc.doc_no || doc.code) + ')', type: String(t.type || 'Khác'), priority: 'Thường', status: 'Chưa làm', start_date: ed < today_() ? ed : today_(), end_date: ed, project_id: q.project_id || '', note: 'Tạo khi chốt báo giá ' + q.code, remind: '0', repeat: '', done: '', done_at: '', created_at: now_(), updated_at: now_() };
+    var o = { id: newId_('T'), kind: 'TASK', ref: t.k === 'sign' ? 'KY:' + doc.id : '', title: title + ' (' + String(doc.doc_no || doc.code) + ')', type: String(t.type || 'Khác'), priority: 'Thường', status: 'Chưa làm', start_date: ed < today_() ? ed : today_(), end_date: ed, project_id: q.project_id || '', note: 'Tạo khi chốt báo giá ' + q.code, remind: '0', repeat: '', done: '', done_at: '', created_at: now_(), updated_at: now_() };
     upsert_('TASKS', o); audit_(u, 'Tạo', 'TASKS', o.id, o.project_id, o.title + ' [' + o.status + ']'); n++;
   });
   return n;
@@ -4074,8 +4075,124 @@ function dashMoney_(u, B, R) {      // tiền thu từ khách (gồm VAT): đã 
   var late = payPlan_(u).rows.filter(function (r) { return r.bucket === 'QUA' && B.pids[r.project_id] && (!B.cid || custOfDoc_(docs[r.doc_id]) === B.cid); });
   return { got: round_(got), left: round_(left), late: round_(late.reduce(function (a, r) { return a + r.left; }, 0)), n_late: late.length };
 }
+/* ===== Bản 210: Dashboard điều hành. Chỉ ĐỌC số đã có (docGroups_, calcProject_, payPlan_, việc ở trang Công việc), không ghi gì.
+   Không theo kỳ: luôn tính đến hôm nay. Ngưỡng ở Cấu hình (CONFIG dash_*). ===== */
+var DASH_LIM_ = { dash_task_days: ['Số ngày báo trước hạn việc', 0, 60], dash_stuck_days: ['Số ngày đơn không thay đổi', 1, 90], dash_money_days: ['Số ngày báo trước hạn thu tiền', 0, 120], dash_margin_drop: ['Mức giảm lãi', 0.5, 50, 1] };
+function dashLim_() { var c = cfg_(), o = {}; Object.keys(DASH_LIM_).forEach(function (k) { var L = DASH_LIM_[k], v = Number(String(c[k] == null ? '' : c[k]).replace(',', '.')); o[k.slice(5)] = String(c[k] == null ? '' : c[k]).trim() === '' || !(v >= L[1] && v <= L[2]) ? Number(DEFAULT_CONFIG[k]) : v; }); return o; }
+var DASH_DOC_BACK_ = 60;      // giao đủ quá 60 ngày thì không còn tính là chờ hồ sơ (dữ liệu cũ không lập phiếu trong app)
+function dashLineKey_(l) { return String(l.code || '').trim().toUpperCase() || strip_([l.name, l.model, l.unit].join('|')).replace(/\s+/g, ' ').trim(); }
+function dashPuIx_() {      // dòng đơn mua đang đặt theo dòng HĐ / PO: SL chưa về, ngày NCC hẹn, lần sửa cuối (cả đơn mua nháp)
+  var ps = mapBy_(readTable_('PURCHASES'), 'id'), rq = recQtyByItem_(), by = {}, rcAt = {};
+  readTable_('RECEIPTS').forEach(function (r) { var t = String(r.updated_at || r.created_at || ''); if (t > (rcAt[r.purchase_id] || '')) rcAt[r.purchase_id] = t; });
+  readTable_('PURCHASE_ITEMS').forEach(function (x) {
+    var pu = ps[x.purchase_id]; if (!pu || pu.status === 'HUY' || !x.doc_item_id) return;
+    var o = by[x.doc_item_id] || (by[x.doc_item_id] = { at: '', wait: [] }), at = [pu.updated_at, pu.created_at, rcAt[pu.id]].map(function (v) { return String(v || ''); }).sort().pop(); if (at > o.at) o.at = at;
+    var left = num_(x.qty) - (rq[x.id] || 0), eta = String(pu.eta || '').slice(0, 10); if (pu.status === 'DA_DAT' && left > 1e-9) o.wait.push({ qty: left, eta: /^\d{4}-\d{2}-\d{2}$/.test(eta) ? eta : '', id: pu.id });
+  });
+  return by;
+}
+/* Đơn hàng = HĐ (gồm PO của nó) hoặc PO ngoài HĐ, như docGroups_. Mỗi đơn 1 trạng thái: ky | mua | giao | hs. */
+function dashOrders_(B, lim) {
+  var idx = index_(), pu = dashPuIx_(), stock = {}, L = stockLedger_().items, sign = {}, cert = {}, war = {}, out = [], dm = function (d) { return viDate_(d).slice(0, 5); }, day = function (v) { return String(v || '').slice(0, 10); };
+  Object.keys(L).forEach(function (k) { stock[k] = Math.max(0, num_(L[k].qty)); });
+  readTable_('TASKS').forEach(function (t) { if (t.kind === 'TASK' && String(t.done) !== '1' && String(t.ref).indexOf('KY:') === 0) sign[String(t.ref).slice(3)] = 1; });
+  readTable_('CERTS').forEach(function (x) { cert[x.delivery_id] = 1; }); readTable_('WARRANTIES').forEach(function (x) { war[x.delivery_id] = 1; });
+  var gs = [];
+  Object.keys(B.pids).forEach(function (pid) {
+    var pr = B.pids[pid]; if (pr.archived === '1' || pr.status === 'Hủy') return; var c = calcProject_(pid);
+    docGroups_(c).rows.forEach(function (g) { var d = idx.docById[g.id] || {}, cu = d.customer_id || pr.customer_id; if (!(g.exec > 0.5) || (B.cid && cu !== B.cid)) return; gs.push({ g: g, d: d, c: c, pr: pr, cu: cu }); });
+  });
+  gs.sort(function (a, b) { return String(a.g.sign_date || '9999').localeCompare(String(b.g.sign_date || '9999')) || String(a.g.code).localeCompare(String(b.g.code)); });      // đơn ký trước giữ hàng tồn trước
+  gs.forEach(function (x) {
+    var g = x.g, c = x.c, fam = {}, at = '', add = function (v) { v = String(v || ''); if (v > at) at = v; };
+    Object.keys(c.docs).forEach(function (id) { if (id !== g.id && c.owner[id] !== g.id) return; fam[id] = 1; add(c.docs[id].doc.updated_at); add(c.docs[id].doc.created_at); });
+    var dels = (idx.delByProject[x.pr.id] || []).filter(function (dl) { return dl.status !== 'HUY' && (idx.delItems[dl.id] || []).some(function (i) { return fam[i.doc_id]; }); });
+    dels.forEach(function (dl) { add(dl.updated_at); add(dl.created_at); });
+    var r = { id: g.id, pid: x.pr.id, no: g.doc_no || g.code, customer: B.names[x.cu] || '', project: x.pr.kind === 'LE' ? '' : x.pr.name, left: g.left, value: g.exec, st: '', stuck: null };
+    if (!(g.left > 0.5)) {      // giao đủ: còn thiếu phiếu xuất xưởng / bảo hành của đợt giao gần đây
+      var miss = {}; dels.forEach(function (dl) { if (dl.status !== 'DA_GIAO' || dayGap_(B.td, day(dl.date)) > DASH_DOC_BACK_) return; if (!cert[dl.id]) miss['xuất xưởng'] = 1; if (!war[dl.id]) miss['bảo hành'] = 1; });
+      if (Object.keys(miss).length) { r.st = 'hs'; r.why = 'Thiếu ' + Object.keys(miss).join(', '); out.push(r); } return;
+    }
+    /* dòng HĐ đã ra PO không tính riêng, nhưng hàng đã đặt theo dòng HĐ vẫn dùng cho dòng PO cùng hàng */
+    var pool = {}, no = 0, wait = [], ready = 0, need = 0;
+    c.lines.forEach(function (l) { if (!fam[l.doc_id]) return; if (pu[l.id]) add(pu[l.id].at); if (l.in_basis || !(l.ordered > 0)) return; var k = dashLineKey_(l), o = pool[k] || (pool[k] = { ord: 0, rec: 0, wait: [] }); o.ord += Math.max(0, l.ordered - num_(l.dir)); o.rec += Math.max(0, l.received - num_(l.dir)); if (pu[l.id]) o.wait = o.wait.concat(pu[l.id].wait); });
+    c.lines.forEach(function (l) {
+      if (!fam[l.doc_id] || !l.in_basis) return; var q = lExec_(l) - basisDone_(l); if (!(q > 1e-9) || isCostLine_(l)) return; need++;
+      var o = pool[dashLineKey_(l)] || { ord: 0, rec: 0, wait: [] }, have = Math.max(0, l.received - basisDone_(l)), ord = Math.max(0, l.ordered - basisDone_(l)), take = function (n, k) { var t = Math.min(Math.max(0, n), o[k]); o[k] -= t; return t; };
+      have += take(q - have, 'rec'); ord += take(q - ord, 'ord'); var code = String(l.code || '').trim().toUpperCase(), st = code ? stock[code] || 0 : 0, own = Math.min(st, q); if (code) stock[code] = st - own;      // hàng vừa về nằm sẵn trong tồn kho nên lấy số lớn hơn, không cộng hai lần
+      have = Math.max(have, own); if (have >= q - 1e-9) { ready++; return; }
+      if (Math.max(ord, have) < q - 1e-9 && ord + own < q - 1e-9) { no++; return; }
+      var w = ((pu[l.id] || {}).wait || []).concat(o.wait), e = w.map(function (y) { return y.eta; }); wait.push({ name: l.name, qty: q - have, eta: e.length && e.every(Boolean) ? e.sort().pop() : '', pu: (w[0] || {}).id || '' });
+    });
+    var pend = dels.filter(function (dl) { return dl.status !== 'DA_GIAO'; }), past = dels.length > pend.length, next = pend.map(function (dl) { return day(dl.date); }).filter(Boolean).sort();
+    var ky = !past && (!g.sign_date || Object.keys(fam).some(function (id) { return sign[id]; }));
+    r.st = ky ? 'ky' : past || pend.length || (need && ready === need) ? 'giao' : 'mua';
+    var idle = at ? dayGap_(B.td, at) : 0; r.idle = idle;
+    if (idle > lim.stuck_days) {
+      var dd = day(x.d.delivery_date), S = null, late = wait.filter(function (w) { return w.eta && w.eta < B.td; }).sort(function (a, b) { return a.eta < b.eta ? -1 : 1; }), nodate = wait.filter(function (w) { return !w.eta; }), more = function (l) { return l.length > 1 ? ' (và ' + (l.length - 1) + ' dòng khác)' : ''; };
+      var over = pend.filter(function (dl) { return day(dl.date) && day(dl.date) < B.td; }).sort(function (a, b) { return day(a.date) < day(b.date) ? -1 : 1; })[0];
+      if (ky) S = ['Chờ ký', g.type === 'HD' ? 'Khách chưa ký hợp đồng' : 'Khách chưa xác nhận PO', 'doc', g.id];
+      else if (over) S = ['Giao hàng', over.code + ' hẹn ' + dm(day(over.date)) + ', chưa giao', 'delivery', over.id];
+      else if (next.length && next[next.length - 1] >= B.td) S = null;      // đã có ngày giao phía trước
+      else if (no) S = ['Mua hàng', no + ' dòng chưa đặt', 'purchases', g.id];
+      else if (late.length) S = ['Mua hàng', late[0].name + ' thiếu ' + qty_(late[0].qty) + ', NCC hẹn ' + dm(late[0].eta) + more(late), late[0].pu ? 'purchase' : 'purchases', late[0].pu || g.id];
+      else if (nodate.length) S = ['Mua hàng', nodate[0].name + ' chưa có ngày NCC hẹn' + more(nodate), nodate[0].pu ? 'purchase' : 'purchases', nodate[0].pu || g.id];
+      else if (!wait.length && !(/^\d{4}-\d{2}-\d{2}$/.test(dd) && dd >= B.td)) S = ['Giao hàng', pend.length ? 'Phiếu giao ' + pend[0].code + ' chưa có ngày hẹn' : 'Hàng đã về, chưa hẹn ngày giao', pend.length ? 'delivery' : 'deliveries', pend.length ? pend[0].id : g.id];
+      if (S) r.stuck = { at: S[0], why: S[1], page: S[2], ref: S[3], idle: idle };
+    }
+    out.push(r);
+  });
+  return out;
+}
+/* Lãi dự kiến lúc báo giá = giá bán đang ký − giá mua lúc báo giá (cost_list của dòng) − chi phí đã tính trong báo giá.
+   Lãi hiện tại = cùng giá bán − giá mua thật của phần đã đặt (chưa đặt: giá mua đang ghi) − chi phí phát sinh đã ghi (ít nhất bằng chi phí đã tính trong báo giá).
+   Dự án còn dòng thiếu giá mua thì không so (đếm riêng ở n_miss). */
+function dashMargin_(B, lim) {
+  var idx = index_(), rows = [], miss = 0, qs = mapBy_(readTable_('QUOTES'), 'id'), qi = groupBy_(readTable_('QUOTE_ITEMS'), 'quote_id');
+  Object.keys(B.pids).forEach(function (pid) {
+    var pr = B.pids[pid]; if (pr.archived === '1' || pr.status === 'Hủy' || pr.status === 'Hoàn thành') return;
+    var c = calcProject_(pid), V = 0, C0 = 0, C1 = 0, why = [], no = false, src = {}, raw = {}; if (!c.lines.length) return;
+    (idx.docsByProject[pid] || []).forEach(function (d) { if (c.docs[d.id] && d.source_quote_id) src[d.source_quote_id] = (src[d.source_quote_id] || []).concat(c.docs[d.id].lines); (idx.itemsByDoc[d.id] || []).forEach(function (x) { raw[x.id] = x; }); });
+    c.lines.forEach(function (l) {
+      var q = basisExec_(l); if (!(q > 0)) return; V += q * l.price; var it = raw[l.id] || {}, p0 = !l.pl_id && num_(it.cost_list) > 0 ? num_(it.cost_list) : num_(l.cost_plan), bq = l.buy_price == null ? 0 : Math.min(q, l.ordered);
+      if (!(p0 > 0)) { if (l.price > 0 && !isCostLine_(l)) no = true; p0 = l.cost; }
+      var a = q * p0, b = bq * num_(l.buy_price) + (q - bq) * l.cost; C0 += a; C1 += b; if (b - a > 1) why.push({ v: b - a, t: 'Giá mua ' + l.name + ' tăng' });
+    });
+    if (!(V > 0)) return; if (no) { miss++; return; }
+    var pl = 0, ty = {}; Object.keys(src).forEach(function (id) {
+      var P = (qs[id] || {}).plan || {}; (Array.isArray(P.costs) ? P.costs : []).forEach(function (x) { pl += num_(x.v); });
+      if (!src[id].some(isCostLine_)) (qi[id] || []).forEach(function (x) { if (isCostLine_(x)) pl += num_(x.qty) * num_(x.cost); });      // chi phí đã cân vào đơn giá nên không còn dòng riêng ở HĐ
+    });
+    (idx.costsByProject[pid] || []).forEach(function (x) { if (x.payer !== 'KHACH') ty[x.type || 'Khác'] = (ty[x.type || 'Khác'] || 0) + num_(x.amount); });
+    var ex = Math.max(0, c.cost_hato - pl), big = Object.keys(ty).sort(function (a, b) { return ty[b] - ty[a]; })[0]; if (ex > 1 && big) why.push({ v: ex, t: 'Phát sinh ' + big.charAt(0).toLowerCase() + big.slice(1) });
+    var m0 = (V - C0 - pl) / V, m1 = (V - C1 - pl - ex) / V; if (!((m0 - m1) * 100 >= lim.margin_drop - 1e-9)) return;
+    why.sort(function (a, b) { return b.v - a.v; });
+    rows.push({ pid: pid, code: pr.code, name: pr.name, plan: m0, now: m1, why: (why[0] || {}).t || '', add: round_((why[0] || {}).v) });
+  });
+  rows.sort(function (a, b) { return (b.plan - b.now) - (a.plan - a.now); }); return { rows: rows, n_miss: miss };
+}
+function dashWork_(u, p) {
+  var B = dashBase_(u, p), lim = dashLim_(), td = B.td, day = function (v) { return String(v || '').slice(0, 10); }, pj = mapBy_(readTable_('PROJECTS'), 'id'), out = { part: 'work', today: td, lim: lim };
+  if (can_(u, 'docs', 'view')) {
+    var os = dashOrders_(B, lim), T = out.orders = { n: os.length, left: 0, st: {}, rows: [] };
+    ['ky', 'mua', 'giao', 'hs'].forEach(function (k) { T.st[k] = { n: 0, v: 0 }; });
+    os.forEach(function (r) { var v = r.st === 'hs' ? r.value : r.left; T.st[r.st].n++; T.st[r.st].v += v; T.left += r.left; T.rows.push({ id: r.id, no: r.no, customer: r.customer, project: r.project, st: r.st, v: v, why: r.why || '' }); });
+    T.left = round_(T.left);
+    out.stuck = os.filter(function (r) { return r.stuck; }).map(function (r) { return Object.assign({ id: r.id, pid: r.pid, no: r.no, customer: r.customer }, r.stuck); }).sort(function (a, b) { return b.idle - a.idle; });
+  }
+  var end = addDays_(td, lim.task_days);
+  out.tasks = readTable_('TASKS').filter(function (t) { return t.kind === 'TASK' && String(t.done) !== '1' && day(t.end_date) && day(t.end_date) <= end && (!B.filt || B.pids[t.project_id]); })
+    .sort(function (a, b) { return day(a.end_date).localeCompare(day(b.end_date)) || (b.priority === 'Cao' ? 1 : 0) - (a.priority === 'Cao' ? 1 : 0); }).map(function (t) { return Object.assign({}, t, { gap: dayGap_(t.end_date, td), project: (pj[t.project_id] || {}).name || '' }); });
+  if (can_(u, 'payments', 'view')) {
+    var docs = index_().docById, e2 = addDays_(td, lim.money_days);
+    out.money = payPlan_(u).rows.filter(function (r) { return r.due_date && r.due_date <= e2 && B.pids[r.project_id] && (!B.cid || custOfDoc_(docs[r.doc_id]) === B.cid); }).map(function (r) { return { doc_id: r.doc_id, pid: r.project_id, no: r.doc_no || r.doc_code, name: r.name, customer: r.customer, due_date: r.due_date, gap: r.gap, left: r.left }; });
+  }
+  if (B.cost) out.margin = dashMargin_(B, lim);
+  return out;
+}
 function dashReport_(u, p) {
   need_(u, 'dashboard', 'view');
+  if (p.part === 'work') return dashWork_(u, p);
   var B = dashBase_(u, p), R = dashRange_(p, B.td), part = p.part || 'growth', y = R.to.slice(0, 4), out = { period: R, year: y, cost: B.cost, today: B.td, target: B.filt ? 0 : B.old.M[y] || 0, y0: B.y0 };
   var show = function (o) { if (o && !B.cost) { delete o.cogs; delete o.cost; delete o.profit; delete o.noProfit; } return o; };
   out.cur = dashSum_(B, R.from, R.to);
@@ -5063,7 +5180,7 @@ ACTIONS.taskSave = function (u, p) {
     if (!sd) sd = today_();
     if (sd && ed && ed < sd) throw new Error('Ngày kết thúc phải sau ngày bắt đầu.');
     var st = TASK_ST.indexOf(r.status) >= 0 ? r.status : (old && old.status ? old.status : 'Chưa làm');
-    var o = Object.assign({}, old || {}, { id: old ? old.id : newId_('T'), kind: 'TASK', ref: '', title: title, type: String(r.type || 'Khác'), priority: ['Cao', 'Thường', 'Thấp'].indexOf(r.priority) >= 0 ? r.priority : 'Thường',
+    var o = Object.assign({}, old || {}, { id: old ? old.id : newId_('T'), kind: 'TASK', ref: old ? old.ref || '' : '', title: title, type: String(r.type || 'Khác'), priority: ['Cao', 'Thường', 'Thấp'].indexOf(r.priority) >= 0 ? r.priority : 'Thường',
       status: st, start_date: sd, end_date: ed, project_id: r.project_id || '', note: String(r.note || '').trim(),
       remind: /^\d{1,3}$/.test(String(r.remind == null ? '' : r.remind)) ? String(r.remind) : '', repeat: ['', 'day', 'week', 'month'].indexOf(r.repeat || '') >= 0 ? (r.repeat || '') : '',
       done: st === 'Xong' ? '1' : '', done_at: st === 'Xong' ? ((old && old.done_at) || now_()) : '', created_at: old ? old.created_at : now_(), updated_at: now_() });
@@ -5171,6 +5288,7 @@ ACTIONS.saveConfig = function (u, p) {
   return withLock_(function () {
     RT = { user: RT.user, ss: RT.ss };
     var c = p.cfg || {};
+    Object.keys(DASH_LIM_).forEach(function (k) { if (!(k in c)) return; var L = DASH_LIM_[k], v = String(c[k]).trim().replace(',', '.'); chk_(/^\d+(\.\d+)?$/.test(v) && Number(v) >= L[1] && Number(v) <= L[2] && (L[3] || Number(v) % 1 === 0), L[0] + ' phải là số từ ' + L[1] + ' đến ' + L[2] + '.'); c[k] = v; });
     Object.keys(DEFAULT_CONFIG).forEach(function (k) {
       if (k === 'data_version' || !(k in c)) return;
       var v = k === 'cost_types' || k === 'settle_tk_types' ? JSON.stringify((c[k] || []).map(String).filter(Boolean)) : String(c[k]);

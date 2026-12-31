@@ -644,7 +644,7 @@ function convertModalOpen(qt, ask) {
       if (ab && ab.bad()) return toast('Chưa cân được chi phí. Chọn "Đổi cách chia" hoặc giữ thành dòng riêng.', true);
       var b = ab ? ab.balance() : false; if (b === true && picked) b = picked;
       var ps = paySt[type.value], own = null; if (ps && ps.src === 'DA' && payBox) { if (payBox.err()) return toast(payBox.err(), true); own = payBox.get()[type.value]; if (!own) return toast('Chưa nhập điều kiện thanh toán đàm phán riêng.', true); }
-      var tasks = todoOf(type.value).filter(function (x) { return x.on && String(x.title).trim(); }).map(function (x) { return { title: x.title, type: x.type, end_date: x.end_date }; });
+      var tasks = todoOf(type.value).filter(function (x) { return x.on && String(x.title).trim(); }).map(function (x) { return { k: x.k, title: x.title, type: x.type, end_date: x.end_date }; });
       safe(call('convertQuote', { tasks: tasks, quote_id: qt.id, type: type.value, doc_no: no.value, pay_src: ps ? ps.src : undefined, pay_own: own || undefined, balance: b || undefined, hd_form: type.value === 'HD' && hdForm.value === 'KH' ? 'KH' : undefined })).then(function (r) { if (r) { close(); toast('Đã tạo ' + dref(r.doc.code, r.doc.doc_no) + (r.balanced ? ' (đã cân ' + M(r.balanced.cost_total) + 'đ chi phí vào đơn giá)' : '') + (r.discount ? ' (đã trừ giảm giá ' + M(r.discount.amount) + 'đ vào đơn giá' + (r.discount.diff ? ', lệch ' + M(r.discount.diff) + 'đ do làm tròn' : '') + ')' : '') + (r.tasks ? ', thêm ' + r.tasks + ' việc vào Công việc' : '')); go('doc/' + r.doc.id); } }); } }] });
   go1 = m.el.querySelector('#cvGo'); setGo();
 }

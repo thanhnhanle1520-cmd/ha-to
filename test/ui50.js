@@ -28,7 +28,7 @@ const SHOT = process.env.SHOT_DIR || '/tmp', fs = require('fs');
 
   console.log('— 1. Xem Tháng (bản 202: bố cục 3 tab), ô số so tháng trước');
   const tab = async t => { await E(`document.querySelector('#dTabs a[data-t="${t}"]').click()`); await sleep(1500); }, per = async p => { await E(`document.querySelector('.dseg button[data-p="${p}"]').click()`); await sleep(1500); };
-  await E(`location.hash='#/dashboard'`); await sleep(2500); await per('month');
+  await E(`localStorage.setItem('hatoDashPeriod',JSON.stringify({v:3,mode:'year',tab:'growth'}));S.dash=null;location.hash='#/dashboard'`); await sleep(2500); await per('month');
   T('nút "Tháng" đang chọn (aria-pressed)', await E(`(document.querySelector('.dseg button[aria-pressed="true"]')||{}).textContent`) === 'Tháng');
   const tiles = await E(`[...document.querySelectorAll('.dkpis .kpi')].map(x=>x.textContent)`);
   T('6 ô số: Giá trị ký, Doanh thu, Lãi gộp, HĐ và PO, Khách hàng, Tỷ lệ chốt', tiles.length === 6 && ['Giá trị ký', 'Doanh thu', 'Lãi gộp', 'HĐ và PO', 'Khách hàng', 'Tỷ lệ chốt'].every((x, k) => tiles[k].startsWith(x)), tiles);

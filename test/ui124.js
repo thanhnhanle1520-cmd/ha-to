@@ -28,7 +28,7 @@ const SHOT = process.env.SHOT_DIR || '/tmp';
   await E(`document.querySelector('#docCosts').scrollIntoView({block:'center'});1`); await sleep(300);
   await pg.shot(SHOT + '/s124_1_o_ngay_chi_phi_hd.png');
   console.log('— lọc ngày Dashboard (Tùy chọn)');
-  await E(`location.hash='#/dashboard'`); await sleep(2500);
+  await E(`localStorage.setItem('hatoDashPeriod',JSON.stringify({v:3,mode:'year',tab:'growth'}));S.dash=null;location.hash='#/dashboard'`); await sleep(2500);
   const hasCustom = await E(`!!document.querySelector('.dseg button[data-p="custom"]')`);
   if (hasCustom) {
     await E(`document.querySelector('.dseg button[data-p="custom"]').click();1`); await sleep(1500);

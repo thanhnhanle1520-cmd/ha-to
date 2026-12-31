@@ -33,7 +33,7 @@ let ok = 0, bad = 0; const T = (n, c, x) => { if (c) { ok++; console.log('  ✓'
   const vt = await E(`document.querySelector('#view').textContent`);
   T('trang dự án: khối Tài chính (thực tế / dự kiến / thu tiền)', /Giá trị ký/.test(vt) && /Lãi dự kiến/.test(vt) && await E(`document.querySelector('#pjFin tbody tr:last-child td:nth-child(5)').textContent`) === '820.000', vt.slice(0, 600));
   T('bản 101: bỏ khối "Quy trình dự án" trùng — còn 1 thanh bước trên đầu trang', !/Quy trình dự án/.test(vt) && await E(`document.querySelectorAll('#pjTabs a[data-step]').length===5`));
-  await E(`localStorage.setItem('hatoDashPeriod',JSON.stringify({v:2,mode:'year',tab:'ops'}));S.dash=null;location.hash='#/dashboard'`); await sleep(2000); await E(`document.querySelector('#dMoreOps summary').click()`); await sleep(1500);     // bản 202: bảng tài chính nằm trong mục mở rộng của tab Vận hành
+  await E(`localStorage.setItem('hatoDashPeriod',JSON.stringify({v:3,mode:'year',tab:'ops'}));S.dash=null;location.hash='#/dashboard'`); await sleep(2000); await E(`document.querySelector('#dMoreOps summary').click()`); await sleep(1500);     // bản 202: bảng tài chính nằm trong mục mở rộng của tab Vận hành
   const dt = await E(`document.querySelector('#view').textContent`);
   T('Dashboard: Giá trị ký / Doanh thu ghi nhận / Giá vốn / Chi phí / Lợi nhuận gộp', /Giá trị ký/.test(dt) && /Doanh thu ghi nhận/.test(dt) && /Giá vốn/.test(dt) && /Chi phí khác/.test(dt) && /Lãi gộp/.test(dt), dt.slice(0, 400));
   console.log('Lỗi console:', JSON.stringify(pg.logs)); console.log(ok + ' đạt, ' + bad + ' lỗi'); c.proc.kill(); process.exit(0);

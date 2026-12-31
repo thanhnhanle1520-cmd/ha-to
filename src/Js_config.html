@@ -66,6 +66,11 @@ function excelColsCard() {
   }
   draw(); return h('div', { class: 'card', id: 'cfgXlc' }, h('h3', null, 'Mẫu Excel đã nhớ'), h('div', { class: 'mut', style: 'margin-bottom:6px' }, 'Lần sau dán bảng có cùng tên cột, app chọn sẵn cột như dưới đây, máy nào cũng dùng.'), h('div', { class: 'tw' }, h('table', { class: 't' }, h('thead', null, h('tr', null, h('th', null, 'Cột trong file = cột trong app'), h('th', null, 'Dùng gần nhất'), h('th', null, h('span', { class: 'vh' }, 'Thao tác')))), tb)));
 }
+/* Bản 210: ngưỡng của Dashboard điều hành */
+function dashLimCard(cfg, ed) {
+  var F = [['dash_task_days', 'Báo việc trước hạn (ngày)'], ['dash_stuck_days', 'Đơn bị tắc khi không đổi quá (ngày)'], ['dash_money_days', 'Báo khoản tiền trước hạn (ngày)'], ['dash_margin_drop', 'Báo dự án khi lãi giảm từ (điểm %)']], ff = form(F.map(function (x) { return { k: x[0], label: x[1], type: 'number', disabled: !ed }; }), cfg);
+  return h('div', { class: 'card', id: 'cfgDash' }, h('h3', null, 'Ngưỡng của Dashboard điều hành'), ff.el, ed ? h('div', { class: 'bar2' }, h('button', { class: 'pri', id: 'btnDashLim', onclick: function () { var g = ff.get(), c = {}; F.forEach(function (x) { c[x[0]] = String(g[x[0]] == null ? '' : g[x[0]]); }); safe(call('saveConfig', { cfg: c })).then(function (r) { if (r) toast('Đã lưu ngưỡng Dashboard'); }); } }, 'Lưu ngưỡng')) : null);
+}
 PAGES.config = function () {
   setTitle('Cấu hình hệ thống', [S.perms.config.edit ? h('button', { id: 'btnDupCodes', onclick: function () { dupCodesModal(); } }, 'Kiểm tra trùng mã') : null, S.perms.config.edit ? h('button', { class: 'dng', onclick: function () { resetDataModal(); } }, 'Xóa dữ liệu…') : null]);
   return call('getConfig').then(function (d) {
@@ -79,6 +84,7 @@ PAGES.config = function () {
     if (S.cfg) S.cfg.excel_cols = cfg.excel_cols; v.appendChild(excelColsCard());
     v.appendChild(h('div', { class: 'card' }, h('h3', null, 'Thông số mặc định của Phiếu xuất xưởng (tự điền)'), h('div', { class: 'mut', style: 'margin-bottom:6px' }, 'Mỗi dòng: Mô tả | Thông số | Ghi chú. Kích thước, Vật liệu, Độ dày, Màu sơn, Kiểu lắp lấy từ cột Quy cách hoặc tên thiết bị; không đọc được thì để trống để điền tay (không dùng số ở đây).'), cpt));
     if (ed) v.appendChild(h('div', { class: 'bar2' }, h('button', { class: 'pri', onclick: function () { var c = ff.get(); c.cert_params = JSON.stringify(cpt.value.split('\n').map(function (x) { return x.trim(); }).filter(Boolean)); safe(call('saveConfig', { cfg: c })).then(function (r) { if (r) { toast('Đã lưu cấu hình'); call('bootstrap').then(function (b) { S.cfg = b.cfg; listsApply(b.cfg.lists); }); } }); } }, 'Lưu cấu hình')));
+    v.appendChild(dashLimCard(cfg, ed));      // bản 210
     v.appendChild(tplCard());      // bản 189
     v.appendChild(h('div', { class: 'card' }, h('h3', null, 'Hình ảnh chứng từ'), h('div', { class: 'mut', style: 'margin-bottom:8px' }, 'Logo hiện bên trái đầu Báo giá, TBGH, Tạm ứng, Thanh toán, Bảo hành, Xuất xưởng; bên cạnh là tên, địa chỉ, điện thoại, MST, website lấy từ Thông tin công ty.'), imgBox('logo', 'Logo công ty (nên cắt sát, nền trắng/trong suốt)', 600, 'image/png')));
     v.appendChild(h('div', { class: 'card' }, h('h3', null, 'Người dùng & vai trò'),

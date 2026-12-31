@@ -30,7 +30,7 @@ const SHOT = process.env.SHOT_DIR || '/tmp';
   const prevQ = await E(`(()=>{const d=new Date(today()+'T00:00:00');d.setDate(1);d.setMonth(d.getMonth()-3);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-05'})()`);
   const Q = date => A('save', { table: 'docs', rec: { type: 'PO', project_id: pj.id, sign_date: date, terms: [{ name: 'Đợt 1', pct: 100, days: 30 }] }, items: [{ name: 'Bình ABC 4kg', unit: 'Bình', qty: 10, price: 360000 }] });
   await Q(prevQ); for (let i = 0; i < 5; i++) await Q(td);
-  await E(`localStorage.setItem('hatoDashPeriod',JSON.stringify({v:2,mode:'quarter'}));S.dash=null;MEMO={};location.hash='#/tasks';1`); await sleep(800);
+  await E(`localStorage.setItem('hatoDashPeriod',JSON.stringify({v:3,mode:'quarter',tab:'growth'}));S.dash=null;MEMO={};location.hash='#/tasks';1`); await sleep(800);
   await E(`location.hash='#/dashboard'`); await sleep(2500);
   const tiles = await E(`[...document.querySelectorAll('.dkpis .kpi')].map(x=>x.textContent)`);
   const bq = tiles.find(t => /^HĐ và PO/.test(t)) || '';

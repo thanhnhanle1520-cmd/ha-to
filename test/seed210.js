@@ -1,0 +1,24 @@
+// Dữ liệu mẫu cho Dashboard điều hành (bản 210): 6 đơn đủ 4 trạng thái, 3 đơn tắc, 3 khoản tiền, 2 dự án giảm lãi
+module.exports = async (E, A, sleep) => {
+  const today = await E('today()'), D = n => new Date(Date.parse(today + 'T00:00:00Z') + n * 864e5).toISOString().slice(0, 10);
+  await E(`window.aged_=function(tb,id,d){const sh=ss_().getSheetByName(tb),n=sh.getLastRow(),cs=TABLES[tb];for(let i=2;i<=n;i++){if(id&&String(sh.getRange(i,1,1,1).getValues()[0][0])!==id)continue;['updated_at','created_at'].forEach(k=>{const c=cs.indexOf(k);if(c>=0)sh.getRange(i,c+1,1,1).setValues([[d]])})}bump_(tb)};1`);
+  const old = (tb, id, n) => E(`aged_('${tb}','${id}','${D(-n)} 08:00:00');1`), G = async (a, p) => { const r = await A(a, p); if (!r.ok) throw new Error(a + ': ' + r.error); return r.data; };
+  const cus = []; for (const n of ['Công ty Cổ phần Cơ điện Mẫu A', 'Công ty TNHH Xây dựng Mẫu B', 'Công ty Cổ phần Kỹ thuật Mẫu C']) cus.push(await G('save', { table: 'customers', rec: { name: n, address: 'Hà Nội' } }));
+  const ncc = await G('supplierSave', { rec: { name: 'NCC Mẫu' } }), pj = []; for (const [i, n] of ['Khu chung cư CT-01', 'Nhà xưởng số 2', 'Tòa nhà văn phòng 12 tầng', 'Kho lạnh Mẫu', 'Trường học Mẫu', 'Bệnh viện Mẫu'].entries()) pj.push(await G('save', { table: 'projects', rec: { name: n, customer_id: cus[i % 3].id, status: 'Đang thực hiện' } }));
+  const L = k => [{ name: 'Cuộn vòi chữa cháy D50', unit: 'Cuộn', qty: 100 * k, price: 520000, cost: '', cost_list: 400000, vat_line: 10 }, { name: 'Tủ chữa cháy vách tường trong nhà', unit: 'Cái', qty: 20 * k, price: 2405000, cost: '', cost_list: 1850000, vat_line: 10 }];
+  const DOC = async (p, o, k) => { const d = (await G('save', { table: 'docs', rec: Object.assign({ type: 'HD', project_id: p.id, sign_date: D(-25), vat_pct: 10 }, o), items: L(k || 1) })).doc; d.items = (await G('get', { table: 'docs', id: d.id })).items; return d; };
+  const PU = async (p, d, qs, prices, eta) => { const r = await G('purchaseSave', { rec: { supplier_id: ncc.id, order_date: D(-20), eta, vat_pct: 10, status: 'DA_DAT' }, items: d.items.map((x, i) => ({ project_id: p.id, doc_id: d.id, doc_item_id: x.id, name: x.name, unit: x.unit, qty: qs[i], price: prices[i] })).filter(x => x.qty) }); const u = r.purchase || r; u.its = JSON.parse(await E(`JSON.stringify((RT={},readTable_('PURCHASE_ITEMS').filter(x=>x.purchase_id==='${u.id}')))`)); return u; };
+  const GH = async (p, d, qs, date, s) => (await G('save', { table: 'deliveries', force: true, rec: { project_id: p.id, date, status: s }, items: d.items.map((x, i) => ({ doc_id: d.id, doc_item_id: x.id, name: x.name, unit: x.unit, qty: qs[i] })).filter(x => x.qty) })).delivery;
+  const T2 = [{ name: 'Đợt 1', pct: 30, base: 'sign', days: 28 }, { name: 'Đợt 2', pct: 70, base: 'sign', days: 34 }];
+  const h1 = await DOC(pj[0], { doc_no: '01/HĐ-MẪU', terms: T2 }), u1 = await PU(pj[0], h1, [100, 20], [440000, 1850000], D(-3)); await G('receiptSave', { rec: { purchase_id: u1.id, date: D(-10) }, items: [{ purchase_item_id: u1.its[0].id, qty: 52 }, { purchase_item_id: u1.its[1].id, qty: 20 }] });
+  const o2 = await DOC(pj[1], { type: 'PO', doc_no: 'PO-MẪU-011' }, 2), u2 = await PU(pj[1], o2, [200, 40], [400000, 1850000], D(-9)); await G('receiptSave', { rec: { purchase_id: u2.id, date: D(-9) }, items: u2.its.map(x => ({ purchase_item_id: x.id, qty: x.qty })) });
+  const h3 = await DOC(pj[2], { doc_no: '03/HĐ-MẪU', terms: [{ name: 'Tạm ứng', pct: 20, base: 'sign', days: 20 }, { name: 'Còn lại', pct: 80, base: 'sign', days: 60 }] });
+  const h4 = await DOC(pj[3], { doc_no: '04/HĐ-MẪU' }), g4 = await GH(pj[3], h4, [100, 20], D(-4), 'DA_GIAO');
+  /*x*/ const h5 = await DOC(pj[4], { doc_no: '05/HĐ-MẪU' }), g5 = await GH(pj[4], h5, [40, 0], D(-2), 'DA_GIAO');
+ await G('save', { table: 'costs', rec: { project_id: pj[4].id, doc_id: h5.id, date: D(-4), type: 'Vận chuyển', amount: 6500000, payer: 'HATO' } });
+  const q6 = (await G('save', { table: 'quotes', rec: { project_id: pj[5].id, vat_pct: 10, status: 'Đã gửi' }, items: L(1).map(x => Object.assign(x, { cost: x.cost_list })) })).quote; const c6 = await G('convertQuote', { quote_id: q6.id, type: 'PO', tasks: [{ k: 'sign', title: 'Xác nhận PO với khách', type: 'Hợp đồng / PO', end_date: D(1) }] });
+  for (const [t, n, p] of [['Gửi mẫu tủ cho khách duyệt', -2, 0], ['Làm hồ sơ nghiệm thu', -1, 3], ['Báo giá bổ sung tầng 3', 0, 2], ['Gọi nhà cung cấp chốt ngày giao cuộn vòi', 2, 0], ['Việc xa', 9, 0]]) await G('taskSave', { rec: { title: t, start_date: D(-5), end_date: D(n), project_id: pj[p].id, type: 'Khác' } });
+  await old('DOCS', '', 12); await old('PURCHASES', '', 9); await old('RECEIPTS', '', 9); await old('DOCS', c6.doc.id, 1);
+  await E('MEMO={};RT={};reloadLookups()'); await sleep(600);
+  return { D, G, old, pj, cus, h1, o2, h3, h4, h5, g4, g5, u1, po6: c6.doc };
+};

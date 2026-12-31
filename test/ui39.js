@@ -37,7 +37,7 @@ const SHOT = process.env.SHOT_DIR || '/tmp';
   T('tải lại trang: việc mới vẫn còn', /Gửi hồ sơ nghiệm thu PCCC/.test(await E(`document.querySelector('#view').textContent`)));
 
   console.log('— 3. Dashboard chỉ báo cáo');
-  await E(`location.hash='#/dashboard'`); await sleep(2500);
+  await E(`localStorage.setItem('hatoDashPeriod',JSON.stringify({v:3,mode:'year',tab:'growth'}));S.dash=null;location.hash='#/dashboard'`); await sleep(2500);
   const dt = await E(`document.querySelector('#view').textContent`);
   T('Dashboard không còn khối công việc', !(await E(`!!document.querySelector('#view .taskbox')`)) && !/Công việc hằng ngày/.test(dt), dt.slice(0, 200));
   T('Dashboard có báo cáo', /Giá trị ký/.test(dt) && /Tăng trưởng/.test(dt), dt.slice(0, 300));
