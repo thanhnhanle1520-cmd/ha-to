@@ -185,7 +185,7 @@ function settleReopenAsk(s, reload) {
   var ta = h('textarea', { id: 'stReason', rows: 3, style: 'width:100%', placeholder: 'Vd: bổ sung phí lưu kho TK 1087…', 'aria-label': 'Lý do sửa' });
   modal({ title: 'Sửa quyết toán ' + s.code, closeLabel: 'Thôi', body: h('div', null, h('p', null, 'Quyết toán sẽ mở lại để sửa, mã đổi thành ', h('b', null, String(s.code).replace(/\.R\d+$/, '') + '.R' + ((Number(s.rev) || 0) + 1)), '. Sửa xong bấm Gửi để khóa lại.'), h('label', null, 'Lý do sửa', ta)),
     buttons: [{ label: 'Mở để sửa', cls: 'pri', id: 'btnReopenOk', fn: function (c) {
-      if (!ta.value.trim()) { ta.focus(); return toast('Nhập lý do sửa', true); }
+      if (!ta.value.trim()) return fieldErr(ta, 'Nhập lý do sửa');
       c(); safe(call('settleReopen', { id: s.id, reason: ta.value.trim() })).then(function (r) { if (r) { toast('Đã mở để sửa: ' + r.code); reload(); } });
     } }] });
 }
@@ -255,7 +255,7 @@ PAGES.settle = function (p) {
     /* ---- A. Tạm ứng đã nhận ---- */
     var aDate = dateInput(today()), aNote = h('input', { type: 'text', placeholder: 'Nội dung (vd: ứng tiền mặt lấy hàng)', 'aria-label': 'Nội dung tạm ứng', style: 'width:100%' }), aAmt = h('input', { type: 'number', placeholder: 'Số tiền', 'aria-label': 'Số tiền tạm ứng', min: 0, style: 'width:140px' });
     function addAdv() {
-      if (!(num(aAmt.value) > 0)) { aAmt.focus(); return toast('Nhập số tiền tạm ứng', true); }
+      if (!(num(aAmt.value) > 0)) return fieldErr(aAmt, 'Nhập số tiền tạm ứng');
       safe(call('settleLineSave', { line: { settle_id: s.id, kind: 'UNG', date: aDate.value || today(), note: aNote.value.trim(), amount: num(aAmt.value) } })).then(function (r) { if (r) { toast('Đã thêm tạm ứng'); reload(); } });
     }
     [aNote, aAmt].forEach(function (e) { e.onkeydown = function (ev) { if (ev.key === 'Enter') { ev.preventDefault(); addAdv(); } }; });
@@ -290,7 +290,7 @@ PAGES.settle = function (p) {
           tNote = h('input', { type: 'text', placeholder: 'Diễn giải', 'aria-label': 'Diễn giải chi phí tờ khai', style: 'width:100%' }),
           tAmt = h('input', { type: 'number', placeholder: 'Số tiền', 'aria-label': 'Số tiền chi phí tờ khai ' + dc.decl_no, min: 0, style: 'width:140px', class: 'st-tkamt' });
         var addTk = function () {
-          if (!(num(tAmt.value) > 0)) { tAmt.focus(); return toast('Nhập số tiền chi phí', true); }
+          if (!(num(tAmt.value) > 0)) return fieldErr(tAmt, 'Nhập số tiền chi phí');
           safe(call('settleLineSave', { line: { settle_id: s.id, kind: 'TK', decl_id: dc.id, type: tType.value, note: tNote.value.trim(), amount: num(tAmt.value), date: today() } })).then(function (r) {
             if (!r) return; SETTLE_PEND[s.id] = (SETTLE_PEND[s.id] || []).filter(function (x) { return x.id !== dc.id; }); SETTLE_PEND['_f' + s.id] = dc.id; toast('Đã thêm chi phí tờ khai ' + dc.decl_no); reload();
           });
@@ -319,7 +319,7 @@ PAGES.settle = function (p) {
     var cDate = dateInput(today()), cPj = projSel(sel(pjs.map(function (x) { return [x.id, projLabel(x)]; }), '', null, '(Không thuộc dự án)')), cType = sel(d.cost_types.map(function (x) { return [x, x]; }), d.cost_types[0], null, null, 'Loại chi phí'),
       cNote = h('input', { type: 'text', placeholder: 'Diễn giải', 'aria-label': 'Diễn giải chi phí', style: 'width:100%;min-width:200px' }), cAmt = h('input', { type: 'number', placeholder: 'Số tiền', 'aria-label': 'Số tiền chi phí', min: 0, style: 'width:140px' });
     function addCost() {
-      if (!(num(cAmt.value) > 0)) { cAmt.focus(); return toast('Nhập số tiền chi phí', true); }
+      if (!(num(cAmt.value) > 0)) return fieldErr(cAmt, 'Nhập số tiền chi phí');
       if (!cPj.value) return safe(call('settleLineSave', { line: { settle_id: s.id, kind: 'CP', date: cDate.value || today(), type: cType.value, amount: num(cAmt.value), note: cNote.value.trim() } })).then(function (r) { if (r) { toast('Đã thêm chi phí không thuộc dự án (chỉ nằm trong quyết toán)'); reload(); } });
       safe(call('save', { table: 'costs', settle_id: s.id, rec: { project_id: cPj.value, date: cDate.value || today(), type: cType.value, payer: 'HATO', amount: num(cAmt.value), note: cNote.value.trim() } })).then(function (r) { if (r) { toast('Đã lưu chi phí vào quyết toán. Gửi quyết toán thì chi phí mới vào dự án.'); reload(); } });
     }

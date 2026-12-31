@@ -16,7 +16,7 @@ function placesBox(list) {
 }
 function projectModal(pj, done) {
   pj = pj || {};
-  var f = form([{ k: 'name', label: 'Tên công trình', req: true, full: true }, { k: 'customer_id', label: 'Khách hàng', req: true, type: 'select', opts: custOpts(pj.customer_id), blank: '— chọn khách hàng —', search: true, subs: custSubs() },
+  var f = form([{ k: 'name', label: 'Tên công trình', req: true, full: true }, { k: 'customer_id', label: 'Khách hàng', req: true, type: 'select', opts: custOpts(pj.customer_id), blank: '— chọn khách hàng —', search: true, subs: custSubs(), acts: custActs(function () { return f.inputs.customer_id; }) },
     { k: 'status', label: 'Trạng thái', type: 'select', opts: ['Đang chào giá', 'Đang thực hiện', 'Hoàn thành', 'Hủy'].map(function (x) { return [x, x]; }) }].concat(pj.kind === 'LE' ? [] : [{ k: 'address', label: 'Địa chỉ công trình (tự điền vào báo giá, HĐ, phiếu giao, xuất xưởng)', full: true, ph: 'Số, đường, phường / xã, tỉnh / thành phố' }], [
     { k: 'start_date', label: 'Ngày bắt đầu', type: 'date' }, { k: 'end_date', label: 'Ngày kết thúc', type: 'date' },
     { k: 'owner_email', label: 'Người phụ trách (email)', more: true }, { k: 'rep_name', label: 'Đại diện khách hàng', more: true }, { k: 'rep_phone', label: 'SĐT đại diện', more: true }, { k: 'receiver', label: 'Người nhận hàng', more: true }, { k: 'note', label: 'Ghi chú', type: 'textarea', full: true, more: true }]),
@@ -435,7 +435,7 @@ function multiCust(rows) { var m = {}; rows.forEach(function (r) { m[r.customer_
 function newQuoteForCustomer(pj) {
   var cs = findSel(sel(custOpts(''), '', null, '— chọn khách hàng —'), custSubs());
   modal({ title: 'Báo giá dự án ' + pj.code + ' cho khách khác', body: h('div', { class: 'fg' }, h('label', { class: 'full' }, 'Khách hàng (nhà thầu) hỏi giá', cs._combo), h('div', { class: 'full mut' }, 'Báo giá mới thuộc dự án này nhưng gửi cho khách đã chọn. Muốn chép từ báo giá đã có: mở báo giá đó → "Báo giá cho khách khác".')),
-    buttons: [{ label: 'Tạo báo giá', cls: 'pri', fn: function (close) { if (!cs.value) return toast('Chọn khách hàng', true); close(); go('quote/new?project=' + pj.id + '&customer=' + cs.value); } }] });
+    buttons: [{ label: 'Tạo báo giá', cls: 'pri', fn: function (close) { if (!cs.value) return fieldErr(cs, 'Chọn khách hàng'); close(); go('quote/new?project=' + pj.id + '&customer=' + cs.value); } }] });
 }
 function quotesTable(rows, showProject, showCust) {
   /* bản 40: gộp theo mã — mỗi mã 1 dòng (bản mới nhất), ▸ xổ các bản cũ (chữ xám, thụt lề); ô "Hiện tất cả các bản" */

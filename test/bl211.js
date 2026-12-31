@@ -1,0 +1,20 @@
+// Bản 211: nhớ trường hiển thị theo khách (CUSTOMERS.le_fields) và dùng chung (CONFIG le_fields), phần dữ liệu.
+const vm = require('vm'), path = require('path'); const { makeEnv } = require('./harness2');
+let ok = 0, bad = 0; const T = (n, c, x) => { if (c) { ok++; console.log('  ✓', n); } else { bad++; console.log('  ✗ FAIL:', n, JSON.stringify(x === undefined ? '' : x).slice(0, 700)); } };
+const E = makeEnv(path.join(__dirname, '../src/Code.gs'), { now: new Date('2026-12-31T10:00:00+07:00') }), F = n => vm.runInContext(n, E.ctx), X = (a, p) => E.X.api(a, p), A = (a, p) => { const r = X(a, p); if (!r.ok) throw new Error(a + ': ' + r.error); return r.data; };
+const all = v => ({ name_kh: v, spec: v, area: v, brand: v, origin: v, model: v, vat_line: v, note: v }), boot = () => A('bootstrap'), cus = id => boot().customers.find(c => c.id === id);
+const a = A('save', { table: 'customers', rec: { name: 'Khách Mẫu A' } }), b = A('save', { table: 'customers', rec: { name: 'Khách Mẫu B' } });
+T('cột mới đứng cuối bảng khách, cột cũ giữ chỗ', F(`TABLES.CUSTOMERS.slice(-2).join()`) === 'pay_terms,le_fields');
+T('khách chưa nhớ: trống', cus(a.id).le_fields === null, cus(a.id));
+const f = Object.assign(all('m'), { spec: 's', model: 's', brand: 'h' });
+A('leFieldsSave', { customer_id: a.id, f }); T('nhớ cho khách A, khách B không đổi', JSON.stringify(cus(a.id).le_fields) === JSON.stringify(f) && cus(b.id).le_fields === null, cus(a.id));
+A('save', { table: 'customers', rec: { id: a.id, name: 'Khách Mẫu A1', phone: '0900', le_fields: all('h') } }); const a2 = cus(a.id);
+T('sửa thông tin khách không làm mất, không ghi đè kiểu đã nhớ', a2.name === 'Khách Mẫu A1' && a2.le_fields.brand === 'h' && a2.le_fields.spec === 's', a2);
+T('kiểu sai (thiếu trường, giá trị lạ): từ chối, giữ kiểu cũ', !X('leFieldsSave', { customer_id: a.id, f: { spec: 's' } }).ok && !X('leFieldsSave', { customer_id: a.id, f: all('x') }).ok && cus(a.id).le_fields.brand === 'h');
+T('khách không tồn tại: báo lỗi', /Không tìm thấy khách/.test(X('leFieldsSave', { customer_id: 'Cxxx', f }).error));
+A('leFieldsSave', { f: all('s') }); T('dùng chung nằm ở CONFIG, không đụng khách', JSON.parse(boot().cfg.le_fields).area === 's' && cus(b.id).le_fields === null);
+A('leFieldsSave', { customer_id: a.id, f: null }); T('bỏ ghi nhớ của khách', cus(a.id).le_fields === null && !!boot().cfg.le_fields); A('leFieldsSave', { f: null }); T('bỏ kiểu chung', !boot().cfg.le_fields);
+T('dữ liệu hỏng hoặc máy bản cũ: bỏ qua, không lỗi', F(`[leFieldsClean_('{hong'),leFieldsClean_([]),leFieldsClean_(''),leFieldsClean_(undefined)].every(x=>x===null)`));
+const pj = A('save', { table: 'projects', rec: { name: 'DA', customer_id: a.id } }), q = A('save', { table: 'quotes', rec: { project_id: pj.id, vat_pct: 10 }, items: [{ name: 'Van', brand: 'Mẫu', area: 'Tầng 1', qty: 2, price: 1000 }] }).quote; A('leFieldsSave', { customer_id: a.id, f: all('h') });
+const it = A('get', { table: 'quotes', id: q.id }).items[0]; T('ẩn hết trường: dòng hàng trong dữ liệu còn nguyên', it.brand === 'Mẫu' && it.area === 'Tầng 1', it);
+console.log(ok + ' đạt, ' + bad + ' lỗi'); process.exit(bad ? 1 : 0);

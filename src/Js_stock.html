@@ -318,7 +318,7 @@ function docCostCard(doc) {
         var di = dateInput(today()), ty = sel(types.map(function (x) { return [x, x]; }), types[0]), py = sel(COST_PAYER, 'HATO'),
           am = h('input', { type: 'number', step: 'any', placeholder: 'Số tiền', style: 'width:130px', 'aria-label': 'Số tiền' }), qt = h('input', { type: 'checkbox', checked: true, id: 'costToSettle' }), nt = h('input', { type: 'text', placeholder: 'Diễn giải', 'aria-label': 'Diễn giải', style: 'width:100%;min-width:160px' });
         ty.setAttribute('aria-label', 'Loại chi phí'); py.setAttribute('aria-label', 'Bên thanh toán');
-        var add = function () { if (!(num(am.value) > 0)) { am.focus(); return toast('Nhập số tiền chi phí', true); }
+        var add = function () { if (!(num(am.value) > 0)) return fieldErr(am, 'Nhập số tiền chi phí');
           safe(call('save', { table: 'costs', rec: { project_id: doc.project_id, doc_id: doc.id, date: di.value || today(), type: ty.value, payer: py.value, amount: num(am.value), note: nt.value.trim() }, to_settle: qt.checked })).then(function (r) { if (r) { MEMO = {}; toast('Đã thêm chi phí'); load(); } }); };
         nt.onkeydown = am.onkeydown = function (e) { if (e.key === 'Enter') { e.preventDefault(); add(); } };
         di.setAttribute('aria-label', 'Ngày chi phí');

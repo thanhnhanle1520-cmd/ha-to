@@ -88,7 +88,7 @@ function quickBuyModal(doc, docIds, after) {
       h('div', { class: 'tw', style: 'max-height:50vh;overflow:auto' }, h('table', { class: 't tgrid' }, h('thead', null, h('tr', null, h('th'), h('th', null, 'Hàng hóa'), h('th', { class: 'c' }, 'ĐVT'), ['SL văn bản', 'Đã đặt', 'Còn cần', 'SL mua', 'Giá mua'].map(function (x) { return h('th', { class: 'r' }, x); }), h('th', { class: 'c' }, 'VAT'), h('th', { class: 'r' }, 'Thành tiền'))), tb)),
       tot);
     modal({ title: 'Tạo đơn mua từ ' + doc.code, wide: true, body: body, buttons: [{ label: 'Tạo đơn mua', cls: 'pri', fn: function (close) {
-      if (!ss.value) return toast('Chọn nhà cung cấp', true);
+      if (!ss.value) return fieldErr(ss, 'Chọn nhà cung cấp');
       var items = []; rows.forEach(function (r) { var qv = num(r.qi.value); if (r.ck.checked && qv > 0) items.push({ project_id: r.l.project_id, doc_id: r.l.doc_id, doc_item_id: r.l.doc_item_id, code: r.l.code, name: r.l.name, model: r.l.model, brand: r.l.brand, unit: r.l.unit, spec: r.l.spec, qty: qv, price: num(r.pi.value), vat_line: num(r.vi.value) }); });
       if (!items.length) return toast('Chưa tick dòng nào', true);
       if (items.some(function (x) { return !(x.price > 0); })) return toast('Nhập giá mua cho các dòng đã tick', true);

@@ -9,7 +9,7 @@ const SHOT = process.env.SHOT_DIR || '/tmp';
   const go = async (hs, w) => { await E(`MEMO={};location.hash=${JSON.stringify(hs)}`); await sleep(w || 2200); };
   const click = async (txt, root) => E(`(()=>{const b=[...document.querySelectorAll(${JSON.stringify((root || '') + ' button')})].filter(b=>b.offsetParent&&b.textContent.trim()===${JSON.stringify(txt)}).pop();if(!b)return false;b.click();return true})()`);
   // gõ vào ô gõ lọc (root: bộ chọn chứa ô) → trả danh sách đang hiện
-  const type = (root, txt) => E(`(()=>{const i=document.querySelector(${JSON.stringify(root)}+' .ss-in');if(!i)return null;i.focus();i.value=${JSON.stringify(txt)};i.dispatchEvent(new Event('input',{bubbles:true}));return [...i.parentNode.querySelectorAll('.cb-it:not(.mut)')].map(x=>x.firstChild.textContent)})()`);
+  const type = (root, txt) => E(`(()=>{const i=document.querySelector(${JSON.stringify(root)}+' .ss-in');if(!i)return null;i.focus();i.value=${JSON.stringify(txt)};i.dispatchEvent(new Event('input',{bubbles:true}));return [...i.parentNode.querySelectorAll('.cb-it:not(.mut):not(.cb-act)')].map(x=>x.firstChild.textContent)})()`);
   const enter = root => E(`(()=>{const i=document.querySelector(${JSON.stringify(root)}+' .ss-in');i.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true}));return i.value})()`);
   await pg.send('Emulation.setDeviceMetricsOverride', { width: 1366, height: 900, deviceScaleFactor: 1, mobile: false });
 

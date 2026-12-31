@@ -3,7 +3,7 @@
  * Dữ liệu: Google Sheet (script gắn trực tiếp vào file). Giao diện: Index.html
  * Chạy hàm setup() một lần để tạo các sheet, rồi Deploy > Web app.
  */
-const APP_VERSION = '1.197.0';
+const APP_VERSION = '1.198.0';
 const TZ = 'Asia/Ho_Chi_Minh';
 const PRICE_SHEETS = ['DuLieu_Chung', 'Trang tính1']; // sheet bảng giá (cập nhật trực tiếp trên trang tính)
 const CACHE_TTL = 600;      // giây (10 phút); keepWarm làm mới mỗi 5 phút nên cache luôn nóng
@@ -42,7 +42,7 @@ const DEFAULT_IMG = { logo: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAggAA
 
 const TABLES = {
   USERS: ['email', 'name', 'role', 'active', 'phone'],
-  CUSTOMERS: ['id', 'code', 'name', 'tax_code', 'address', 'contact', 'phone', 'email', 'status', 'created_at', 'updated_at', 'short_name', 'rep_name', 'rep_title', 'bank_account', 'terms_pref', 'rfq_maps', 'pay_terms'],      // bản 187: pay_terms = điều kiện thanh toán mặc định {PO, HD}
+  CUSTOMERS: ['id', 'code', 'name', 'tax_code', 'address', 'contact', 'phone', 'email', 'status', 'created_at', 'updated_at', 'short_name', 'rep_name', 'rep_title', 'bank_account', 'terms_pref', 'rfq_maps', 'pay_terms', 'le_fields'],      // bản 187: pay_terms = điều kiện thanh toán mặc định {PO, HD}
   PROJECTS: ['id', 'code', 'name', 'customer_id', 'owner_email', 'start_date', 'end_date', 'status', 'rep_name', 'rep_phone', 'receiver', 'note', 'created_by', 'created_at', 'updated_at', 'kind', 'archived', 'status_auto', 'pay_terms', 'address', 'places'],      // bản 187: pay_terms = điều kiện đàm phán riêng của dự án; bản 204: address = địa chỉ công trình, places = [điểm giao thường dùng]
   QUOTES: ['id', 'code', 'project_id', 'version', 'date', 'vat_pct', 'note', 'converted_to', 'created_by', 'created_at', 'updated_at', 'valid_days', 'valid_text', 'contact_name', 'contact_phone', 'contact_email', 'warranty_text', 'deliver_place', 'deliver_time', 'pay_method', 'coef', 'status', 'rfq_id', 'customer_id', 'disc_mode', 'disc_value', 'site', 'plan'],      // plan (bản 201): các ô điều chỉnh của Báo cáo báo giá
   QUOTE_ITEMS: ['id', 'quote_id', 'line_no', 'code', 'name', 'model', 'brand', 'origin', 'unit', 'qty', 'price', 'cost', 'disc_pct', 'note', 'spec', 'coef', 'updated_at', 'src_rows', 'vat_line', 'area', 'name_kh'],      // bản 155: area = khu vực chia hàng (trống = không chia); bản 199: name_kh = tên hàng theo hệ thống của khách (trống = chỉ dùng tên Ha To ở name)
@@ -92,7 +92,7 @@ const TABLES = {
   COUNTERS: ['key', 'value']
 };
 const NUM = new Set(['send_count', 'book_qty', 'packages', 'gross_kg', 'invoice_total', 'exchange_rate', 'taxable_total', 'nk_total', 'vat_total', 'other_tax_total', 'tax_payable', 'pages', 'qty2', 'inv_price', 'inv_value', 'tax_value', 'tax_unit_price', 'nk_rate', 'nk_amount', 'nk_exempt', 'vat_rate', 'vat_amount', 'other_tax', 'cost_base', 'cost_tax', 'cost_unit', 'header_row', 'header_last', 'n_rows', 'n_lines', 'qty', 'price', 'cost', 'cost_list', 'price_offer', 'amount', 'pct', 'disc_pct', 'disc_value', 'vat_pct', 'months', 'warranty_months', 'coef', 'coef_own', 'old_cost', 'new_cost', 'size', 'version', 'line_no', 'term_index', 'active', 'copies', 'copies_a', 'copies_b']);
-const JSONCOLS = { QUOTES: ['plan'], DOC_TPLS: ['texts'], CUSTOMERS: ['pay_terms'], PROJECTS: ['pay_terms', 'places'], STOCK_CLOSES: ['data'], IMPORT_DECLS: ['extra_costs', 'checks'], IMPORT_DECL_ITEMS: ['other_taxes'], DELIVERIES: ['attached', 'towers', 'po_cols'], DELIVERY_ITEMS: ['tq'], DOCS: ['terms', 'attached', 'ext', 'snap'], WARRANTIES: ['items'], CERTS: ['items'], RFQS: ['map', 'opts', 'rows', 'groups'] };
+const JSONCOLS = { QUOTES: ['plan'], DOC_TPLS: ['texts'], CUSTOMERS: ['pay_terms', 'le_fields'], PROJECTS: ['pay_terms', 'places'], STOCK_CLOSES: ['data'], IMPORT_DECLS: ['extra_costs', 'checks'], IMPORT_DECL_ITEMS: ['other_taxes'], DELIVERIES: ['attached', 'towers', 'po_cols'], DELIVERY_ITEMS: ['tq'], DOCS: ['terms', 'attached', 'ext', 'snap'], WARRANTIES: ['items'], CERTS: ['items'], RFQS: ['map', 'opts', 'rows', 'groups'] };
 
 const DEFAULT_CONFIG = {
   company_name: 'CÔNG TY TNHH KỸ THUẬT VÀ THƯƠNG MẠI HA TO', tax_code: '0313049236', address: 'Số 94/11, Đường số 39, Phường Bình Trưng, TP. Hồ Chí Minh', phone: '028.37438551 - 028 37438556', hotline: '', email: '', website: 'hatoet.com',
@@ -1004,7 +1004,7 @@ ACTIONS.bootstrap = function (u) {
   return {
     user: u, perms: permsFor_(u), version: APP_VERSION, roles: ROLES,
     cfg: (function () { var c = cfg_(), o = {}; Object.keys(c).forEach(function (k) { if (k !== 'drive_root_id') o[k] = c[k]; }); o.cost_types = costTypes_(); o.settle_tk_types = settleTkTypes_(); o.lists = lists_(); return o; })(),
-    customers: readTable_('CUSTOMERS').map(function (c) { return { id: c.id, code: c.code, name: c.name, status: c.status, tax_code: c.tax_code, address: c.address, phone: c.phone, short_name: c.short_name, rep_name: c.rep_name, rep_title: c.rep_title, bank_account: c.bank_account, terms_pref: c.terms_pref || '' }; }),
+    customers: readTable_('CUSTOMERS').map(function (c) { return { id: c.id, code: c.code, name: c.name, status: c.status, tax_code: c.tax_code, address: c.address, phone: c.phone, short_name: c.short_name, rep_name: c.rep_name, rep_title: c.rep_title, bank_account: c.bank_account, terms_pref: c.terms_pref || '', le_fields: leFieldsClean_(c.le_fields) }; }),
     projects: readTable_('PROJECTS').map(function (p) { return { id: p.id, code: p.code, name: p.name, customer_id: p.customer_id, status: p.status, kind: p.kind || 'DA', archived: p.archived === '1' ? 1 : 0, address: p.address || '', place_list: placeList_(p) }; })
   };
 };
@@ -2313,7 +2313,7 @@ function saveCustomer_(u, p) {
   var tax = String(r.tax_code || '').trim();
   if (tax && all.some(function (c) { return c.tax_code === tax && c.id !== r.id; })) throw new Error('MST ' + tax + ' đã tồn tại ở khách hàng khác.');
   var rec = all.filter(function (c) { return c.id === r.id; })[0], isNew = !rec;
-  var out = keepSystemCols_(Object.assign({}, rec || {}, r), rec, ['id', 'created_at']);
+  var out = keepSystemCols_(Object.assign({}, rec || {}, r), rec, ['id', 'created_at', 'le_fields']);      // le_fields chỉ ghi qua leFieldsSave (bản 211)
   out.pay_terms = payTermsClean_(out.pay_terms);
   out.tax_code = tax; out.status = out.status || 'Hoạt động'; out.updated_at = now_();
   if (isNew) { out.id = newId_('C'); out.code = String(r.code || '').trim() || nextCode_('KH', false); out.created_at = now_(); }
@@ -7480,6 +7480,22 @@ ACTIONS.excelColsSave = function (u, p) {
 ACTIONS.excelColsDel = function (u, p) {
   need_(u, 'config', 'edit');
   return withLock_(function () { var a = excelCols_().filter(function (x) { return x.sig !== p.sig; }); upsert_('CONFIG', { key: 'excel_cols', value: JSON.stringify(a) }); delete RT.cfg; audit_(u, 'Xóa', 'CONFIG', 'excel_cols', '', 'Mẫu Excel đã nhớ'); return a; });
+};
+/* ===== Bản 211: trường hiển thị khi nhập dòng hàng = { trường: 's' luôn hiện | 'm' trong mục Thêm | 'h' ẩn }. Nhớ theo khách ở CUSTOMERS.le_fields, dùng chung ở CONFIG 'le_fields'. Chỉ là cách hiện, không đụng dữ liệu dòng hàng. */
+var LE_FIELD_KEYS = ['name_kh', 'spec', 'area', 'brand', 'origin', 'model', 'vat_line', 'note'];
+function leFieldsClean_(f) {      // thiếu trường hoặc giá trị lạ → coi như chưa nhớ, app dùng cách tự hiện như trước
+  if (typeof f === 'string') { if (!f) return null; try { f = JSON.parse(f); } catch (e) { logError_('leFields', 'Trường hiển thị đã nhớ bị hỏng, bỏ qua: ' + e.message); return null; } }
+  if (!f || typeof f !== 'object' || Array.isArray(f)) return null;
+  var o = {}; return LE_FIELD_KEYS.every(function (k) { o[k] = f[k]; return /^[smh]$/.test(f[k] || ''); }) ? o : null;
+}
+ACTIONS.leFieldsSave = function (u, p) {      // customer_id có = nhớ cho khách đó, trống = dùng chung; f trống = bỏ ghi nhớ
+  if (!can_(u, 'quotes', 'create') && !can_(u, 'docs', 'create') && !can_(u, 'deliveries', 'create')) need_(u, 'quotes', 'create');
+  var f = leFieldsClean_(p.f), id = String(p.customer_id || ''); if (p.f && !f) throw new Error('Cách chọn trường không hợp lệ, chưa nhớ được.');
+  return withLock_(function () {
+    if (!id) { upsert_('CONFIG', { key: 'le_fields', value: f ? JSON.stringify(f) : '' }); delete RT.cfg; audit_(u, f ? 'Sửa' : 'Xóa', 'CONFIG', 'le_fields', '', 'Trường hiển thị dùng chung'); return { customer_id: '', f: f }; }
+    var c = readTable_('CUSTOMERS').filter(function (x) { return x.id === id; })[0]; if (!c) throw new Error('Không tìm thấy khách hàng để nhớ trường hiển thị.');
+    upsert_('CUSTOMERS', Object.assign({}, c, { le_fields: f || '' })); audit_(u, f ? 'Sửa' : 'Xóa', 'CUSTOMERS', id, '', 'Trường hiển thị khi nhập, ' + c.name); return { customer_id: id, f: f };
+  });
 };
 /* ===== Bản 198: Danh mục dùng chung (một nơi sửa ở Cấu hình) và đồng bộ ngược từ phiếu xuất xưởng =====
    Lưu ở CONFIG khóa 'lists' = { v: {loại: [tên…]}, ren: {loại: {tên cũ chữ thường: tên mới, '' = đã bỏ}} }. Loại chưa sửa lần nào dùng LIST_DEF_. Loại chi phí vẫn ở CONFIG 'cost_types' như trước. */

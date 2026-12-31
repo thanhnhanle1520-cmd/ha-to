@@ -48,13 +48,13 @@ const SHOT = process.env.SHOT_DIR || '/tmp';
   const th = () => E(`[...${LE}.querySelectorAll('thead th')].map(t=>t.textContent.trim())`);
   T('phiếu giao (chế độ xem) vẫn có nút Cột và bấm được', await E(`!!document.getElementById('btnLeCols') && !document.getElementById('btnLeCols').disabled`));
   await E(`document.getElementById('btnLeCols').click();1`); await sleep(200);
-  const mi = await E(`[...document.querySelectorAll('.pop button')].map(b=>b.textContent)`);
-  T('menu: ☑ Model (đang hiện), ☐ Quy cách (phiếu giao ẩn sẵn khi trống)', mi.includes('☑ Model') && mi.includes('☐ Quy cách / kích thước'), mi);
-  await E(`document.getElementById('miCol_model').click();1`); await sleep(300);
+  const mi = await E(`['model','spec'].map(k=>document.querySelector('.lf-r[data-k='+k+'] .on').textContent)`);
+  T('ngăn trường hiển thị (bản 211): Model đang Luôn hiện, Quy cách trong mục Thêm (phiếu giao ẩn sẵn khi trống)', mi.join() === 'Luôn hiện,Trong mục Thêm', mi);
+  await E(`document.querySelector('.lf-r[data-k=model] [data-v=h]').click();document.getElementById('lfCus').click();1`); await sleep(700);
   T('bỏ tick Model → cột Model ẩn', !(await th()).includes('Model'), await th());
   await go('#/delivery/' + dl.id);
-  T('mở lại trang: vẫn ẩn Model (nhớ trên máy)', !(await th()).includes('Model'), await th());
-  await E(`document.getElementById('btnLeCols').click();1`); await sleep(200); await E(`document.getElementById('miCol_model').click();1`); await sleep(300);
+  T('mở lại trang: vẫn ẩn Model (nhớ theo khách)', !(await th()).includes('Model'), await th());
+  await E(`document.getElementById('btnLeCols').click();1`); await sleep(200); await E(`document.querySelector('.lf-r[data-k=model] [data-v=s]').click();document.getElementById('lfCus').click();1`); await sleep(700);
   T('tick lại Model → hiện lại', (await th()).includes('Model'), await th());
 
   console.log('— 4. Cột Model khi in (In / Xuất)');

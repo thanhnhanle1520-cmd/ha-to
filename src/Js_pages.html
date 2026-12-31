@@ -543,7 +543,7 @@ function customerModal(c, done) {
   taxI.closest('label').appendChild(taxW); taxI.addEventListener('input', taxChk); taxChk();
   f.el.insertBefore(h('div', { class: 'full', id: 'cuPay' }, h('div', { class: 'fgrp' }, 'Điều kiện thanh toán mặc định'), payB.el), f.el.querySelector('.fmore'));
   var btns = [];
-  if (c.id ? S.perms.customers.edit : S.perms.customers.create) btns.push({ label: 'Lưu khách hàng', cls: 'pri', fn: function (close) { if (!f.check()) return; if (payB.err()) return toast(payB.err(), true); var rec = Object.assign({}, c, payGet());
+  if (c.id ? S.perms.customers.edit : S.perms.customers.create) btns.push({ label: 'Lưu khách hàng', cls: 'pri', fn: function (close) { if (!f.check()) return; var own = taxOwner(f.inputs.tax_code.value, c.id); if (own) return f.bad('tax_code', 'MST này đã có ở khách ' + own.name); if (payB.err()) return toast(payB.err(), true); var rec = Object.assign({}, c, payGet());
     dupGuard({ table: 'customers', name: rec.name, id: c.id, orig: c.id ? c.name : null, open: function (x) { go('customer/' + x.id); } }, function () { safe(call('save', { table: 'customers', rec: rec })).then(function (r) { if (r) { close(); reloadLookups().then(function () { toast('Đã lưu khách hàng'); done && done(r); }); } }); }); } });
   if (c.id && S.perms.customers.edit) btns.push({ label: 'Xóa', cls: 'dng', fn: function (close) { confirmBox('Xóa khách hàng ' + (c.name || '') + '?', function () { safe(call('remove', { table: 'customers', id: c.id })).then(function (r) { if (r) { close(); reloadLookups().then(function () { done && done(); }); } }); }, 'Xóa khách hàng'); } });
   if (c.id) btns.push({ label: 'Xem dự án', fn: function (close) { close(); go('projects?customer=' + c.id); } });
