@@ -58,16 +58,15 @@ const SHOT = process.env.SHOT_DIR || '/tmp';
   T('tick lại Model → hiện lại', (await th()).includes('Model'), await th());
 
   console.log('— 4. Cột Model khi in (In / Xuất)');
-  await E(`document.getElementById('btnDlPrint').click();1`); await sleep(200);
-  const pmi = await E(`(document.getElementById('miPrintModel')||{}).textContent||''`);
-  T('menu In / Xuất có dòng "Cột Model khi in: Tự động"', /Cột Model khi in: Tự động/.test(pmi), pmi);
-  await E(`document.getElementById('miBBGHpdf').click();1`); await sleep(2500);
+  await E(`localStorage.setItem('hato_print_forms','["bbgh"]');document.getElementById('btnDlPrint').click();1`); await sleep(3000);
+  const pmi = await E(`(()=>{const s=document.getElementById('pvModel');return s.closest('label').textContent+'|'+s.options[s.selectedIndex].text})()`);
+  T('khung In / Xuất có ô "Cột Model khi in", đang Tự động', /Cột Model khi in/.test(pmi) && /\|Tự động/.test(pmi), pmi);
   let fr = await E(`(document.querySelector('#modals iframe')||{}).srcdoc||''`);
   T('BBGH: mọi dòng trống model → tự động không in cột Model; Hãng/Xuất xứ 2 dòng; Đại diện Anh Hải, ĐT 0777.725.416', !/>Model<\/th>/.test(fr) && /Ha to<br>Việt Nam/.test(fr) && /Đại diện: Anh Hải/.test(fr) && /Điện thoại: 0777\.725\.416/.test(fr), (fr.match(/Đại diện:[^<]*/) || [''])[0]);
   await E(`(()=>{const s=document.getElementById('pvModel');s.value='1';s.dispatchEvent(new Event('change'));return 1})()`); await sleep(2500);
   fr = await E(`document.querySelector('#modals iframe').srcdoc`);
   T('chọn "Luôn in" ngay trong xem trước → có cột Model', />Model<\/th>/.test(fr));
-  await NOPOP(); await pg.shot(SHOT + '/s105_2_bbgh.png');
+  await pg.shot(SHOT + '/s105_2_bbgh.png');
   await E(`(()=>{const s=document.getElementById('pvModel');s.value='';s.dispatchEvent(new Event('change'));return 1})()`); await sleep(1500);
   await E(`document.querySelectorAll('#modals .ov').forEach(x=>x.remove());1`);
 

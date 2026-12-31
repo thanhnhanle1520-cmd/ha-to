@@ -91,7 +91,7 @@ const SHOT = process.env.SHOT_DIR || '/tmp';
   T('tab dự án liệt kê hàng nhập khẩu đã gắn', b.imports.length === 2 && b.imports.some(x => x.cost === 8274210), b.imports);
 
   console.log('— DS xuất hóa đơn');
-  await E(`document.querySelector('#btnDocPrint').click()`); await sleep(300); await E(`document.querySelector('.pop #btnInvList').click()`); await sleep(900);
+  await E(`document.querySelector('#btnDocPrint').click()`); await sleep(1500); await E(`document.querySelector('#printDrawer #btnInvList').click()`); await sleep(900);
   const inv = await E(`[...document.querySelectorAll('.md tbody tr')].map(tr=>tr.children[1].textContent)`);
   T('tên hàng theo tờ khai cho dòng đã gắn, dòng khác giữ tên HĐ', /^Đầu phun nước hướng lên 74oC/.test(inv[0]) && /TK$/.test(inv[0]) && /^Súng phun chữa cháy/.test(inv[1]) && /^Tủ chữa cháy trong nhà$/.test(inv[2]), inv);
   await E(`window.__dl=[];XlsxWrite.download=function(n,sh){__dl.push({n:n,rows:sh[0].rows})};[...document.querySelectorAll('.md .mf button')].find(b=>b.textContent==='Excel').click()`); await sleep(300);

@@ -921,7 +921,8 @@ function advanceForm(kind, rec, docs, dels) {
   if (!(rec && rec.id) && cur.doc_id && num(cur.term_index)) onDocTerm();     // bản 88: ghi thu theo đợt từ tab Thu tiền → điền sẵn % và số tiền còn lại của đợt
   return f;
 }
-function itemsForm(kind, rec, docs, linesByDoc, dels) {
+/* side (bản 209): đang ở tab Bảo hành của phiếu giao, cùng bố cục với tab Xuất xưởng */
+function itemsForm(kind, rec, docs, linesByDoc, dels, side) {
   var items = (rec.items || []).map(function (x) { return Object.assign({}, x); }), isW = kind === 'warranty', wrap = h('div');
   var f = form([{ k: 'doc_id', label: 'Văn bản (HĐ / PO / Phụ lục HĐ)', type: 'select', opts: docOpts(docs), blank: '(không gắn)' }].concat(isW ? [{ k: 'delivery_id', label: 'Theo BBGH (tự điền hàng, ngày bắt đầu)', type: 'select', opts: delOpts(dels), blank: '(Không gắn)', onchange: function () { fromDel(); } }, { k: 'months', label: 'Thời hạn (tháng)', type: 'number' }, { k: 'start_date', label: 'Ngày bắt đầu', type: 'date' }] : [{ k: 'lot', label: 'Số lô' }, { k: 'issue_date', label: 'Ngày cấp', type: 'date' }], [{ k: 'note', label: 'Ghi chú', type: 'textarea', full: true }]),
     Object.assign({ start_date: today(), issue_date: today(), months: 12 }, rec));
@@ -930,16 +931,17 @@ function itemsForm(kind, rec, docs, linesByDoc, dels) {
     cols: [{ label: 'Model', w: '20%', fmt: function (r) { return r.model || ''; } }, { label: 'SL', cls: 'r', w: '70px', fmt: function (r) { return h('b', null, N(r.qty)); } }, { label: 'Ghi chú', w: '26%', fmt: function (r) { return r.note || ''; } }],
     notes: function (a) { return dupNotes(a, function (r) { return strip(r.name || '').replace(/\s+/g, ' ').trim(); }, function (r) { return r; }, { model: 'model', note: 'ghi chú' }); }, warn: function (a, i) { return [!String(a[i].name || '').trim() && 'Chưa có tên hàng, dòng này sẽ không được lưu.', !(num(a[i].qty) > 0) && 'Chưa có số lượng.'].filter(Boolean); },
     prev: function () { return { kind: 'bh' }; },
-    fields: function (r, api) { var I = function (k, a) { return h('input', Object.assign({ type: 'text', id: 'lcm_' + k, value: r[k] == null ? '' : r[k] }, a)); }; return h('div', { class: 'leln-grid lcm-f' }, lcField('Tên hàng', h('textarea', { rows: 2, id: 'lcm_name', value: r.name || '' }), 'name', api, function (v) { r.name = v; }, 'full'), lcField('Model', I('model'), 'model', api, function (v) { r.model = v; }), lcField('Số lượng', I('qty', { type: 'number', step: 'any', min: 0 }), 'qty', api, function (v) { r.qty = num(v); }), lcField('Ghi chú', I('note'), 'note', api, function (v) { r.note = v; }, 'full')); } });
+    side: side ? { sub: function (r) { return [r.model, r.note].filter(Boolean).join('; '); }, foot: 'Lấy từ phiếu giao. Bấm vào dòng để xem, sửa bên cạnh.', cols: [{ label: 'SL', cls: 'r', w: '70px', fmt: function (r) { return N(r.qty); } }, { label: 'Thời hạn', w: '96px', fmt: function () { var m = num(f.get().months); return m ? N(m) + ' tháng' : h('span', { class: 'mut' }, 'chưa ghi'); } }] } : null,
+    fields: function (r, api) { var I = function (k, a) { return h('input', Object.assign({ type: 'text', id: 'lcm_' + k, value: r[k] == null ? '' : r[k] }, a)); }; return h('div', { class: 'leln-grid lcm-f' }, lcField('Tên hàng', h('textarea', { rows: 2, id: 'lcm_name', value: r.name || '' }), 'name', api, function (v) { r.name = v; }, 'full'), lcField('Model', I('model'), 'model', api, function (v) { r.model = v; }), lcField('Số lượng', I('qty', { type: 'number', step: 'any', min: 0 }), 'qty', api, function (v) { r.qty = num(v); }), lcField(side ? 'Số lô, ghi chú' : 'Ghi chú', I('note'), 'note', api, function (v) { r.note = v; }, 'full')); } });
+  function fromItems(its) { var lb = {}, out = []; (linesByDoc || []).forEach(function (l) { lb[l.doc_id + '|' + l.id] = l; }); its.forEach(function (x) { var l = lb[x.doc_id + '|' + x.doc_item_id]; if (!l || x.part === 'CANH') return; out.push({ name: l.name, model: l.model, qty: x.qty, note: '' }); }); return out; }      // bản 131: cánh tủ giao sau không lập bảo hành lần nữa
   function wMonths(did) { if (rec && rec.id) return; var d = (docs || []).filter(function (x) { return x.id === did; })[0]; if (d && num(d.warranty_months) > 0) f.set('months', d.warranty_months); }      // bản 133: thời hạn bảo hành theo HĐ / PO
   if (isW) f.inputs.doc_id.addEventListener('change', function () { wMonths(f.inputs.doc_id.value); });
   function fromDel() {
     var id = f.get().delivery_id; if (!id) return;
     call('get', { table: 'deliveries', id: id }).then(function (g) {
-      var dl = g.delivery || g, its = g.items || [], lb = {}; (linesByDoc || []).forEach(function (l) { lb[l.doc_id + '|' + l.id] = l; });
-      items.length = 0; var did = '';
-      its.forEach(function (x) { var l = lb[x.doc_id + '|' + x.doc_item_id]; if (!l || x.part === 'CANH') return; did = did || x.doc_id; items.push({ name: l.name, model: l.model, qty: x.qty, note: '' }); });      // bản 131: cánh tủ giao sau không lập bảo hành lần nữa
-      ed.draw(); f.set('start_date', String(dl.date || '').slice(0, 10) || today()); if (did) { f.set('doc_id', did); if (isW) wMonths(did); }
+      var dl = g.delivery || g, its = g.items || [];
+      items.length = 0; var did = (its.filter(function (x) { return x.part !== 'CANH' && (linesByDoc || []).some(function (l) { return l.doc_id === x.doc_id && l.id === x.doc_item_id; }); })[0] || {}).doc_id || ''; fromItems(its).forEach(function (x) { items.push(x); });
+      ed.draw(); f.set('start_date', String(dl.date || '').slice(0, 10) || today()); if (did) { f.set('doc_id', did); if (isW) wMonths(did); } if (side) { ed.list(); side.onFill(); }
     });
   }
   var fill = h('button', { onclick: function () {
@@ -949,9 +951,11 @@ function itemsForm(kind, rec, docs, linesByDoc, dels) {
     ls.forEach(function (l) { items.push({ name: l.name, model: l.model, qty: l.qty, note: '' }); }); ed.draw();
     var d = docs.filter(function (x) { return x.id === did; })[0]; if (d && isW && d.warranty_months) f.set('months', d.warranty_months);
   } }, 'Lấy dòng hàng từ văn bản');
-  wrap.append(f.el, h('div', { class: 'bar2', style: 'margin-top:10px' }, h('b', null, 'Hàng hóa'), fill), ed.el);
+  if (side) { ['doc_id', 'delivery_id'].forEach(function (k) { f.inputs[k].closest('label').classList.add('fhid'); }); f.inputs.months.addEventListener('input', function () { ed.list(); }); wrap.append(formCard('Phiếu bảo hành', f, 'dsHead'), ed.el); }
+  else wrap.append(f.el, h('div', { class: 'bar2', style: 'margin-top:10px' }, h('b', null, 'Hàng hóa'), fill), ed.el);
   if (isW && !rec.id && rec.delivery_id && !items.length) fromDel();     // bản 88: tạo từ đợt giao trong HĐ / PO → điền sẵn hàng, ngày bắt đầu
-  return { el: wrap, get: function () { var o = f.get(); o.items = items.filter(function (x) { return String(x.name || '').trim(); }); return o; }, setDraft: function (d) { formSet(f, d); items.length = 0; (d.items || []).forEach(function (x) { items.push(x); }); ed.draw(); } };
+  return { el: wrap, get: function () { var o = f.get(); o.items = items.filter(function (x) { return String(x.name || '').trim(); }); return o; }, setDraft: function (d) { formSet(f, d); items.length = 0; (d.items || []).forEach(function (x) { items.push(x); }); ed.draw(); }, keyOf: whKey, fresh: function () { return fromItems(side.items); }, sync: function () { dlSubMerge(items, fromItems(side.items), whKey); ed.draw(); } };
+  function whKey(r) { return strip(r.name || '').replace(/\s+/g, ' ').trim() + '|' + strip(r.model || '').trim(); }
 }
 
 /* ---- Thanh tiến độ giá trị: % + đã giao / tổng ---- */

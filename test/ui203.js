@@ -48,11 +48,11 @@ const SHOT = process.env.SHOT_DIR || '/tmp';
   await E('closeAllModals()');
 
   console.log('— 3. In hàng loạt');
-  await go('#/doc/' + po.id, 2800); await E(`bulkPrintModal(${JSON.stringify(Object.assign({}, po))})`); await sleep(1300);
-  const n = () => E(`+(document.querySelector('#bpSum').textContent.match(/\\d+/)||[0])[0]`), n2 = await n(); await pg.shot(SHOT + '/s203_3_hang_loat.png');
-  await pick('#bpParty', 'A'); const n1 = await n();
+  await go('#/doc/' + po.id, 2800); await E(`docPrint(${JSON.stringify(Object.assign({}, po))},{bulk:true})`); await sleep(2500);
+  const n = () => E(`(()=>{const t=document.querySelector('#pdPrint').textContent;return +(t.match(/\\d+/)||[0])[0]*(/x 2 công ty/.test(t)?2:1)})()`), n2 = await n(); await pg.shot(SHOT + '/s203_3_hang_loat.png');
+  await pick('#pvParty', 'A'); const n1 = await n();
   T('"Cả 2 công ty" (mặc định) gấp đôi số chứng từ của bên mua', n1 > 0 && n2 === 2 * n1, [n1, n2]);
-  await pick('#bpParty', 'AB'); await E(`document.querySelector('#btnBpPdf').click()`); await sleep(3500);
+  await pick('#pvParty', 'AB'); await sleep(4500);
   T('PDF gộp có cả 2 tên, bộ bên mua trước', await (async () => { const h = await src(), a = h.search(/BÊN NHẬN[^<]*Phú Hưng/i), b = h.search(/BÊN NHẬN[^<]*MẪU VIỆT NAM/); return a > 0 && b > a; })());
   await E('closeAllModals()');
   console.log('— 4. Không có công ty thứ 2');

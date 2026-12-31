@@ -25,12 +25,11 @@ function docXml(b64) {      // lấy word/document.xml trong .docx (zip)
   const hd = (await A('convertQuote', { quote_id: qt.id, type: 'HD' })).data.doc;
   await E(`MEMO={};reloadLookups()`); await sleep(400);
   await go('#/doc/' + hd.id);
-  await E(`document.getElementById('btnDocPrint').click()`); await sleep(300);
-  const labels = await E(`[...document.querySelectorAll('.pop .mh,.pop [class*=head],.pop b')].map(x=>x.textContent).join('|')+'#'+document.querySelector('.pop').textContent`);
-  T('In / Xuất có nhóm "HĐ gửi khách (bôi vàng)" và "HĐ bản ký"', /HĐ gửi khách \(bôi vàng\)/.test(labels) && /HĐ bản ký/.test(labels), labels);
-  T('có 4 mục PDF/Word cho 2 bản', await E(`['miHdkPdf','miHdkDoc','miHdPdf','miHdDoc'].every(i=>document.querySelector('.pop #'+i))`));
+  await E(`document.getElementById('btnDocPrint').click()`); await sleep(2000);
+  T('In / Xuất có ô "HĐ gửi khách" (bôi vàng) và "HĐ bản ký", tích sẵn bản ký', await E(`document.querySelector('#pdF_hd').checked&&!document.querySelector('#pdF_hdk').checked&&/HĐ gửi khách.*Bôi vàng/.test(document.querySelector('#pdF_hdk').closest('label').textContent)`));
+  T('có PDF và Word', await E(`!!document.querySelector('#pdPrint')&&!!document.querySelector('#pdWord')`));
   await pg.shot(SHOT + '/s160_1_menu_in.png');
-  await E(`document.querySelector('.pop #miHdkPdf').click()`); await sleep(2500);
+  await E(`document.querySelector('#pdF_hd').click();document.querySelector('#pdF_hdk').click()`); await sleep(2500);
   T('xem trước bản gửi khách có chữ bôi vàng', await E(`(()=>{const f=document.querySelector('.ov iframe');return !!f&&/background:#ffff00/.test(f.srcdoc||'')})()`));
   await pg.shot(SHOT + '/s160_2_xem_truoc_gui_khach.png');
   await NOPOP();

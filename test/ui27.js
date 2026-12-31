@@ -26,9 +26,8 @@ const txt = h => String(h || '').replace(/<[^>]+>/g, ' ').replace(/&nbsp;/g, ' '
   // bản 68: 3 nút TBGH / BBGH / BBCT gom vào 1 nút "In / Xuất" (mỗi chứng từ có Word và PDF)
   const bt = await E(`!!document.getElementById('btnDlPrint')`);
   T('phiếu giao có nút "In / Xuất"', bt, bt);
-  await E(`document.getElementById('btnDlPrint').click()`); await sleep(200);
-  T('menu có BBCT Word và PDF', await E(`!!document.getElementById('miBBCTdoc') && !!document.getElementById('miBBCTpdf')`));
-  await E(`document.getElementById('miBBCTpdf').click()`); await sleep(1800);
+  await E(`localStorage.setItem('hato_print_forms','["bbct"]');document.getElementById('btnDlPrint').click()`); await sleep(1800);
+  T('khung in có BBCT, Word và PDF', await E(`document.getElementById('pdF_bbct').checked && !!document.getElementById('pdWord') && !!document.getElementById('pdPrint')`));
   T('BBCT PDF → xem trước, có nút In / Lưu PDF', await E(`!!document.querySelector('.ov iframe') && /BIÊN BẢN GIAO NHẬN CHỨNG TỪ/.test(document.querySelector('.ov iframe').contentDocument.body.textContent) && [...document.querySelectorAll('.ov button')].some(b=>/In/.test(b.textContent))`));
   T('xem trước hiển thị đúng khổ A4 đứng (rộng 210 mm)', Math.abs(await E(`document.querySelector('.ov iframe').contentDocument.querySelector('.sheet').getBoundingClientRect().width`) - 793.7) < 2);
   await pg.shot('/tmp/s27_preview.png');

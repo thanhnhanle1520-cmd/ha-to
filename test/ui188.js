@@ -64,7 +64,7 @@ const SHOT = process.env.SHOT_DIR || '/tmp';
   await shot('s188_3_xem_phieu.png');
   await E(`document.querySelector('#btnEdit').click()`); await sleep(500);
   T('bấm Sửa: mở ô nhập, còn lại tính cả phiếu này', (await mx())[0][4] === '60/ 173', await mx());
-  T('có "Thêm 1 dòng hàng còn lại chưa lấy"', /Thêm 1 dòng hàng còn lại chưa lấy/.test(await E(`document.querySelector('.dl-more').textContent`)), await E(`document.querySelector('.dl-more').textContent`));
+  T('có "Thêm 1 dòng hàng còn lại chưa lấy"', /Thêm 1 dòng hàng còn lại chưa lấy/.test(await E(`document.querySelector('#dlMore').textContent`)), await E(`document.querySelector('#dlMore').textContent`));
   await E(`document.querySelector('#btnDlRest').click()`); await sleep(400);
   T('bấm → Tháp B có lại 40 bình', (await mx())[1][4] === '40/ 40', await mx());
   await E(`S.draftCtl&&S.draftCtl.clear()`);
