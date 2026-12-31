@@ -22,7 +22,7 @@ const SHOT = process.env.SHOT_DIR || '/tmp';
   const row = await E(`(()=>{const t=document.querySelector('table.le tbody tr');if(!t)return null;const n=t.querySelector('[data-k="name"]');return {name:n?n.value:'',txt:t.textContent}})()`);
   T('mở phiếu: dòng lấy tên theo phụ lục', row && row.name === 'Tủ trong nhà 1000x500x200 mm', row);
   T('cột Văn bản ghi "… · theo PL2611-002"', row && new RegExp(hd.code + ' · theo PL2611-002').test(row.txt), row && row.txt.slice(0, 120));
-  T('thông báo "Đã cập nhật tên 1 dòng theo PL2611-002 — bấm Lưu để giữ"', ts.some(t => /Đã cập nhật tên 1 dòng theo PL2611-002 — bấm (Sửa rồi )?Lưu để giữ/.test(t)), ts);
+  T('thông báo "Đã cập nhật tên 1 dòng theo PL2611-002 — bấm Lưu để giữ"', ts.some(t => /Đã cập nhật tên 1 dòng theo PL2611-002. Bấm (Sửa rồi )?Lưu để giữ/.test(t)), ts);
   await pg.shot(SHOT + '/s112_1_phieu_nhap_theo_pl.png');
   const pick = await E(`(()=>{const s=document.querySelectorAll('.pickbar .dl-chip a');return s.length?[...s].map(o=>o.textContent):null})()`);
   T('thẻ "Giao theo" (bản 188) vẫn ghi mã văn bản gọn', pick && pick.some(x => x === hd.code), pick);

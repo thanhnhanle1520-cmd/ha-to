@@ -105,7 +105,7 @@ const iso = d => new Date(d.getTime() - d.getTimezoneOffset() * 6e4).toISOString
   T('Hồ sơ tệp gom 4 tệp: HĐ ký, bảo lãnh, đề nghị tạm ứng (đợt 1), BBGH của đợt giao', fr.length === 4 && ['HD_ky', 'BL_tam_ung', 'De_nghi_tam_ung', 'BBGH_ky'].every(n => fr.some(x => x.includes(n))), fr);
   T('có cột Loại: Bảo lãnh, Đề nghị TT / hóa đơn, BBGH, Hợp đồng', await E(`(()=>{const v=[...document.querySelectorAll('#docFiles tbody select')].map(s=>s.options[s.selectedIndex].text);return ['Bảo lãnh','Đề nghị TT / hóa đơn','BBGH','Hợp đồng'].every(k=>v.includes(k))})()`));
   T('đường dẫn cũ …/files mở Thông tin chung, có khối tệp đính kèm', await E(`document.getElementById('pane-info').contains(document.getElementById('docFiles'))&&document.getElementById('docFiles').offsetParent!==null`));
-  T('ô chọn loại khi tải lên có PLHĐ, PO, BBGN chứng từ, Bảo lãnh, CO / CQ', await E(`(()=>{const s=document.querySelector('#docFiles .bar2 select');const v=[...s.options].map(o=>o.text);return s.value==='HD'&&['Phụ lục HĐ','PO / Đơn đặt hàng','BBGN chứng từ','Bảo lãnh','CO / CQ','Khác'].every(k=>v.includes(k))})()`));
+  T('ô chọn loại khi tải lên có PLHĐ, PO, BBGNCT, Bảo lãnh, CO / CQ', await E(`(()=>{const s=document.querySelector('#docFiles .bar2 select');const v=[...s.options].map(o=>o.text);return s.value==='HD'&&['Phụ lục HĐ','PO / Đơn đặt hàng','BBGNCT','Bảo lãnh','CO / CQ','Khác'].every(k=>v.includes(k))})()`));
   await NOTOAST(); await pg.shot(SHOT + '/s96_3_ho_so_tep.png');
 
   console.log('— 5. Cần xử lý hôm nay');

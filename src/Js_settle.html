@@ -9,7 +9,7 @@ function settleLk(st) { return st === 'DA_GUI' || st === 'DA_TT'; }
 function settleBadge(st) { st = st || 'NHAP'; return h('span', { class: 'badge ' + (SETTLE_CLS[st] || '') }, st === 'NHAP' || st === 'SUA' ? null : st === 'DA_TT' ? '✓ ' : [icx('lock'), ' '], SETTLE_ST[st] || st); }
 /* ô "Quyết toán" trong bảng chi phí dự án / chi phí của văn bản */
 function settleCell(r) {
-  if (!r.settle_id) return h('span', { class: 'mut' }, r.payer === 'KHACH' ? '— (khách trả)' : '—');
+  if (!r.settle_id) return h('span', { class: 'mut' }, r.payer === 'KHACH' ? 'Khách trả' : '—');
   if (r.draft) return h('a', { href: '#/settle/' + r.settle_id, class: 'badge st-draft', title: 'Nhập ở quyết toán ' + (r.settle_code || '') + ', chưa gửi: chưa cộng vào chi phí / lãi dự án. Gửi quyết toán thì chính thức.', onclick: function (e) { e.stopPropagation(); } }, '⏳ Chờ gửi QT · ' + (r.settle_code || ''));      // bản 125
   return h('a', { href: '#/settle/' + r.settle_id, class: 'badge ' + (SETTLE_CLS[r.settle_status] || 'b-warn'), title: SETTLE_ST[r.settle_status] || '', onclick: function (e) { e.stopPropagation(); } }, settleLk(r.settle_status) ? [icx('lock'), ' '] : null, r.settle_code || 'Quyết toán');
 }
@@ -203,7 +203,7 @@ PAGES.settles = function () {
         { k: 'adv', label: 'Tổng ứng', cls: 'r', val: function (r) { return r.totals.adv; }, fmt: function (r) { return M(r.totals.adv); } },
         { k: 'remain', label: 'Còn lại', cls: 'r', val: function (r) { return r.totals.remain; }, fmt: function (r) { return h('b', { style: r.totals.remain ? 'color:var(--brand-dk)' : '' }, M(r.totals.remain)); } },
         { k: 'status', label: 'Trạng thái', val: function (r) { return SETTLE_ST[r.status]; }, fmt: function (r) { return settleBadge(r.status); } },
-        { k: 'sent_at', label: 'Gửi lúc', fmt: function (r) { return r.sent_at ? settleDT(r.sent_at) + (r.send_via ? ' · ' + (SETTLE_VIA[r.send_via] || '') : '') : h('span', { class: 'mut' }, r.status === 'NHAP' ? '— đang gom chi phí mới' : ''); } }],
+        { k: 'sent_at', label: 'Gửi lúc', fmt: function (r) { return r.sent_at ? settleDT(r.sent_at) + (r.send_via ? ' · ' + (SETTLE_VIA[r.send_via] || '') : '') : h('span', { class: 'mut' }, r.status === 'NHAP' ? 'Đang gom chi phí mới' : ''); } }],
       onRow: function (r) { go('settle/' + r.id); } }));
   });
 };
@@ -343,7 +343,7 @@ PAGES.settle = function (p) {
     var tfC = h('tfoot', null, cAll.length ? h('tr', null, h('td', { colspan: 4, class: 'r' }, h('b', null, 'Cộng chi phí')), h('td', { class: 'r' }, h('b', null, M(s.totals.pj))), h('td')) : null);
     if (!lock && d.can_edit) tfC.appendChild(h('tr', { class: 'st-addrow' }, settleDateTd(cDate, 'Ngày chi phí'), h('td', { class: 'st-pj' }, cPj._combo || cPj), h('td', null, cType), h('td', null, cNote), h('td', { class: 'r' }, cAmt), h('td', null, h('button', { class: 'pri', id: 'btnCostAddSt', onclick: addCost }, 'Thêm'))));
     card.appendChild(grp('Chi phí dự án / chi phí chung', 'Chọn dự án: Gửi quyết toán thì chi phí vào dự án. Để "(Không thuộc dự án)": chi phí chung, chỉ nằm trong quyết toán', d.can_edit ? addBtn('+ Thêm chi phí', 'btnCostFocus', function () { return cAmt; }) : null));
-    if (!d.can_cost && !lock && d.can_edit) card.appendChild(h('div', { class: 'mut', style: 'font-size:var(--t-s);margin-bottom:6px' }, 'Chi phí gắn dự án chỉ Quản trị / Giám đốc nhập; bạn nhập được chi phí không thuộc dự án.'));
+    if (!d.can_cost && !lock && d.can_edit) card.appendChild(h('div', { class: 'mut', style: 'font-size:var(--t-s);margin-bottom:6px' }, 'Chi phí gắn dự án chỉ Quản trị / Giám đốc nhập. Tài khoản này nhập được chi phí không thuộc dự án.'));
     card.appendChild(h('div', { class: 'tw' }, h('table', { class: 't', id: 'stCosts' }, h('thead', null, h('tr', null, h('th', { style: 'width:110px' }, 'Ngày'), h('th', { style: 'width:260px' }, 'Dự án'), h('th', { style: 'width:190px' }, 'Loại chi phí'), h('th', null, 'Diễn giải'), h('th', { class: 'r', style: 'width:160px' }, 'Số tiền'), h('th', { style: 'width:70px' }))), tbC, tfC)));
     v.appendChild(card);
 

@@ -141,7 +141,7 @@ PAGES.import = function (p, q) {
         var byLn = {}; items.forEach(function (x) { byLn[x.line_no] = x; });
         items = dr.items.map(function (x) { var o = byLn[x.line_no]; return Object.assign({}, x, { id: o ? o.id : impNewId('TI'), item_code: o && o.item_code ? o.item_code : x.item_code, item_name: o && o.item_code ? o.item_name : x.item_name, allocated: o ? o.allocated : 0 }); });
         decl = Object.assign({}, decl, tkPayload(dr).rec, { status: decl.status, supplier_id: decl.supplier_id || (dr.prep.supplier || {}).id || '', purchase_id: decl.purchase_id, extra_costs: decl.extra_costs, note: decl.note });
-        checks = dr.checks; warns = dr.warnings.concat(['Đang cập nhật theo file ' + dr.file_name + ' — bấm "Lưu tờ khai" để ghi.']);
+        checks = dr.checks; warns = dr.warnings.concat(['Đang cập nhật theo file ' + dr.file_name + '. Bấm "Lưu tờ khai" để ghi.']);
       }
     }
     S.tkDraft = isNew || upd ? S.tkDraft : null;
@@ -164,7 +164,7 @@ PAGES.import = function (p, q) {
     v.appendChild(head);
     /* --- kiểm tra chéo --- */
     var bad = (checks || []).filter(function (c) { return !c.ok; });
-    v.appendChild(h('div', { class: 'card tkchk ' + (bad.length || warns.length ? 'warn' : 'ok') }, bad.length ? h('b', null, '⚠ Số liệu chưa khớp — kiểm tra trước khi lưu') : h('b', null, '✓ Đã đối chiếu với tờ khai: khớp'),
+    v.appendChild(h('div', { class: 'card tkchk ' + (bad.length || warns.length ? 'warn' : 'ok') }, bad.length ? h('b', null, '⚠ Số liệu chưa khớp, kiểm tra trước khi lưu') : h('b', null, '✓ Đã đối chiếu với tờ khai: khớp'),
       h('div', { class: 'mut', style: 'font-size:var(--t-s)' }, (checks || []).map(function (c) { return (c.ok ? '✓ ' : '✗ ') + c.label + (c.ok ? '' : ' (cộng dòng ' + N(c.sum) + ' ≠ ' + N(c.file) + ')'); }).join(' · ') || 'Không có số tổng để đối chiếu.'),
       warns.length ? h('ul', { style: 'margin:6px 0 0 18px' }, warns.map(function (w) { return h('li', null, w); })) : null));
     /* --- dòng hàng --- */
@@ -197,7 +197,7 @@ PAGES.import = function (p, q) {
     var saved = !isNew && !upd;
     function setCodes(list) {
       if (!list.length) return;
-      if (!saved) { list.forEach(function (x) { x.it.item_code = x.code; x.it.item_name = x.name || ''; x.it.code_by = ''; x.it._dirty = 1; }); drawItems(); toast('Đã gán mã cho ' + list.length + ' dòng — bấm "Lưu tờ khai" để ghi'); return; }
+      if (!saved) { list.forEach(function (x) { x.it.item_code = x.code; x.it.item_name = x.name || ''; x.it.code_by = ''; x.it._dirty = 1; }); drawItems(); toast('Đã gán mã cho ' + list.length + ' dòng. Bấm "Lưu tờ khai" để ghi'); return; }
       safe(call('importSetCodes', { decl_id: decl.id, codes: list.map(function (x) { return { item_id: x.it.id, item_code: x.code }; }) })).then(function (r) {
         if (!r) { S.tkLineOpen = null; return; } MEMO = {}; toast('Đã ghi mã cho ' + r.n_set + ' dòng vào tờ khai' + (r.cost_filled ? ' · giá vốn ' + r.cost_filled + ' dòng HĐ / PO' : '')); route();
       });
@@ -215,9 +215,9 @@ PAGES.import = function (p, q) {
     var acard = h('div', { class: 'card' });
     function drawAllocs() {
       acard.innerHTML = ''; acard.appendChild(h('div', { class: 'bar2' }, h('h3', { style: 'margin:0' }, 'Gắn cho dự án (giá vốn vào HĐ / PO)'), h('span', { class: 'sp' }),
-        saved && canEdit && decl.status === 'THONG_QUAN' ? h('button', { type: 'button', id: 'btnTkAuto', title: 'Dòng có mã hàng và chỉ 1 dòng HĐ / PO đang chờ cùng mã → gắn luôn; nhiều dòng chờ → anh chọn', onclick: function () { tkAutoAlloc(decl); } }, 'Gắn theo mã') : null));
+        saved && canEdit && decl.status === 'THONG_QUAN' ? h('button', { type: 'button', id: 'btnTkAuto', title: 'Mã hàng chỉ có 1 dòng HĐ / PO đang chờ thì gắn luôn; có nhiều dòng chờ thì chọn tay', onclick: function () { tkAutoAlloc(decl); } }, 'Gắn theo mã') : null));
       var byId = {}; items.forEach(function (it) { byId[it.id] = it; });
-      if (!allocs.length) { acard.appendChild(h('div', { class: 'mut' }, 'Chưa gắn dòng nào. Bấm "Gắn dự án" ở từng dòng hàng, hoặc mở HĐ / PO và bấm "Gắn tờ khai". Sau khi lưu, giá vốn tự điền vào cột Giá mua của dòng HĐ / PO đã gắn (dòng đã chốt giá tay thì giữ nguyên, có nút áp giá).')); return; }
+      if (!allocs.length) { acard.appendChild(h('div', { class: 'mut' }, 'Chưa gắn dòng nào. Bấm "Gắn dự án" ở từng dòng hàng, hoặc mở HĐ / PO và bấm "Gắn tờ khai". Lưu xong, giá vốn tự điền vào cột Giá mua của dòng HĐ / PO đã gắn. Dòng đã chốt giá tay giữ nguyên, có nút áp giá.')); return; }
       acard.appendChild(h('div', { class: 'tw' }, h('table', { class: 't' }, h('thead', null, h('tr', null, ['Dòng TK', 'Dự án', 'Văn bản', 'Hàng trong văn bản', 'SL gắn', 'Giá vốn/đvt', 'Thành tiền', ''].map(function (x, i) { return h('th', { class: i >= 4 && i <= 6 ? 'r' : '' }, x); }))),
         h('tbody', null, allocs.map(function (a, i) { var it = byId[a.decl_item_id] || {}, c = it._c || { cost: 0 }; return h('tr', null, h('td', { class: 'c' }, it.line_no || '?'), h('td', null, h('span', { class: 'code' }, a.project_code), ' ', h('span', { class: 'mut' }, a.project_name || '')), h('td', null, a.doc_code ? h('a', { href: '#/doc/' + a.doc_id }, drefEl(a.doc_code, a.doc_no)) : ''), h('td', null, a.line_name + (a.missing ? '' : ' (' + N(a.line_qty) + ' ' + (a.line_unit || '') + ')')),
           h('td', { class: 'r' }, N(a.qty)), h('td', { class: 'r' }, M(c.cost)), h('td', { class: 'r' }, M(num(a.qty) * c.cost)), h('td', null, canEdit ? h('button', { type: 'button', class: 'dng mini', title: 'Bỏ gắn', 'aria-label': 'Bỏ gắn', onclick: function (ev) { delAsk(ev, 'Bỏ gắn dòng này khỏi ' + (dref(a.doc_code, a.doc_no) || 'HĐ / PO') + '?', function () { allocs.splice(i, 1); drawAllocs(); drawItems(); }, { label: 'Bỏ gắn' }); } }, '✕') : null)); })))));
@@ -248,7 +248,7 @@ PAGES.import = function (p, q) {
             var tot = add.reduce(function (s, r) { return s + num(r.qi.value); }, 0); if (tot > remain + 1e-9) return toast('Tổng SL gắn ' + N(tot) + ' vượt số còn lại ' + N(remain), true);
             add.forEach(function (r) { var l = r.l, ex = allocs.filter(function (a) { return a.decl_item_id === it.id && a.doc_item_id === l.doc_item_id; })[0];
               if (ex) ex.qty = num(ex.qty) + num(r.qi.value); else allocs.push({ decl_item_id: it.id, project_id: l.project_id, project_code: l.project_code, project_name: l.project_name, doc_id: l.doc_id, doc_code: l.doc_code, doc_no: l.doc_no || '', doc_item_id: l.doc_item_id, line_name: l.name, line_qty: l.qty, line_unit: l.unit, qty: num(r.qi.value) }); });
-            close(); drawAllocs(); drawItems(); if (after) after(); toast('Đã gắn ' + add.length + ' dòng — bấm "Lưu tờ khai" để ghi');
+            close(); drawAllocs(); drawItems(); if (after) after(); toast('Đã gắn ' + add.length + ' dòng. Bấm "Lưu tờ khai" để ghi');
           } }] });
       });
     }
@@ -370,7 +370,7 @@ function tkCatAdd(list, done) {
       return r;
     });
     useCost.onchange = function () { rows.forEach(function (r) { r.cost.value = useCost.checked ? Math.round(r.it._c ? r.it._c.cost : TkParse.costOf(r.it).cost) : ''; }); };
-    var body = h('div', null, dl, h('div', { class: 'mut', style: 'font-size:var(--t-s);margin-bottom:6px' }, 'Mã hàng tự sinh (SP…). Mô tả theo tờ khai được lưu vào cột "Mô tả hải quan" của Bảng giá (chỉ dùng nội bộ). Giá mua để trống thì Bảng giá báo "Chưa có giá" cho tới khi anh nhập.'),
+    var body = h('div', null, dl, h('div', { class: 'mut', style: 'font-size:var(--t-s);margin-bottom:6px' }, 'Mã hàng tự sinh (SP…). Mô tả theo tờ khai được lưu vào cột "Mô tả hải quan" của Bảng giá (chỉ dùng nội bộ). Giá mua để trống thì Bảng giá báo "Chưa có giá" cho tới khi nhập giá.'),
       h('label', { style: 'display:flex;gap:6px;align-items:center;margin-bottom:6px' }, useCost, 'Lấy giá vốn tờ khai (đơn giá tính thuế + thuế NK) làm Giá mua'),
       h('div', { class: 'tw', style: 'max-height:55vh;overflow:auto' }, h('table', { class: 't' }, h('thead', null, h('tr', null, ['', '#', 'Tên hàng (sửa cho gọn)', 'Hãng', 'Nhóm', 'Model', 'ĐVT', 'Giá mua'].map(function (x) { return h('th', null, x); }))),
         h('tbody', null, rows.map(function (r) { return h('tr', null, h('td', { class: 'c' }, r.ck), h('td', { class: 'c mut' }, r.it.line_no), h('td', null, r.name, h('div', { class: 'mut', style: 'font-size:var(--t-s);max-width:420px' }, 'HQ: ' + String(r.it.description).slice(0, 160))), h('td', null, r.brand), h('td', null, r.group), h('td', null, r.model), h('td', null, r.unit), h('td', null, r.cost)); })))));
@@ -420,7 +420,7 @@ function tkLinkModal(doc, lines) {
       rows.push({ l: l, ss: ss, qi: qi, cur: cur ? cur.id : '', curQ: cur ? r.mine[cur.id + '|' + l.id] : 0 });
       tb.appendChild(h('tr', null, h('td', null, l.name + (l.model ? ' · ' + l.model : ''), h('div', { class: 'mut', style: 'font-size:var(--t-s)' }, N(l.qty) + ' ' + (l.unit || ''))), h('td', null, ss), h('td', { class: 'r' }, qi), c1, c2, c3));
     });
-    modal({ title: 'Gắn tờ khai cho ' + doc.code, wide: true, body: h('div', null, h('div', { class: 'mut', style: 'font-size:var(--t-s);margin-bottom:6px' }, 'App gợi ý dòng tờ khai cùng mã hàng / cùng model. Giá vốn = Đơn giá tính thuế + Thuế NK/đvt, tự điền vào cột Giá mua (dòng đã chốt giá tay thì có nút áp giá).'),
+    modal({ title: 'Gắn tờ khai cho ' + doc.code, wide: true, body: h('div', null, h('div', { class: 'mut', style: 'font-size:var(--t-s);margin-bottom:6px' }, 'App gợi ý dòng tờ khai cùng mã hàng / cùng model. Giá vốn = Đơn giá tính thuế + Thuế NK/đvt, tự điền vào cột Giá mua. Dòng đã chốt giá tay có nút áp giá.'),
       h('div', { class: 'tw', style: 'max-height:60vh;overflow:auto' }, h('table', { class: 't' }, h('thead', null, h('tr', null, h('th', null, 'Hàng trong văn bản'), h('th', null, 'Dòng tờ khai'), h('th', { class: 'r' }, 'SL gắn'), h('th', { class: 'r' }, 'Đơn giá tính thuế'), h('th', { class: 'r' }, 'Thuế NK/đvt'), h('th', { class: 'r' }, 'Giá vốn/đvt'))), tb))),
       buttons: [{ label: 'Lưu gắn tờ khai', cls: 'pri', fn: function (close) {
         var ops = []; rows.forEach(function (x) {
@@ -444,7 +444,7 @@ function invoiceListModal(doc, lines) {
       h('div', { class: 'mut', style: 'font-size:var(--t-s);margin-bottom:6px' }, hit + '/' + rows.length + ' dòng lấy tên theo tờ khai nhập khẩu (đánh dấu TK); dòng khác giữ tên trong văn bản.'),
       h('div', { class: 'tw' }, h('table', { class: 't' }, h('thead', null, h('tr', null, ['#', 'Tên hàng hóa, dịch vụ', 'ĐVT', 'Số lượng', 'Đơn giá', 'Thành tiền'].map(function (x, i) { return h('th', { class: i >= 3 ? 'r' : '' }, x); }))),
         h('tbody', null, rows.map(function (x, i) { return h('tr', null, h('td', { class: 'c mut' }, i + 1), h('td', null, x.name, x.tk ? h('span', { class: 'badge b-info', style: 'margin-left:4px;font-size:var(--t-s)' }, 'TK') : null), h('td', null, x.unit), h('td', { class: 'r' }, N(x.qty)), h('td', { class: 'r' }, M(x.price)), h('td', { class: 'r' }, M(x.amt))); }))))),
-      buttons: [{ label: 'Chép để dán', cls: 'pri', fn: function () { try { navigator.clipboard.writeText(tsv()).then(function () { toast('Đã chép ' + rows.length + ' dòng — dán vào phần mềm hóa đơn / Excel'); }); } catch (e) { toast('Trình duyệt không cho chép tự động', true); } } },
+      buttons: [{ label: 'Chép để dán', cls: 'pri', fn: function () { try { navigator.clipboard.writeText(tsv()).then(function () { toast('Đã chép ' + rows.length + ' dòng, dán vào phần mềm hóa đơn / Excel'); }); } catch (e) { toast('Trình duyệt không cho chép tự động', true); } } },
         { label: 'Excel', fn: function () { XlsxWrite.download('DS_xuat_hoa_don_' + doc.code + '.xlsx', [{ name: 'Hoa don', rows: [['STT', 'Tên hàng hóa, dịch vụ', 'ĐVT', 'Số lượng', 'Đơn giá', 'Thành tiền']].concat(rows.map(function (x, i) { return [i + 1, x.name, x.unit, x.qty, x.price, x.amt]; })), widths: [6, 70, 8, 10, 14, 16], boldRows: [0], freeze: 1, colFmt: ['', '', '', 'q', 'm', 'm'] }]); } }] });
   });
 }

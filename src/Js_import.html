@@ -85,7 +85,7 @@ function downloadTemplate(name, fields, sample) {     // file mẫu CSV (UTF-8 c
    fields: [{k,label,alias:[...],req,type:'n'|'d'}]; validate(obj, allObjs) -> chuỗi lỗi | ''; onImport(objs, setProgress) -> Promise<{ok,fail:[msg]}> */
 function importModal(o) {
   var raw = [], hdr = 0, map = {}, checked = [], busy = false, fileName = '';
-  var info = h('div', { class: 'mut', style: 'margin:8px 0' }, 'Chọn file .xlsx / .xls / .csv. App tự tìm dòng tiêu đề và ghép cột; bạn kiểm tra lại trước khi nhập.');
+  var info = h('div', { class: 'mut', style: 'margin:8px 0' }, 'Chọn file .xlsx / .xls / .csv. App tự tìm dòng tiêu đề và ghép cột; kiểm tra lại trước khi nhập.');
   var mapBox = h('div'), prev = h('div'), sumBox = h('div', { style: 'margin:6px 0;font-weight:600' });
   var fi = h('input', { type: 'file', accept: '.xlsx,.xls,.csv,.tsv,.txt' });
   var cellTxt = function (v) { return String(v == null ? '' : v).trim(); };
@@ -204,7 +204,7 @@ function importCustomers(done) {
       { k: 'address', label: 'Địa chỉ', alias: ['Address', 'Địa chỉ công ty'] }, { k: 'contact', label: 'Liên hệ', alias: ['Người liên hệ', 'Contact', 'Người phụ trách'] }, { k: 'phone', label: 'Điện thoại', alias: ['SĐT', 'Số điện thoại', 'Phone', 'Tel', 'Mobile'] }, { k: 'email', label: 'Email', alias: ['E-mail', 'Mail'] }],
     validate: function (x, all) {
       var t = normKey(x.tax_code); if (!t) return '';
-      if (S.customers.some(function (c) { return normKey(c.tax_code) === t; })) return 'MST ' + x.tax_code + ' đã có trong hệ thống';
+      if (S.customers.some(function (c) { return normKey(c.tax_code) === t; })) return 'MST ' + x.tax_code + ' đã có trong app';
       if (all.filter(function (it) { return normKey(it.x.tax_code) === t; }).length > 1) return 'MST ' + x.tax_code + ' lặp lại trong file';
       return '';
     },
@@ -214,7 +214,7 @@ function importCustomers(done) {
 }
 function importProjects(done) {
   importModal({
-    title: 'Nhập dự án từ file', tpl: 'mau_du_an.csv', sample: { name: 'Hệ thống PCCC nhà xưởng ABC', customer: '0312345678', address: 'Lô B2, KCN Mẫu, tỉnh Mẫu', status: 'Đang chào giá', start_date: '01/12/2026', end_date: '30/03/2027', rep_name: 'Nguyễn Văn A', rep_phone: '0901234567', receiver: 'Anh B', note: '' }, hint: 'Cột Khách hàng khớp theo mã KH, MST hoặc tên khách hàng đã có trong hệ thống.',
+    title: 'Nhập dự án từ file', tpl: 'mau_du_an.csv', sample: { name: 'Hệ thống PCCC nhà xưởng ABC', customer: '0312345678', address: 'Lô B2, KCN Mẫu, tỉnh Mẫu', status: 'Đang chào giá', start_date: '01/12/2026', end_date: '30/03/2027', rep_name: 'Nguyễn Văn A', rep_phone: '0901234567', receiver: 'Anh B', note: '' }, hint: 'Cột Khách hàng khớp theo mã KH, MST hoặc tên khách hàng đã có trong app.',
     fields: [{ k: 'name', label: 'Tên công trình', alias: ['Tên dự án', 'Dự án', 'Tên'], req: true }, { k: 'customer', label: 'Khách hàng', alias: ['Mã KH', 'MST', 'Tên khách hàng', 'Customer'], req: true },
       { k: 'address', label: 'Địa chỉ công trình', alias: ['Địa chỉ', 'Địa chỉ dự án', 'Address'] }, { k: 'status', label: 'Trạng thái' }, { k: 'owner_email', label: 'Người phụ trách', alias: ['Email phụ trách'] }, { k: 'start_date', label: 'Ngày bắt đầu', type: 'd' }, { k: 'end_date', label: 'Ngày kết thúc', type: 'd' },
       { k: 'rep_name', label: 'Đại diện khách hàng', alias: ['Đại diện'] }, { k: 'rep_phone', label: 'SĐT đại diện' }, { k: 'receiver', label: 'Người nhận hàng' }, { k: 'note', label: 'Ghi chú' }],

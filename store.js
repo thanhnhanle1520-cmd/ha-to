@@ -119,12 +119,12 @@
     var nd = Object.keys(meta.dirty).length, txt, full, col = '#16a34a';
     var qn = confPending().length;
     if (qn) { txt = 'Chọn bản báo giá'; full = qn + ' báo giá đã sửa ở hai máy, cần chọn bản để giữ'; col = '#d97706'; }
-    else if (state.bad && state.bad.length) { txt = 'Tệp lỗi trên Drive'; full = 'Bỏ qua tệp lỗi trên Drive: ' + state.bad.join(', ') + ' — đang giữ dữ liệu máy này. Bấm để xử lý.'; col = '#dc2626'; }
+    else if (state.bad && state.bad.length) { txt = 'Tệp lỗi trên Drive'; full = 'Bỏ qua tệp lỗi trên Drive: ' + state.bad.join(', ') + '. Đang giữ dữ liệu máy này, bấm để xử lý.'; col = '#dc2626'; }
     else if (state.note) { txt = 'Đã gộp thay đổi'; full = state.note; col = '#2563eb'; }
-    else if (state.needLogin) { txt = 'Chưa đồng bộ'; full = 'Chưa đồng bộ — cần đăng nhập Google' + (nd ? ' (' + nd + ' bảng chỉ mới lưu trên máy)' : ''); col = '#d97706'; }
+    else if (state.needLogin) { txt = 'Chưa đồng bộ'; full = 'Chưa đồng bộ, cần đăng nhập Google' + (nd ? ' (' + nd + ' bảng chỉ mới lưu trên máy)' : ''); col = '#d97706'; }
     else if (state.phase === 'syncing') { txt = 'Đang đồng bộ…'; full = 'Đang đồng bộ với Google Drive'; col = '#2563eb'; }
-    else if (!LOCAL && !navigator.onLine) { txt = 'Mất mạng' + (nd ? ' · ' + nd + ' chờ gửi' : ''); full = 'Mất mạng — ' + (nd ? nd + ' bảng đã lưu trên máy, sẽ gửi khi có mạng' : 'đang dùng dữ liệu trên máy'); col = '#d97706'; }
-    else if (state.err && nd) { txt = 'Chưa gửi được'; full = 'Chưa gửi được lên Drive (' + nd + ' bảng lưu trên máy) — bấm để xem'; col = '#dc2626'; }
+    else if (!LOCAL && !navigator.onLine) { txt = 'Mất mạng' + (nd ? ' · ' + nd + ' chờ gửi' : ''); full = 'Mất mạng: ' + (nd ? nd + ' bảng đã lưu trên máy, sẽ gửi khi có mạng' : 'đang dùng dữ liệu trên máy'); col = '#d97706'; }
+    else if (state.err && nd) { txt = 'Chưa gửi được'; full = 'Chưa gửi được lên Drive (' + nd + ' bảng lưu trên máy), bấm để xem'; col = '#dc2626'; }
     else if (nd) { txt = 'Chờ gửi · ' + nd; full = 'Đã lưu trên máy · ' + nd + ' bảng chờ gửi lên Drive'; col = '#d97706'; }
     else if (LOCAL) { txt = 'Chế độ thử'; full = 'Chế độ thử (chỉ lưu trong trình duyệt)'; col = '#7c3aed'; }
     else { txt = 'Đã lưu'; full = 'Đã lưu lên Google Drive'; }
@@ -484,7 +484,7 @@
         list.forEach(function (x) { if (x !== keep) ctx.trash.push({ n: n, id: x.id }); });
         by[n] = [keep]; logEv('merge', 'Drive có ' + list.length + ' tệp ' + FILE(n) + ' trùng tên → gộp dữ liệu vào một tệp, bỏ tệp thừa');
         return IDB.del('base:' + n).then(function () { return persistLocal([n]); });       // không dùng bản nền cũ (lấy từ một trong các tệp) → không xóa nhầm dòng của tệp kia
-      }, function (e) { if (e === LOCKED) throw e; by[n] = []; ctx.bad.push(n); logEv('error', 'Chưa gộp được các tệp ' + FILE(n) + ' trùng tên: ' + ((e && e.message) || e) + ' — sẽ thử lại'); });
+      }, function (e) { if (e === LOCKED) throw e; by[n] = []; ctx.bad.push(n); logEv('error', 'Chưa gộp được các tệp ' + FILE(n) + ' trùng tên: ' + ((e && e.message) || e) + '. Sẽ thử lại'); });
     }).then(function () { return remote.filter(function (x) { return by[nameOf(x)].indexOf(x) >= 0; }); });
   }
   function doSync(attempt) {
@@ -523,7 +523,7 @@
         }, function (e) {
           if (e === LOCKED) throw e;
           if (e && e.stale) { staleN[sk] = (staleN[sk] || 0) + 1; stale.push(t.n); if (staleN[sk] === 1) logEv('pull', t.n + ': Drive chưa cập nhật xong (nội dung lệch mã kiểm tra) → chưa nhận, thử lại sau vài giây'); return; }
-          bad.push(t.n); logEv('error', t.n + '.json trên Drive ' + e.message + ' — giữ dữ liệu máy này, không ghi đè');
+          bad.push(t.n); logEv('error', t.n + '.json trên Drive ' + e.message + '. Giữ dữ liệu máy này, không ghi đè');
         });
       });
     }).then(function () { return quoteStep(ctx); }).then(function () {
@@ -571,7 +571,7 @@
       return IDB.set('meta', clone(meta)).then(maybeBackup);
     }).then(function () { setState({ phase: 'idle', needLogin: false, msg: bad.length ? 'Tệp lỗi trên Drive: ' + bad.join(', ') : '', err: false, bad: bad }); askConf(false); }, function (e) {
       if (e === LOCKED) { setState({ phase: 'idle' }); return; }
-      if (e === RETRY) { if (attempt < 3) return doSync(attempt + 1); setState({ phase: 'idle', msg: 'Thiết bị khác đang ghi liên tục — sẽ thử lại.' }); setTimeout(syncNow, 15000); return; }
+      if (e === RETRY) { if (attempt < 3) return doSync(attempt + 1); setState({ phase: 'idle', msg: 'Thiết bị khác đang ghi liên tục, sẽ thử lại.' }); setTimeout(syncNow, 15000); return; }
       var m = String((e && e.message) || e), login = /popup|access_denied|immediate_failed|login|consent|401|Client ID|đăng nhập/i.test(m);
       if (!login) { logEv('error', m + (e && e.detail ? ' [' + e.detail + ']' : '')); IDB.set('meta', clone(meta)).catch(function (x) { console.error('[HATO] Không lưu được nhật ký đồng bộ vào máy:', x); }); }
       setState({ phase: 'idle', needLogin: login, msg: m, err: !login }); if (!login && !LOCAL) setTimeout(function () { if (Object.keys(meta.dirty).length) syncNow(); }, 30000);

@@ -31,9 +31,9 @@ let ok = 0, bad = 0; const T = (n, c, x) => { if (c) { ok++; console.log('  ✓'
   T('giá trị HĐ hiện hành cộng cả 2 HĐ', Math.round(b.money.current) === 13000000, b.money);
   T('tổng có VAT theo đúng các văn bản tính doanh thu', Math.round(b.money.total_vat) === 13750000, b.money.total_vat);
   r = await A('remove', { table: 'docs', id: hd1.id });
-  T('xóa HĐ 1 không bị chặn bởi PLHD của HĐ 2', !(r.error || '').includes('PLHD'), r.error);
+  T('xóa HĐ 1 không bị chặn bởi PLHD của HĐ 2', !/phụ lục|PLHD/i.test(r.error || ''), r.error);
   r = await A('remove', { table: 'docs', id: hd2.id });
-  T('xóa HĐ 2 bị chặn vì có PLHD của nó', !r.ok && /PLHD/.test(r.error), r.error);
+  T('xóa HĐ 2 bị chặn vì có PLHD của nó', !r.ok && /phụ lục/.test(r.error), r.error);
   console.log('— Tệp đính kèm');
   r = await A('uploadFile', { project_id: le.id, doc_id: hd2.id, name: 'HD02_scan.pdf', mime: 'application/pdf', base64: 'JVBERi0xLjQK' });
   T('tải tệp vào HĐ 2', r.ok, r);

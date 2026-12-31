@@ -91,7 +91,7 @@ function quoteQuickSend(rec, lines) {
   return quoteCheck(rec, lines, 'gửi').then(function (ok) {
     if (!ok) return;
     var txt = quoteZaloText(rec, lines), ta = h('textarea', { style: 'width:100%;height:50vh;font-family:inherit' }); ta.value = txt;
-    copyText(txt).then(function (c) { toast(c ? 'Đã sao chép — dán vào Zalo' : 'Chọn toàn bộ nội dung rồi sao chép', !c); });
+    copyText(txt).then(function (c) { toast(c ? 'Đã sao chép, dán vào Zalo' : 'Chọn toàn bộ nội dung rồi sao chép', !c); });
     modal({ title: 'Gửi báo giá nhanh', body: ta, dismiss: true, buttons: [{ label: 'Sao chép lại', cls: 'pri', fn: function () { ta.select(); copyText(ta.value).then(function () { toast('Đã sao chép'); }); } }] });
   });
 }
@@ -141,7 +141,7 @@ function quoteQuickSend(rec, lines) {
    Ctrl+S: Lưu (hộp thoại đang mở: nút chính của hộp thoại) · Ctrl+Enter: nút chính của hộp thoại (Lưu / Tiếp tục), không có hộp thoại thì Lưu
    N: tạo mới ở trang danh sách (nút "+ …") · /: ô Tìm nhanh · ?: bảng phím tắt. Phím một chữ không chạy khi đang gõ trong ô nhập.
    Không bấm nút của hộp xác nhận (confirmBox: xóa, ghi đè…) bằng phím tắt — phải bấm chuột hoặc Tab tới nút. */
-var SHORTCUTS = [['Ctrl + S', 'Lưu trang / hộp thoại đang mở'], ['Ctrl + Z', 'Hoàn tác thao tác trên bảng dòng hàng (BG, HĐ / PO, phiếu giao) — đang gõ dở trong ô thì xóa chữ vừa gõ'], ['Ctrl + Y  hoặc  Ctrl + Shift + Z', 'Làm lại thao tác vừa hoàn tác'], ['Ctrl + Enter', 'Bấm nút chính của hộp thoại (Lưu, Tiếp tục…)'], ['Ctrl + K  hoặc  /', 'Tìm nhanh: khách, dự án, báo giá, HĐ / PO, mã hàng, tờ khai, đơn mua, nhà cung cấp'], ['N', 'Tạo mới ở trang danh sách (nút "+ …")'], ['Esc', 'Đóng hộp thoại'], ['PageUp  hoặc  PageDown', 'Chuyển dòng trước / sau trong bảng "Chi tiết dòng" (tờ khai, BG, HĐ / PO, phiếu giao — bấm số thứ tự dòng để mở)'], ['?', 'Xem bảng phím tắt này']];
+var SHORTCUTS = [['Ctrl + S', 'Lưu trang / hộp thoại đang mở'], ['Ctrl + Z', 'Hoàn tác thao tác trên bảng dòng hàng (BG, HĐ / PO, phiếu giao); đang gõ dở trong ô thì xóa chữ vừa gõ'], ['Ctrl + Y  hoặc  Ctrl + Shift + Z', 'Làm lại thao tác vừa hoàn tác'], ['Ctrl + Enter', 'Bấm nút chính của hộp thoại (Lưu, Tiếp tục…)'], ['Ctrl + K  hoặc  /', 'Tìm nhanh: khách, dự án, báo giá, HĐ / PO, mã hàng, tờ khai, đơn mua, nhà cung cấp'], ['N', 'Tạo mới ở trang danh sách (nút "+ …")'], ['Esc', 'Đóng hộp thoại'], ['PageUp  hoặc  PageDown', 'Chuyển dòng trước / sau trong bảng "Chi tiết dòng" (tờ khai, BG, HĐ / PO, phiếu giao; bấm số thứ tự dòng để mở)'], ['?', 'Xem bảng phím tắt này']];
 function topModal() { var a = document.querySelectorAll('#modals .ov'); return a.length ? a[a.length - 1] : null; }
 function keyTarget(kind) {   // nút sẽ bấm: 'save' | 'ok' | 'new'; null = không có
   var ov = topModal(), ok = function (b) { return b && !b.disabled && b.offsetParent !== null; };
@@ -425,9 +425,9 @@ function paintReminders() {
   REM.tasks.forEach(function (t) { var s = remState(t, td); if (s) { c[s]++; notify('Nhắc việc: ' + t.title, (s === 'late' ? 'Đã trễ hạn ' : 'Hạn ') + D(t.end_date || t.start_date), 'n:' + t.id + ':' + s + ':' + td); } });
   var n = c.late + c.today + c.soon, bar = document.getElementById('remind');
   if (!bar) { bar = h('div', { id: 'remind', style: 'display:none;background:var(--warn-bg);color:var(--warn);padding:6px 14px;border-bottom:1px solid var(--warn-line);cursor:pointer;font-size:var(--t-s)' }); var vw = document.getElementById('view'); vw.parentNode.insertBefore(bar, vw); bar.addEventListener('click', function (e) { if (e.target.tagName === 'B' && e.target.title) { REM.hide = true; bar.style.display = 'none'; } else go('tasks'); }); }
-  bar.innerHTML = ''; bar.append(icx('bell'), ' ', [c.late ? c.late + ' việc trễ hạn' : '', c.today ? c.today + ' việc đến hạn hôm nay' : '', c.soon ? c.soon + ' việc sắp đến hạn' : ''].filter(Boolean).join(' · '), ' — bấm để xem ', h('b', { title: 'Ẩn', style: 'float:right;cursor:pointer' }, '✕'));
+  bar.innerHTML = ''; bar.append(icx('bell'), ' ', [c.late ? c.late + ' việc trễ hạn' : '', c.today ? c.today + ' việc đến hạn hôm nay' : '', c.soon ? c.soon + ' việc sắp đến hạn' : ''].filter(Boolean).join(' · '), ' · Bấm để xem ', h('b', { title: 'Ẩn', style: 'float:right;cursor:pointer' }, '✕'));
   bar.style.display = n && !REM.hide ? 'block' : 'none';
-  var a = document.querySelector('#nav a[data-k="tasks"]'); if (a) { var b = a.querySelector('.cnt'); if (b) b.remove(); a.title = n ? 'Công việc hằng ngày — ' + [c.late ? c.late + ' trễ hạn' : '', c.today ? c.today + ' đến hạn hôm nay' : '', c.soon ? c.soon + ' sắp đến hạn (đã tới lúc nhắc)' : ''].filter(Boolean).join(', ') + '. Bấm để xem.' : 'Công việc hằng ngày';
+  var a = document.querySelector('#nav a[data-k="tasks"]'); if (a) { var b = a.querySelector('.cnt'); if (b) b.remove(); a.title = n ? 'Công việc hằng ngày: ' + [c.late ? c.late + ' trễ hạn' : '', c.today ? c.today + ' đến hạn hôm nay' : '', c.soon ? c.soon + ' sắp đến hạn (đã tới lúc nhắc)' : ''].filter(Boolean).join(', ') + '. Bấm để xem.' : 'Công việc hằng ngày';
     if (n) a.append(h('span', { class: 'cnt', 'aria-label': n + ' việc đang nhắc' }, n)); }      /* bản 107: kiểu ở Css .cnt — luôn hiện đủ, menu thu gọn thì ở góc biểu tượng */
 }
 function remPopup() {
@@ -435,7 +435,7 @@ function remPopup() {
   if (!items.length) return;
   items.sort(function (a, b) { return String(a.t.end_date || a.t.start_date).localeCompare(String(b.t.end_date || b.t.start_date)); });
   var lb = { late: ['b-bad', 'Trễ'], today: ['b-warn', 'Hôm nay'], soon: ['b-info', 'Sắp đến'] };
-  modal({ title: 'Nhắc việc — ' + items.length + ' việc cần chú ý', body: h('div', { class: 'tw' }, h('table', { class: 't' }, h('thead', null, h('tr', null, ['', 'Công việc', 'Dự án', 'Hạn'].map(function (x) { return h('th', null, x); }))),
+  modal({ title: 'Nhắc việc: ' + items.length + ' việc cần chú ý', body: h('div', { class: 'tw' }, h('table', { class: 't' }, h('thead', null, h('tr', null, ['', 'Công việc', 'Dự án', 'Hạn'].map(function (x) { return h('th', null, x); }))),
     h('tbody', null, items.map(function (x) { return h('tr', null, h('td', null, h('span', { class: 'badge ' + lb[x.s][0] }, lb[x.s][1])), h('td', null, x.t.title), h('td', { class: 'mut' }, x.t.project || ''), h('td', null, D(x.t.end_date || x.t.start_date))); })))),
     buttons: [{ label: 'Xem công việc', cls: 'pri', fn: function (close) { close(); go('tasks'); } }], closeLabel: 'Đóng' });
 }
@@ -510,10 +510,10 @@ function resetDataModal() {
     var trash = h('input', { type: 'checkbox', id: 'delTrash' });
     var inp = h('input', { type: 'text', placeholder: 'Gõ XOA để xác nhận', style: 'width:200px;text-transform:uppercase' }), st = h('div', { class: 'mut', style: 'margin-top:6px' });
     var body = h('div', null,
-      h('div', { class: 'card', style: 'background:var(--bad-bg);border-color:var(--bad-line);margin-bottom:10px' }, h('b', null, 'Xóa vĩnh viễn trên Drive. '), 'App tự sao lưu toàn bộ dữ liệu lên Drive (thư mục "HA TO / Sao lưu") trước khi xóa — xóa nhầm thì bấm nút đồng bộ ở góc phải → Khôi phục. Tick cả nhóm: số chứng từ của nhóm bắt đầu lại từ 001. Chọn từng dòng: xóa dòng đó kèm mọi chứng từ con, số chứng từ không đặt lại (không cấp trùng mã).'),
+      h('div', { class: 'card', style: 'background:var(--bad-bg);border-color:var(--bad-line);margin-bottom:10px' }, h('b', null, 'Xóa vĩnh viễn trên Drive. '), 'App tự sao lưu toàn bộ dữ liệu lên Drive (thư mục "HA TO / Sao lưu") trước khi xóa.', h('ul', { style: 'margin:6px 0 0 18px;padding:0' }, h('li', null, h('b', null, 'Chọn cả nhóm: '), 'số chứng từ của nhóm bắt đầu lại từ 001.'), h('li', null, h('b', null, 'Chọn từng dòng: '), 'xóa dòng đó kèm mọi chứng từ con, số đã dùng không cấp lại.'), h('li', null, h('b', null, 'Xóa nhầm: '), 'bấm nút đồng bộ ở góc phải, chọn Khôi phục.'))),
       list, prev,
       h('label', { style: 'display:flex;gap:6px;align-items:center;margin:8px 0' }, trash, 'Xóa luôn tệp đính kèm trên Drive của phần bị xóa (bỏ vào thùng rác Google Drive, khôi phục được trong 30 ngày)'),
-      h('div', { class: 'mut', style: 'font-size:var(--t-s);margin:0 0 8px' }, 'Không tick thì file gốc vẫn nằm trong thư mục Drive "HA TO". Thư mục trống trên Drive không tự xóa. Tài khoản đăng nhập không bị xóa.'),
+      h('div', { class: 'mut', style: 'font-size:var(--t-s);margin:0 0 8px' }, 'Không chọn thì file gốc vẫn nằm trong thư mục Drive "HA TO". Thư mục trống trên Drive không tự xóa. Tài khoản đăng nhập không bị xóa.'),
       h('label', null, 'Xác nhận: ', inp), st);
     modal({ title: 'Xóa dữ liệu', wide: true, body: body, buttons: [{ label: 'Sao lưu rồi xóa', cls: 'dng', fn: function (close, btnEl) {
       var groups = Object.keys(cks).filter(function (k) { return cks[k].checked; }), parts = sel();
@@ -521,7 +521,7 @@ function resetDataModal() {
       if (inp.value.trim().toUpperCase() !== 'XOA') { inp.focus(); return toast('Gõ chữ XOA để xác nhận', true); }
       var stamp = new Date().toISOString().slice(0, 16).replace('T', ' ').replace(':', '-'), msg = [];
       st.textContent = 'Đang sao lưu lên Drive…';
-      var bk = window.HatoStore && HatoStore.backupNow ? HatoStore.backupNow('HA TO trước khi xóa dữ liệu ' + stamp + '.json') : Promise.reject(new Error('Bản này không có sao lưu tự động — hãy sao lưu trước bằng tay.'));
+      var bk = window.HatoStore && HatoStore.backupNow ? HatoStore.backupNow('HA TO trước khi xóa dữ liệu ' + stamp + '.json') : Promise.reject(new Error('Bản này không có sao lưu tự động. Hãy sao lưu trước bằng tay.'));
       bk.then(function () {
         st.textContent = 'Đã sao lưu. Đang xóa…';
         return parts.length ? call('deleteRecords', { sel: parts, confirm: 'XOA', trash_files: trash.checked }).then(function (r) { msg.push(r.summary.text); if (r.trashed) msg.push(r.trashed + ' tệp vào thùng rác Drive'); }) : null;
@@ -728,7 +728,7 @@ function projectReportModal(ids) {
 /* Tin dán Zalo / email — chỉ sao chép, không tự gửi */
 function msgModal(title, txt) {
   var ta = h('textarea', { id: 'msgText', style: 'width:100%;height:50vh;font-family:inherit', 'aria-label': title }); ta.value = txt;
-  copyText(txt).then(function (c) { toast(c ? 'Đã sao chép — dán vào Zalo / email' : 'Chọn toàn bộ nội dung rồi sao chép', !c); });
+  copyText(txt).then(function (c) { toast(c ? 'Đã sao chép, dán vào Zalo / email' : 'Chọn toàn bộ nội dung rồi sao chép', !c); });
   modal({ title: title, body: h('div', null, h('div', { class: 'mut', style: 'font-size:var(--t-s);margin-bottom:6px' }, 'Sửa được trước khi chép. App không tự gửi.'), ta), dismiss: true, buttons: [{ label: 'Sao chép lại', cls: 'pri', fn: function () { ta.select(); copyText(ta.value).then(function () { toast('Đã sao chép'); }); } }] });
 }
 function deliveryMsgText(rec, lines) {

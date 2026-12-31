@@ -28,7 +28,7 @@ const SHOT = process.env.SHOT_DIR || '/tmp';
   await E(`(()=>{const d=document.querySelector('#attCard details')||document.getElementById('attCard');d.open=true;const c=document.getElementById('dlAttSep');c.scrollIntoView({block:'center'});return 1})()`); await sleep(300);
   await pg.shot(SHOT + '/s175_1_o_tach_rieng.png');
   await E(`document.getElementById('dlAttSep').click()`); await sleep(200);
-  T('tích ô → tiêu đề đổi "tách BBGNCT riêng"', await E(`/· tách BBGNCT riêng/.test(document.getElementById('attCard').textContent)`));
+  T('tích ô → tiêu đề đổi "tách BBGNCT riêng"', await E(`/· in thành tờ riêng/.test(document.getElementById('attCard').textContent)`));
   await btn('Lưu'); await sleep(2500);
   T('lưu → RIENG', (await A('get', { table: 'deliveries', id: d1.id })).data.delivery.att_mode === 'RIENG');
   await go('#/delivery/' + d1.id, 3500); m = await menu(); T('tách riêng: menu có lại BBCT', m.b && !/in chung/.test(m.t), m);

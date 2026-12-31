@@ -27,7 +27,7 @@ const SHOT = process.env.SHOT_DIR || '/tmp';
   T('báo giá nháp (bản 209): thanh trạng thái có bước Đã chốt, đang ở Nháp', await E(`!!document.querySelector('#qtStatus [data-st="Đã chốt"]')&&document.querySelector('#qtStatus .on').dataset.st==='Nháp'`));
   await E(`document.querySelector('#btnQNew').click()`); await sleep(300);
   let m = await pop();
-  T('menu "Tạo từ báo giá": Phiên bản mới · Copy · Báo giá cho khách khác · Chuyển thành HĐ/PO', JSON.stringify(m) === JSON.stringify(['Phiên bản mới (sửa lại)', 'Copy báo giá', 'Báo giá cho khách khác', 'Chuyển thành HĐ / PO / Phụ lục HĐ']), m);
+  T('menu "Tạo từ báo giá": Phiên bản mới · Copy · Báo giá cho khách khác · Chuyển thành HĐ/PO', JSON.stringify(m) === JSON.stringify(['Phiên bản mới (sửa lại)', 'Nhân bản', 'Báo giá cho khách khác', 'Chuyển thành HĐ / PO / Phụ lục HĐ']), m);
   T('menu có vạch ngăn trước "Chuyển thành HĐ"', await E(`document.querySelectorAll('.pop .psep').length`) === 1);
   T('nút menu báo đang mở (aria-expanded)', await E(`document.querySelector('#btnQNew').getAttribute('aria-expanded')`) === 'true');
   await pg.shot(SHOT + '/s42_1_menu_tao.png');

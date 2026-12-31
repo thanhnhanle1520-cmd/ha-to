@@ -61,7 +61,7 @@ const SHOT = process.env.SHOT_DIR || '/tmp';
   T('Word (zip): chỉ BBGH, BBGNCT của đợt 2, 3; tên file theo số HĐ', J && J.f === 'doc' && J.j.join() === ['bbgh:' + dl2.id, 'bbct:' + dl2.id, 'bbgh:' + dl3.id, 'bbct:' + dl3.id].join() && /_ho_so_/.test(J.b), J);
   await closeModals(); await OPEN(hd);
   for (const id of ['pdF_hd', 'bpF_tbgh', 'bpF_bbgh', 'bpF_bbct', 'bpF_cnxx', 'bpF_bh']) await ck(id, false);
-  T('bỏ hết mẫu → "Chưa tích mẫu nào", bấm PDF không xuất', /Chưa tích mẫu nào/.test(await E(`document.querySelector('#printDrawer .pd-st').textContent`)) && (await E(`window.__jobs=null;document.getElementById('pdPrint').click();window.__jobs`)) === null);
+  T('bỏ hết mẫu → "Chưa chọn mẫu nào", bấm PDF không xuất', /Chưa chọn mẫu nào/.test(await E(`document.querySelector('#printDrawer .pd-st').textContent`)) && (await E(`window.__jobs=null;document.getElementById('pdPrint').click();window.__jobs`)) === null);
   await closeModals(); await unspy();
 
   console.log('— 3. Xuất thật (PDF gộp)');

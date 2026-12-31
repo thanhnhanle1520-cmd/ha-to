@@ -347,12 +347,12 @@ var PL_HDR = [['code', 'Mã (để trống nếu hàng mới)'], ['brand', 'Thư
 function plSheetRows(items) { return [PL_HDR.map(function (c) { return c[1]; })].concat(items.map(function (x) { return PL_HDR.map(function (c) { var v = x[c[0]]; return v === undefined || v === null || v === 0 && c[0] === 'coef_own' ? '' : v; }); })); }
 function plGuide() {
   return { name: 'Hướng dẫn', widths: [110, 90], noteRows: [], rows: [['HƯỚNG DẪN ĐIỀN FILE'], [''],
-    ['• Mã có sẵn (SP0001…): chỉ ô nào bạn điền mới được cập nhật; ô để trống = giữ nguyên.'],
+    ['• Mã có sẵn (SP0001…): chỉ cập nhật ô có điền; ô để trống giữ nguyên.'],
     ['• Hàng mới: để trống cột Mã, bắt buộc có Tên hàng và Giá mua.'],
-    ['• Giá mua: số VND (VD 1250000). Giá bán tự tính = Giá mua × Hệ số (ưu tiên: Hệ số riêng của mã → hệ số theo hãng → hệ số chung).'],
+    ['• Giá mua: số VND (VD 1250000). Giá bán tự tính = Giá mua × Hệ số. Hệ số lấy theo thứ tự: riêng của mã, theo hãng, chung.'],
     ['• Hệ số riêng: VD 1.25. Điền 0 để xóa hệ số riêng của mã.'],
     ['• Quy cách / kích thước: dùng cho hàng gia công (VD kích thước tủ). Hiện vào báo giá / hợp đồng / biên bản khi có nội dung.'],
-    ['• Sau khi chọn file, phần mềm hiện bản xem trước thay đổi để bạn kiểm tra và xác nhận trước khi ghi.']], boldRows: [0] };
+    ['• Sau khi chọn file, app hiện bản xem trước thay đổi; kiểm tra và xác nhận rồi app mới ghi.']], boldRows: [0] };
 }
 function plDownloadTemplate() {
   XlsxWrite.download('Mau_nhap_bang_gia.xlsx', [{ name: 'Bang gia', rows: [PL_HDR.map(function (c) { return c[1]; })], widths: [14, 16, 18, 40, 16, 12, 12, 8, 26, 14, 12, 24], boldRows: [0] }, plGuide()]);
@@ -411,8 +411,8 @@ function plEditModal(x, done, lists) {
   x = x || {}; lists = lists || {};
   var f = form([{ k: 'brand', label: 'Thương hiệu', list: lists.brands }, { k: 'group', label: 'Nhóm hàng', list: lists.groups }, { k: 'name', label: 'Tên hàng', req: true, full: true }, { k: 'model', label: 'Model' }, { k: 'size', label: 'Kích cỡ' }, { k: 'origin', label: 'Xuất xứ', list: lists.origins }, { k: 'unit', label: 'ĐVT', list: PL_UNITS.concat(lists.units || []) },
     { k: 'cost', label: 'Giá mua', type: 'number', unit: 'đ', min: 0, req: true }, { k: 'coef_own', label: 'Hệ số riêng (trống = theo hãng / chung)', type: 'number' }, { k: 'status', label: 'Trạng thái', type: 'select', opts: [['Đang bán', 'Đang bán'], ['Ngừng', 'Ngừng bán']] },
-    { k: 'qc', label: 'Quy cách / kích thước (hàng gia công — hiện vào báo giá/HĐ/biên bản)', full: true, more: true }, { k: 'note', label: 'Ghi chú', full: true, more: true },
-    { k: 'hq_desc', label: 'Mô tả hải quan (theo tờ khai — chỉ dùng nội bộ, DS xuất hóa đơn; không in báo giá / biên bản)', type: 'textarea', full: true, more: !x.hq_desc }], Object.assign({ status: 'Đang bán' }, x));
+    { k: 'qc', label: 'Quy cách / kích thước (hàng gia công, hiện vào báo giá/HĐ/biên bản)', full: true, more: true }, { k: 'note', label: 'Ghi chú', full: true, more: true },
+    { k: 'hq_desc', label: 'Mô tả hải quan (theo tờ khai, chỉ dùng nội bộ, DS xuất hóa đơn; không in báo giá / biên bản)', type: 'textarea', full: true, more: !x.hq_desc }], Object.assign({ status: 'Đang bán' }, x));
   sugListLoad();      // bản 111: nhập Thương hiệu → tự điền Xuất xứ còn trống
   f.inputs.brand.addEventListener('change', function () { var oi = f.inputs.origin; if (!oi || oi.value.trim()) return; var og = originsOf(f.inputs.brand.value)[0]; if (og) { oi.value = og; originFlash(oi); } });
   var info = x.code ? h('div', { class: 'mut', style: 'margin-top:8px;font-size:var(--t-s)' }, 'Mã ' + x.code + ' · Hệ số đang áp ' + (x.coef ? N(x.coef) + ' (' + ({ ma: 'riêng của mã', hang: 'theo hãng', chung: 'chung' }[x.coef_src] || 'từ giá bán tham chiếu') + ')' : '—') + ' · Giá bán ' + (x.sale ? M(x.sale) : '—'),
@@ -432,7 +432,7 @@ function plCoefModal(done) {
       var i = h('input', { type: 'number', step: 'any', value: c.brand[b.name] || '', style: 'width:90px' }); ins[b.name] = i;
       return h('div', { style: 'display:flex;gap:8px;align-items:center;padding:3px 0' }, h('span', { style: 'flex:1' }, b.name + ' (' + b.count + ' mã)'), i);
     }));
-    modal({ title: 'Hệ số giá bán = giá bán / giá mua', body: h('div', null, h('p', { class: 'mut' }, 'Thứ tự áp dụng: hệ số riêng của mã → hệ số theo hãng → hệ số chung. Giá bán = Giá mua × hệ số (làm tròn 100đ). Báo giá cũ không bị đổi.'),
+    modal({ title: 'Hệ số giá bán = giá bán / giá mua', body: h('div', null, h('p', { class: 'mut' }, 'Hệ số lấy theo thứ tự: riêng của mã, theo hãng, chung. Giá bán = Giá mua × hệ số (làm tròn 100đ). Báo giá cũ không bị đổi.'),
       h('label', null, 'Hệ số chung', def), h('label', { style: 'display:block;margin-top:8px' }, 'Ngưỡng hệ số tối thiểu (cảnh báo khi báo giá thấp hơn)', mn), h('h4', null, 'Theo hãng (trống = dùng hệ số chung)'), box, h('div', { class: 'mut' }, c.own + ' mã đang có hệ số riêng (sửa trong từng mã hoặc nhập hàng loạt).')),
       buttons: [{ label: 'Lưu hệ số', cls: 'pri', fn: function (close) { var br = {}; Object.keys(ins).forEach(function (k) { if (num(ins[k].value) > 0) br[k] = num(ins[k].value); });
         safe(call('coefSave', { def: num(def.value), min: num(mn.value), brand: br })).then(function (r) { if (r) { S.cfg.min_coef = num(mn.value) > 0 ? String(num(mn.value)) : ''; close(); toast('Đã lưu hệ số'); done && done(); } }); } }] });
@@ -460,7 +460,7 @@ function plMergeModal(codes, done) {
   }).then(function (us) {
     if (!us) return;
     var keep = codes[0], rows = codes.map(function (c) { return h('label', { style: 'display:flex;gap:8px;align-items:center;padding:4px 0' }, h('input', { type: 'radio', name: 'plkeep', value: c, checked: c === keep, onchange: function () { keep = c; } }), h('b', { class: 'code' }, c), h('span', { class: 'mut' }, us[c] && us[c].text ? 'đang dùng: ' + us[c].text : 'chưa dùng')); });
-    modal({ title: 'Gộp ' + codes.length + ' mã', body: h('div', null, h('p', { class: 'mut', style: 'margin-top:0' }, 'Chọn mã GIỮ LẠI. Các mã còn lại: chứng từ (báo giá, HĐ, đơn mua, BBGH, tờ khai, phiếu kho) chuyển sang mã giữ lại, rồi bị xóa khỏi Bảng giá.'), rows),
+    modal({ title: 'Gộp ' + codes.length + ' mã', body: h('div', null, h('p', { class: 'mut', style: 'margin-top:0' }, 'Chọn mã giữ lại. Chứng từ của các mã khác (báo giá, HĐ, đơn mua, BBGH, tờ khai, phiếu kho) chuyển sang mã này, sau đó các mã khác bị xóa khỏi Bảng giá.'), rows),
       buttons: [{ label: 'Gộp', cls: 'pri', fn: function (close) { safe(call('catalogMerge', { to: keep, from: codes.filter(function (c) { return c !== keep; }) })).then(function (x) { if (x) { close(); MEMO = {}; toast('Đã gộp ' + x.merged.join(', ') + ' → ' + x.to + ' (' + x.lines + ' dòng chứng từ)'); done && done(); } }); } }] });
   });
 }
@@ -508,7 +508,7 @@ PAGES.pricelist = function () {
       var pages = Math.max(1, Math.ceil(r.total / r.size));
       var ell = function (t, w) { return h('div', { class: 'ellx', style: 'max-width:' + w }, t || ''); };
       host.appendChild(h('div', { class: 'tw' }, h('table', { class: 't pl' }, h('thead', null, h('tr', null, ed ? h('th', { class: 'ck' }) : null, ['Mã', 'Hãng', 'Nhóm', 'Tên hàng', 'Model', 'Size', 'ĐVT'].map(function (x) { return h('th', null, x); }), h('th', { class: 'r' }, 'Giá mua'),
-          h('th', { class: 'r', title: 'Giá bán = Giá mua × Hệ số. Hệ số lấy theo thứ tự: riêng của mã (●) → theo hãng → hệ số chung. Bấm nút “Hệ số” để chỉnh.' }, 'Hệ số ⓘ'), h('th', { class: 'r' }, 'Giá bán'), ed ? h('th') : null)),
+          h('th', { class: 'r', title: 'Giá bán = Giá mua × Hệ số. Hệ số lấy theo thứ tự: riêng của mã (●), theo hãng, chung. Bấm nút “Hệ số” để chỉnh.' }, 'Hệ số ⓘ'), h('th', { class: 'r' }, 'Giá bán'), ed ? h('th') : null)),
         h('tbody', null, r.rows.map(function (x) {
           return h('tr', { class: 'rw' + (hl && x.code === hl ? ' flash' : ''), 'data-code': x.code, onclick: function () { if (ed) plEditModal(x, function () { load(x.code); }, meta); else modal({ title: x.name, dismiss: true, body: h('div', null, x.qc ? h('p', null, h('b', null, 'Quy cách: '), x.qc) : null, h('p', null, h('b', null, 'Mô tả kỹ thuật: '), x.spec), h('p', null, h('b', null, 'Thông số: '), x.tech), x.hq_desc ? h('p', null, h('b', null, 'Mô tả hải quan: '), x.hq_desc) : null, x.note ? h('p', { class: 'neg' }, x.note) : null) }); } },
             ed ? h('td', { class: 'ck', onclick: function (e) { e.stopPropagation(); } }, h('input', { type: 'checkbox', checked: !!st.sel[x.code], 'aria-label': 'Chọn ' + x.code, onchange: function (e) { if (e.target.checked) st.sel[x.code] = 1; else delete st.sel[x.code]; drawSel(); } })) : null,
@@ -520,7 +520,7 @@ PAGES.pricelist = function () {
             ed ? h('td', { class: 'c' }, h('button', { type: 'button', class: 'dng mini plx', title: 'Xóa mã ' + x.code, 'aria-label': 'Xóa mã ' + x.code, onclick: function (e) { e.stopPropagation(); plRemove([x.code], function () { meta = null; load(); }); } }, '✕')) : null);
         })))));
       host.appendChild(h('div', { class: 'pager' }, h('span', null, r.total + ' sản phẩm'), h('button', { disabled: st.page <= 1, onclick: function () { st.page--; load(); } }, '‹'), h('span', null, st.page + '/' + pages), h('button', { disabled: st.page >= pages, onclick: function () { st.page++; load(); } }, '›')));
-      if (hl) { $('#main').scrollTop = y; if (!r.rows.some(function (x) { return x.code === hl; })) toast('Đã lưu ' + hl + ' — hàng này không nằm trong bộ lọc / trang đang xem'); }
+      if (hl) { $('#main').scrollTop = y; if (!r.rows.some(function (x) { return x.code === hl; })) toast('Đã lưu ' + hl + '. Hàng này không nằm trong bộ lọc / trang đang xem'); }
     });
   }
   return load();
@@ -599,7 +599,7 @@ PAGES.customer = function (p) {
     if (tab === 'projects') {
       host.appendChild(table({ rows: b.projects, search: function (r) { return r.code + ' ' + r.name; }, onRow: function (r) { go('project/' + r.id); }, empty: 'Khách hàng chưa có dự án.',
         cols: [{ k: 'code', label: 'Mã' }, { k: 'name', label: 'Dự án / hồ sơ', fmt: function (r) { return r.kind === 'LE' ? h('span', null, h('span', { class: 'badge b-info' }, 'Theo khách'), ' ', r.name) : r.name; } },
-          { k: 'status', label: 'Trạng thái', fmt: function (r) { return h('span', null, h('span', { class: 'badge' }, r.status || ''), r.share ? h('span', { class: 'badge ' + (BID_CLS[r.bid] || ''), style: 'margin-left:4px', title: 'Dự án nhiều khách — số liệu chỉ tính phần của khách này' }, 'Gói: ' + (r.bid || '—')) : null); } },
+          { k: 'status', label: 'Trạng thái', fmt: function (r) { return h('span', null, h('span', { class: 'badge' }, r.status || ''), r.share ? h('span', { class: 'badge ' + (BID_CLS[r.bid] || ''), style: 'margin-left:4px', title: 'Dự án nhiều khách, số liệu chỉ tính phần của khách này' }, 'Gói: ' + (r.bid || '—')) : null); } },
           { k: 'value', label: 'Giá trị ký', cls: 'r', fmt: function (r) { return M(r.value); } },
           { k: 'revenue', label: 'Doanh thu ghi nhận', cls: 'r', fmt: function (r) { return M(r.revenue); } },
           { k: 'delivered_pct', label: 'Tiến độ giao', fmt: function (r) { var pc = Math.round(num(r.delivered_pct) * 100); return h('span', { style: 'display:inline-flex;align-items:center;gap:6px' }, h('div', { class: 'prog', style: 'width:80px' }, h('i', { style: 'width:' + Math.min(100, pc) + '%' })), pc + '%'); } },

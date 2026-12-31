@@ -88,13 +88,13 @@ PAGES.project = function (p) {
     /* bản 101: 3 nút báo cáo gom vào "Báo cáo ▾"; Lưu trữ + Copy dự án vào ⋯ (tránh bấm nhầm, Lưu trữ vẫn hỏi lại) */
     var archFn = function () { var on = pj.archived !== '1'; confirmBox(on ? 'Lưu trữ dự án ' + pj.code + '? Dự án sẽ ẩn khỏi danh sách, ô chọn và trang Mua hàng; số liệu và báo cáo vẫn giữ nguyên.' : 'Bỏ lưu trữ dự án ' + pj.code + '?', function () { safe(call('projectArchive', { id: pj.id, on: on })).then(function (r) { if (r) { toast(on ? 'Đã lưu trữ dự án.' : 'Đã bỏ lưu trữ.'); reloadLookups().then(route); } }); }, on ? 'Lưu trữ dự án' : 'Bỏ lưu trữ'); };
     var pmore = [];
-    if (S.perms.projects.create && S.perms.quotes.create) pmore.push({ label: 'Copy dự án', id: 'miPjCopy', title: 'Tạo dự án mới kèm báo giá mới nhất', fn: function () { confirmBox('Tạo bản sao dự án (kèm báo giá mới nhất)?', function () { safe(call('copyProject', { id: pj.id })).then(function (r) { if (r) { toast('Đã tạo ' + r.code); reloadLookups().then(function () { go('project/' + r.id); }); } }); }, 'Tạo bản sao'); } });
+    if (S.perms.projects.create && S.perms.quotes.create) pmore.push({ label: 'Nhân bản', id: 'miPjCopy', title: 'Tạo dự án mới kèm báo giá mới nhất', fn: function () { confirmBox('Tạo bản sao dự án (kèm báo giá mới nhất)?', function () { safe(call('copyProject', { id: pj.id })).then(function (r) { if (r) { toast('Đã tạo ' + r.code); reloadLookups().then(function () { go('project/' + r.id); }); } }); }, 'Tạo bản sao'); } });
     if (S.perms.projects.edit) pmore.push({ sep: true }, { label: pj.archived === '1' ? 'Bỏ lưu trữ' : 'Lưu trữ', id: 'btnArchive', title: pj.archived === '1' ? 'Đưa dự án trở lại danh sách đang dùng' : 'Ẩn dự án khỏi danh sách và ô chọn; số liệu vẫn giữ nguyên', fn: archFn });
     setTitle(pj.code + ' · ' + pj.name, [S.perms.projects.edit ? h('button', { onclick: function () { projectModal(pj, route); } }, 'Sửa dự án') : null,
       menuBtn('Báo cáo', [{ label: 'Báo cáo dự án (A4, Excel, Zalo)', id: 'miReport', title: 'Báo cáo tiến độ, doanh số, lãi để gửi sếp (PDF, Excel, Zalo, email)', fn: function () { projectReportModal([pj.id]); } },
         { label: 'Gói đối chiếu', id: 'miRecon', title: 'SL theo PO / HĐ + số lượng đã giao từng ngày, gửi khách đối chiếu', fn: function () { reconModal(pj.id); } },
         { label: 'Tóm tắt 1 trang', id: 'miSummary', title: 'Tóm tắt dự án 1 trang A4', fn: function () { projectSummaryPrint(b); } }], { id: 'btnReport', title: 'Báo cáo dự án, Gói đối chiếu, Tóm tắt 1 trang' }),
-      pmore.length ? menuBtn('⋯', pmore, { id: 'btnPjMore', title: 'Thêm: copy dự án, lưu trữ', 'aria-label': 'Thêm thao tác dự án' }, true) : null]);
+      pmore.length ? menuBtn('⋯', pmore, { id: 'btnPjMore', title: 'Thêm: nhân bản, lưu trữ', 'aria-label': 'Thêm thao tác dự án' }, true) : null]);
     pjCrumb(pj);
     /* bản 207: đường dẫn cũ #/project/<id>/<tab> vẫn mở đúng; #/project/<id>/<bước>/<id văn bản> = xem riêng một HĐ / PO */
     var lbT = {}; PTABS.forEach(function (t) { lbT[t[0]] = t[1]; });
@@ -377,11 +377,11 @@ TABS.profit = function (host, b) {
 TABS.docs = function (host, b) {
   var pj = b.project, retail = pj.kind === 'LE', hasHD = b.docs.some(function (d) { return d.type === 'HD'; });
   var bar = h('div', { class: 'bar2' });
-  if (S.perms.docs.create) { bar.append(h('button', { class: 'pri', title: hasHD && !retail ? 'Dự án đã có Hợp đồng — tạo thêm HĐ thứ 2 (khác thời gian) được, app sẽ hỏi lại' : '', onclick: function () { go('doc/new?project=' + pj.id + '&type=HD'); } }, '+ Hợp đồng'), h('button', { onclick: function () { go('doc/new?project=' + pj.id + '&type=PO'); } }, '+ PO'), h('button', { disabled: !hasHD, title: !hasHD ? 'Cần có HĐ trước' : '', onclick: function () { go('doc/new?project=' + pj.id + '&type=PLHD'); } }, '+ PLHD')); }
+  if (S.perms.docs.create) { bar.append(h('button', { class: 'pri', title: hasHD && !retail ? 'Dự án đã có Hợp đồng. Vẫn tạo được HĐ thứ 2 (khác thời gian), app sẽ hỏi lại' : '', onclick: function () { go('doc/new?project=' + pj.id + '&type=HD'); } }, '+ Hợp đồng'), h('button', { onclick: function () { go('doc/new?project=' + pj.id + '&type=PO'); } }, '+ PO'), h('button', { disabled: !hasHD, title: !hasHD ? 'Cần có HĐ trước' : '', onclick: function () { go('doc/new?project=' + pj.id + '&type=PLHD'); } }, '+ PLHD')); }
   host.appendChild(bar); host.appendChild(docsTable(b.docs));
 };
 function plhdTag(r) { return r.type === 'PLHD' && r.status && r.status !== 'DA_KY' ? h('span', { class: 'badge ' + (r.status === 'HUY' ? 'b-bad' : ''), style: 'margin-left:4px' }, r.status === 'HUY' ? 'Hủy' : 'Nháp – chưa tính') : null; }
-function plKindTag(r) { return r.type === 'PLHD' && r.pl_kind ? h('span', { class: 'badge plk ' + (r.pl_kind === 'ADD' ? 'b-ok' : 'b-mut'), style: 'margin-left:4px', title: r.pl_kind === 'ADD' ? 'Phụ lục có dòng hàng mới — khối lượng cộng vào HĐ' : 'Phụ lục chỉ sửa dòng hàng / điều khoản của HĐ' }, r.pl_kind === 'ADD' ? 'Bổ sung hàng' : 'Sửa đổi') : null; }
+function plKindTag(r) { return r.type === 'PLHD' && r.pl_kind ? h('span', { class: 'badge plk ' + (r.pl_kind === 'ADD' ? 'b-ok' : 'b-mut'), style: 'margin-left:4px', title: r.pl_kind === 'ADD' ? 'Phụ lục có dòng hàng mới, khối lượng cộng vào HĐ' : 'Phụ lục chỉ sửa dòng hàng / điều khoản của HĐ' }, r.pl_kind === 'ADD' ? 'Bổ sung hàng' : 'Sửa đổi') : null; }
 function docsTable(rows, showProject) {
   /* bản 126: PO / Phụ lục thuộc HĐ gom dưới dòng HĐ (▸ xổ ra); cấp đầu chỉ còn HĐ, PLHĐ và PO đứng riêng. Ô "Hiện tất cả (không gom)" nhớ theo máy */
   var ids = {}, nKid = {}, open = {}, flat = false, tbl = null;
@@ -593,7 +593,7 @@ function hdItemTable(g, st, b) {
 function poNewUrl(pid, hdId) { return 'doc/new?project=' + pid + '&type=PO&parent=' + hdId; }
 /* dòng PO cũ chưa tự khớp được (không có mã / trùng nhiều hạng mục): chọn tay, lưu vào dòng PO */
 function poLooseBox(g) {
-  var box = h('div', { class: 'loose' }, h('div', { class: 'loose-h' }, h('b', null, g.loose.length + ' dòng PO thuộc HĐ chưa khớp hạng mục'), h('span', { class: 'mut' }, ' — chưa tính vào bảng trên. Chọn hạng mục rồi bấm Nối.')));
+  var box = h('div', { class: 'loose' }, h('div', { class: 'loose-h' }, h('b', null, g.loose.length + ' dòng PO thuộc HĐ chưa khớp hạng mục'), h('span', { class: 'mut' }, ', chưa tính vào bảng trên. Chọn hạng mục rồi bấm Nối.')));
   var rows = g.loose.map(function (x) {
     var opts = (x.cands.length ? x.cands : g.targets).map(function (t) { return [t.id, t.label]; });
     if (x.cands.length && x.cands.length < g.targets.length) opts = opts.concat(g.targets.filter(function (t) { return !x.cands.some(function (c) { return c.id === t.id; }); }).map(function (t) { return [t.id, t.label]; }));
@@ -638,7 +638,7 @@ function canhXls(rs) {
 function deliveryDocTables(st, box) {     // bảng cũ: mỗi HĐ / Phụ lục / PO 1 bảng
   if (!st.docs.length || !st.deliveries.length) { box.appendChild(h('p', { class: 'mut' }, st.docs.length ? 'Chưa có đợt giao hàng. Bấm “+ Phiếu giao hàng” để tạo đợt đầu tiên.' : 'Chưa có HĐ / PO / Phụ lục HĐ để thống kê.')); return box; }
   st.docs.forEach(function (d) {
-    var head = h('tr', null, h('th', null, 'Hàng hóa'), h('th', { class: 'c' }, 'ĐVT'), h('th', { class: 'r' }, 'SL theo ' + (d.type === 'HD' ? 'HĐ' : d.type === 'PLHD' ? 'PLHĐ' : d.type)));
+    var head = h('tr', null, h('th', null, 'Hàng hóa'), h('th', { class: 'c' }, 'ĐVT'), h('th', { class: 'r' }, 'SL theo ' + (d.type === 'HD' ? 'HĐ' : d.type === 'PLHD' ? 'Phụ lục' : d.type)));
     st.deliveries.forEach(function (x) { head.appendChild(h('th', { class: 'r', title: x.status === 'DA_GIAO' ? 'Đã giao' : 'Chưa xác nhận giao' }, x.code + (x.status === 'DA_GIAO' ? '' : ' (nháp)'))); });
     head.append(h('th', { class: 'r' }, 'Đã giao'), h('th', { class: 'r' }, 'Còn lại'));
     var tb = h('tbody');
@@ -663,7 +663,7 @@ function deliveriesTable(rows, showProject, showHs) {
 /* ---- Tải tệp lên Drive (dùng chung cho tab Tệp của dự án và phần đính kèm của HĐ / PO / PLHD) ---- */
 var FILE_MAX = 50 * 1024 * 1024, FILE_BIG = 4 * 1024 * 1024;
 function fileSize(n) { n = num(n); return !n ? '' : n >= 1048576 ? (n / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB'; }
-var FILE_KINDS = [['BG', 'Báo giá PDF'], ['HD', 'Hợp đồng'], ['PLHD', 'Phụ lục HĐ'], ['PO', 'PO / Đơn đặt hàng'], ['BV', 'Bản vẽ'], ['BBGH', 'BBGH'], ['BBGNCT', 'BBGN chứng từ'], ['BH', 'Bảo hành'], ['BL', 'Bảo lãnh'], ['DNTT', 'Đề nghị TT / hóa đơn'], ['COCQ', 'CO / CQ'], ['TK', 'Tờ khai'], ['DM', 'Đơn mua / HĐ NCC'], ['HDDV', 'Hóa đơn đầu vào'], ['KHAC', 'Khác']];      // bản 96 thêm PLHD, PO, BBGNCT, BL, DNTT, COCQ, TK
+var FILE_KINDS = [['BG', 'Báo giá PDF'], ['HD', 'Hợp đồng'], ['PLHD', 'Phụ lục HĐ'], ['PO', 'PO / Đơn đặt hàng'], ['BV', 'Bản vẽ'], ['BBGH', 'BBGH'], ['BBGNCT', 'BBGNCT'], ['BH', 'Bảo hành'], ['BL', 'Bảo lãnh'], ['DNTT', 'Đề nghị TT / hóa đơn'], ['COCQ', 'CO / CQ'], ['TK', 'Tờ khai'], ['DM', 'Đơn mua / HĐ NCC'], ['HDDV', 'Hóa đơn đầu vào'], ['KHAC', 'Khác']];      // bản 96 thêm PLHD, PO, BBGNCT, BL, DNTT, COCQ, TK
 function uploadFiles(fl, where, st) {          // where: { project_id, doc_id | ref_type+ref_id, kind } -> Promise<số tệp tải được>
   var okN = 0;
   return fl.reduce(function (pr, f, i) {
@@ -731,7 +731,7 @@ function photoBtn(o) {
       var kb = Math.round(out.reduce(function (s, x) { return s + x.size; }, 0) / 1024);
       return uploadFiles(out, w, st).then(function (n) {
         bt.disabled = false;
-        toast(n === out.length ? 'Đã tải ' + n + ' ảnh (' + kb + ' KB)' : 'Chỉ tải được ' + n + '/' + out.length + ' ảnh — thử lại ảnh còn thiếu', n !== out.length);
+        toast(n === out.length ? 'Đã tải ' + n + ' ảnh (' + kb + ' KB)' : 'Chỉ tải được ' + n + '/' + out.length + ' ảnh, thử lại ảnh còn thiếu', n !== out.length);
         if (o.after) o.after(n);
       });
     });

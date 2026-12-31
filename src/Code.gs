@@ -3,7 +3,7 @@
  * Dữ liệu: Google Sheet (script gắn trực tiếp vào file). Giao diện: Index.html
  * Chạy hàm setup() một lần để tạo các sheet, rồi Deploy > Web app.
  */
-const APP_VERSION = '1.203.0';
+const APP_VERSION = '1.204.0';
 const TZ = 'Asia/Ho_Chi_Minh';
 const PRICE_SHEETS = ['DuLieu_Chung', 'Trang tính1']; // sheet bảng giá (cập nhật trực tiếp trên trang tính)
 const CACHE_TTL = 600;      // giây (10 phút); keepWarm làm mới mỗi 5 phút nên cache luôn nóng
@@ -2397,7 +2397,7 @@ function saveQuote_(u, p) {
   if (!pjNew) throw new Error('Không tìm thấy dự án của báo giá.');
   if (pjNew.kind === 'LE' && r.customer_id && r.customer_id !== pjNew.customer_id) r.project_id = retailOf_(u, r.customer_id).id;
   var moveTo = rec && r.project_id !== rec.project_id ? r.project_id : '';
-  if (moveTo) { var lk = quoteLock_(rec.code); if (lk) throw new Error('Báo giá ' + rec.code + ' ' + lk + ' — không đổi dự án / khách được. Hãy tạo báo giá mới (Copy báo giá).'); }
+  if (moveTo) { var lk = quoteLock_(rec.code); if (lk) throw new Error('Báo giá ' + rec.code + ' ' + lk + ', không đổi dự án / khách được. Hãy nhân bản thành báo giá mới.'); }
   var out = keepSystemCols_(Object.assign({}, rec || {}, r), rec, ['id', 'code', 'version', 'project_id', 'created_by', 'created_at', 'converted_to', 'plan']); if (isNew) out.plan = '';      // plan chỉ ghi qua quotePlanSave: màn hình báo giá đang mở không ghi đè số cũ
   out.project_id = isNew ? r.project_id : (moveTo || rec.project_id);
   out.site = r.site == null ? (rec ? String(rec.site || '') : '') : String(r.site).trim();
@@ -2709,7 +2709,7 @@ function saveDoc_(u, p) {
     var hdSame = hdList.filter(function (d) { return custOfDoc_(d) === wantC; });
     var hd = pick || (hdList.length === 1 ? hdList[0] : hdSame.length === 1 && r.customer_id ? hdSame[0] : null);
     if (!hd && hdList.length > 1) return askQ_({ key: 'parent_pick', title: 'Phụ lục thuộc Hợp đồng nào?', lines: ['Dự án có ' + hdList.length + ' Hợp đồng. Chọn HĐ gốc:'], opts: hdByDate_(hdList).map(function (d, i) { return { label: hdLabel_(d), pri: !i, set: { parent_pick: d.id } }; }) });
-    if (!hd) throw new Error(hdList.length ? 'Hãy chọn HĐ gốc cho Phụ lục HĐ.' : 'PLHD cần có Hợp đồng gốc trong dự án.');
+    if (!hd) throw new Error(hdList.length ? 'Hãy chọn HĐ gốc cho Phụ lục HĐ.' : 'Phụ lục HĐ cần có Hợp đồng gốc trong dự án.');
     out.parent_id = hd.id; wantC = custOfDoc_(hd);                   // phụ lục luôn theo khách của HĐ gốc
   } else if (out.type === 'PO') {
     var pk = (r.ext && !Array.isArray(r.ext) && r.ext.po_kind) || (rec && rec.ext && !Array.isArray(rec.ext) && rec.ext.po_kind) || '';      // bản 113: 'own' = PO riêng, còn lại = đợt gọi hàng của HĐ
@@ -2726,8 +2726,8 @@ function saveDoc_(u, p) {
   }
   if (rec && custOfDoc_(rec) !== wantC) {
     var usedC = Object.keys(idx.delItems).some(function (k) { return (idx.delItems[k] || []).some(function (x) { return x.doc_id === rec.id; }); }) || readTable_('PAYMENTS').concat(readTable_('ADVANCES')).some(function (x) { return x.doc_id === rec.id; }) || readTable_('PURCHASE_ITEMS').some(function (x) { return x.doc_id === rec.id; });
-    if (usedC) throw new Error('Văn bản đã có giao hàng / tạm ứng / thanh toán / đơn mua — không đổi khách hàng được.');
-    if (rec.type === 'HD' && siblings.some(function (d) { return d.parent_id === rec.id; })) throw new Error('HĐ đã có PO / Phụ lục gắn theo — không đổi khách hàng được.');
+    if (usedC) throw new Error('Văn bản đã có giao hàng / tạm ứng / thanh toán / đơn mua, không đổi khách hàng được.');
+    if (rec.type === 'HD' && siblings.some(function (d) { return d.parent_id === rec.id; })) throw new Error('HĐ đã có PO / Phụ lục gắn theo, không đổi khách hàng được.');
   }
   out.customer_id = wantC === mainC ? '' : wantC;
   out.sign_date = out.sign_date || today_(); out.vat_pct = r.vat_pct == null ? 10 : num_(r.vat_pct);
@@ -2770,7 +2770,7 @@ function saveDoc_(u, p) {
     recs.forEach(function (x) { if (x.ref_item_id && x.ref_item_id !== PO_NONE_ && !okRef[x.ref_item_id]) x.ref_item_id = ''; });
   }
   var delivUsed = Object.keys(idx.delItems).some(function (did) { var dl = idx.delById[did]; return dl && dl.status !== 'HUY' && (idx.delItems[did] || []).some(function (di) { return di.doc_id === out.id; }); });
-  if (out.type === 'PLHD' && out.status !== 'DA_KY' && delivUsed) throw new Error('Phụ lục đã có phiếu giao hàng — không chuyển về "' + PLHD_ST[out.status] + '" được.');
+  if (out.type === 'PLHD' && out.status !== 'DA_KY' && delivUsed) throw new Error('Phụ lục đã có phiếu giao hàng, không chuyển về "' + PLHD_ST[out.status] + '" được.');
   if (out.type === 'PLHD' && out.status === 'DA_KY') {      // 2 phụ lục đã ký cùng ngày cùng sửa 1 dòng → không xác định được thứ tự hiệu lực
     var refs = {}; recs.forEach(function (x) { if (x.ref_item_id) refs[x.ref_item_id] = x.name; });
     siblings.filter(function (d) { return d.type === 'PLHD' && d.id !== out.id && d.parent_id === out.parent_id && plhdOn_(d) && String(d.sign_date).slice(0, 10) === String(out.sign_date).slice(0, 10); }).forEach(function (d) {
@@ -3747,7 +3747,7 @@ ACTIONS.syncDocFromQuote = function (u, p) {    // Cập nhật PO / HĐ / PL đ
     var fam = {}; readTable_('QUOTES').forEach(function (x) { if (x.code === q.code) fam[x.id] = 1; });
     if (!fam[d.source_quote_id]) throw new Error('Văn bản ' + d.code + ' không được chuyển từ báo giá ' + q.code + '.');
     var why = docLockReason_(d);
-    if (why) throw new Error('Văn bản ' + d.code + ' ' + why + ' — không cập nhật thẳng được. Hãy lập Phụ lục HĐ cho phần thay đổi.');
+    if (why) throw new Error('Văn bản ' + d.code + ' ' + why + ', không cập nhật thẳng được. Hãy lập Phụ lục HĐ cho phần thay đổi.');
     var old = (index_().itemsByDoc[d.id] || []).slice().sort(byLine_);
     if (!quoteLines_(q.id).length) throw new Error('Báo giá chưa có dòng hàng.');
     /* bản 180: văn bản đã cân chi phí thì cập nhật cũng cân lại (máy gọi không nói gì → tự nhận). Trước đây đơn giá về giá chưa cân, dòng vận chuyển hiện lại. */
@@ -3807,10 +3807,10 @@ ACTIONS.remove = function (u, p) {
       readTable_('DOCS').filter(function (d) { return d.source_quote_id === id; }).forEach(function (d) { upsert_('DOCS', Object.assign({}, d, { source_quote_id: '' })); });
       replaceChildren_('QUOTE_ITEMS', 'quote_id', id, []);
     } else if (key === 'docs') {
-      if (rec.type === 'HD' && (idx.docsByProject[rec.project_id] || []).some(function (d) { return d.type === 'PLHD' && (d.parent_id === rec.id || !d.parent_id); })) throw new Error('Hợp đồng đã có PLHD, hãy xóa PLHD trước.');
+      if (rec.type === 'HD' && (idx.docsByProject[rec.project_id] || []).some(function (d) { return d.type === 'PLHD' && (d.parent_id === rec.id || !d.parent_id); })) throw new Error('Hợp đồng đã có phụ lục, hãy xóa phụ lục trước.');
       var usedDel = Object.keys(idx.delItems).some(function (k) { return (idx.delItems[k] || []).some(function (x) { return x.doc_id === id; }); });
       if (usedDel) throw new Error('Văn bản đã có phiếu giao hàng, không xóa được.');
-      if (rec.type === 'PLHD' && plhdOn_(rec)) throw new Error('Phụ lục đã ký: chuyển trạng thái "Hủy" trước (hệ thống kiểm tra số đã giao), sau đó mới xóa.');
+      if (rec.type === 'PLHD' && plhdOn_(rec)) throw new Error('Phụ lục đã ký: chuyển trạng thái "Hủy" trước (app kiểm tra số đã giao), sau đó mới xóa.');
       if (readTable_('PURCHASE_ITEMS').some(function (x) { return x.doc_id === id; })) throw new Error('Văn bản đã có đơn mua gắn dòng hàng, không xóa được.');
       if (readTable_('ADVANCES').concat(readTable_('PAYMENTS')).some(function (x) { return x.doc_id === id; })) throw new Error('Văn bản đã có tạm ứng/thanh toán, hãy xóa các khoản đó trước.');
       if (readTable_('GUARANTEES').some(function (x) { return x.doc_id === id; })) throw new Error('Văn bản đã có bảo lãnh, hãy xóa bảo lãnh trước.');
@@ -5617,7 +5617,7 @@ ACTIONS.purchaseSave = function (u, p) {
       if (keep && keep.qty + 1e-9 < got) throw new Error('Dòng "' + x.name + '": số đặt ' + keep.qty + ' nhỏ hơn số đã về ' + got + '. Muốn giảm, sửa / xóa đợt hàng về trước.');
     });
     if (!isNew && out.status !== 'DA_DAT' && readTable_('RECEIPTS').some(function (x) { return x.purchase_id === out.id; }))
-      throw new Error('Đơn mua đã có hàng về — không chuyển sang "' + PUR_ST[out.status] + '" được (giá mua đã phát sinh vẫn tính vào giá vốn). Muốn hủy: xóa các đợt hàng về trước.');
+      throw new Error('Đơn mua đã có hàng về, không chuyển sang "' + PUR_ST[out.status] + '" được (giá mua đã phát sinh vẫn tính vào giá vốn). Muốn hủy: xóa các đợt hàng về trước.');
     if (!isNew) { var ap = recode_(rec, out, 'order_date', p, 'DM'); if (ap) return ap; }     // bản 106
     if (isNew) out.code = nextCode_('DM', true, out.order_date);
     upsert_('PURCHASES', out);
@@ -5666,7 +5666,7 @@ ACTIONS.purchaseRemove = function (u, p) {
   return withLock_(function () {
     RT = { user: RT.user, ss: RT.ss };
     var pu = readTable_('PURCHASES').filter(function (x) { return x.id === p.id; })[0]; if (!pu) throw new Error('Không tìm thấy đơn mua.');
-    if (readTable_('RECEIPTS').some(function (x) { return x.purchase_id === pu.id; })) throw new Error('Đơn mua đã có đợt hàng về — xóa các đợt hàng về trước, hoặc chuyển trạng thái "Hủy".');
+    if (readTable_('RECEIPTS').some(function (x) { return x.purchase_id === pu.id; })) throw new Error('Đơn mua đã có đợt hàng về: xóa các đợt hàng về trước, hoặc chuyển trạng thái "Hủy".');
     readTable_('FILES').filter(function (x) { return x.ref_id === pu.id; }).forEach(function (x) { upsert_('FILES', Object.assign({}, x, { kind: fileKind_(x), ref_type: '', ref_id: '' })); });
     replaceChildren_('PURCHASE_ITEMS', 'purchase_id', pu.id, []); removeByKey_('PURCHASES', pu.id);
     audit_(u, 'Xóa', 'PURCHASES', pu.id, '', pu.code); syncPurCost_(pu.id); return true;
@@ -5721,7 +5721,7 @@ ACTIONS.receiptSave = function (u, p) {
     RT = { user: RT.user, ss: RT.ss };
     var pu = readTable_('PURCHASES').filter(function (x) { return x.id === r.purchase_id; })[0];
     if (!pu) throw new Error('Không tìm thấy đơn mua.');
-    if (pu.status !== 'DA_DAT') throw new Error('Đơn mua đang ở trạng thái "' + PUR_ST[pu.status] + '" — chỉ ghi hàng về cho đơn "Đã đặt".');
+    if (pu.status !== 'DA_DAT') throw new Error('Đơn mua đang ở trạng thái "' + PUR_ST[pu.status] + '", chỉ ghi hàng về cho đơn "Đã đặt".');
     var rec = readTable_('RECEIPTS').filter(function (x) { return x.id === r.id; })[0];
     if (!isNew && !rec) throw new Error('Không tìm thấy đợt hàng về.');
     var out = keepSystemCols_(Object.assign({}, rec || {}, r), rec, ['id', 'code', 'purchase_id', 'created_by', 'created_at']);
@@ -6482,7 +6482,7 @@ function delPlan_(group, ids) {        // tính toàn bộ dòng sẽ bị xóa 
   else if (group === 'customers') {
     Object.keys(idset).forEach(function (id) { mark('CUSTOMERS', id); });
     var pids = {}; readTable_('PROJECTS').forEach(function (x) { if (idset[x.customer_id]) pids[x.id] = 1; }); projects(pids);
-    readTable_('DOCS').forEach(function (d) { if (idset[d.customer_id] && !pids[d.project_id]) throw new Error('Khách hàng có ' + docNo_(d) + ' trong dự án của khách khác — xóa văn bản đó (hoặc dự án đó) trước.'); });
+    readTable_('DOCS').forEach(function (d) { if (idset[d.customer_id] && !pids[d.project_id]) throw new Error('Khách hàng có ' + docNo_(d) + ' trong dự án của khách khác. Xóa văn bản đó (hoặc dự án đó) trước.'); });
     readTable_('QUOTES').forEach(function (q) { if (idset[q.customer_id]) mark('QUOTES', q.id); });
   } else if (group === 'suppliers') {
     Object.keys(idset).forEach(function (id) { mark('SUPPLIERS', id); });
