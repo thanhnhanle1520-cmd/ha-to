@@ -163,8 +163,8 @@ const SHOT = process.env.SHOT_DIR || '/tmp';
   const costs = (await A('list', { table: 'costs', project_id: pj.id })).data;
   T('chi phí lưu vào sổ chi phí dự án với doc_id = HĐ', costs.length === 1 && costs[0].doc_id === hd.id && costs[0].amount === 1500000, costs);
   T('thêm chi phí không làm HĐ thành "bản nháp chưa lưu"', await E(`!document.querySelector('#draftst') || !/chưa lưu/.test(document.querySelector('#draftst').textContent)`));
-  await E(`location.hash='#/project/${pj.id}/deliveries/${hd.id}'`); await sleep(3500);
-  T('HĐ có thẻ tình trạng kho cho dòng chưa giao (tủ: Thiếu hàng)', await E(`/Thiếu hàng/.test(document.querySelector('#docStock').textContent) && /SP0003/.test(document.querySelector('#docStock').textContent)`), await E(`document.querySelector('#docStock') && document.querySelector('#docStock').textContent.slice(0,300)`));
+  await E(`location.hash='#/project/${pj.id}/purchases/${hd.id}'`); await sleep(3500);
+  T('HĐ (bước Mua hàng, bản 214) có thẻ tình trạng kho cho dòng chưa giao (tủ: Thiếu hàng)', await E(`/Thiếu hàng/.test(document.querySelector('#docStock').textContent) && /SP0003/.test(document.querySelector('#docStock').textContent)`), await E(`document.querySelector('#docStock') && document.querySelector('#docStock').textContent.slice(0,300)`));
   await E(`document.querySelector('#docStock').scrollIntoView()`); await sleep(300);
   await pg.shot(SHOT + '/s32_5_hd_chi_phi_va_kho.png');
 

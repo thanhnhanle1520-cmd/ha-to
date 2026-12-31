@@ -47,14 +47,18 @@ let ok = 0, bad = 0; const T = (n, c, x) => { if (c) { ok++; console.log('  ✓'
   await setV('#dlsFind', 'khong co gi'); await sleep(300); T('tìm không ra thì không còn dòng nào', await E(`document.querySelectorAll('.dls-i').length`) === 0); await setV('#dlsFind', ''); await sleep(300);
   await click(`.dls-i[data-doc="${hid}"]`, `!!document.querySelector('table.le [data-k="qty"]')`);
   const Q = i => E(`document.querySelector('table.le [data-k="qty"][data-i="${i}"]').value`);
-  T('tự lấy 2 dòng, đủ số còn lại', await Q(0) === '25' && await Q(1) === '120', [await Q(0), await Q(1)]);
+  T('tự lấy 2 dòng, SL để trống (bản 214)', await Q(0) === '' && await Q(1) === '', [await Q(0), await Q(1)]);
+  await E(`document.querySelector('#btnDlAll').click();1`); await sleep(400);
+  T('bấm Điền hết: 2 dòng, đủ số còn lại', await Q(0) === '25' && await Q(1) === '120', [await Q(0), await Q(1)]);
   T('có cột Theo HĐ, Đã giao, Còn lại, Khu vực, tên theo khách, nút Cột tháp', await E(`['Theo HĐ','Đã giao','Còn lại','SL giao','Khu vực','theo khách'].every(t=>document.querySelector('table.le thead').textContent.includes(t))&&[...document.querySelectorAll('#view button')].some(b=>/Cột tháp/.test(b.textContent))`), await E(`document.querySelector('table.le thead').textContent`));
   T('nơi giao lấy theo HĐ', /Kho công trình Mẫu/.test(await E(`[...document.querySelectorAll('#dlHead input,#dlHead textarea')].map(e=>e.value).join('|')`)), await E(`[...document.querySelectorAll('#dlHead input,#dlHead textarea')].map(e=>e.value).join('|')`));
   await setV('table.le [data-k="qty"][data-i="0"]', '18'); await btn('Lưu', `/^#\\/delivery\\/(?!new)/.test(location.hash)||!!document.querySelector('#modals .ov')`);
   if (await E(`!!document.querySelector('#modals .ov')`)) console.log('    hộp hỏi:', await E(`document.querySelector('#modals').textContent.slice(0,160)`));
   const did = (await E('location.hash')).split('/')[2].split('?')[0]; let D = (await A('get', { table: 'deliveries', id: did })).data; T('lưu phiếu: 18 tủ, 120 bình', D && D.items.map(x => +x.qty).join() === '18,120', D);
   r = (await A('deliverable', { project_id: pj.id })).data; await go('#/delivery/new?project=' + pj.id + '&doc=' + hid, `!!document.querySelector('table.le [data-k="qty"]')`);
+  await E(`document.querySelector('#btnDlAll').click();1`); await sleep(400);      // bản 214: SL để trống, bấm điền hết
   T('phiếu nháp chưa trừ hoặc đã trừ đều khớp số Còn lại của máy tính tiền', +(await Q(0)) === +r[0].remaining, [await Q(0), r[0].remaining]);
+  await E(`S.draftCtl&&S.draftCtl.clear();1`);
 
   console.log('4. Tab Xuất xưởng, Bảo hành');
   await go('#/delivery/' + did, `!!document.querySelector('#dlTabs')`); T('ba tab, chưa lập', await E(`[...document.querySelectorAll('#dlTabs [data-k]')].length===3&&/chưa lập/.test(document.querySelector('#dlTabs').textContent)`));

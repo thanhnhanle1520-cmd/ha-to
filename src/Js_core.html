@@ -2376,7 +2376,7 @@ function lineEditor(o) {
     e.preventDefault(); if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur(); detail(i);
   });
   body.addEventListener('change', function (e) { if (/^(name|spec|model|brand|origin|price|area)$/.test(e.target.getAttribute('data-k') || '')) { dupDraw(); arMark(); } });
-  function lnDups() { return dupNotes(lines, function (l) { var n = strip(l.name || '').replace(/\s+/g, ' ').trim(); return n ? [n, strip(l.area || '').trim(), l.doc_code || '', l.part || ''].join('|') : ''; }, function (l) { return Object.assign({}, l, { price: l.price ? num(l.price) : '' }); }, Object.assign({ spec: 'quy cách', model: 'model', brand: 'thương hiệu', origin: 'xuất xứ' }, mode === 'delivery' ? {} : { price: 'đơn giá' })); }
+  function lnDups() { return dupNotes(lines, function (l) { var n = strip(l.name || '').replace(/\s+/g, ' ').trim(); return n ? [n, strip(l.area || (mode === 'delivery' ? lkOf(l, '_ar') : '') || '').trim(), l.doc_code || '', l.part || ''].join('|') : ''; }, function (l) { return Object.assign({}, l, { price: l.price ? num(l.price) : '' }); }, Object.assign({ spec: 'quy cách', model: 'model', brand: 'thương hiệu', origin: 'xuất xứ' }, mode === 'delivery' ? {} : { price: 'đơn giá' })); }
   function dupDraw() {      // nhãn vàng dưới tên hàng (cùng khu vực, cùng văn bản mới tính)
     [].forEach.call(body.querySelectorAll('.dup-n'), function (x) { x.remove(); });
     lnDups().forEach(function (t, i) { var e = body.children[i] && body.children[i].querySelector('[data-k="name"]'); if (e) e.closest('td').appendChild(h('div', { class: 'badge b-warn dup-n' }, t)); });

@@ -14,6 +14,7 @@ const SHOT = process.env.SHOT_DIR || '/tmp';
   await E(`MEMO={};reloadLookups()`); await sleep(500); await E(`location.hash='#/delivery/new?project=${pj.id}'`); await sleep(2800);
   for (const d of [a, b]) { await E(`(()=>{const s=document.querySelector('.dl-sug[data-doc="${d.id}"]');if(s){s.click();return}document.querySelector('#btnDlDoc').click()})()`); await sleep(400); if (!(await E(`!!document.querySelector('.dl-chip[data-doc="${d.id}"]')`))) { await E(`document.querySelector('.qp-i[data-v="${d.id}"]').click()`); await sleep(500); } }
   const mx = () => E(`[...document.querySelectorAll('.mx tbody tr')].map(tr=>[...tr.cells].map(c=>{const i=c.querySelector('.mx-c input');return i?i.value+c.textContent.trim():c.textContent.trim()}))`);
+  await E(`document.querySelector('#btnDlAll').click();1`); await sleep(400);      // bản 214: SL để trống, bấm điền hết
   let R = await mx(); T('hướng lên về 1 hàng: PO.01 300, PO.02 100 (60 + 40), tổng 400', R.length === 3 && R[0].some(x => /^300\/ 300/.test(x)) && R[0].some(x => /^100\/ 100/.test(x)) && R[0].includes('400'), R);
   await shot('s194_1_phieu.png');
   const setC = async v => { await E(`(()=>{const i=document.querySelectorAll('.mx tbody tr')[0].querySelectorAll('.mx-c input')[1];i.value=${v};i.dispatchEvent(new Event('input',{bubbles:true}))})()`); await sleep(300); return E(`S.draftCtl.get?JSON.stringify(1):1`); };

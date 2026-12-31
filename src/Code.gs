@@ -3,7 +3,7 @@
  * Dữ liệu: Google Sheet (script gắn trực tiếp vào file). Giao diện: Index.html
  * Chạy hàm setup() một lần để tạo các sheet, rồi Deploy > Web app.
  */
-const APP_VERSION = '1.200.0';
+const APP_VERSION = '1.201.0';
 const TZ = 'Asia/Ho_Chi_Minh';
 const PRICE_SHEETS = ['DuLieu_Chung', 'Trang tính1']; // sheet bảng giá (cập nhật trực tiếp trên trang tính)
 const CACHE_TTL = 600;      // giây (10 phút); keepWarm làm mới mỗi 5 phút nên cache luôn nóng
@@ -1907,7 +1907,7 @@ function docHub_(d, u) {
   /* bảng nhập nhanh đợt giao: dòng của văn bản, còn lại = đặt − đã giao (phiếu Đã giao) − đang chờ (phiếu Nháp); nơi giao / người nhận lấy từ HĐ */
   var pend = {}; dels.forEach(function (dl) { if (dl.status !== 'NHAP') return; (ix.delItems[dl.id] || []).forEach(function (x) { if (x.doc_id === d.id) pend[x.doc_item_id] = (pend[x.doc_item_id] || 0) + dq_(x); }); });
   var gmH = hdPoGroups_(d.project_id, c, deliveredMap_(d.project_id, null), canhMap_(d.project_id, null));      // bản 185: HĐ đã ra PO → chỉ còn phần chưa ra PO
-  var qLines = e.lines.map(function (l) { var dv = num_(l.delivered), pd = pend[l.id] || 0, sk = lSkip_(l), gl = gmH[d.id + '|' + l.id]; return { doc_item_id: l.id, line_no: l.line_no, code: l.code || '', name: l.name, model: l.model || '', unit: l.unit || '', qty: num_(l.qty), delivered: dv, pending: pd, skip: sk, po_cover: hdPoCover_(gl), remaining: Math.max(0, hdPoLeft_(gl, num_(l.qty) - dv - sk, 'q') - pd), split: l.split ? 1 : 0, canh: num_(l.canh) }; });
+  var qLines = e.lines.map(function (l) { var dv = num_(l.delivered), pd = pend[l.id] || 0, sk = lSkip_(l), gl = gmH[d.id + '|' + l.id]; return { doc_item_id: l.id, line_no: l.line_no, code: l.code || '', name: l.name, model: l.model || '', area: l.area || '', unit: l.unit || '', qty: num_(l.qty), delivered: dv, pending: pd, skip: sk, po_cover: hdPoCover_(gl), remaining: Math.max(0, hdPoLeft_(gl, num_(l.qty) - dv - sk, 'q') - pd), split: l.split ? 1 : 0, canh: num_(l.canh) }; });
   var hdX = d.type === 'HD' ? d : ix.docById[d.parent_id] || (ix.docsByProject[d.project_id] || []).filter(function (x) { return x.type === 'HD'; })[0], ex = hdX && hdX.ext && !Array.isArray(hdX.ext) ? hdX.ext : {};
   var hg = d.type === 'HD' && byHd ? docGroups_(c).rows.filter(function (g) { return g.id === d.id; })[0] : null;      // bản 192: HĐ có PO → % giao chia cho tổng PO (left, qty vẫn theo cả HĐ: quyết toán, bảo hành chờ giao hết HĐ)
   var res = { doc_id: d.id, total: total, deliv: { po: hg && hg.n_po ? { value: hg.value, exec: hg.exec, done: hg.done, left: hg.left, no_po: hg.no_po, n: hg.n_po, pct_hd: vAll > 0 ? vDone / vAll : 0 } : null, lines: qLines, def: { place: placeDef_(readTable_('PROJECTS').filter(function (x) { return x.id === d.project_id; })[0], ex.place), receiver: ex.receiver || '' }, qty: qty, done: done, pct: hg && hg.n_po ? hg.pct : vAll > 0 ? vDone / vAll : qty > 0 ? done / qty : 0, left: left, list: out, certs: loose(certs), warranties: loose(wars) }, money: null };
@@ -6206,7 +6206,7 @@ function stockPlan_() {
     var c = calcProject_(pr.id), dv = deliveredMap_(pr.id);
     (c.basis_lines || []).forEach(function (l) {
       if (!l.code) return; var q = num_(l.qty) - (dv[l.doc_id + '|' + l.id] || 0); if (!(q > 0)) return;
-      var k = String(l.code).toUpperCase(), o = outp[k] || (outp[k] = { qty: 0, list: [] }); o.qty += q; o.list.push({ ref: (l.doc_no || l.doc_code || '') + ' · ' + pr.code, link: 'doc/' + l.doc_id, qty: q, project_id: pr.id, doc_id: l.doc_id, doc_item_id: l.id, name: l.name, unit: l.unit, line_qty: num_(l.qty) });
+      var k = String(l.code).toUpperCase(), o = outp[k] || (outp[k] = { qty: 0, list: [] }); o.qty += q; o.list.push({ ref: (l.doc_no || l.doc_code || '') + ' · ' + pr.code, link: 'doc/' + l.doc_id, qty: q, project_id: pr.id, doc_id: l.doc_id, doc_item_id: l.id, name: l.name, model: l.model || '', area: l.area || '', unit: l.unit, line_qty: num_(l.qty) });
     });
   });
   RT.sp = { inc: inc, out: outp };
@@ -6414,7 +6414,7 @@ ACTIONS.stockForDoc = function (u, p) {
   need_(u, 'stock', 'view');
   var d = index_().docById[p.doc_id]; if (!d) throw new Error('Không tìm thấy văn bản.');
   var L = stockLedger_(), P = stockPlan_(), out = [];
-  (P.out ? Object.keys(P.out) : []).forEach(function (c) { (P.out[c].list || []).forEach(function (x) { if (x.doc_id === d.id) out.push({ doc_item_id: x.doc_item_id, code: c, need: x.qty, name: x.name, unit: x.unit, line_qty: x.line_qty }); }); });
+  (P.out ? Object.keys(P.out) : []).forEach(function (c) { (P.out[c].list || []).forEach(function (x) { if (x.doc_id === d.id) out.push({ doc_item_id: x.doc_item_id, code: c, need: x.qty, name: x.name, model: x.model, area: x.area, unit: x.unit, line_qty: x.line_qty }); }); });
   var codes = {}; out.forEach(function (x) { codes[x.code] = 1; });
   var info = {}; Object.keys(codes).forEach(function (c) { var it = L.items[c] || {}, r = { qty: it.qty || 0, inc: (P.inc[c] || {}).qty || 0, out: (P.out[c] || {}).qty || 0 }; r.avail = r.qty + r.inc - r.out; r.status = stkStatus_(r); info[c] = r; });
   return { lines: out, info: info };

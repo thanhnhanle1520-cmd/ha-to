@@ -23,7 +23,7 @@ const SHOT = process.env.SHOT_DIR || '/tmp';
   await pg.shot(SHOT + '/s115_1_an_hang_giao_du.png');
   await E(`document.querySelector('#btnDlDone').click();1`); await sleep(300);
   const b = await E(`[...document.querySelectorAll('table.le tbody [data-k=qty]')].map(x=>x.value).join()+'|'+!!document.querySelector('#btnDlDone')`);
-  T('bấm → đủ 3 dòng, dòng giao đủ để 0', b === '10,0,0|false', b);
+  T('bấm → đủ 3 dòng, dòng giao đủ để 0', b === ',0,0|false', b);
   await E(`document.querySelector('#btnDlDoc').click()`); await sleep(200);
   const d = await E(`document.querySelector('.qp-i[data-v="${po.id}"]').textContent`);
   T('danh sách thêm: PO đã giao đủ ghi "✓ đã giao đủ"', d.indexOf('PO-PS') === 0 && /✓ đã giao đủ/.test(d), d);

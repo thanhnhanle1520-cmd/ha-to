@@ -20,7 +20,7 @@ const SHOT = process.env.SHOT_DIR || '/tmp';
   await E(`MEMO={};reloadLookups()`); await sleep(400);
   const hd = (await A('save', { table: 'docs', rec: { type: 'HD', project_id: pj.id, customer_id: cu.id, doc_no: 'D.24.015-01/CC/293', sign_date: '2026-12-01', attached: [{ name: 'Phiếu Chứng Nhận Xuất Xưởng & Chất Lượng', qty: 8, form: 'Bản gốc' }] }, items: [
     { name: 'Tủ trong nhà lắp âm kích thước thân tủ 600*1500*350mm', spec: 'Tole dày 1.6mm sơn tĩnh điện đỏ, khóa bấm đỏ, kính dày 5mm', brand: 'Ha To', origin: 'Việt Nam', unit: 'Cái', qty: 80, price: 1000000 }, { name: 'Bình bột chữa cháy 4kg', brand: 'Dragon', origin: 'Việt Nam', unit: 'Bình', qty: 160, price: 200000 }] })).data.doc;
-  await go('#/delivery/new?project=' + pj.id + '&doc=' + hd.id, 4000);
+  await go('#/delivery/new?project=' + pj.id + '&doc=' + hd.id, 4000); await E(`document.getElementById('btnDlAll').click();1`); await sleep(400);      // bản 214: SL để trống, bấm điền hết
   T('chưa bấm: bảng như cũ, chỉ có nút "+ Cột tháp"', !(await heads()).some(x => /Tháp/.test(x)) && await E(`!!document.getElementById('btnTwAdd')&&!document.querySelector('.le-twc')`) && (await cell('qty')).v === '80' && !(await cell('qty')).ro);
   await E(`document.getElementById('btnTwAdd').click()`); await sleep(200); await rename(0, 'Tháp A2');
   await E(`document.getElementById('btnTwAdd').click()`); await sleep(200); await rename(1, 'Tháp B2'); await sleep(200);

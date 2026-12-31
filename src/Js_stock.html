@@ -330,15 +330,25 @@ function docCostCard(doc) {
   card.appendChild(h('div', { class: 'mut' }, 'Đang tải chi phí…')); load();
   return card;
 }
-/* ---- Trong trang HĐ / PO / PLHĐ: tình trạng kho của các dòng chưa giao ---- */
+/* ---- Bước Mua hàng của HĐ / PO / PLHĐ: tình trạng kho của hàng chưa giao. Bản 214: chuyển từ bước Giao hàng sang; mỗi mã một dòng, kèm Model và SL từng khu vực ---- */
 function docStockCard(doc) {
   var card = h('div', { class: 'card', id: 'docStock' });
   call('stockForDoc', { doc_id: doc.id }).then(function (r) {
     if (!r.lines.length) { card.style.display = 'none'; return; }
-    card.appendChild(h('h3', null, 'Tình trạng kho cho các dòng chưa giao'));
-    card.appendChild(h('div', { class: 'tw' }, h('table', { class: 't' }, h('thead', null, h('tr', null, ['Mã', 'Hàng', 'Còn phải giao', 'Tồn thực', 'Đang về', 'Xuất dự kiến (mọi dự án)', 'Khả dụng', 'Tình trạng'].map(function (x, i) { return h('th', { class: i >= 2 && i <= 6 ? 'r' : '' }, x); }))),
-      h('tbody', null, r.lines.map(function (l) { var x = r.info[l.code] || {}; return h('tr', { class: 'rw', onclick: function () { stkCardModal(l.code); } }, h('td', { class: 'code' }, l.code), h('td', null, l.name), h('td', { class: 'r' }, N(l.need) + ' ' + (l.unit || '')), h('td', { class: 'r' }, N(x.qty)), h('td', { class: 'r' }, x.inc ? N(x.inc) : ''), h('td', { class: 'r' }, N(x.out)), h('td', { class: 'r' }, h('b', { class: x.avail < 0 ? 'neg' : 'pos' }, N(x.avail))), h('td', null, stkBadge(x.status))); })))));
-  }).catch(function () { card.style.display = 'none'; });
+    var by = {}, codes = [], uniq = function (a) { return a.filter(function (x, i) { return x && a.indexOf(x) === i; }); };
+    r.lines.forEach(function (l) { if (!by[l.code]) { by[l.code] = []; codes.push(l.code); } by[l.code].push(l); });
+    var lack = codes.filter(function (c) { return (r.info[c] || {}).avail < 0; }).length, hasA = r.lines.some(function (l) { return String(l.area || '').trim(); }), hasM = r.lines.some(function (l) { return String(l.model || '').trim(); });
+    var sumBy = function (a, k) { var o = {}, ks = []; a.forEach(function (l) { var v = String(l[k] || '').trim(); if (o[v] == null) { o[v] = 0; ks.push(v); } o[v] += num(l.need); }); return ks.map(function (x) { return [x, o[x]]; }); };
+    card.appendChild(h('h3', null, 'Tình trạng kho', h('span', { class: 'ttl-n' }, codes.length + ' mã còn phải giao' + (lack ? ', ' + lack + ' mã thiếu hàng' : ''))));
+    var th = [['Mã'], ['Hàng'], hasM && ['Model'], hasA && ['Khu vực'], ['Còn phải giao', 1], ['Tồn thực', 1], ['Đang về', 1], ['Xuất dự kiến (mọi dự án)', 1], ['Khả dụng', 1], ['Tình trạng']].filter(Boolean);
+    card.appendChild(h('div', { class: 'tw' }, h('table', { class: 't' }, h('thead', null, h('tr', null, th.map(function (x) { return h('th', { class: x[1] ? 'r' : '' }, x[0]); }))),
+      h('tbody', null, codes.map(function (c) {
+        var a = by[c], x = r.info[c] || {}, st = stkBadge(x.status), lines = function (v) { return v.map(function (t) { return h('div', null, t); }); }; if (x.avail < 0) st.textContent += ', thiếu ' + N(-x.avail);
+        return h('tr', { class: 'rw', onclick: function () { stkCardModal(c); } }, h('td', { class: 'code' }, c), h('td', null, lines(uniq(a.map(function (l) { return String(l.name || '').split('\n')[0].trim(); })))), hasM ? h('td', null, lines(uniq(a.map(function (l) { return l.model; })))) : null,
+          hasA ? h('td', null, lines(sumBy(a, 'area').map(function (p) { return (p[0] || 'Chưa ghi khu vực') + ': ' + N(p[1]); }))) : null, h('td', { class: 'r' }, lines(sumBy(a, 'unit').map(function (p) { return N(p[1]) + ' ' + p[0]; }))),
+          h('td', { class: 'r' }, N(x.qty)), h('td', { class: 'r' }, x.inc ? N(x.inc) : ''), h('td', { class: 'r' }, N(x.out)), h('td', { class: 'r' }, h('b', { class: x.avail < 0 ? 'neg' : 'pos' }, N(x.avail))), h('td', null, st));
+      })))));
+  }).catch(function (e) { card.innerHTML = ''; card.appendChild(h('div', { class: 'neg' }, 'Không tải được tình trạng kho: ' + ((e && e.message) || e))); });
   return card;
 }
 </script>

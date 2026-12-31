@@ -63,6 +63,7 @@ const SHOT = process.env.SHOT_DIR || '/tmp';
   console.log('— 5. Phiếu giao: cột Phần giao, Thêm cánh');
   await go('#/delivery/new?project=' + pj.id, 3500);
   await E(`(()=>{const b=document.querySelector('.dl-sug[data-doc="${po.id}"]');if(b)b.click()})()`); await sleep(500);      // bản 188: còn đúng 1 PO thì đã tự lấy
+  await E(`document.getElementById('btnDlAll').click();1`); await sleep(400);      // bản 214: SL để trống, bấm điền hết
   const ln = await E(`(()=>{const th=[...document.querySelectorAll('table.le thead th')].map(t=>t.textContent);const s=document.querySelector('table.le tbody select[data-k="part"]');return {th:th,part:s&&s.value,name:document.querySelector('table.le tbody [data-k="name"]').value,qty:document.querySelector('table.le tbody [data-k="qty"]').value}})()`);
   T('chọn PO: tủ thân đủ, còn nợ 4 cánh → tự thêm dòng Cánh, cột Phần giao hiện, chọn sẵn Cánh, tên "Cánh tủ …", SL 4', ln.th.includes('Phần giao') && ln.part === 'CANH' && ln.name === 'Cánh tủ chữa cháy âm tường' && ln.qty === '4', ln);
   await pg.shot(SHOT + '/s131_2_phieu_giao_phan.png');

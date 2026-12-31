@@ -31,7 +31,7 @@ let ok = 0, bad = 0; const T = (n, c, x) => { if (c) { ok++; console.log('  ✓'
   await put('a', '2'); await cell(0, 1, '12'); T('đổi số bản ở dòng Biên bản giao hàng: lập thành 12, Bên B 10', await cp() === '12/2/10', await cp());
   T('đã sửa khác PO: ghi rõ, có nút lấy lại', /riêng cho đợt giao này/.test(await note()) && await E(`!document.getElementById('btnAttDoc').hidden`), await note()); await E(`document.getElementById('btnAttDoc').click()`); await sleep(300);
   T('Lấy lại theo HĐ / PO: về 10 / 2 / 8', await cp() === '10/2/8' && /giao hàng:10\|Chứng nhận chất lượng:8/.test(await rows()), [await cp(), await rows()]);
-  console.log('3. Lưu, mở lại'); await save(); const id = (await E('location.hash')).split('/')[2]; let d = (await G('get', { table: 'deliveries', id })).delivery;
+  console.log('3. Lưu, mở lại'); await E(`document.getElementById('btnDlAll').click()`); await sleep(400); await save(); const id = (await E('location.hash')).split('/')[2]; let d = (await G('get', { table: 'deliveries', id })).delivery;
   T('không sửa danh sách: phiếu vẫn đi theo PO', d.attached.length === 0 && d.copies === 10 && d.copies_a === 2 && d.copies_b === 8, d); T('chế độ xem: vẫn thấy đủ, ô khóa', (await rows()).split('|').length === 3 && await E(`${lb(K.n)}.readOnly||${lb(K.n)}.disabled`), await rows());
   await edit(); await cell(1, 1, '6'); await save(); d = (await G('get', { table: 'deliveries', id })).delivery; T('sửa một chứng từ: thành danh sách riêng của phiếu', d.attached.map(x => x.qty).join() === '10,6,8', d.attached);
   T('PO không đổi', (await G('get', { table: 'docs', id: p1.d.id })).doc.attached.map(x => x.qty).join() === '10,8,8');

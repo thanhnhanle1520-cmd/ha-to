@@ -19,7 +19,9 @@ const SHOT = process.env.SHOT_DIR || '/tmp';
   await E(`location.hash='#/delivery/new?project=${pj.id}'`); await sleep(2500);
   T('có nút gợi ý từng PO còn hàng, chưa tự thêm', await E(`document.querySelectorAll('.dl-sug').length`) === 3 && await E(`document.querySelectorAll('.dl-chip').length`) === 0);
   await E(`document.querySelector('.dl-sug[data-doc="${pa.id}"]').click()`); await sleep(500);
-  T('bấm 1 lần: 2 dòng vào thẳng phiếu, SL = còn lại', await E(`[...document.querySelectorAll('.le tbody [data-k=qty]')].map(x=>x.value).join()`) === '93,60', await E(`document.querySelector('#dlLines').innerText`));
+  T('vào phiếu SL để trống (bản 214)', await E(`[...document.querySelectorAll('.le tbody [data-k=qty]')].map(x=>x.value).join()`) === ',');
+  await E(`document.querySelector('#btnDlAll').click();1`); await sleep(400);      // bản 214: SL để trống, bấm điền hết
+  T('bấm Điền hết: 2 dòng, SL = còn lại', await E(`[...document.querySelectorAll('.le tbody [data-k=qty]')].map(x=>x.value).join()`) === '93,60', await E(`document.querySelector('#dlLines').innerText`));
   T('bảng dòng có cột Còn lại', await E(`[...document.querySelectorAll('.le .le-left')].map(x=>x.textContent).join()`) === '93,60');
   T('1 PO: không hiện nút đổi cách xem', await E(`!document.querySelector('#dlView')&&document.querySelector('#dlMx').hidden`));
   await E(`document.querySelector('#btnDlDoc').click()`); await sleep(300);
@@ -28,6 +30,7 @@ const SHOT = process.env.SHOT_DIR || '/tmp';
   const head = () => E(`[...document.querySelectorAll('.mx thead th')].map(x=>(x.querySelector('input')?x.querySelector('input').value:x.textContent))`);
   const mx = () => E(`[...document.querySelectorAll('.mx tbody tr')].map(r=>[...r.cells].slice(1).map(c=>{const i=c.querySelector('.mx-c input');return i?i.value+c.querySelector('.mx-c span').textContent:c.querySelector('select')?c.querySelector('select').value:c.textContent}))`);
   T('2 PO: tự xem gộp, mỗi PO một cột', (await head()).join('|') === '#|Tên hàng|ĐVT|Phần giao|PO-THÁP-A|PO-THÁP-B|Tổng giao|Ghi chú|Bỏ dòng', await head());
+  await E(`document.querySelector('#btnDlAll').click();1`); await sleep(400);      // bản 214: SL để trống, bấm điền hết
   let R = await mx(); T('2 hàng gộp: 93/93 + 173/173 = 266; 60 + 40 = 100', R.length === 2 && R[0][3] === '93/ 93' && R[0][4] === '173/ 173' && R[0][5] === '266' && R[1][5] === '100', R);
   await E(`(()=>{const h=document.querySelectorAll('.mx-h');['Tháp A','Tháp B'].forEach((t,i)=>{h[i].value=t;h[i].dispatchEvent(new Event('input',{bubbles:true}))});const i=document.querySelectorAll('.mx tbody tr')[0].querySelectorAll('.mx-c input')[1];i.value=60;i.dispatchEvent(new Event('input',{bubbles:true}))})()`); await sleep(700);
   R = await mx(); T('sửa Tháp B còn 60 → tổng 153, tiêu đề tổng SL 253', R[0][5] === '153' && /4 dòng, tổng SL 253/.test(await E(`document.querySelector('#dlLines h3').textContent`)), [R, await E(`document.querySelector('#dlLines h3').textContent`)]);
@@ -65,7 +68,7 @@ const SHOT = process.env.SHOT_DIR || '/tmp';
   await E(`document.querySelector('#btnEdit').click()`); await sleep(500);
   T('bấm Sửa: mở ô nhập, còn lại tính cả phiếu này', (await mx())[0][4] === '60/ 173', await mx());
   T('có "Thêm 1 dòng hàng còn lại chưa lấy"', /Thêm 1 dòng hàng còn lại chưa lấy/.test(await E(`document.querySelector('#dlMore').textContent`)), await E(`document.querySelector('#dlMore').textContent`));
-  await E(`document.querySelector('#btnDlRest').click()`); await sleep(400);
+  await E(`document.querySelector('#btnDlRest').click()`); await sleep(400); await E(`document.querySelector('#btnDlAll').click();1`); await sleep(400);
   T('bấm → Tháp B có lại 40 bình', (await mx())[1][4] === '40/ 40', await mx());
   await E(`S.draftCtl&&S.draftCtl.clear()`);
   console.log('— 5. Phiếu cũ 2 PO (không có po_cols): giữ từng dòng, in như cũ');

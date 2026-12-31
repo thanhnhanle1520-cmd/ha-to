@@ -139,7 +139,7 @@ const SHOT = process.env.SHOT_DIR || '/tmp';
   if (await E(`document.querySelectorAll('.dl-chip').length`)) { await E(`document.querySelector('.dl-chip button').click()`); await sleep(200); await E(`document.querySelector('.pop.ask .del').click()`); await sleep(300); }      // bản 188: chỉ còn 1 văn bản thì tự lấy sẵn → bỏ ra để thử nút
   await E(`document.querySelector('.dl-sug[data-doc="${B.hd.id}"]').click()`); await sleep(400);
   const dn = (await rows()).length;
-  T('phiếu giao: bấm văn bản → có dòng + thông báo Hoàn tác', dn > 0 && (await toasts()).some(t => /^Đã thêm hàng còn lại của /.test(t.msg) && t.act), { dn, t: await toasts() });
+  T('phiếu giao: bấm văn bản → có dòng + thông báo Hoàn tác', dn > 0 && (await toasts()).some(t => /^Đã đưa \d+ dòng của .* vào, gõ SL giao$/.test(t.msg) && t.act), { dn, t: await toasts() });
   await blur(); await ctrlZ();
   T('phiếu giao: Ctrl+Z → bảng trống lại', (await rows()).length === 0, await rows());
 

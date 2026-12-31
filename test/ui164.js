@@ -19,6 +19,7 @@ const SHOT = process.env.SHOT_DIR || '/tmp';
 
   await go('#/delivery/new?project=' + pj.id, 3500);
   const rows = () => E(`[...document.querySelectorAll('table.le tbody tr')].filter(r=>r.querySelector('[data-k="name"]')).map(r=>({n:r.querySelector('[data-k="name"]').value,q:r.querySelector('[data-k="qty"]').value,p:(r.querySelector('select[data-k="part"]')||{}).value,left:r.querySelector('.le-left').textContent}))`);
+  await E(`document.getElementById('btnDlAll').click();1`); await sleep(400);      // bản 214: SL để trống, bấm điền hết
   let r = await rows();      // bản 188: chỉ còn 1 HĐ → hàng còn lại vào thẳng phiếu
   T('3 dòng vào thẳng phiếu: chỉ dòng tủ có ô chọn phần', r.length === 3 && r[0].p === '' && r[1].p === undefined && r[2].p === undefined, r);
   T('mặc định Cả tủ: còn 4 (thân 6 đã giao), giao đợt này 4', r[0].left === '4' && r[0].q === '4', r[0]);

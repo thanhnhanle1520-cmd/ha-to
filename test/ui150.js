@@ -60,7 +60,7 @@ const iso = d => new Date(d.getTime() - d.getTimezoneOffset() * 6e4).toISOString
 
   console.log('— 5. PO không có đợt tính từ giao → giao xong không hiện hộp; vẫn hỏi trước giao (bản 142)');
   await go('#/doc/' + po.id + '/giao', 3500);
-  await E(`(()=>{const s=document.querySelector('select[aria-label="Trạng thái đợt giao"]');s.value='DA_GIAO';s.dispatchEvent(new Event('change',{bubbles:true}))})();1`);
+  await E(`(()=>{const s=document.querySelector('select[aria-label="Trạng thái đợt giao"]');s.value='DA_GIAO';s.dispatchEvent(new Event('change',{bubbles:true}));document.getElementById('btnQdAll').click()})();1`);
   await E(`[...document.querySelectorAll('button')].find(b=>b.textContent.trim()==='Lưu đợt giao').click();1`); await sleep(2500);
   T('hỏi "Chưa thu tiền: vẫn giao hàng?" (đợt 1 quá hạn)', /Chưa thu tiền: vẫn giao hàng\?/.test(await E(`document.getElementById('modals').textContent`)));
   await PASS();

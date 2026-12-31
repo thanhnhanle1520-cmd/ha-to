@@ -166,8 +166,8 @@ function pjDocPart(host, b, which) {
   var bar = pjScopeBar(b, which === 'buy' ? 'purchases' : which === 'giao' ? 'deliveries' : 'money'); host.appendChild(bar);
   return call('get', { table: 'docs', id: b.scope.id }).then(function (d) {
     var doc = d.doc, el = {};
-    if (which === 'giao') { host.appendChild(el.del = wait('docDeliv', 'Đang tải đợt giao…')); if (S.perms.stock && S.perms.stock.view) host.appendChild(docStockCard(doc)); host.appendChild(el.rep = wait('docReport', 'Đang tải báo cáo…')); }
-    if (which === 'buy') host.appendChild(el.buy = wait('docBuy', canCost ? 'Đang tải nguồn hàng…' : 'Bạn không có quyền xem giá vốn.'));
+    if (which === 'giao') { host.appendChild(el.del = wait('docDeliv', 'Đang tải đợt giao…')); host.appendChild(el.rep = wait('docReport', 'Đang tải báo cáo…')); }
+    if (which === 'buy') { host.appendChild(el.buy = wait('docBuy', canCost ? 'Đang tải nguồn hàng…' : 'Bạn không có quyền xem giá vốn.')); if (S.perms.stock && S.perms.stock.view) host.appendChild(docStockCard(doc)); }
     if (which === 'money') { if (canMoney) host.appendChild(el.mon = wait('docMoney', 'Đang tải điều khoản thanh toán…')); if (canCost) host.appendChild(el.rep = wait('docReport', 'Đang tải báo cáo…')); if (S.perms.costs && S.perms.costs.view) host.appendChild(docCostCard(doc)); }
     var buy = S.perms.purchases && S.perms.purchases.create && (doc.type !== 'PLHD' || doc.status === 'DA_KY') ? function () { docQuickBuy(doc, b.docs); } : null;
     var TM = doc.type === 'HD' || (doc.type === 'PO' && !doc.parent_id) ? { terms: (doc.terms || []).map(function (x) { return Object.assign({}, x); }), edit: false, toInfo: function () { S.toPayCond = doc.id; go('doc/' + doc.id); } } : null;

@@ -44,14 +44,14 @@ let ok = 0, bad = 0; const T = (n, c, x) => { if (c) { ok++; console.log('  ✓'
   await E(`document.getElementById('btnShowSpec').click()`); await sleep(300);
   T('bấm "+ Cột Quy cách" → cột hiện lại, nút mất', await E(`[...document.querySelectorAll('#dlLines table.le thead th')].some(t=>/Quy cách/.test(t.textContent)) && !document.getElementById('btnShowSpec')`));
   const s1 = await E(`(()=>{const d=document.querySelector('#dlSupply details');return d?{open:d.open,h:d.querySelector('summary').textContent,n:[...d.querySelectorAll('tbody tr')].filter(r=>!r.hidden).length}:null})()`);
-  T('chưa có nguồn: khối nguồn hàng TỰ MỞ, báo "2/2 dòng chưa có nguồn", chỉ liệt kê dòng thiếu', s1 && s1.open && /2 dòng chưa có nguồn/.test(s1.h) && s1.n === 2, s1);
+  T('chưa có nguồn: khối nguồn hàng gập một dòng (bản 214), báo "2/2 dòng chưa có nguồn", chỉ liệt kê dòng thiếu', s1 && !s1.open && /2 dòng chưa có nguồn/.test(s1.h) && s1.n === 2, s1);
   const ncc = (await A('supplierSave', { rec: { name: 'NCC thử 92' } })).data;
   const pu = (await A('purchaseSave', { rec: { supplier_id: ncc.id, order_date: '2026-12-06', vat_pct: 8, status: 'DA_DAT' }, items: [{ project_id: pj.id, doc_id: po.id, doc_item_id: its[0].id, name: its[0].name, unit: 'Cái', qty: 41, price: 200000 }] })).data;
   const pid = (pu.purchase || pu).id, pit = (await A('purchaseGet', { id: pid })).data.items[0];
   await A('receiptSave', { rec: { purchase_id: pid, date: '2026-12-07' }, items: [{ purchase_item_id: pit.id, qty: 41 }] });
   await go('#/delivery/' + dl.id, 3500); await SUA();
   const s2 = await E(`(()=>{const d=document.querySelector('#dlSupply details');return {open:d.open,h:d.querySelector('summary').textContent,n:[...d.querySelectorAll('tbody tr')].filter(r=>!r.hidden).length}})()`);
-  T('1 dòng thiếu: mở, chỉ liệt kê 1 dòng thiếu', s2.open && /1 dòng chưa có nguồn/.test(s2.h) && s2.n === 1, s2);
+  T('1 dòng thiếu: gập một dòng, bấm mở chỉ liệt kê 1 dòng thiếu', !s2.open && /1 dòng chưa có nguồn/.test(s2.h) && s2.n === 1, s2);
   await E(`document.getElementById('btnSupAll').click()`); await sleep(200);
   T('bấm "Xem cả 1 dòng đủ nguồn" → hiện đủ 2 dòng', await E(`[...document.querySelectorAll('#dlSupply tbody tr')].filter(r=>!r.hidden).length`) === 2);
   const pu2 = (await A('purchaseSave', { rec: { supplier_id: ncc.id, order_date: '2026-12-06', vat_pct: 8, status: 'DA_DAT' }, items: [{ project_id: pj.id, doc_id: po.id, doc_item_id: its[1].id, name: its[1].name, unit: 'Cái', qty: 41, price: 50000 }] })).data;

@@ -39,7 +39,7 @@ const iso = d => new Date(d.getTime() - d.getTimezoneOffset() * 6e4).toISOString
   const pjB = (await A('save', { table: 'projects', rec: { name: 'Dự án giao nhanh 142', customer_id: cu.id, status: 'Đang thực hiện' } })).data;
   const po2 = (await A('save', { table: 'docs', rec: { type: 'PO', project_id: pjB.id, customer_id: cu.id, sign_date: addD(-2), doc_no: 'PO-142B', terms: [{ kind: 'TRUOC', name: 'Thanh toán 100% trước khi giao hàng', pct: 100 }] }, items: [{ name: 'Bình CO2', unit: 'Bình', qty: 5, price: 2000000, vat_line: 0 }] })).data.doc;
   await go('#/doc/' + po2.id + '/giao');
-  await E(`(()=>{const s=document.querySelector('#quickDeliv select');s.value='DA_GIAO';s.dispatchEvent(new Event('change',{bubbles:true}));document.getElementById('btnQdSave').click()})();1`); await sleep(2500);
+  await E(`(()=>{const s=document.querySelector('#quickDeliv select');s.value='DA_GIAO';s.dispatchEvent(new Event('change',{bubbles:true}));document.getElementById('btnQdAll').click();document.getElementById('btnQdSave').click()})();1`); await sleep(2500);
   const box = await E(`(document.getElementById('askQ')||{}).textContent||''`);
   T('bấm Lưu đợt giao → hộp "Chưa thu tiền: vẫn giao hàng?" nêu điều khoản trước giao 10.000.000', /trước khi giao hàng/.test(box) && /10\.000\.000/.test(box), box);
   await NOTOAST(); await pg.shot(SHOT + '/s142_hoi_lai_giao.png');
@@ -50,7 +50,7 @@ const iso = d => new Date(d.getTime() - d.getTimezoneOffset() * 6e4).toISOString
   // Ghi thu trước
   const po3 = (await A('save', { table: 'docs', rec: { type: 'PO', project_id: pjB.id, customer_id: cu.id, sign_date: addD(-2), doc_no: 'PO-142C', terms: [{ kind: 'TRUOC', name: 'Thanh toán 100% trước khi giao hàng', pct: 100 }] }, items: [{ name: 'Bình CO2 5kg', unit: 'Bình', qty: 1, price: 3000000, vat_line: 0 }] })).data.doc;
   await go('#/doc/' + po3.id + '/giao');
-  await E(`(()=>{const s=document.querySelector('#quickDeliv select');s.value='DA_GIAO';s.dispatchEvent(new Event('change',{bubbles:true}));document.getElementById('btnQdSave').click()})();1`); await sleep(2500);
+  await E(`(()=>{const s=document.querySelector('#quickDeliv select');s.value='DA_GIAO';s.dispatchEvent(new Event('change',{bubbles:true}));document.getElementById('btnQdAll').click();document.getElementById('btnQdSave').click()})();1`); await sleep(2500);
   await E(`document.getElementById('askOpt0').click();1`); await sleep(1800);
   const m = await E(`(()=>{const o=[...document.querySelectorAll('#modals .ov')].pop();return o?o.textContent.slice(0,200):''})()`);
   T('"Ghi thu tiền trước" → mở hộp Thanh toán, chưa lưu phiếu giao', /Thanh toán/.test(m) && !(await A('list', { table: 'deliveries', project_id: pjB.id })).data.some(x => x.doc_id === po3.id), m);
