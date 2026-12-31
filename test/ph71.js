@@ -76,7 +76,7 @@ const SHOT = process.env.SHOT_DIR || '/tmp', PART1 = process.env.PART1 === '1';
   await E(`location.hash='#/quote/new?project=${pj.id}'`); await sleep(2500); await NOPOP();
   await typeQ('TY7126'); await E(`document.querySelector('.pick .dd > div:not(.mut)').click()`); await sleep(1200);
   let P = await ph();
-  T('thêm SP0001 (giá bảng 600.000) → dưới Đơn giá hiện "Lần trước 580.000 · 01/11/2026 · ✓ chốt"', P.length === 1 && /Lần trước 580\.000 · 01\/11\/2026 · ✓ chốt/.test(P[0].t) && /▲/.test(P[0].t) && !/down/.test(P[0].c), P);
+  T('thêm SP0001 (giá bảng 600.000) → dưới Đơn giá hiện "Lần trước 580.000 ✓"', P.length === 1 && /Lần trước 580\.000 ✓/.test(P[0].t) && /▲/.test(P[0].t) && !/down/.test(P[0].c), P);
   await E(`[...document.querySelectorAll('button')].find(b=>b.textContent==='+ Dòng trống').click()`); await sleep(400);
   await E(`(()=>{const i=document.querySelector('table.le tbody tr:nth-child(2) textarea[aria-label^="Tên hàng"]');i.value='Ống thép mạ kẽm D100';i.dispatchEvent(new Event('input',{bubbles:true}));i.dispatchEvent(new Event('change',{bubbles:true}));return 1})()`); await sleep(1200);
   P = await ph();

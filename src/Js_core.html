@@ -1535,9 +1535,9 @@ function priceHist(o, lines, body, usePrice) {
       if (!a || !a.length) { b.hidden = true; b.textContent = ''; b.onclick = null; return; }
       var e = a[0], net = netPrice_(num(l.price), num(l.disc_pct)), dn = net > 0 && net < e.price, up = net > e.price;
       b.hidden = false; b.className = 'phist' + (dn ? ' down' : '');
-      b.textContent = (dn ? '▼ ' : up ? '▲ ' : '') + 'Lần trước ' + M(e.price) + ' · ' + D(e.date) + (e.won ? ' · ✓ chốt' : '');
+      b.textContent = ''; b.append(dn ? '▼ ' : up ? '▲ ' : '', h('span', { class: 'ph-l' }, 'Lần '), 'trước ' + M(e.price) + (e.won ? ' ✓' : ''));      // bản 216: chỉ ghi giá, ngày và tình trạng xem khi rê chuột
       b.title = 'Giá đã báo cho khách: ' + e.code + ' v' + e.version + ', ' + D(e.date) + ', SL ' + N(e.qty) + ' — ' + e.status + (a.length > 1 ? ' (bấm xem ' + a.length + ' lần)' : ' (bấm xem)');
-      b.setAttribute('aria-label', 'Giá cũ dòng ' + (i + 1) + ': ' + b.textContent);
+      b.setAttribute('aria-label', 'Giá cũ dòng ' + (i + 1) + ': ' + b.textContent + ', ngày ' + D(e.date));
       b.onclick = function () { show(l, a, i); };
     });
   }

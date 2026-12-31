@@ -20,7 +20,7 @@ let ok = 0, bad = 0; const T = (n, c, x) => { if (c) { ok++; console.log('  ✓'
     // bản 126: riêng danh sách HĐ/PO gọn 1 dòng dự án + 1 dòng khách (cắt "…", rê chuột thấy đủ); trang khác giữ như bản 81
     if (page === 'docs') T(nm + ': dự án (dòng trên) + khách (dòng dưới), mỗi dòng 1 hàng, rê chuột thấy đủ', r.p && r.p.endsWith(PN) && r.k === CN && !r.ell && r.title && r.title.indexOf(PN) >= 0 && r.title.indexOf(CN) >= 0, r);
     else T(nm + ': hiện đủ tên dự án (dòng trên) và khách hàng (dòng dưới), không cắt "…"', r.p && r.p.endsWith(PN) && r.k === CN && !r.ell && !r.cut, r);
-    T(nm + ': chữ không giãn quá 440px', r.w <= 442, r.w);
+    T(nm + ': chữ không giãn quá 620px (bản 216: một dòng)', r.w <= 622, r.w);
   };
   await chk('docs', 'HĐ/PO'); await pg.shot('/tmp/s81_docs.png');
   await chk('quotes', 'Báo giá'); await pg.shot('/tmp/s81_quotes.png');

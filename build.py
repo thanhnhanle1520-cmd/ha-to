@@ -12,7 +12,7 @@ idx = re.sub(r"<\?!= include\('([A-Za-z_]+)'\); \?>", inc, idx)
 head_extra = ('<link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#0f1b3d">'
               '<link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-192.png">'
               '<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">'
-              '<link rel="preload" href="font-inter-latin.woff2" as="font" type="font/woff2" crossorigin><link rel="preload" href="font-inter-viet.woff2" as="font" type="font/woff2" crossorigin>'      # bản 206: chữ Inter đi kèm app
+              '<link rel="preload" href="font-geist-latin.woff2" as="font" type="font/woff2" crossorigin><link rel="preload" href="font-geist-viet.woff2" as="font" type="font/woff2" crossorigin>'      # bản 216: chữ Geist đi kèm app
               '<script src="config.js"></script>')
 idx = idx.replace('</head>', head_extra + '</head>', 1)
 # thứ tự nạp: shim → store (đặt google.script, các dịch vụ giả) → code → overrides-gas → giao diện → overrides
@@ -24,7 +24,7 @@ idx = idx[:pos] + loader + idx[pos:]
 idx = idx.replace('</body>', '<script src="xlsx-lite.js"></script><script src="tk-parse.js"></script><script src="xlsx-write.js"></script><script src="docx-write.js"></script><script src="migrate.js"></script><script src="overrides.js"></script></body>', 1)
 open(D + '/index.html', 'w', encoding='utf-8').write(idx)
 shutil.copy(S + '/Code.gs', D + '/code.js')
-for f in ['shim.js', 'store.js', 'overrides-gas.js', 'overrides.js', 'xlsx-lite.js', 'tk-parse.js', 'xlsx-write.js', 'docx-write.js', 'migrate.js', 'manifest.webmanifest', 'font-inter-latin.woff2', 'font-inter-viet.woff2']:
+for f in ['shim.js', 'store.js', 'overrides-gas.js', 'overrides.js', 'xlsx-lite.js', 'tk-parse.js', 'xlsx-write.js', 'docx-write.js', 'migrate.js', 'manifest.webmanifest', 'font-geist-latin.woff2', 'font-geist-viet.woff2', 'font-inter-latin.woff2', 'font-inter-viet.woff2']:
     shutil.copy(R + '/' + f, D + '/' + f)
 # sw.js lấy từ mẫu có chỗ __BUILD__ (sw.js ở thư mục gốc là bản đã đóng gói, có số phiên bản)
 shutil.copy(S + '/sw.template.js' if os.path.exists(S + '/sw.template.js') else R + '/sw.js', D + '/sw.js')
