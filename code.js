@@ -3,7 +3,7 @@
  * Dữ liệu: Google Sheet (script gắn trực tiếp vào file). Giao diện: Index.html
  * Chạy hàm setup() một lần để tạo các sheet, rồi Deploy > Web app.
  */
-const APP_VERSION = '1.194.0';
+const APP_VERSION = '1.195.0';
 const TZ = 'Asia/Ho_Chi_Minh';
 const PRICE_SHEETS = ['DuLieu_Chung', 'Trang tính1']; // sheet bảng giá (cập nhật trực tiếp trên trang tính)
 const CACHE_TTL = 600;      // giây (10 phút); keepWarm làm mới mỗi 5 phút nên cache luôn nóng
@@ -7274,6 +7274,38 @@ ACTIONS.export = function (u, p) {
 
 
 
+/* ===== Bản 208: phép tính gõ trong ô số ("1450000*1,05") và cách chọn cột khi dán file Excel lạ ===== */
+function calcNum_(t) {      // số trong phép tính, đọc như ô nhập: 1.450.000 | 1,05 | 1.05 | 1,450,000
+  var c = t.lastIndexOf(','), d = t.lastIndexOf('.'), nc = t.split(',').length - 1, nd = t.split('.').length - 1;
+  if (c > -1 && d > -1) t = c > d ? t.replace(/\./g, '').replace(',', '.') : t.replace(/,/g, '');
+  else if (nc) t = nc > 1 || /^[1-9]\d{0,2},\d{3}$/.test(t) ? t.replace(/,/g, '') : t.replace(',', '.');
+  else if (nd) t = nd > 1 || /^[1-9]\d{0,2}\.\d{3}$/.test(t) ? t.replace(/\./g, '') : t;
+  return Number(t);
+}
+function calcExpr_(s) {      // → số, hoặc null khi sai cú pháp. Chỉ + - * / % và ngoặc, không chạy mã
+  var t = String(s == null ? '' : s).replace(/[\s\u00a0]/g, '').replace(/[x×]/gi, '*').replace(/[:÷]/g, '/').replace(/−/g, '-').match(/[\d.,]+|[-+*\/()%]|./g) || [], i = 0, bad = !t.length;
+  function atom() { var x = t[i++], v; if (x === '-') return -atom(); if (x === '+') return atom(); if (x === '(') { v = sum(); if (t[i++] !== ')') bad = true; } else { v = x && /^\d|^[.,]\d/.test(x) ? calcNum_(x) : NaN; if (!isFinite(v)) bad = true; } while (t[i] === '%') { v = v / 100; i++; } return v; }
+  function mul() { var v = atom(); while (!bad && (t[i] === '*' || t[i] === '/')) { var o = t[i++], r = atom(); v = o === '*' ? v * r : v / r; } return v; }
+  function sum() { var v = mul(); while (!bad && (t[i] === '+' || t[i] === '-')) { var o = t[i++], r = mul(); v = o === '+' ? v + r : v - r; } return v; }
+  var out = bad ? NaN : sum(); if (bad || i < t.length || !isFinite(out)) return null;
+  return Number(out.toFixed(6));
+}
+/* CONFIG khóa 'excel_cols' = [{ sig, heads: [tên cột trong file], roles: [vai trò cột trong app, '' = bỏ qua], at }], dùng gần nhất đứng đầu */
+var XLC_MAX = 40, XLC_ROLES = ['', 'code', 'model', 'name', 'spec', 'brand', 'unit', 'qty', 'cost', 'coef', 'price', 'disc_pct', 'vat_line', 'origin', 'note', 'area', 'name_kh'];
+function excelCols_() { var v = cfg_().excel_cols; if (!v) return []; try { v = JSON.parse(v); } catch (e) { logError_('excelCols', 'Mẫu Excel đã nhớ bị hỏng, bỏ qua: ' + e.message); return []; } return Array.isArray(v) ? v : []; }
+ACTIONS.excelColsSave = function (u, p) {
+  if (!can_(u, 'quotes', 'create') && !can_(u, 'docs', 'create') && !can_(u, 'deliveries', 'create')) need_(u, 'quotes', 'create');
+  var sig = String(p.sig || ''), heads = (p.heads || []).map(function (x) { return String(x == null ? '' : x).slice(0, 60); }), roles = (p.roles || []).map(function (x) { return XLC_ROLES.indexOf(x) >= 0 ? x : ''; });
+  if (!sig || sig.length > 2000 || heads.length !== roles.length || !roles.some(Boolean)) throw new Error('Cách chọn cột không hợp lệ, chưa nhớ được.');
+  return withLock_(function () {
+    var a = excelCols_().filter(function (x) { return x.sig !== sig; }); a.unshift({ sig: sig, heads: heads, roles: roles, at: now_() });
+    a = a.slice(0, XLC_MAX); upsert_('CONFIG', { key: 'excel_cols', value: JSON.stringify(a) }); delete RT.cfg; return a;
+  });
+};
+ACTIONS.excelColsDel = function (u, p) {
+  need_(u, 'config', 'edit');
+  return withLock_(function () { var a = excelCols_().filter(function (x) { return x.sig !== p.sig; }); upsert_('CONFIG', { key: 'excel_cols', value: JSON.stringify(a) }); delete RT.cfg; audit_(u, 'Xóa', 'CONFIG', 'excel_cols', '', 'Mẫu Excel đã nhớ'); return a; });
+};
 /* ===== Bản 198: Danh mục dùng chung (một nơi sửa ở Cấu hình) và đồng bộ ngược từ phiếu xuất xưởng =====
    Lưu ở CONFIG khóa 'lists' = { v: {loại: [tên…]}, ren: {loại: {tên cũ chữ thường: tên mới, '' = đã bỏ}} }. Loại chưa sửa lần nào dùng LIST_DEF_. Loại chi phí vẫn ở CONFIG 'cost_types' như trước. */
 var LIST_DEF_ = {

@@ -56,6 +56,16 @@ function listsModal(g, ls, done) {
   } }] });
   draw();
 }
+/* bản 208: mẫu Excel app đã nhớ cách chọn cột (lưu khi thêm dòng ở ngăn Dán bảng Excel) */
+function excelColsCard() {
+  var tb = h('tbody'), nm = {}; QI_ROLES.forEach(function (r) { nm[r[0]] = r[1]; });
+  function draw() {
+    var a = qiSaved(); tb.innerHTML = ''; if (!a.length) tb.appendChild(h('tr', null, h('td', { colspan: 3, class: 'mut' }, 'Chưa có. Dán một bảng Excel lạ, chọn cột rồi bấm Thêm, app sẽ nhớ ở đây.')));
+    a.forEach(function (x) { tb.appendChild(h('tr', null, h('td', null, x.heads.map(function (t, i) { return t && x.roles[i] ? t + ' = ' + (nm[x.roles[i]] || x.roles[i]) : ''; }).filter(Boolean).join(', '), x.heads.some(function (t, i) { return t && !x.roles[i]; }) ? h('div', { class: 'mut' }, 'Bỏ qua: ' + x.heads.filter(function (t, i) { return t && !x.roles[i]; }).join(', ')) : null), h('td', null, D(String(x.at || '').slice(0, 10))),
+      h('td', { class: 'r' }, S.perms.config.edit ? h('button', { type: 'button', 'aria-label': 'Quên mẫu ' + x.heads.filter(Boolean).slice(0, 3).join(', '), onclick: function (ev) { delAsk(ev, 'Quên cách chọn cột của mẫu này?', function () { safe(call('excelColsDel', { sig: x.sig })).then(function (r) { if (!r) return; if (S.cfg) S.cfg.excel_cols = JSON.stringify(r); try { var m = JSON.parse(localStorage.getItem(QI_KEY) || '{}'); delete m[x.sig]; localStorage.setItem(QI_KEY, JSON.stringify(m)); } catch (e) { console.warn('[HATO] không xóa được bản nhớ trên máy', e); } draw(); toast('Đã quên mẫu này'); }); }, { label: 'Quên', note: 'Lần dán sau app đoán lại từ đầu.' }); } }, 'Quên') : null))); });
+  }
+  draw(); return h('div', { class: 'card', id: 'cfgXlc' }, h('h3', null, 'Mẫu Excel đã nhớ'), h('div', { class: 'mut', style: 'margin-bottom:6px' }, 'Lần sau dán bảng có cùng tên cột, app chọn sẵn cột như dưới đây, máy nào cũng dùng.'), h('div', { class: 'tw' }, h('table', { class: 't' }, h('thead', null, h('tr', null, h('th', null, 'Cột trong file = cột trong app'), h('th', null, 'Dùng gần nhất'), h('th', null, h('span', { class: 'vh' }, 'Thao tác')))), tb)));
+}
 PAGES.config = function () {
   setTitle('Cấu hình hệ thống', [S.perms.config.edit ? h('button', { id: 'btnDupCodes', onclick: function () { dupCodesModal(); } }, 'Kiểm tra trùng mã') : null, S.perms.config.edit ? h('button', { class: 'dng', onclick: function () { resetDataModal(); } }, 'Xóa dữ liệu…') : null]);
   return call('getConfig').then(function (d) {
@@ -66,6 +76,7 @@ PAGES.config = function () {
     var cpt = h('textarea', { 'aria-label': 'Thông số mặc định của Phiếu xuất xưởng', value: cp.join('\n'), style: 'min-height:90px' });
     v.appendChild(h('div', { class: 'card' }, h('h3', null, 'Thông tin công ty'), ff.el));
     v.appendChild(listsCard(cfg.lists));      // bản 198: gồm cả Loại chi phí
+    if (S.cfg) S.cfg.excel_cols = cfg.excel_cols; v.appendChild(excelColsCard());
     v.appendChild(h('div', { class: 'card' }, h('h3', null, 'Thông số mặc định của Phiếu xuất xưởng (tự điền)'), h('div', { class: 'mut', style: 'margin-bottom:6px' }, 'Mỗi dòng: Mô tả | Thông số | Ghi chú. Kích thước, Vật liệu, Độ dày, Màu sơn, Kiểu lắp lấy từ cột Quy cách hoặc tên thiết bị; không đọc được thì để trống để điền tay (không dùng số ở đây).'), cpt));
     if (ed) v.appendChild(h('div', { class: 'bar2' }, h('button', { class: 'pri', onclick: function () { var c = ff.get(); c.cert_params = JSON.stringify(cpt.value.split('\n').map(function (x) { return x.trim(); }).filter(Boolean)); safe(call('saveConfig', { cfg: c })).then(function (r) { if (r) { toast('Đã lưu cấu hình'); call('bootstrap').then(function (b) { S.cfg = b.cfg; listsApply(b.cfg.lists); }); } }); } }, 'Lưu cấu hình')));
     v.appendChild(tplCard());      // bản 189

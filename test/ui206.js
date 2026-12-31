@@ -30,7 +30,7 @@ const SHOT = process.env.SHOT_DIR || '/tmp';
   T('ĐVT, SL vào đúng cột, Quy cách và Model trống', L.every(x => !x.spec && !x.model) && L.map(x => x.unit + x.qty).join('|') === 'Cái10|Cái4|Bộ1', L);
   T('Giá mua vào Giá mua, giá bán = giá mua × hệ số', L[0].cost === '800.000' && L[0].price === '1.000.000' && L[1].cost === '1.200.000' && L[1].price === '1.800.000' && L[2].price === '14.400.000', L.map(x => [x.cost, x.coef, x.price]));
   T('VAT từng dòng 10, 8, 10', L.map(x => x.vat_line).join() === '10,8,10', L.map(x => x.vat_line));
-  T('báo rõ đã bỏ gì', /Đã dán 3 dòng theo tên cột, thêm 2 dòng mới, bỏ qua 2 dòng đề mục \/ tổng\. Không dùng cột: Thành tiền|Đã dán 3 dòng theo tên cột, thêm 2 dòng mới, bỏ qua 2 dòng đề mục \/ tổng/.test(await toast()), await toast());
+  T('báo rõ đã bỏ gì', /Đã dán 3 dòng theo tên cột, thêm 2 dòng mới, 1 dòng nhóm vào Khu vực, bỏ qua 1 dòng đề mục \/ tổng\. Không dùng cột: Thành tiền|Đã dán 3 dòng theo tên cột, thêm 2 dòng mới, 1 dòng nhóm vào Khu vực, bỏ qua 1 dòng đề mục \/ tổng/.test(await toast()), await toast());
   await E(`LE_ACTIVE.undo()`); await sleep(200); L = await rows(); T('Hoàn tác cả lần dán bằng 1 bước', L.length === 1 && !L[0].name, L.length); await noToast();
   await paste(cell('price', 0), 'Tên hàng\tĐơn giá\tGiá NCC\tKhu vực\nVan góc D50\t310,000\t250,000\tTầng hầm\nLăng phun D13\t-\t90,000\tTầng 1'); await sleep(400); L = await rows();
   T('bấm ô nào cũng vào đúng cột; có giá bán thì hệ số tính lại', L[0].name === 'Van góc D50' && L[0].price === '310.000' && L[0].cost === '250.000' && L[0].coef === '1.24', L[0]);

@@ -36,7 +36,7 @@ const SHOT = process.env.SHOT_DIR || '/tmp', PART1 = process.env.PART1 === '1';
   T('bấm gợi ý → thêm 1 dòng, SL 1, đơn giá 600.000', L.length === 1 && L[0].includes('1') && L[0].includes('600.000'), L);
   await E(`[...document.querySelectorAll('button')].find(b=>b.textContent==='+ Dòng trống').click()`); await sleep(200);
   T('+ Dòng trống → 2 dòng', (await lines()).length === 2);
-  T('nút "Nhập file" vẫn có ở báo giá', await E(`[...document.querySelectorAll('#view button')].some(b=>/Nhập/.test(b.textContent))`));
+  T('nút "Dán bảng Excel" có ở báo giá', await E(`[...document.querySelectorAll('#view button')].some(b=>/Dán bảng Excel/.test(b.textContent))`));
   if (PART1) { console.log(ok + ' đạt, ' + bad + ' lỗi'); c.proc.kill(); process.exit(bad ? 1 : 0); }
 
   console.log('— 2. Bộ khớp mã ở máy chủ');
@@ -86,22 +86,22 @@ const SHOT = process.env.SHOT_DIR || '/tmp', PART1 = process.env.PART1 === '1';
   const TSV = 'STT\tMã hiệu\tTên vật tư\tHãng\tĐVT\tSố lượng\n1\tMFZ4\tBình bột ABC 4kg\t\tBình\t20\n2\tMFZ4\tBình bột ABC 4kg tầng 2\t\tBình\t10\n\t\tkèm giá treo\t\t\t\n3\tTY7126\tĐầu phun hướng lên\tTyco\tCái\t1.100\n4\t\tỐng thép mạ kẽm D100\t\tm\t36,5\n';
   await paste(TSV); await sleep(1500);
   const sm = () => E(`document.querySelector('.qisum').textContent`);
-  T('tóm tắt: 1 khớp · 2 cần chọn · 1 chưa có mã', /^1 khớp · 2 cần chọn · 1 chưa có mã/.test(await sm()), await sm());
+  T('tóm tắt: 1 khớp · 2 cần chọn · 1 chưa có mã', /^1 khớp, 2 cần chọn, 1 chưa có mã/.test(await sm()), await sm());
   T('nút Thêm bị khóa khi còn dòng cần chọn, có nút "để trống mã"', await E(`document.querySelector('.mf button.pri').disabled && document.querySelector('.mf .qiforce').style.display!=='none'`));
   await paste(TSV); await sleep(1500);
-  T('dán 2 lần không nhân đôi', /^1 khớp · 2 cần chọn · 1 chưa có mã/.test(await sm()) && await E(`document.querySelectorAll('table.qit tbody tr.qi-pick').length`) === 2);
+  T('dán 2 lần không nhân đôi', /^1 khớp, 2 cần chọn, 1 chưa có mã/.test(await sm()) && await E(`document.querySelectorAll('table.qit tbody tr.qi-pick').length`) === 2);
   await E(`[...document.querySelectorAll('table.qit tbody tr.qi-pick button')].find(b=>b.textContent==='Chọn mã').click()`); await sleep(300);
   const ct = await E(`(()=>{const t=document.querySelector('table.qicand');return t?[...t.querySelectorAll(':scope > tbody > tr')].map(r=>r.textContent).concat([t.querySelectorAll('td.qidf').length]):null})()`);
   T('mở chọn mã: 2 mã cạnh nhau, cột khác biệt tô đậm, mã khách đã mua đứng đầu', ct && ct.length === 3 && /SP0004/.test(ct[0]) && /đã bán 12\/10\/2026/.test(ct[0]) && ct[2] > 0, ct);
   await pg.shot(SHOT + '/nhap54_chon_ma.png');
   await E(`document.querySelector('table.qicand tbody tr button.qich').click()`); await sleep(300);
-  T('chọn 1 lần → áp luôn cho dòng cùng model; hết dòng cần chọn', /^3 khớp · 0 cần chọn · 1 chưa có mã/.test(await sm()) && !(await E(`document.querySelector('.mf button.pri').disabled`)), await sm());
+  T('chọn 1 lần → áp luôn cho dòng cùng model; hết dòng cần chọn', /^3 khớp, 0 cần chọn, 1 chưa có mã/.test(await sm()) && !(await E(`document.querySelector('.mf button.pri').disabled`)), await sm());
   T('dòng gộp thông số có chữ "gộp từ dòng"', /gộp từ dòng 3–4/.test(await E(`document.querySelector('table.qit').textContent`)));
   await pg.shot(SHOT + '/nhap54_xem_truoc.png');
   await E(`document.querySelector('.mf button.pri').click()`); await sleep(1200);
   let L2 = await lines();
-  T('thêm 4 dòng vào báo giá', L2.length === 6, L2.map(x => x.slice(0, 4)));
-  await E(`document.querySelector('table.le tbody tr:nth-child(2) button[title="Xóa dòng"]').click();(document.querySelector('.pop.ask .pri')||{click(){}}).click()`); await sleep(200);   // bỏ dòng trống của phần 1
+  T('thêm 4 dòng vào báo giá', L2.length === 5, L2.map(x => x.slice(0, 4)));
+  // bản 208: dòng trống của phần 1 tự bỏ khi nhập bảng
   await NOPOP(); await E(`[...document.querySelectorAll('#acts button.pri')].find(b=>b.textContent==='Lưu').click()`); await sleep(2000);
   const qs = (await A('list', { table: 'quotes' })).data || []; const qn = qs[qs.length - 1];
   if (!qn) { console.log('    sau Lưu:', await E(`location.hash+' | '+[...document.querySelectorAll('.toast,#modals .ov')].map(x=>x.textContent.slice(0,200)).join(' || ')`)); }
@@ -120,7 +120,7 @@ const SHOT = process.env.SHOT_DIR || '/tmp', PART1 = process.env.PART1 === '1';
   await E(`(()=>{const f=new File(['﻿STT,Mã / Model,Tên hàng,Hãng,ĐVT,SL,Ghi chú\\n1,SP0003,Tủ chữa cháy,,Cái,2,Tầng hầm\\n'],'mau.csv',{type:'text/csv'});const dt=new DataTransfer();dt.items.add(f);const i=document.querySelector('.qisrc input[type=file]');i.files=dt.files;i.dispatchEvent(new Event('change'));return 1})()`); await sleep(1500);
   T('file mẫu: khớp mã HA TO', /^1 khớp/.test(await sm()) && /Khớp mã/.test(await E(`document.querySelector('table.qit').textContent`)), await sm());
   await E(`(()=>{const f=new File(['STT,Mã / Model,Tên hàng,Hãng,ĐVT,SL,Ghi chú\\n'],'rong.csv',{type:'text/csv'});const dt=new DataTransfer();dt.items.add(f);const i=document.querySelector('.qisrc input[type=file]');i.files=dt.files;i.dispatchEvent(new Event('change'));return 1})()`); await sleep(800);
-  T('file 0 dòng: báo không có dòng hàng, nút Thêm khóa', /Không có dòng hàng/.test(await E(`document.querySelector('table.qit').textContent`)) && await E(`document.querySelector('.mf button.pri').disabled`));
+  T('file 0 dòng: báo không có dòng hàng, nút Thêm khóa', /Không có dòng hàng/.test(await E(`document.querySelector('.qiwarn').textContent`)) && await E(`document.querySelector('.mf button.pri').disabled`));
   await NOPOP();
 
   console.log('— 6. Điền tay nhanh');

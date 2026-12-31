@@ -28,7 +28,7 @@ const txt = h => String(h || '').replace(/<[^>]+>/g, ' ').replace(/&nbsp;/g, ' '
   await E(`MEMO={};location.hash='#/doc/${po.id}'`); await sleep(1800);
   const LT = `[...document.querySelectorAll('#view table.le')].find(t=>/Giá mua \\(chốt/.test(t.querySelector('thead').textContent))`;
   // bản 82: bỏ cột "Giá mua (bảng giá)" — giá bảng giá ghi nhỏ dưới ô Giá mua chốt khi chưa chốt
-  const cl = await E(`[...${LT}.querySelectorAll('tbody tr')].slice(0,2).map(tr=>{const x=tr.querySelector('.cl-hint');return x?x.textContent:''})`);
+  const cl = await E(`[...${LT}.querySelectorAll('tbody tr')].slice(0,2).map(tr=>{const x=tr.querySelector('.cl-hint');return x&&!x.hidden?x.textContent:''})`);
   T('dòng đã chốt: không ghi giá bảng giá; dòng chưa chốt ghi "Bảng giá: 120.000"', cl[0] === '' && cl[1] === 'Bảng giá: 120.000', cl);
   T('chứng từ kèm theo: chọn từ danh sách (C/O, C/Q, packing list…) + cột hình thức bản', await E(`!!document.querySelector('datalist option[value="Danh mục hàng hóa (Packing list)"]') && !!document.querySelector('datalist option[value="Sao đơn vị nhập khẩu"]') && /Hình thức bản/.test(document.querySelector('#view').textContent)`));
   T('ô giá chốt chưa nhập để trống ("chưa chốt")', await E(`(()=>{const i=[...${LT}.querySelectorAll('tbody tr')][1].querySelectorAll('input');return [...i].some(x=>x.placeholder==='chưa chốt'&&x.value==='')})()`));
@@ -37,7 +37,7 @@ const txt = h => String(h || '').replace(/<[^>]+>/g, ' ').replace(/&nbsp;/g, ' '
 
   console.log('— Tạo phiếu giao từ PO');
   await E(`(document.getElementById('btnDocMore').click(),document.getElementById('miDeliver').click())`); await sleep(2500);
-  T('mở phiếu giao mới, điền sẵn 2 dòng còn lại', await E(`location.hash.indexOf('delivery/new')>0 && document.querySelectorAll('#view table.le tbody tr').length===2`), await E('location.hash'));
+  T('mở phiếu giao mới, điền sẵn 2 dòng còn lại', await E(`location.hash.indexOf('delivery/new')>0 && document.querySelectorAll('#view table.le tbody:not(.le-gh) tr').length===2`), await E('location.hash'));
   const hint = await E(`(document.querySelector('#basisHint')||{}).textContent||''`);
   T('căn cứ tự động: "Căn cứ theo PO số: 4500123"', /Căn cứ theo PO số: 4500123/.test(hint), hint);
   await pg.shot('/tmp/s25_delivery.png');
