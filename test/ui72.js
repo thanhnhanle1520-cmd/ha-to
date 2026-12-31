@@ -75,7 +75,7 @@ let PGL = null;
   const row = await E(`(()=>{const i=${FI('Thời gian giao dự kiến')},b=document.querySelector('#btnEtaDate');const a=i.getBoundingClientRect(),c=b.getBoundingClientRect();return Math.abs(a.top-c.top)<6&&c.left>a.left})()`);
   T('nút "Lấy ngày giao" nằm cùng hàng với ô (không lơ lửng bên dưới)', row);
   o = await order();
-  T('thứ tự: Thông tin → Hàng giao → Thông tin in biên bản → Chứng từ kèm theo → Tệp đính kèm cuối', o[0] === 'dlHead' && o[1] === 'dlLines' && o[2] === 'dlPrint' && o[3] === 'attCard' && /Tệp đính kèm/.test(o[o.length - 1]), o);
+  T('thứ tự: Thông tin → Hàng giao (có số bản, chứng từ kèm theo ngay dưới bảng, bản 213) → Thông tin in biên bản → Tệp đính kèm cuối', o[0] === 'dlHead' && o[1] === 'dlLines' && o[2] === 'dlPrint' && !o.includes('attCard') && await E(`!!document.querySelector('#dlLines #attCard')`) && /Tệp đính kèm/.test(o[o.length - 1]), o);
   T('ô "Giao theo HĐ / PO" đứng đầu phiếu giao (bản 209)', await E(`(()=>{const c=document.querySelector('#dlHead');const p=c.querySelector('.pickbar');return !!p&&/Giao theo/.test(p.textContent)&&!!(p.compareDocumentPosition(c.querySelector('.fgrp'))&4)})()`));
   T('tiêu đề Hàng giao đếm dòng', /\d+ dòng, tổng SL/.test(await E(`document.querySelector('#dlLines h3').textContent`)));
   T('mục in biên bản gập sẵn, có ngày in TBGH', await E(`(()=>{const d=document.querySelector('#dlPrint details.fmore');return !d.open&&/Ngày trên TBGH/.test(d.textContent)})()`));

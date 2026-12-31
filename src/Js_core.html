@@ -2663,7 +2663,7 @@ function rowsEditor(cols, rows, o) {
   function move(a, b) { if (!arrMove(rows, a, b)) return false; draw(); if (o.onChange) o.onChange(); return true; }
   var cw = function (c) { return c.w || (c.type === 'number' ? 90 : 220); }, wAll = cols.reduce(function (a, c) { return a + cw(c); }, 66), pc = function (n) { return (n / wAll * 100).toFixed(2) + '%'; };      // bản 183: khối hẹp thì mọi cột co đều, không cuộn ngang
   // bản 93: bảng co theo cột (độ rộng đặt ở tiêu đề cột), ô nhập lấp đầy ô bảng — không kéo hết màn hình
-  root.append(h('div', { class: 'tw tw-fit' }, h('table', { class: 'le le-fit', style: 'width:' + wAll + 'px;min-width:0' }, h('thead', null, h('tr', null, h('th', { style: 'width:30px' }, h('span', { class: 'vh' }, 'Chuyển dòng')), cols.map(function (c, ci) { return h('th', { style: ci ? 'width:' + pc(cw(c)) : null, class: c.type === 'number' ? 'n' : null }, c.label); }), h('th', { style: 'width:36px' }))), body)),
+  root.append(h('div', { class: 'tw tw-fit' }, h('table', { class: 'le le-fit', style: 'width:' + wAll + 'px;min-width:0' }, h('thead', null, h('tr', null, h('th', { style: 'width:30px' }, h('span', { class: 'vh' }, 'Chuyển dòng')), cols.map(function (c, ci) { return h('th', { style: ci ? 'width:' + pc(cw(c)) : null, class: c.type === 'number' ? 'n' : null }, c.label); }), h('th', { style: 'width:36px' }, h('span', { class: 'vh' }, 'Xóa')))), body)),
     h('div', { style: 'margin-top:6px' }, h('button', { onclick: function () { rows.push(o.newRow ? o.newRow() : { qty: 1 }); draw(); } }, '+ Thêm dòng')));
   root.draw = draw; draw();
   return root;
@@ -2678,8 +2678,9 @@ var PAY_DOC_NAMES = ['Giấy đề nghị thanh toán', 'Hóa đơn GTGT', 'Biê
 function attEditor(rows, o) {
   o = o || {};
   function newRow() { var d = o.defQty ? num(o.defQty()) : 0, last = rows.length ? num(rows[rows.length - 1].qty) : 0; return { qty: d > 0 ? d : last > 0 ? last : 1 }; }
-  return rowsEditor([{ k: 'name', label: 'Tên chứng từ (chọn hoặc gõ)', list: o.names || ATT_NAMES, w: 340, ph: 'Chọn trong danh sách hoặc gõ tên khác' }, { k: 'qty', label: 'Số bản', type: 'number', w: 80 },
-    { k: 'form', label: 'Hình thức bản (chọn hoặc gõ)', list: ATT_FORMS, w: 210, ph: 'VD: Sao y công chứng' }, { k: 'note', label: 'Ghi chú', w: 160 }], rows, { newRow: newRow });
+  var ed = rowsEditor([{ k: 'name', label: 'Tên chứng từ (chọn hoặc gõ)', list: o.names || ATT_NAMES, w: 380, ph: 'Chọn trong danh sách hoặc gõ tên khác' }, { k: 'qty', label: 'Số bản', type: 'number', w: 80 },
+    { k: 'form', label: 'Hình thức bản (chọn hoặc gõ)', list: ATT_FORMS, w: 210, ph: 'VD: Sao y công chứng' }, { k: 'note', label: 'Ghi chú', w: 160, ph: 'Ghi chú' }], rows, { newRow: newRow });
+  ed.classList.add('att-ed'); return ed;      // bản 213: điện thoại xếp mỗi chứng từ thành khối, không ép cột
 }
 
 /* ================= Điều hướng ================= */

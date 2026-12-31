@@ -62,22 +62,20 @@ let ok = 0, bad = 0; const T = (n, c, x) => { if (c) { ok++; console.log('  ✓'
   T('đủ nguồn: gập thành 1 dòng "✓ 2/2 dòng có nguồn hàng", bấm mở xem đủ 2 dòng', !s3.open && /2\/2 dòng có nguồn hàng/.test(s3.h) && s3.n === 2, s3);
 
   console.log('— 94. Ô chỉ nhập số / ngày thì gọn');
-  await E(`document.querySelector('#dlPrint details').open=true`); await sleep(200);
-  const wc = await E(`['copies','copies_a','copies_b'].map(k=>{const l=[...document.querySelectorAll('#dlPrint label')].find(x=>x.classList.contains('f-num')&&x.querySelector('input')&&x.textContent.includes(k==='copies'?'lập thành':k==='copies_a'?'Bên A':'Bên B'));return l?Math.round(l.querySelector('input').getBoundingClientRect().width):0})`);
+    const wc = await E(`['copies','copies_a','copies_b'].map(k=>{const l=[...document.querySelectorAll('#attCard label')].find(x=>x.classList.contains('f-num')&&x.querySelector('input')&&x.textContent.includes(k==='copies'?'lập thành':k==='copies_a'?'Bên A':'Bên B'));return l?Math.round(l.querySelector('input').getBoundingClientRect().width):0})`);
   T('ô Biên bản lập thành / Bên A / Bên B rộng ≤ 110px', wc.every(w => w > 40 && w <= 110), wc);
   const wd = await E(`Math.max(...[...document.querySelectorAll('#dlHead label.f-date>input')].filter(i=>i.offsetParent).map(i=>i.getBoundingClientRect().width))`);
   T('ô Ngày giao rộng ≤ 150px', wd > 60 && wd <= 150, wd);
   console.log('— 94. Số bản chứng từ kèm theo');
-  await E(`document.querySelector('#dlPrint details').open=true;document.getElementById('attCard').open=true`); await sleep(200);
-  const addRow = () => E(`[...document.querySelectorAll('#attCard button')].find(b=>/Thêm dòng/.test(b.textContent)).click()`);
-  const qtys = () => E(`[...document.querySelectorAll('#attCard tbody tr')].map(t=>t.querySelectorAll('input')[1].value)`);
+    const addRow = () => E(`[...document.querySelectorAll('#attCard button')].find(b=>/Thêm dòng/.test(b.textContent)).click()`);
+  const qtys = () => E(`[...document.querySelectorAll('#attCard tbody tr')].map(t=>t.querySelectorAll('input')[1].value).slice(1)`)      // dòng đầu là Biên bản giao hàng lấy theo PO (bản 213);
   await addRow(); await sleep(200);
   T('thêm dòng → số bản = Bên B giữ (8)', JSON.stringify(await qtys()) === '["8"]', await qtys());
   await E(`(()=>{const i=document.querySelector('[data-k="copies_b"]')||document.querySelector('#dlPrint input[name="copies_b"]');return i})()`);
-  const setB = v => E(`(()=>{const l=[...document.querySelectorAll('#dlPrint label')].find(x=>/Bên B giữ/.test(x.textContent));const i=l.querySelector('input')||document.getElementById(l.htmlFor);i.value='${v}';i.dispatchEvent(new Event('input',{bubbles:true}));return true})()`);
-  await E(`(()=>{const r=document.querySelector('#attCard tbody tr');const i=r.querySelectorAll('input');i[0].value='Biên bản giao hàng';i[0].dispatchEvent(new Event('input'));})()`);
+  const setB = v => E(`(()=>{const l=[...document.querySelectorAll('#attCard label')].find(x=>/Bên B giữ/.test(x.textContent));const i=l.querySelector('input')||document.getElementById(l.htmlFor);i.value='${v}';i.dispatchEvent(new Event('input',{bubbles:true}));return true})()`);
+  await E(`(()=>{const r=document.querySelectorAll('#attCard tbody tr')[1];const i=r.querySelectorAll('input');i[0].value='Vận đơn';i[0].dispatchEvent(new Event('input'));})()`);
   await addRow(); await sleep(200);
-  await E(`(()=>{const r=document.querySelectorAll('#attCard tbody tr')[1];const i=r.querySelectorAll('input')[1];i.value='3';i.dispatchEvent(new Event('input'));})()`);
+  await E(`(()=>{const r=document.querySelectorAll('#attCard tbody tr')[2];const i=r.querySelectorAll('input')[1];i.value='3';i.dispatchEvent(new Event('input'));})()`);
   await setB(6); await sleep(300);
   T('đổi Bên B giữ 8 → 6: dòng đang 8 đổi thành 6, dòng gõ tay 3 giữ nguyên', JSON.stringify(await qtys()) === '["6","3"]', await qtys());
   await addRow(); await sleep(200);

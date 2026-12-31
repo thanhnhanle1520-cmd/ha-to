@@ -3,7 +3,7 @@
  * Dữ liệu: Google Sheet (script gắn trực tiếp vào file). Giao diện: Index.html
  * Chạy hàm setup() một lần để tạo các sheet, rồi Deploy > Web app.
  */
-const APP_VERSION = '1.199.0';
+const APP_VERSION = '1.200.0';
 const TZ = 'Asia/Ho_Chi_Minh';
 const PRICE_SHEETS = ['DuLieu_Chung', 'Trang tính1']; // sheet bảng giá (cập nhật trực tiếp trên trang tính)
 const CACHE_TTL = 600;      // giây (10 phút); keepWarm làm mới mỗi 5 phút nên cache luôn nóng
@@ -6755,7 +6755,8 @@ function bbHead_(title, dl, basis, pcx, cfg, place) {
 function bbCopies_(cfg, dl) {
   dl = dl || {};
   var pick = function (v, d) { return num_(v) > 0 ? v : d; };
-  return '<p>Biên bản được lập thành ' + pad2_(pick(dl.copies, cfg.bb_copies || 2)) + ' bản, Bên A giữ ' + pad2_(pick(dl.copies_a, cfg.bb_copies_a || 1)) + ' bản, Bên B giữ ' + pad2_(pick(dl.copies_b, cfg.bb_copies_b || 1)) + ' bản, có giá trị pháp lý như nhau.</p>';
+  var n = pick(dl.copies, cfg.bb_copies || 2), full = num_(dl.copies) > 0 && num_(dl.copies_a) + num_(dl.copies_b) === num_(dl.copies);      // bản 213: hai bên cộng đủ số lập thành thì in đúng số đã nhập, kể cả một bên giữ 0
+  return '<p>Biên bản được lập thành ' + pad2_(n) + ' bản, Bên A giữ ' + pad2_(full ? dl.copies_a : pick(dl.copies_a, cfg.bb_copies_a || 1)) + ' bản, Bên B giữ ' + pad2_(full ? dl.copies_b : pick(dl.copies_b, cfg.bb_copies_b || 1)) + ' bản, có giá trị pháp lý như nhau.</p>';
 }
 var PAGE_MARGIN_ = [10, 10, 10, 10];     // bản 153: lề in mọi mẫu (và file Word) [trên, phải, dưới, trái] mm, khổ A4 — anh chọn 10 mm cho gọn; trước theo NĐ 30 [20, 15, 20, 30]
 function wrapHtml_(title, body, landscape, plain, print, opt) {
@@ -7294,7 +7295,7 @@ function buildExport_(u, p) {
     } else if (kind === 'bbgh') {
       title = 'Biên bản giao nhận hàng ' + dl.code; fname = 'BBGH_' + dl.code;
       body = bbHead_('BIÊN BẢN GIAO NHẬN HÀNG HÓA', dl, basis, pcx, cfg, dl.place) + '<p>Cùng xác nhận việc giao nhận hàng hóa như sau:</p>' + dlTable_(lines, tws) +
-        '<p>Hàng hóa được giao đúng số lượng, chủng loại, tình trạng bên ngoài nguyên vẹn.</p>' + (attSep_(dl) ? '' : attBlock_(att)) + bbCopies_(cfg, dl) + sigBlock_('ĐẠI DIỆN BÊN GIAO', 'ĐẠI DIỆN BÊN NHẬN', true, delivName_(dl));
+        '<p>Hàng hóa được giao đúng số lượng, chủng loại, tình trạng bên ngoài nguyên vẹn.</p>' + bbCopies_(cfg, dl) + (attSep_(dl) ? '' : attBlock_(att)) + sigBlock_('ĐẠI DIỆN BÊN GIAO', 'ĐẠI DIỆN BÊN NHẬN', true, delivName_(dl));
     } else {
       title = 'Biên bản giao nhận chứng từ ' + dl.code; fname = 'BBGNCT_' + dl.code;      // bản 105: tên file theo ký hiệu chứng từ
       var tb = '<table><tr><th class="c" style="width:30px">STT</th><th>Tên chứng từ</th><th class="c" style="width:10%">Số lượng</th><th style="width:24%">Hình thức bản</th><th style="width:18%">Ghi chú</th></tr>' +

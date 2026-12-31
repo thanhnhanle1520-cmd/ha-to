@@ -37,12 +37,11 @@ const txt = h => String(h || '').replace(/<[^>]+>/g, ' ').replace(/&nbsp;/g, ' '
 
   console.log('— Tạo phiếu giao từ PO');
   await E(`(document.getElementById('btnDocMore').click(),document.getElementById('miDeliver').click())`); await sleep(2500);
-  T('mở phiếu giao mới, điền sẵn 2 dòng còn lại', await E(`location.hash.indexOf('delivery/new')>0 && document.querySelectorAll('#view table.le tbody:not(.le-gh) tr').length===2`), await E('location.hash'));
+  T('mở phiếu giao mới, điền sẵn 2 dòng còn lại', await E(`location.hash.indexOf('delivery/new')>0 && [...document.querySelectorAll('#view table.le tbody:not(.le-gh) tr')].filter(t=>!t.closest('#attCard')).length===2`), await E('location.hash'));
   const hint = await E(`(document.querySelector('#basisHint')||{}).textContent||''`);
   T('căn cứ tự động: "Căn cứ theo PO số: 4500123"', /Căn cứ theo PO số: 4500123/.test(hint), hint);
   await pg.shot('/tmp/s25_delivery.png');
-  await E(`[...document.querySelectorAll('#attCard button')].find(b=>b.textContent==='Lấy theo HĐ / PO').click()`); await sleep(300);
-  T('"Lấy theo HĐ / PO" chép 2 chứng từ vào phiếu', await E(`document.querySelectorAll('#attCard tbody tr').length===2`));
+  T('bản 213: 2 chứng từ của PO hiện sẵn dưới bảng hàng', await E(`document.querySelectorAll('#attCard tbody tr').length===2`));
   const dl = (await A('save', { table: 'deliveries', rec: { project_id: pj.id, date: '2026-11-21', status: 'DA_GIAO', attached: [{ name: 'Biên bản giao hàng', qty: 1, form: 'Bản gốc' }, { name: 'Giấy kiểm tra chất lượng hàng hóa xuất xưởng (C/Q)', qty: 1, form: 'Sao y công ty' }] }, items: [{ doc_id: po.id, doc_item_id: L0.id, name: L0.name, model: L0.model, unit: L0.unit, qty: 4 }] })).data.delivery;
   let ex = await A('export', { kind: 'bbgh', id: dl.id, format: 'html' }), t = txt(ex.data.html);
   T('BBGH: "Căn cứ theo PO số: 4500123", không in mã hệ thống', /Căn cứ theo PO số: 4500123/.test(t) && !/PO-20\d\d|BG-20\d\d|Căn cứ yêu cầu/.test(t), t.slice(0, 600));

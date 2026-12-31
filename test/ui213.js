@@ -1,0 +1,53 @@
+// Bản 213: số bản biên bản + chứng từ kèm theo nằm ngay dưới bảng hàng giao, tự lấy theo PO; lập thành = Bên A + Bên B (tính hai chiều); in: câu số bản đứng trên Chứng từ kèm theo.
+const { launch, open } = require('./cdp'); const sleep = ms => new Promise(r => setTimeout(r, ms));
+let ok = 0, bad = 0; const T = (n, c, x) => { if (c) { ok++; console.log('  ✓', n); } else { bad++; console.log('  ✗ FAIL:', n, JSON.stringify(x === undefined ? '' : x).slice(0, 700)); } };
+(async () => {
+  const c = await launch(); const pg = await open(c.port, 'http://127.0.0.1:8765/index.html?local=1'); await sleep(3500);
+  const E = s => pg.ev(s), A = (a, p) => E(`api(${JSON.stringify(a)},${JSON.stringify(p || {})})`), G = async (a, p) => { const r = await A(a, p); if (!r.ok) throw new Error(a + ': ' + r.error); return r.data; };
+  for (let i = 0; i < 40; i++) { const r0 = await A('list', { table: 'customers' }); if (r0 && r0.ok) break; await sleep(500); }
+  const dims = (w, h, m) => pg.send('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 1, mobile: !!m }); await dims(1366, 900);
+  await E(`window.__e=[];window.addEventListener('error',e=>{if(!/ResizeObserver loop/.test(e.message))__e.push(e.message)});window.addEventListener('unhandledrejection',e=>__e.push(String(e.reason)))`);
+  const go = async (h, w) => { await E(`document.querySelectorAll('#modals .ov').forEach(x=>x.remove());if(S.draftCtl)S.draftCtl.clear();location.hash='#/projects'`); await sleep(600); await E(`location.hash=${JSON.stringify(h)}`); await sleep(w || 2600); };
+  const lb = n => `[...document.querySelectorAll('#dlCopies label')].find(l=>l.textContent.includes(${JSON.stringify(n)})).querySelector('input')`, K = { n: 'lập thành', a: 'Bên A', b: 'Bên B' };
+  const cp = () => E(`[${[K.n, K.a, K.b].map(lb).join(',')}].map(i=>i.value).join('/')`), put = (k, v) => E(`(()=>{const i=${lb(K[k])};i.focus();i.value=${JSON.stringify(v)};i.dispatchEvent(new Event('input',{bubbles:true}));i.blur()})()`);
+  const rows = () => E(`[...document.querySelectorAll('#attCard tbody tr')].map(r=>{const i=r.querySelectorAll('input');return i[0].value+':'+i[1].value}).join('|')`), note = () => E(`document.querySelector('#attCard h4 .mut').textContent`);
+  const cell = (r, k, v) => E(`(()=>{const i=document.querySelectorAll('#attCard tbody tr')[${r}].querySelectorAll('input')[${k}];i.value=${JSON.stringify(v)};i.dispatchEvent(new Event('input',{bubbles:true}))})()`);
+  const save = async () => { await E(`[...document.querySelectorAll('#acts button')].find(b=>/^\\s*Lưu/.test(b.textContent)&&!b.hidden).click()`); await sleep(1800); }, edit = async () => { await E(`document.getElementById('btnEdit').click()`); await sleep(400); };
+  const cu = await G('save', { table: 'customers', rec: { name: 'Khách Mẫu' } }), pj = await G('save', { table: 'projects', rec: { name: 'Dự án Mẫu', customer_id: cu.id } });
+  const AT = [{ name: 'Biên bản giao hàng', qty: 10, form: 'Bản gốc' }, { name: 'Chứng nhận chất lượng', qty: 8, form: 'Sao y công ty' }, { name: 'Giấy phép lưu thông', qty: 8, form: 'Sao y công ty' }];
+  const mk = async (at, no) => { const d = (await G('save', { table: 'docs', rec: { type: 'PO', project_id: pj.id, vat_pct: 10, doc_no: no, sign_date: await E('today()'), attached: at }, items: [{ name: 'Bình chữa cháy ' + no, unit: 'Bình', qty: 30, price: 100000 }] })).doc; return { d, it: (await G('get', { table: 'docs', id: d.id })).items }; };
+  const p1 = await mk(AT, 'PO-1'), p2 = await mk([], 'PO-2'); await E('MEMO={};reloadLookups()'); await sleep(400);
+
+  console.log('1. Phiếu mới tự lấy theo PO'); await go(`#/delivery/new?project=${pj.id}&doc=${p1.d.id}`, 3200);
+  T('khối số bản nằm trong thẻ Hàng giao, ngay sau bảng, không gập', await E(`(()=>{const a=document.getElementById('attCard');return !!a.closest('#dlLines')&&!!a.previousElementSibling.querySelector('table.le')&&!a.closest('details')&&a.offsetHeight>100})()`));
+  T('không còn mục gập chứng từ, ô số bản không còn trong mục in', await E(`!document.querySelector('details#attCard')&&!/lập thành/.test(document.getElementById('dlPrint').textContent)`));
+  T('hiện đủ 3 chứng từ của PO', await rows() === 'Biên bản giao hàng:10|Chứng nhận chất lượng:8|Giấy phép lưu thông:8' && /Lấy theo HĐ \/ PO/.test(await note()), [await rows(), await note()]);
+  T('số bản theo PO: 10 / 2 / 8', await cp() === '10/2/8', await cp());
+  console.log('2. Tính hai chiều'); await put('n', '20'); T('lập thành 20: giữ Bên A 2, Bên B 18, dòng Biên bản giao hàng 20', await cp() === '20/2/18' && (await rows()).startsWith('Biên bản giao hàng:20|'), [await cp(), await rows()]);
+  T('chứng từ đang bằng số Bên B đổi theo (18)', /chất lượng:18\|Giấy phép lưu thông:18/.test(await rows()), await rows());
+  await put('a', '5'); T('gõ Bên A 5: Bên B 15', await cp() === '20/5/15', await cp()); await put('b', '18'); T('gõ Bên B 18: Bên A 2', await cp() === '20/2/18', await cp());
+  await put('a', '25'); T('Bên A quá số lập thành: báo đỏ tại ô, Bên B giữ nguyên', await E(`${lb(K.a)}.closest('label').classList.contains('bad')&&!document.getElementById('cpErr').hidden`) && await cp() === '20/25/18');
+  await save(); T('đang sai thì không lưu', /delivery\/new/.test(await E('location.hash'))); await put('a', ''); T('xóa trống để gõ lại: chưa tính, hết đỏ', await cp() === '20//18' && await E(`document.getElementById('cpErr').hidden`), await cp());
+  await put('a', '2'); await cell(0, 1, '12'); T('đổi số bản ở dòng Biên bản giao hàng: lập thành 12, Bên B 10', await cp() === '12/2/10', await cp());
+  T('đã sửa khác PO: ghi rõ, có nút lấy lại', /riêng cho đợt giao này/.test(await note()) && await E(`!document.getElementById('btnAttDoc').hidden`), await note()); await E(`document.getElementById('btnAttDoc').click()`); await sleep(300);
+  T('Lấy lại theo HĐ / PO: về 10 / 2 / 8', await cp() === '10/2/8' && /giao hàng:10\|Chứng nhận chất lượng:8/.test(await rows()), [await cp(), await rows()]);
+  console.log('3. Lưu, mở lại'); await save(); const id = (await E('location.hash')).split('/')[2]; let d = (await G('get', { table: 'deliveries', id })).delivery;
+  T('không sửa danh sách: phiếu vẫn đi theo PO', d.attached.length === 0 && d.copies === 10 && d.copies_a === 2 && d.copies_b === 8, d); T('chế độ xem: vẫn thấy đủ, ô khóa', (await rows()).split('|').length === 3 && await E(`${lb(K.n)}.readOnly||${lb(K.n)}.disabled`), await rows());
+  await edit(); await cell(1, 1, '6'); await save(); d = (await G('get', { table: 'deliveries', id })).delivery; T('sửa một chứng từ: thành danh sách riêng của phiếu', d.attached.map(x => x.qty).join() === '10,6,8', d.attached);
+  T('PO không đổi', (await G('get', { table: 'docs', id: p1.d.id })).doc.attached.map(x => x.qty).join() === '10,8,8');
+  const old = (await G('save', { table: 'deliveries', rec: { project_id: pj.id, date: await E('today()'), status: 'NHAP', copies: 2, copies_a: 1, copies_b: 1 }, items: [{ doc_id: p1.d.id, doc_item_id: p1.it[0].id, name: p1.it[0].name, unit: 'Bình', qty: 1 }] })).delivery;
+  await go('#/delivery/' + old.id); T('phiếu cũ: số bản đã lưu giữ nguyên, không tự đổi theo PO', await cp() === '2/1/1' && await E(`!(S.draftCtl&&S.draftCtl.changed())`), await cp());
+  await go(`#/delivery/new?project=${pj.id}&doc=${p2.d.id}`, 3200); T('PO chưa khai chứng từ: dùng số bản ở Cấu hình', await cp() === '2/1/1' && /chưa khai chứng từ/.test(await note()), [await cp(), await note()]);
+  await E(`[...document.querySelectorAll('#attCard button')].find(b=>/Thêm dòng/.test(b.textContent)).click()`); await sleep(200); await put('n', '6'); await cell(0, 0, 'Biên bản giao hàng'); T('gõ thêm dòng Biên bản giao hàng: số bản lấy theo lập thành', (await rows()) === 'Biên bản giao hàng:6' && await cp() === '6/1/5', [await rows(), await cp()]);
+  T('điền sẵn hợp lý: C/O 1 bản không bị coi là Bên B', await E(`JSON.stringify(copiesOf([{name:'Biên bản giao nhận hàng hóa',qty:4},{name:'C/O',qty:1}]))`) === '{"copies":4,"copies_a":1,"copies_b":3}');
+  console.log('4. Bản in'); const html = async i => (await G('export', { kind: 'bbgh', id: i, format: 'html' })).html.replace(/<[^>]+>/g, ' ').replace(/&nbsp;/g, ' ').replace(/\s+/g, ' ');
+  let t = await html(id); T('câu số bản đứng trên Chứng từ kèm theo', /nguyên vẹn\. Biên bản được lập thành 10 bản, Bên A giữ 02 bản, Bên B giữ 08 bản, có giá trị pháp lý như nhau\. Chứng từ kèm theo: - Biên bản giao hàng: 10 bản gốc/.test(t), t.slice(-900));
+  await G('save', { table: 'deliveries', rec: Object.assign({}, d, { copies: 8, copies_a: 0, copies_b: 8 }), items: (await G('get', { table: 'deliveries', id })).items }); t = await html(id); T('Bên A giữ 0: in đúng 00, không tự thành 01', /lập thành 08 bản, Bên A giữ 00 bản, Bên B giữ 08 bản/.test(t));
+  t = await html(old.id); T('phiếu cũ in đúng số đã lưu', /lập thành 02 bản, Bên A giữ 01 bản, Bên B giữ 01 bản/.test(t));
+  console.log('5. Nhập nhanh, điện thoại'); await go('#/project/' + pj.id + '/giao', 2600);
+  T('nhập nhanh đợt giao cũng lấy số bản theo PO', await E(`JSON.stringify(copiesOf(${JSON.stringify(AT)}))`) === '{"copies":10,"copies_a":2,"copies_b":8}');
+  await dims(390, 844, true); await go('#/delivery/' + id); T('điện thoại: không tràn ngang, đủ 3 ô số bản', await E(`document.documentElement.scrollWidth<=innerWidth+1&&[...document.querySelectorAll('#dlCopies input')].filter(i=>i.getBoundingClientRect().right<=innerWidth).length===3`));
+  T('điện thoại: tên chứng từ và số bản đọc đủ', await E(`[...document.querySelectorAll('#attCard tbody tr')].every(r=>{const a=r.children[1].getBoundingClientRect(),q=r.children[2].getBoundingClientRect();return a.width>200&&q.width>60})`));
+  T('không có lỗi trong trang', !(await E('__e')).length, await E('__e'));
+  console.log(ok + ' đạt, ' + bad + ' lỗi'); c.proc.kill(); process.exit(bad ? 1 : 0);
+})().catch(e => { console.log('CRASH', e.stack); process.exit(1); });
