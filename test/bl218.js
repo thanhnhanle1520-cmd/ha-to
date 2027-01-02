@@ -58,4 +58,9 @@ const all = [['quote', qq.id], ['hd', hq.id], ['plhd', pq.id]], op = (k, id, s) 
 T('báo giá, HĐ, phụ lục: mặc định bỏ quy cách kỹ thuật, tích thì in lại', all.every(x => op(x[0], x[1]) === 'q' && op(x[0], x[1], 'qt') === 'tq'), all.map(x => [x[0], op(x[0], x[1]), op(x[0], x[1], 'qt')]));
 const xq = s => tq(JSON.stringify(A('exportXlsx', Object.assign({ kind: 'quote', id: qq.id }, s)))); T('Excel báo giá theo cùng lựa chọn', xq({}) === 'q' && xq({ spec: 'qt' }) === 'tq', [xq({}), xq({ spec: 'qt' })]);
 T('chữ quy cách ở dòng hàng còn nguyên', A('get', { table: 'docs', id: hq.id }).items[0].spec === sp[0][1]);
+console.log('— 6. Ngày ký / ngày PO điền lúc chuyển báo giá');
+const bq = () => A('save', { table: 'quotes', rec: { project_id: pj.id, vat_pct: 10, deliver_time: '10-14 ngày kể từ ngày xác nhận PO' }, items: [{ name: 'Bình', unit: 'Bình', qty: 1, price: 1000 }] }).quote, cv = x => R('convertQuote', Object.assign({ quote_id: bq().id, type: 'PO', parent_id: hd.id }, x));
+const v0 = cv({}), v1 = cv({ sign_date: '2026-12-28' }), v2 = cv({ sign_date: '2026-12-28', delivery_date: '2027-02-01' }), v3 = cv({ sign_date: '2026-12-28', delivery_date: '' }), dv2 = v => v.ok && [v.data.doc.sign_date, v.data.doc.delivery_date].join();
+T('không gửi ngày: như cũ, hôm nay và 14 ngày theo báo giá', dv2(v0) === '2027-01-03,2027-01-17', v0.ok ? dv2(v0) : v0); T('ngày PO 28/12 → giao dự kiến 11/01', dv2(v1) === '2026-12-28,2027-01-11', dv2(v1)); T('ngày giao tự điền thì giữ; để trống thì trống', dv2(v2) === '2026-12-28,2027-02-01' && dv2(v3) === '2026-12-28,', [dv2(v2), dv2(v3)]);
+T('ngày sai → báo lỗi, không tạo văn bản', !cv({ sign_date: '2026-13-40' }).ok && !cv({ delivery_date: 'abc' }).ok);
 console.log(`\nbl218: ${ok} đạt, ${bad} lỗi`); process.exit(bad ? 1 : 0);

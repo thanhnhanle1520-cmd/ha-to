@@ -21,11 +21,11 @@ const SHOT = process.env.SHOT_DIR || '/tmp';
   const pages = [['HĐ', '#/doc/' + hd.doc.id], ['Báo giá', '#/quote/' + qt.id], ['Phiếu giao', '#/delivery/' + dl.delivery.id], ['Đơn mua', '#/purchase/' + pu.purchase.id]];
   for (const [n, u] of pages) {
     await go(u); let b = await bar(); const last = b[b.length - 1] || {};
-    T(n + ': Sửa ngoài cùng phải, màu xanh, không nút Xóa / Danh sách trên thanh', last.t === 'Sửa' && last.pri && last.bg === BLUE && !b.some(x => x.dng || /^(Xóa|⟵|Danh sách)/.test(x.t)), b);
-    const im = b.findIndex(x => x.t === '⋯'), ip = b.findIndex(x => /^In/.test(x.t)); T(n + ': In / Xuất đứng ngay trước ⋯, ⋯ ngay trước Sửa', im === b.length - 2 && (ip < 0 || ip === im - 1), b.map(x => x.t));
+    T(n + ': Sửa ngoài cùng phải, màu xanh, không nút Xóa / Danh sách trên thanh', last.t === (n === 'Phiếu giao' ? 'Giao hàng' : 'Sửa') && last.pri && last.bg === BLUE && !b.some(x => x.dng || /^(Xóa|⟵|Danh sách)/.test(x.t)), b);
+    if (n === 'Phiếu giao') { T('bản 218, phiếu nháp: Sửa đứng trước Giao hàng, là nút phụ', b[b.length - 2].t === 'Sửa' && !b[b.length - 2].pri, b); b.pop(); } const im = b.findIndex(x => x.t === '⋯'), ip = b.findIndex(x => /^In/.test(x.t)); T(n + ': In / Xuất đứng ngay trước ⋯, ⋯ ngay trước Sửa', im === b.length - 2 && (ip < 0 || ip === im - 1), b.map(x => x.t));
     await E(`[...document.querySelectorAll('#acts > button')].find(b=>b.textContent.trim()==='⋯').click()`); await sleep(100); const mn = await E(`[...document.querySelectorAll('.pop button')].map(b=>[b.textContent,b.className])`);
     T(n + ': Xóa là mục cuối của ⋯, chữ đỏ', /^Xóa /.test(mn[mn.length - 1][0]) && mn[mn.length - 1][1].startsWith('dng'), mn); if (n === 'HĐ') await pg.shot(SHOT + '/s182_1_hd_menu.png');
-    await E(`document.querySelector('.pop')._close();document.getElementById('btnEdit').click()`); await sleep(300); b = await bar(); T(n + ': khi sửa có ⋯, Hủy sửa, Lưu', b.slice(-3).map(x => x.t).join('|') === '⋯|Hủy sửa|Lưu', b.map(x => x.t));
+    await E(`document.querySelector('.pop')._close();document.getElementById('btnEdit').click()`); await sleep(300); b = await bar(); T(n + ': khi sửa có ⋯, Hủy sửa, Lưu', b.filter(x => x.t !== 'Giao hàng').slice(-3).map(x => x.t).join('|') === '⋯|Hủy sửa|Lưu', b.map(x => x.t));
     if (n === 'Đơn mua') await pg.shot(SHOT + '/s182_2_don_mua.png'); await E(`S.draftCtl&&S.draftCtl.clear();1`);
   }
   await E(`document.querySelector('#acts > button:nth-last-child(1)')&&1`); await go('#/purchase/' + pu.purchase.id); await E(`[...document.querySelectorAll('#acts > button')].find(b=>b.textContent.trim()==='⋯').click();document.querySelector('.pop button.dng').click()`); await sleep(300);

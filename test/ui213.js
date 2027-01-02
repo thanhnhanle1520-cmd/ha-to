@@ -20,7 +20,7 @@ let ok = 0, bad = 0; const T = (n, c, x) => { if (c) { ok++; console.log('  ✓'
 
   console.log('1. Phiếu mới tự lấy theo PO'); await go(`#/delivery/new?project=${pj.id}&doc=${p1.d.id}`, 3200);
   T('khối số bản nằm trong thẻ Hàng giao, ngay sau bảng, không gập', await E(`(()=>{const a=document.getElementById('attCard');return !!a.closest('#dlLines')&&!!a.previousElementSibling.querySelector('table.le')&&!a.closest('details')&&a.offsetHeight>100})()`));
-  T('không còn mục gập chứng từ, ô số bản không còn trong mục in', await E(`!document.querySelector('details#attCard')&&!/lập thành/.test(document.getElementById('dlPrint').textContent)`));
+  T('không còn mục gập chứng từ, ô số bản không còn trong mục in', await E(`!document.querySelector('details#attCard')&&!/lập thành/.test(document.getElementById('dlHead').textContent)`));
   T('hiện đủ 3 chứng từ của PO', await rows() === 'Biên bản giao hàng:10|Chứng nhận chất lượng:8|Giấy phép lưu thông:8' && /Lấy theo HĐ \/ PO/.test(await note()), [await rows(), await note()]);
   T('số bản theo PO: 10 / 2 / 8', await cp() === '10/2/8', await cp());
   console.log('2. Tính hai chiều'); await put('n', '20'); T('lập thành 20: giữ Bên A 2, Bên B 18, dòng Biên bản giao hàng 20', await cp() === '20/2/18' && (await rows()).startsWith('Biên bản giao hàng:20|'), [await cp(), await rows()]);

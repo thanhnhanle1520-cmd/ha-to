@@ -775,6 +775,16 @@ tr.qd-g>td{background:var(--soft);font-weight:600}tr.qd-g .linkbtn{font-weight:4
 .bsf>.fl{display:block;font-size:var(--t-s);color:var(--mut);margin-bottom:3px}.bs-in{display:flex;flex-wrap:wrap;gap:6px;align-items:center}.bs-l{display:contents}.bs-in .cb{flex:1 1 220px;max-width:360px}.bs-c{display:inline-flex;align-items:center;gap:4px;background:var(--blue-bg);border-radius:6px;padding:1px 2px 1px 8px;min-height:28px;font-weight:500;overflow-wrap:anywhere}.bs-c button{border:0;background:none;color:var(--blue);min-width:26px;min-height:26px;padding:0}#basisHint,#etaHint{font-size:var(--t-s);margin-top:3px}
 #title .badge{vertical-align:3px;font-weight:500;margin-left:4px}.gh-s{margin:0 0 10px}.gh-w{background:var(--warn-bg);color:var(--warn);border-radius:6px;padding:8px 12px;margin:10px 0}.gh-w ul{margin:4px 0 0;padding-left:18px}.gh-n{color:var(--warn);font-size:var(--t-s);margin:-4px 0 8px}
 .fg label.dl-dl{align-content:flex-start}@media(max-width:760px){#dlHead .fg>.dl-dl,#dlHead .fg>:has([aria-label="Ngày trên biên bản"]){grid-column:1/-1}.bs-in .cb{max-width:none}.bs-c{min-height:36px}.bs-c button{min-width:36px;min-height:36px}}
+/* bản 218: ô chọn hoặc gõ (danh sách của app), tên chứng từ hiện đủ trong khối hẹp */
+.cb-list.dl-pop{position:fixed;right:auto;z-index:400;margin:0;font-size:var(--t-m);line-height:1.4}input[list]::-webkit-calendar-picker-indicator{display:none!important}
+input[list]:not(:disabled):not([readonly]),input[data-dl]:not(:disabled):not([readonly]){background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' fill='none' stroke='%235b6675' stroke-width='1.5'%3E%3Cpath d='M1 1l4 4 4-4'/%3E%3C/svg%3E")!important;background-repeat:no-repeat!important;background-position:right 6px center!important;padding-right:20px!important}
+.att-ed{container-type:inline-size}
+@media(min-width:761px){@container (max-width:620px){
+.att-ed .tw-fit{width:100%!important;display:block}.att-ed table.le-fit{display:block;width:100%!important}.att-ed table.le-fit thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}.att-ed table.le-fit tbody{display:block}
+.att-ed table.le-fit tbody tr{display:grid;grid-template-columns:26px 112px minmax(0,1fr) minmax(0,1fr) 32px;border-bottom:1px solid var(--line)}.att-ed table.le-fit tbody td{border:0;width:auto;min-width:0}
+.att-ed table.le-fit td:nth-child(2){grid-column:2/5}.att-ed table.le-fit td:nth-child(3){grid-area:2/2;display:flex;align-items:center;gap:6px;padding-left:6px;color:var(--mut);font-size:var(--t-s);white-space:nowrap}.att-ed table.le-fit td:nth-child(3)::before{content:"Số bản"}.att-ed table.le-fit td:nth-child(3) input{width:48px;min-width:0}.att-ed table.le-fit td:nth-child(4){grid-area:2/3}.att-ed table.le-fit td:nth-child(5){grid-area:2/4/3/6}.att-ed table.le-fit td:nth-child(6){grid-area:1/5}}}
+.att-ed table.le-fit td:nth-child(2) input{font-size:var(--t-s);padding-left:4px!important;padding-right:18px!important;text-overflow:ellipsis}
+.pcb-more{white-space:nowrap}.pcb.one .pcb-x{border-top:0;margin-top:0;padding-top:8px}
 </style>
 
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr@4.6.13/dist/flatpickr.min.css">
@@ -1632,7 +1642,7 @@ function combo(inp, list, tag) {      // bản 204: list là hàm → lấy lạ
   function load() { var seen = {}; opts = []; (typeof list === 'function' ? list() : list || []).forEach(function (x) { x = String(x == null ? '' : x).trim(); var k = x.toLowerCase(); if (x && !seen[k]) { seen[k] = 1; opts.push(x); } }); }
   load();
   var box = h('div', { class: 'cb-list', role: 'listbox' }), wrap = h('div', { class: 'cb' }), cur = -1, all = false;
-  var btn = h('button', { type: 'button', class: 'cb-btn', tabindex: '-1', title: 'Chọn từ danh sách', onmousedown: function (e) { e.preventDefault(); }, onclick: function () { if (box.style.display === 'block') close(); else { if (document.activeElement !== inp) inp.focus(); all = true; open(); } } }, '▾');
+  var btn = h('button', { type: 'button', class: 'cb-btn', tabindex: '-1', title: 'Chọn từ danh sách', onmousedown: function (e) { e.preventDefault(); }, onclick: function () { if (box.style.display === 'block' && (all || !inp.value.trim())) close(); else { if (document.activeElement !== inp) inp.focus(); all = true; open(); } } }, '▾');
   var bid = 'cb' + (combo.n = (combo.n || 0) + 1); box.id = bid;
   inp.setAttribute('autocomplete', 'off'); inp.setAttribute('role', 'combobox'); inp.setAttribute('aria-expanded', 'false'); inp.setAttribute('aria-controls', bid);
   wrap.append(inp, btn, box); inp._combo = wrap;
@@ -1643,12 +1653,13 @@ function combo(inp, list, tag) {      // bản 204: list là hàm → lấy lạ
     it.slice(0, 200).forEach(function (x) { box.appendChild(h('div', { class: 'cb-it' + (x === v ? ' on' : ''), role: 'option', 'aria-selected': x === v ? 'true' : 'false', onmousedown: function (e) { e.preventDefault(); pick(x); } }, x, tag && tag(x) ? h('span', { class: 'badge cb-tag' }, tag(x)) : null)); });
     if (v && !inp.hasAttribute('data-nonew') && !opts.some(function (x) { return x.toLowerCase() === v.toLowerCase(); })) box.appendChild(h('div', { class: 'cb-it cb-new', role: 'option', onmousedown: function (e) { e.preventDefault(); pick(v); } }, 'Dùng giá trị mới: «' + v + '»'));
     if (!box.children.length) box.appendChild(h('div', { class: 'cb-it mut' }, 'Chưa có, gõ để thêm mới'));
-    box.style.display = 'block'; inp.setAttribute('aria-expanded', 'true');
+    box.style.display = 'block'; inp.setAttribute('aria-expanded', 'true'); var on = box.querySelector('.cb-it.on'); box.scrollTop = on ? Math.max(0, on.offsetTop - 60) : 0;
   }
   function close() { box.style.display = 'none'; all = false; inp.setAttribute('aria-expanded', 'false'); }
   function pick(x) { inp.value = x; close(); inp.dispatchEvent(new Event('input', { bubbles: true })); inp.dispatchEvent(new Event('change', { bubbles: true })); }
   function mv(d) { var k = box.querySelectorAll('.cb-it:not(.mut)'); if (!k.length) return; cur = (cur + d + k.length) % k.length; k.forEach(function (e, i) { e.classList.toggle('hi', i === cur); }); k[cur].scrollIntoView({ block: 'nearest' }); }
-  inp.addEventListener('focus', function () { all = false; open(); });
+  inp.addEventListener('focus', function () { all = true; open(); });      // bản 218: ô đã có chữ, bấm vào vẫn hiện đủ danh sách để đổi; gõ thì mới lọc
+  inp.addEventListener('click', function () { if (box.style.display !== 'block' && !inp.readOnly && !inp.disabled) { all = true; open(); } });
   inp.addEventListener('input', function () { all = false; if (document.activeElement === inp) open(); });
   inp.addEventListener('blur', function () { setTimeout(close, 120); });
   inp.addEventListener('keydown', function (e) {
@@ -2653,7 +2664,7 @@ document.addEventListener('keydown', function (e) {
   }
   if (e.altKey || e.shiftKey) return;
   if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
-    if (t.getAttribute('list')) return;      // ô có gợi ý: ↑ ↓ chọn gợi ý
+    if (dlId(t)) return;      // ô có gợi ý: ↑ ↓ chọn gợi ý
     var up = e.key === 'ArrowUp';
     if (ta && (up ? v.slice(0, s0).indexOf('\n') >= 0 : v.slice(s1).indexOf('\n') >= 0)) return;      // còn dòng trong ô: di chuyển con trỏ như thường
     if (leMove(t, up ? -1 : 1, 0)) e.preventDefault();
@@ -3450,6 +3461,41 @@ function lcField(label, inp, k, api, set, cls) {
   inp.addEventListener('input', function () { set(inp.value); api.changed(k); });
   return h('label', { class: 'leln-f' + (cls ? ' ' + cls : '') }, h('span', null, label), inp._combo || inp);
 }
+/* ===== Bản 218: ô "chọn hoặc gõ" dùng <datalist> — trình duyệt chỉ gợi ý dòng khớp chữ đang có nên phải xóa hết mới đổi được.
+   App tự hiện danh sách thay cho trình duyệt, dùng chung mọi ô input[list]: bấm vào ô là thấy đủ, gõ thì lọc, ↑ ↓ Enter chọn, Esc đóng.
+   Bảng dòng hàng (table.le không phải le-fit): bấm lần đầu chỉ để vào ô, bấm lần nữa hoặc bấm ▾ mới mở, khỏi che các dòng dưới. */
+function dlId(t) { return t && t.getAttribute ? t.getAttribute('data-dl') || t.getAttribute('list') || '' : ''; }
+var DL_ = { inp: null, box: null, cur: -1 };
+function dlClose() { var b = DL_.box; if (b) { b.remove(); DL_.inp.setAttribute('aria-expanded', 'false'); } DL_.box = DL_.inp = null; DL_.cur = -1; }
+function dlPlace() {
+  var b = DL_.box, t = DL_.inp; if (!b) return; if (!t.isConnected) return dlClose();
+  var r = t.getBoundingClientRect(), vw = window.innerWidth, vh = window.innerHeight, w = Math.min(Math.max(r.width, 260), vw - 16);
+  b.style.width = w + 'px'; b.style.left = '0px'; b.style.top = '0px'; var z = b.getBoundingClientRect(), bh = b.offsetHeight, up = r.bottom + bh + 4 > vh && r.top - bh - 4 > 0;
+  b.style.left = Math.max(8, Math.min(r.left, vw - w - 8)) - z.left + 'px'; b.style.top = (up ? r.top - bh - 2 : r.bottom + 2) - z.top + 'px';
+}
+function dlOpen(t, all) {
+  var dl = document.getElementById(dlId(t)); if (!dl || t.readOnly || t.disabled) return dlClose();
+  var q = all ? '' : strip(t.value).trim(), seen = {}, L = [].map.call(dl.options, function (x) { return { v: x.value, l: x.label && x.label !== x.value ? x.label : '' }; }).filter(function (x) { if (!x.v || seen[x.v]) return false; seen[x.v] = 1; return !q || strip(x.v + ' ' + x.l).indexOf(q) >= 0; });
+  dlClose(); if (!L.length || !all && L.length === 1 && L[0].v === t.value) return;
+  var b = h('div', { class: 'cb-list dl-pop', role: 'listbox', id: 'dlPop', onmousedown: function (e) { e.preventDefault(); } }, L.slice(0, 200).map(function (x) { var on = x.v === t.value; return h('div', { class: 'cb-it' + (on ? ' on' : ''), role: 'option', 'aria-selected': on ? 'true' : 'false', 'data-v': x.v, onclick: function () { dlPick(x.v); } }, x.v, x.l ? h('small', { class: 'mut ss-sub' }, x.l) : null); }));
+  DL_.inp = t; DL_.box = b; b.style.display = 'block'; (t.closest('.spf,.ov') || document.body).appendChild(b); t.setAttribute('aria-expanded', 'true'); dlPlace();
+  var on = b.querySelector('.on'); if (on) b.scrollTop = Math.max(0, on.offsetTop - 60);
+}
+function dlPick(v) { var t = DL_.inp; dlClose(); if (!t) return; t.value = v; DL_.skip = true; t.dispatchEvent(new Event('input', { bubbles: true })); t.dispatchEvent(new Event('change', { bubbles: true })); DL_.skip = false; }
+document.addEventListener('focusin', function (e) { var t = e.target; if (DL_.inp && t !== DL_.inp) dlClose(); if (t.tagName === 'INPUT' && t.getAttribute('list')) { t.setAttribute('data-dl', t.getAttribute('list')); t.removeAttribute('list'); t.setAttribute('autocomplete', 'off'); t.setAttribute('role', 'combobox'); t.setAttribute('aria-expanded', 'false'); } });
+document.addEventListener('focusout', function (e) { if (e.target === DL_.inp) dlClose(); });
+document.addEventListener('mousedown', function (e) { var t = e.target; DL_.was = document.activeElement === t; }, true);
+document.addEventListener('click', function (e) { var t = e.target; if (t.tagName !== 'INPUT' || !t.hasAttribute('data-dl')) return; if (DL_.inp === t) return dlClose(); if (!t.closest('table.le:not(.le-fit)') || DL_.was || e.offsetX > t.clientWidth - 20) dlOpen(t, true); });
+document.addEventListener('input', function (e) { var t = e.target; if (!DL_.skip && t.tagName === 'INPUT' && t.hasAttribute('data-dl') && document.activeElement === t) dlOpen(t, !t.value.trim()); });
+document.addEventListener('keydown', function (e) {
+  var t = e.target; if (!t.hasAttribute || !t.hasAttribute('data-dl') || e.ctrlKey || e.metaKey || e.altKey || e.isComposing) return; var k = e.key;
+  if (k === 'ArrowDown' || k === 'ArrowUp') {
+    if (!DL_.box) dlOpen(t, true); if (!DL_.box) return; e.preventDefault(); e.stopPropagation();
+    var it = DL_.box.querySelectorAll('.cb-it'); DL_.cur = DL_.cur < 0 && k === 'ArrowUp' ? it.length - 1 : (DL_.cur + (k === 'ArrowDown' ? 1 : -1) + it.length) % it.length; it.forEach(function (x, i) { x.classList.toggle('hi', i === DL_.cur); }); it[DL_.cur].scrollIntoView({ block: 'nearest' });
+  } else if (DL_.box && DL_.inp === t && k === 'Enter' && DL_.cur >= 0) { e.preventDefault(); e.stopPropagation(); dlPick(DL_.box.querySelectorAll('.cb-it')[DL_.cur].getAttribute('data-v')); }
+  else if (DL_.box && k === 'Escape') { e.preventDefault(); e.stopPropagation(); dlClose(); }
+}, true);
+window.addEventListener('scroll', function (e) { if (DL_.box && e.target !== DL_.box) dlPlace(); }, true); window.addEventListener('resize', dlPlace);
 /* bộ sửa dòng đơn giản (chứng từ kèm theo) */
 function rowsEditor(cols, rows, o) {
   o = o || {};
@@ -3459,7 +3505,7 @@ function rowsEditor(cols, rows, o) {
     body.innerHTML = '';
     rows.forEach(function (r, i) {
       var tr = h('tr', null, h('td', { class: 'c le-nocell' }, rowGrip(i, move)));      // bản 123: tay nắm chuyển dòng
-      cols.forEach(function (c) { var a = { type: c.type || 'text', step: 'any', value: r[c.k] == null ? '' : r[c.k], placeholder: c.ph || '', 'aria-label': c.label, oninput: function (e) { r[c.k] = c.type === 'number' ? num(e.target.value) : e.target.value; } }; if (c._dl) a.list = c._dl; tr.appendChild(h('td', null, h('input', a))); });
+      cols.forEach(function (c) { var a = { type: c.type || 'text', step: 'any', value: r[c.k] == null ? '' : r[c.k], placeholder: c.ph || '', 'aria-label': c.label, oninput: function (e) { r[c.k] = c.type === 'number' ? num(e.target.value) : e.target.value; } }; if (c._dl) { a.list = c._dl; a.title = a.value; } tr.appendChild(h('td', null, h('input', a))); });
       tr.appendChild(h('td', { class: 'c' }, h('button', { type: 'button', class: 'le-del', style: 'border:none;background:none;color:var(--bad)', title: 'Xóa dòng', 'aria-label': 'Xóa dòng ' + (i + 1), onclick: function (ev) { var nm = String(r[cols[0].k] || '').trim(); delAsk(ev, 'Xóa dòng ' + (i + 1) + (nm ? ' “' + nm.slice(0, 60) + '”' : '') + '?', function () { rows.splice(i, 1); draw(); if (o.onChange) o.onChange(); }, { label: 'Xóa dòng', empty: !cols.some(function (c) { return c.type !== 'number' && String(r[c.k] || '').trim(); }) }); } }, '✕')));
       body.appendChild(tr);
     });
@@ -6133,21 +6179,31 @@ function convertModal(qt) {      // bản 180: xem trước báo giá có dòng 
    o: { keys: ['PO','HD'], none: nhãn khi để trống, foot: [nút], onChange, full }. get() → {PO, HD}; set(v).
    Bản 196: full (Khách hàng, Dự án) → dòng Hợp đồng nhập từng đợt bằng đúng khối của tab Thông tin chung HĐ (docMoneyFill), PO vẫn 3 ô. */
 function payCondBox(v, o) {
-  var st = {}, root = h('div', { class: 'pcb' }), LB = { PO: 'PO', HD: 'Hợp đồng' };
-  var load = function (x) { st = {}; o.keys.forEach(function (k) { var c = x && !Array.isArray(x) && x[k]; st[k] = c ? JSON.parse(JSON.stringify(c)) : {}; if (isF(k)) { hdLoad(st[k]); hdDraw(); } }); };
-  var isF = function (k) { return !!o.full && k === 'HD'; }, tm = { tpl: true, edit: true, none: o.none, lastBtn: o.hdLast, terms: [], paySel: function () { var c = clean('HD').c, p = c && PAY_PRESETS_.filter(function (x) { return payTermsSame_(x.terms, tm.terms) && payCondText_(payCondFrom_(x.terms)) === payCondText_(c); })[0]; return termPresetSel(tm.terms, p ? 'P:' + p.id : '', function () { hdDraw(); }, null, null, 'tplSel'); } };
-  var clean = function (k) { try { return { c: payCondClean_(isF(k) ? payCondFrom_(tm.terms) : st[k]) }; } catch (e) { return { err: (isF(k) ? 'Điều kiện thanh toán khi làm HĐ: ' : '') + errMsg_(e) }; } };
-  var hdCardEl = h('div', { class: 'pcb-x', 'data-k': 'HD' }), hdDraw = function () { docMoneyFill(hdCardEl, { id: 'mau', type: 'HD' }, null, null, tm, 'edit'); };
-  var hdLoad = function (c) { tm.terms = payCondTerms_(c && Object.keys(c).length ? c : null).map(function (t) { return Object.assign({}, t, { tid: newTid() }); }); };
+  var st = {}, root = h('div', { class: 'pcb' }), LB = { PO: 'PO', HD: 'Hợp đồng' }, fk = {}, tms = {}, cards = {}, bak = {};
+  /* bản 218: fk[k] = đang nhập từng đợt. Khách hàng, Dự án: Hợp đồng luôn nhập từng đợt (bản 196). Mọi chỗ khác nhập 3 ô, bấm "+ Thêm đợt" thì mở đúng khối đó, "Nhập gọn" để quay lại. */
+  o.keys.forEach(function (k) {
+    var id = k === 'HD' && o.full ? '' : '_' + k, tm = tms[k] = { tpl: true, sfx: id, edit: true, none: o.none, title: o.keys.length < 2 ? 'Các đợt thanh toán' : LB[k], lastBtn: k === 'HD' ? o.hdLast : null, terms: [], paySel: function () { var c = clean(k).c, p = c && PAY_PRESETS_.filter(function (x) { return payTermsSame_(x.terms, tm.terms) && payCondText_(payCondFrom_(x.terms)) === payCondText_(c); })[0]; return termPresetSel(tm.terms, p ? 'P:' + p.id : '', function () { hdDraw(k); }, null, null, 'tplSel' + id); } };
+    if (!(k === 'HD' && o.full)) tm.lastBtn = h('button', { type: 'button', class: 'linkbtn', 'data-compact': k, title: 'Quay lại nhập tạm ứng và phần còn lại', onclick: function () {
+      var old = tm.terms.slice(), b = bak[k] || {}; fk[k] = false; st[k] = JSON.parse(JSON.stringify(b)); draw();
+      toast('Đã về nhập gọn', false, { ms: 8000, act: ['Hoàn tác', function () { fk[k] = true; tm.terms = old; draw(); }] }); } }, 'Nhập gọn');
+    cards[k] = h('div', { class: 'pcb-x', 'data-k': k });
+    cards[k].addEventListener('input', function () { if (isF(k) && o.onChange) o.onChange(); }); cards[k].addEventListener('change', function () { if (isF(k) && o.onChange) o.onChange(); });
+  });
+  var load = function (x) { st = {}; o.keys.forEach(function (k) { var c = x && !Array.isArray(x) && x[k]; st[k] = c ? JSON.parse(JSON.stringify(c)) : {}; fk[k] = k === 'HD' && !!o.full || !!(o.open && st[k].terms); bak[k] = st[k].terms ? {} : st[k]; if (isF(k)) { hdLoad(k, st[k]); hdDraw(k); } }); };
+  var isF = function (k) { return !!fk[k]; };
+  var clean = function (k) { try { return { c: payCondClean_(isF(k) ? payCondFrom_(tms[k].terms) : st[k]) }; } catch (e) { return { err: (isF(k) ? 'Điều kiện thanh toán khi làm ' + (k === 'HD' ? 'HĐ' : 'PO') + ': ' : '') + errMsg_(e) }; } };
+  var hdDraw = function (k) { docMoneyFill(cards[k], { id: 'mau' + tms[k].sfx, type: k }, null, null, tms[k], 'edit'); };
+  var hdLoad = function (k, c) { tms[k].terms = payCondTerms_(c && Object.keys(c).length ? c : null).map(function (t) { return Object.assign({}, t, { tid: newTid() }); }); };
+  var expand = function (k, add) { var r = clean(k); if (r.err) return toast(r.err, true); bak[k] = st[k].terms ? {} : JSON.parse(JSON.stringify(st[k])); fk[k] = true; hdLoad(k, r.c); draw(); if (o.onChange) o.onChange(); var b = cards[k].querySelector('.pt-add'); if (b) { b.scrollIntoView({ block: 'nearest' }); if (add) b.click(); else b.focus(); } };
   function draw() {
     root.innerHTML = '';
-    root.appendChild(h('div', { class: 'pcb-r pcb-h', 'aria-hidden': 'true' }, h('span', null, 'Khi làm'), h('span', null, 'Tạm ứng'), h('span', null, 'Phần còn lại'), h('span', null, 'App sẽ ghi vào văn bản')));
+    if (o.keys.some(function (k) { return !isF(k); })) root.appendChild(h('div', { class: 'pcb-r pcb-h', 'aria-hidden': 'true' }, h('span', null, 'Khi làm'), h('span', null, 'Tạm ứng'), h('span', null, 'Phần còn lại'), h('span', null, 'App sẽ ghi vào văn bản')));
     o.keys.forEach(function (k) {
       if (isF(k)) return;
       var s = st[k], say = h('div', { class: 'pcb-t', 'aria-live': 'polite' }), lb = LB[k];
       var tell = function () { var r = clean(k); say.className = 'pcb-t' + (r.err ? ' neg' : r.c ? '' : ' mut'); say.textContent = r.err || payCondText_(r.c) || o.none; if (o.onChange) o.onChange(); };
       var row = h('div', { class: 'pcb-r', 'data-k': k }, h('b', null, lb));
-      if (s.terms) row.append(h('div', { class: 'pcb-m' }, h('span', null, 'Mẫu nhiều đợt'), h('button', { type: 'button', class: 'mini', onclick: function () { st[k] = {}; draw(); } }, 'Bỏ mẫu')));
+      if (s.terms) row.append(h('div', { class: 'pcb-m' }, h('span', null, N(s.terms.length) + ' đợt'), h('button', { type: 'button', class: 'mini', 'data-more': k, onclick: function () { expand(k); } }, 'Sửa từng đợt'), h('button', { type: 'button', class: 'mini', onclick: function () { st[k] = {}; draw(); } }, 'Bỏ mẫu')));
       else {
         var adv = h('input', { type: 'number', min: 0, max: 100, value: s.adv == null ? '' : s.adv, placeholder: '0', 'aria-label': 'Tạm ứng % khi làm ' + lb, oninput: function () { s.adv = adv.value; if (!s.when && adv.value !== '') { s.when = 'after'; if (s.days == null) s.days = 30; draw(); var e = root.querySelector('[data-k="' + k + '"] input'); e.focus(); return; } tell(); } });
         var when = sel([['', o.blank || 'theo báo giá'], ['after', 'sau khi giao'], ['before', 'trước khi giao']], s.when || '', function () { s.when = when.value; if (s.when === 'after' && s.days == null) s.days = 30; draw(); var e = root.querySelector('[data-k="' + k + '"] select'); if (e) e.focus(); }); when.setAttribute('aria-label', 'Phần còn lại thu khi nào, ' + lb);
@@ -6157,15 +6213,15 @@ function payCondBox(v, o) {
           var base = sel(Object.keys(PAY_FROM_).map(function (b) { return [b, PAY_FROM_[b]]; }), s.base || 'lot', function () { s.base = base.value; tell(); }); base.setAttribute('aria-label', 'Tính từ ngày nào, ' + lb);
           rest.append(days, h('span', null, 'ngày, tính từ'), base);
         }
-        row.append(h('div', { class: 'pcb-a' }, adv, h('span', null, '%')), rest);
+        row.append(h('div', { class: 'pcb-a' }, adv, h('span', null, '%')), rest); var more = h('button', { type: 'button', class: 'linkbtn pcb-more', 'data-more': k, title: 'Tách thêm đợt: theo đợt giao, quyết toán, giữ lại bảo hành…', onclick: function () { expand(k, true); } }, '+ Thêm đợt'); rest.appendChild(more);
       }
       row.appendChild(say); root.appendChild(row); tell();
     });
     if (o.foot) root.appendChild(h('div', { class: 'pcb-f' }, o.foot));
-    if (o.full && o.keys.indexOf('HD') >= 0) { root.appendChild(hdCardEl); }
+    o.keys.forEach(function (k) { if (isF(k)) { hdDraw(k); root.appendChild(cards[k]); } });
   }
   load(v); draw();
-  return { el: root, draw: draw, set: function (x) { load(x); draw(); }, put: function (k, c) { st[k] = JSON.parse(JSON.stringify(c)); if (isF(k)) { hdLoad(st[k]); hdDraw(); } else draw(); }, err: function () { return o.keys.map(function (k) { return clean(k).err; }).filter(Boolean)[0] || ''; },
+  return { el: root, draw: draw, set: function (x) { load(x); draw(); }, put: function (k, c) { st[k] = JSON.parse(JSON.stringify(c)); if (isF(k)) { hdLoad(k, st[k]); hdDraw(k); } else draw(); }, err: function () { return o.keys.map(function (k) { return clean(k).err; }).filter(Boolean)[0] || ''; },
     get: function () { var r = {}; o.keys.forEach(function (k) { var c = clean(k).c; if (c) r[k] = c; }); return r; } };
 }
 function payTplBtn(box, keys) {      // mẫu nhiều đợt (A–D: giữ lại bảo hành, bảo lãnh, quyết toán)
@@ -6180,6 +6236,10 @@ function convertModalOpen(qt, ask) {
   /* bản 158: chuyển thành HĐ → chọn mẫu HĐ (Mẫu Ha To: app in HĐ; Mẫu khách hàng: chỉ nhập điều kiện thanh toán + chứng từ) */
   var hdForm = sel(HD_FORMS, 'HATO'), hfRow = h('div', { class: 'full', id: 'cvHdForm' }, h('div', { class: 'flab' }, h('span', { class: 'fl' }, 'Mẫu hợp đồng'), segPick(hdForm, 'Mẫu hợp đồng')), h('div', { class: 'mut' }, HD_FORM_TIP));
   var hfSync = function () { hfRow.style.display = type.value === 'HD' ? '' : 'none'; }; hfSync();
+  /* bản 218: điền ngày ngay lúc tạo. Ngày giao dự kiến tính theo thời gian giao của báo giá, đổi ngày ký / ngày PO thì tính lại, tự sửa rồi thì giữ nguyên */
+  var DL = { HD: 'Ngày ký HĐ', PO: 'Ngày PO', PLHD: 'Ngày ký phụ lục' }, DS = { HD: 'ngày ký HĐ', PO: 'ngày PO', PLHD: 'ngày ký phụ lục' }, sd = dateInput(today()), ed = dateInput(''), edOwn = false, sdL = h('span', { class: 'fl' }), edTip = h('span', { class: 'mut', id: 'cvEtaTip' }); sd.id = 'cvSign'; ed.id = 'cvEta';
+  var dSync = function () { sdL.textContent = DL[type.value]; var e = deliverDate_(qt.deliver_time, sd.value); if (!edOwn) setVal(ed, e); edTip.textContent = ed.value && sd.value && ed.value < sd.value ? 'Sớm hơn ' + DS[type.value] + '.' : e && ed.value === e ? 'Theo báo giá: ' + qt.deliver_time : e ? 'Báo giá ghi: ' + qt.deliver_time : 'Chưa hẹn thì để trống.'; };
+  sd.addEventListener('change', dSync); ed.addEventListener('change', function () { edOwn = true; dSync(); }); type.addEventListener('change', dSync); dSync();
   var go1 = null, setGo = function () { if (go1) go1.textContent = (balOn() ? 'Cân chi phí và tạo ' : 'Tạo ') + TN[type.value]; };
   var ab = null, slot = h('div', { class: 'full' }), balOn = function () { return !!ab && !!ab.balance(); };
   var mount = function (r, on) { slot.innerHTML = ''; ab = balAskBox(qt, r, on, function () { return TN[type.value]; }, function () { setGo(); }); slot.appendChild(ab.el); };
@@ -6200,7 +6260,7 @@ function convertModalOpen(qt, ask) {
     list.appendChild(opt('BG', 'Theo báo giá', h('span', { class: 'mut' }, d.bg.text), d.bg.own ? ['đã chốt ở báo cáo báo giá', 'b-ok'] : d.bg.diff ? ['khác khách hàng', 'b-warn'] : tagOf('BG')));
     if (!pay.le) {
       var on = cur.src === 'DA';
-      if (on) { payBox = payCondBox((function () { var o = {}; o[t] = cur.own || (d.da ? d.da.cond : { adv: (d.kh && d.kh.cond.adv) || '', when: 'after', days: 30, base: 'lot' }); return o; })(), { keys: [t], none: 'Nhập điều kiện đã đàm phán', blank: '— chọn —', onChange: function () { if (payBox) cur.own = payBox.get()[t]; } }); payBox.el.classList.add('one'); }
+      if (on) { payBox = payCondBox((function () { var o = {}; o[t] = cur.own || (d.da ? d.da.cond : { adv: (d.kh && d.kh.cond.adv) || '', when: 'after', days: 30, base: 'lot' }); return o; })(), { keys: [t], open: true, none: 'Nhập điều kiện đã đàm phán', blank: '— chọn —', onChange: function () { if (payBox) cur.own = payBox.get()[t]; } }); payBox.el.classList.add('one'); }
       list.appendChild(opt('DA', 'Đàm phán riêng dự án này', on ? null : h('span', { class: 'mut' }, d.da ? d.da.text : 'Nhập tạm ứng, số ngày. Các văn bản sau của dự án tự dùng lại, không đổi điều kiện của khách.'), tagOf('DA')));
       if (on) list.appendChild(payBox.el);
     }
@@ -6221,15 +6281,16 @@ function convertModalOpen(qt, ask) {
   };
   type.addEventListener('change', todoDraw); todoDraw();
   var copyTip = 'Tự chép ' + N(ask.n_lines || 0) + ' dòng hàng' + (ask.has_area ? ', khu vực' : '') + (ask.has_kh ? ', tên theo khách' : '') + ', nơi giao, bảo hành. Sửa lại được sau khi tạo, báo giá gốc giữ nguyên.';
-  var m = drawer({ size: 'sm', title: 'Chốt ' + qNo(qt) + ', tạo HĐ / PO / phụ lục', body: h('div', { class: 'fg cvd' }, h('label', { class: 'full' }, 'Loại văn bản', segPick(type, 'Loại văn bản'), h('span', { class: 'mut', id: 'cvWhy' }, (ask.hd || []).length ? 'Dự án đã có ' + ask.hd.slice(0, 2).join(', ') + (ask.hd.length > 2 ? '…' : '') + ' nên chọn sẵn PO.' : ask.type === 'HD' ? 'Dự án chưa có HĐ nên chọn sẵn HĐ.' : '')), h('label', { class: 'full' }, 'Số văn bản', no, h('span', { class: 'mut', id: 'cvNoTip' }, 'Hoặc gõ số của khách.')), hfRow, paySlot, slot,
+  var m = drawer({ size: 'sm', title: 'Chốt ' + qNo(qt) + ', tạo HĐ / PO / phụ lục', body: h('div', { class: 'fg cvd' }, h('label', { class: 'full' }, 'Loại văn bản', segPick(type, 'Loại văn bản'), h('span', { class: 'mut', id: 'cvWhy' }, (ask.hd || []).length ? 'Dự án đã có ' + ask.hd.slice(0, 2).join(', ') + (ask.hd.length > 2 ? '…' : '') + ' nên chọn sẵn PO.' : ask.type === 'HD' ? 'Dự án chưa có HĐ nên chọn sẵn HĐ.' : '')), h('label', { class: 'full' }, 'Số văn bản', no, h('span', { class: 'mut', id: 'cvNoTip' }, 'Hoặc gõ số của khách.')), h('label', { class: 'cv-d' }, sdL, sd), h('label', { class: 'cv-d' }, h('span', { class: 'fl' }, 'Ngày giao dự kiến'), ed, edTip), hfRow, paySlot, slot,
       +qt.disc_value > 0 ? h('div', { class: 'full', id: 'cvDisc', style: 'padding:8px 10px;border:1px solid var(--warn-line);border-radius:8px;background:var(--warn-bg)' }, h('b', null, 'Giảm giá tổng' + (qt.disc_mode === 'pct' ? ' ' + N(qt.disc_value) + '%' : ' ' + M(qt.disc_value) + 'đ')), ' sẽ được trừ thẳng vào đơn giá các dòng hàng (làm tròn 100đ). Văn bản không có dòng giảm giá riêng, tổng tiền khớp với báo giá.') : null,
       todoSlot, h('div', { class: 'full mut', id: 'cvCopy' }, copyTip)), closeLabel: 'Hủy',
     buttons: [{ label: 'Tạo PO', id: 'cvGo', cls: 'pri', fn: function (close) {
+      if (!sd.value) { sd.focus(); return toast('Chưa điền ' + DS[type.value] + '.', true); }
       if (ab && ab.bad()) return toast('Chưa cân được chi phí. Chọn "Đổi cách chia" hoặc giữ thành dòng riêng.', true);
       var b = ab ? ab.balance() : false; if (b === true && picked) b = picked;
       var ps = paySt[type.value], own = null; if (ps && ps.src === 'DA' && payBox) { if (payBox.err()) return toast(payBox.err(), true); own = payBox.get()[type.value]; if (!own) return toast('Chưa nhập điều kiện thanh toán đàm phán riêng.', true); }
       var tasks = todoOf(type.value).filter(function (x) { return x.on && String(x.title).trim(); }).map(function (x) { return { k: x.k, title: x.title, type: x.type, end_date: x.end_date }; });
-      safe(call('convertQuote', { tasks: tasks, quote_id: qt.id, type: type.value, doc_no: no.value, pay_src: ps ? ps.src : undefined, pay_own: own || undefined, balance: b || undefined, hd_form: type.value === 'HD' && hdForm.value === 'KH' ? 'KH' : undefined })).then(function (r) { if (r) { close(); toast('Đã tạo ' + dref(r.doc.code, r.doc.doc_no) + (r.balanced ? ' (đã cân ' + M(r.balanced.cost_total) + 'đ chi phí vào đơn giá)' : '') + (r.discount ? ' (đã trừ giảm giá ' + M(r.discount.amount) + 'đ vào đơn giá' + (r.discount.diff ? ', lệch ' + M(r.discount.diff) + 'đ do làm tròn' : '') + ')' : '') + (r.tasks ? ', thêm ' + r.tasks + ' việc vào Công việc' : '')); go('doc/' + r.doc.id); } }); } }] });
+      safe(call('convertQuote', { tasks: tasks, quote_id: qt.id, type: type.value, doc_no: no.value, sign_date: sd.value, delivery_date: ed.value, pay_src: ps ? ps.src : undefined, pay_own: own || undefined, balance: b || undefined, hd_form: type.value === 'HD' && hdForm.value === 'KH' ? 'KH' : undefined })).then(function (r) { if (r) { close(); toast('Đã tạo ' + dref(r.doc.code, r.doc.doc_no) + (r.balanced ? ' (đã cân ' + M(r.balanced.cost_total) + 'đ chi phí vào đơn giá)' : '') + (r.discount ? ' (đã trừ giảm giá ' + M(r.discount.amount) + 'đ vào đơn giá' + (r.discount.diff ? ', lệch ' + M(r.discount.diff) + 'đ do làm tròn' : '') + ')' : '') + (r.tasks ? ', thêm ' + r.tasks + ' việc vào Công việc' : '')); go('doc/' + r.doc.id); } }); } }] });
   go1 = m.el.querySelector('#cvGo'); setGo();
 }
 /* ---- Cân chi phí vào đơn giá (bản 38) ----
@@ -7500,10 +7561,10 @@ function docMoneyFill(card, doc, H, reload, TM, mode) {
   var newGuar = function (o) { entityModal('guarantees', doc.project_id, Object.assign({ doc_id: doc.id }, o), reload); };
   var newRec = function (t, r) { var adv = t.kind === 'TU' || /tạm ứng/i.test(t.name); entityModal(adv && canA ? 'advances' : canP ? 'payments' : 'advances', doc.project_id, { doc_id: doc.id, term_index: m.auto ? 0 : r.idx }, reload); };
   if (m && m.follow) card.appendChild(h('div', { class: 'card tkchk', id: 'payFollow', style: 'margin:0 0 8px' }, 'PO thuộc ', h('a', { href: '#/project/' + doc.project_id + '/money/' + m.follow.id }, dref(m.follow.code, m.follow.doc_no)), ': thu tiền theo điều khoản thanh toán của HĐ (đợt giao của PO tính vào lịch thu của HĐ). Ở đây chỉ ghi thu riêng cho PO này.'));
-  card.appendChild(TM && TM.tpl ? h('div', { class: 'bar2 pcb-hd' }, h('b', null, 'Hợp đồng'), TM.paySel(), TM.lastBtn || null) : h('div', { class: 'bar2' }, h('h3', { style: 'margin:0' }, only ? 'Điều kiện thanh toán' : 'Hồ sơ thanh toán'), H ? h('span', { class: 'mut' }, 'Giá trị gồm VAT ' + M(H.total) + ' đ' + (m && m.total_x ? ' · chưa VAT ' + M(m.total_x) + ' đ' : '')) : null, h('span', { class: 'sp' }),
+  card.appendChild(TM && TM.tpl ? h('div', { class: 'bar2 pcb-hd' }, h('b', null, TM.title), TM.paySel(), TM.lastBtn || null) : h('div', { class: 'bar2' }, h('h3', { style: 'margin:0' }, only ? 'Điều kiện thanh toán' : 'Hồ sơ thanh toán'), H ? h('span', { class: 'mut' }, 'Giá trị gồm VAT ' + M(H.total) + ' đ' + (m && m.total_x ? ' · chưa VAT ' + M(m.total_x) + ' đ' : '')) : null, h('span', { class: 'sp' }),
     edit && TM.copyBtn ? TM.copyBtn() : null, edit && TM.paySel ? TM.paySel() : null, !only && TM && TM.toInfo && S.perms.docs.edit ? h('a', { href: 'javascript:void 0', id: 'lnkPayCond', onclick: TM.toInfo }, 'Sửa điều kiện thanh toán ở Thông tin chung') : null));
-  var list = h('div', { class: 'pt-list', id: TM && TM.tpl ? 'tplTerms' : only ? 'payCondTerms' : 'hubTerms' }), pctEl = [], amtEl = [];
-  var sumEl = h('span', { id: TM && TM.tpl ? 'tplSum' : 'termSum' });
+  var list = h('div', { class: 'pt-list', id: TM && TM.tpl ? 'tplTerms' + TM.sfx : only ? 'payCondTerms' : 'hubTerms' }), pctEl = [], amtEl = [];
+  var sumEl = h('span', { id: TM && TM.tpl ? 'tplSum' + TM.sfx : 'termSum' });
   /* bản 187: văn bản lệch với điều kiện mặc định (dự án > khách) → 1 dòng vàng, bấm 1 nút để lấy lại theo mặc định */
   var tpl = !!(TM && TM.tpl);      // bản 196: các đợt mẫu ở Khách hàng / Dự án — chưa có văn bản: không giá trị, không ngày cụ thể
   var pdef = only && TM ? (H && H.pay_def) || TM.def || null : null, defEl = pdef && pdef.use ? h('div', { class: 'card tkchk warn', id: 'payDiff', hidden: true, style: 'margin:0 0 8px' }) : null;
@@ -7634,7 +7695,7 @@ function docMoneyFill(card, doc, H, reload, TM, mode) {
   var loose = gList.filter(function (g) { return !g.term_id || !tids[g.term_id]; });
   if (loose.length) list.appendChild(h('div', { class: 'pt-blk pt-loose' }, h('b', null, 'Bảo lãnh không theo đợt'), guarDivs(doc, loose, reload)));
   card.appendChild(list);
-  var addBtn = edit ? h('button', { type: 'button', id: tpl ? 'btnTplAdd' : 'btnTermAdd', class: 'pt-add', onclick: function () {
+  var addBtn = edit ? h('button', { type: 'button', id: tpl ? 'btnTplAdd' + TM.sfx : 'btnTermAdd', class: 'pt-add', onclick: function () {
     var has = function (k) { return terms.some(function (t) { return t.kind === k; }); };
     qpPop(addBtn, 'Thêm đợt', ['TU', 'TRUOC', 'DOT', 'QT', 'GL', ''].map(function (k) { var one = k && k !== 'TRUOC' && has(k); return { v: k, label: PT_KIND_LB[k], dis: one, sub: one ? 'đã có' : '' }; }), function (k) {
       var t = Object.assign({ tid: newTid(), name: k ? TERM_KIND_[k] : 'Đợt ' + (terms.length + 1), days: 30, base: 'deliv', remind: 7 }, TERM_KIND_DEF[k] || {}, PT_NEW[k] || {});

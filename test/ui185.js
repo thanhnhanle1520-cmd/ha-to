@@ -77,13 +77,12 @@ const SHOT = process.env.SHOT_DIR || '/tmp';
   T('HĐ: tủ trong nhà không vào phiếu (đã ra PO hết), còn tủ ngoài nhà 5 và bình 40', hr.length === 2 && hr[0][1] === '5' && hr[1][1] === '40', hr);
   await E(`document.querySelector('#btnDlDone').click()`); await sleep(300);
   await E(`(()=>{const q=[...document.querySelectorAll('table.le tbody [data-k=qty]')];q.forEach((e,i)=>{e.value=i===2?300:0;e.dispatchEvent(new Event('input',{bubbles:true}));e.dispatchEvent(new Event('change',{bubbles:true}))})})()`); await sleep(500);
-  await E(`(()=>{const b=[...document.querySelectorAll('.seg button,.seg label')].find(x=>x.textContent.trim()==='Đã giao');b.click()})()`); await sleep(200);
-  const save = () => E(`[...document.querySelectorAll('button.pri')].find(b=>b.textContent.trim()==='Lưu').click()`); await save(); await sleep(1500);
-  T('hỏi "Giao vượt khối lượng hợp đồng", nêu số HĐ 377, đã giao 156, vượt 79', /Giao vượt khối lượng hợp đồng/.test(await E(`document.querySelector('#modals').textContent`)) && /có 377, đã giao 156 .*sẽ vượt 79/.test(await E(`document.querySelector('#overAsk').textContent`)), await E(`document.querySelector('#modals').textContent`));
+  const save = () => E(`document.querySelector('#btnGiao').click()`); await save(); await sleep(1500); console.log('TOAST', await E(`[...document.querySelectorAll('#toasts>*')].map(x=>x.textContent).join('|')+' # '+[...document.querySelectorAll('table.le tbody [data-k=qty]')].map(x=>x.value)`)); console.log('TOAST', await E(`[...document.querySelectorAll('#toasts>*')].map(x=>x.textContent).join('|')+' # '+[...document.querySelectorAll('table.le tbody [data-k=qty]')].map(x=>x.value)`));
+  T('hỏi "Giao vượt khối lượng hợp đồng", nêu số HĐ 377, đã giao 156, vượt 79', /Giao vượt khối lượng hợp đồng/.test(await E(`document.querySelector('#modals').textContent`)) && /có 377, đã giao 156 .*sẽ vượt 79/.test(await E(`document.querySelector('#giaoAsk').textContent`)), await E(`document.querySelector('#modals').textContent`));
   await pg.shot(SHOT + '/s185_3_giao_trung.png');
-  await E(`document.querySelector('#btnOverOk').click()`); await sleep(400);
-  T('chưa ghi lý do thì chưa lưu', await E(`!!document.querySelector('#overAsk')`));
-  await E(`document.querySelector('#overWhy').value='Khách đổi thêm, chờ phụ lục';document.querySelector('#btnOverOk').click()`); await sleep(1800);
+  await E(`document.querySelector('#btnGiaoOk').click()`); await sleep(400);
+  T('chưa ghi lý do thì chưa lưu', await E(`!!document.querySelector('#giaoAsk')`));
+  await E(`document.querySelector('#giaoWhy').value='Khách đổi thêm, chờ phụ lục';document.querySelector('#btnGiaoOk').click()`); await sleep(1800);
   T('ghi lý do → lưu, lý do vào nhật ký', /Khách đổi thêm, chờ phụ lục/.test(await E(`JSON.stringify(readTable_('AUDIT').slice(-6))`)), await E(`document.querySelector('#modals').textContent.slice(0,200)`));
 
   console.log('— 5. sw.js: cả bộ tệp cùng một bản');

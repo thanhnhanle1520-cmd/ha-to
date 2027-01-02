@@ -3587,13 +3587,14 @@ ACTIONS.convertQuote = function (u, p) {
     RT = { user: RT.user, ss: RT.ss };
     var q = readTable_('QUOTES').filter(function (x) { return x.id === p.quote_id; })[0];
     if (!q) throw new Error('Không tìm thấy báo giá.');
-    var type = p.type;
+    var type = p.type, okD = function (v) { var d = new Date(v + 'T00:00:00Z'); return /^\d{4}-\d\d-\d\d$/.test(v) && !isNaN(d) && d.toISOString().slice(0, 10) === v; }, sign = String(p.sign_date || '').slice(0, 10) || today_(), eta = p.delivery_date == null ? null : String(p.delivery_date).slice(0, 10);      // bản 218: ngày ký / ngày PO, ngày giao dự kiến điền lúc chuyển; không gửi → hôm nay, tính theo báo giá như cũ
+    if (!okD(sign) || eta && !okD(eta)) throw new Error('Ngày ký / ngày PO hoặc ngày giao dự kiến không hợp lệ.');
     (Array.isArray(p.tasks) ? p.tasks : []).forEach(function (t) { var e = String(t && t.end_date || '').slice(0, 10), dt = new Date(e + 'T00:00:00Z'); if (String(t && t.title || '').trim() && (!/^\d{4}-\d\d-\d\d$/.test(e) || isNaN(dt) || dt.toISOString().slice(0, 10) !== e)) throw new Error('Chọn hạn cho việc "' + t.title + '".'); });      // bản 209: kiểm trước khi tạo văn bản
     var qi = quoteToItems_(q, p.balance, p.disc_round), items = qi.items, bal = qi.bal, dsc = { disc: qi.disc, diff: qi.disc_diff };      // bản 38 cân chi phí · bản 40 giảm giá tổng trừ vào đơn giá · bản 180 gom một chỗ
     var qc = custOfQuote_(q), hdsC = hdByDate_((index_().docsByProject[q.project_id] || []).filter(function (d) { return d.type === 'HD' && custOfDoc_(d) === qc; }));
     var hdOfC = hdsC.filter(function (d) { return d.id === (p.parent_id || p.parent_pick); })[0] || (hdsC.length === 1 ? hdsC[0] : null);      // bản 139: nhiều HĐ → hỏi chọn
     if (type !== 'HD' && !hdOfC && hdsC.length > 1) return askQ_({ key: 'parent_pick', title: (type === 'PO' ? 'PO' : 'Phụ lục') + ' thuộc Hợp đồng nào?', lines: ['Dự án có ' + hdsC.length + ' Hợp đồng của khách này:'], opts: hdsC.map(function (d, i) { return { label: hdLabel_(d), pri: !i, set: { parent_pick: d.id } }; }) });
-    var rec = Object.assign({ type: type, project_id: q.project_id, customer_id: qc, parent_id: p.parent_id || (hdOfC ? hdOfC.id : ''), source_quote_id: q.id, vat_pct: q.vat_pct, sign_date: today_(), terms: type === 'HD' ? [{ name: 'Đợt 1', pct: 100, days: 30 }] : [], doc_no: p.doc_no || '' }, quoteDocTerms_(q, type, today_()));      // bản 133
+    var rec = Object.assign({ type: type, project_id: q.project_id, customer_id: qc, parent_id: p.parent_id || (hdOfC ? hdOfC.id : ''), source_quote_id: q.id, vat_pct: q.vat_pct, sign_date: sign, terms: type === 'HD' ? [{ name: 'Đợt 1', pct: 100, days: 30 }] : [], doc_no: p.doc_no || '' }, quoteDocTerms_(q, type, sign), eta == null ? null : { delivery_date: eta });      // bản 133
     /* bản 187: điều kiện thanh toán: DA (riêng dự án, p.pay_own = điều kiện mới nhập) · KH · BG; bỏ trống = tự lấy theo thứ tự dự án > khách > báo giá */
     var pd = payDef_(type, qc, q.project_id), own = null;
     if (pd) { own = p.pay_src === 'DA' && p.pay_own ? payCondClean_(p.pay_own) : null;
