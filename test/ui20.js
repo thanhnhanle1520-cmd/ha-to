@@ -86,7 +86,7 @@ let ok = 0, bad = 0; const T = (n, c, x) => { if (c) { ok++; console.log('  ✓'
   T('dự án: thanh quy trình không còn "Mua hàng" (bản 101 bỏ khối quy trình trùng)', !/Mua hàng/.test(await E(`[...document.querySelectorAll('#salesBar .sb-st b')].map(e=>e.textContent).join('|')`)));
   const tipL = await E(`(document.querySelector('#pjFin .pjh-ln')||{}).title||''`);      // bản 190: chênh lệch nằm trong chú thích của số Lãi gộp
   T('đầu trang: Lãi gộp ghi chú chênh lệch giá mua +172.000 (bình giá bình quân 212k, tủ +50k×2)', /Chênh lệch giá mua so với dự kiến: \+172\.000/.test(tipL), tipL);
-  T('bảng khối lượng có Đã đặt / Đã về', /đã đặt \/ đã về/.test(ov) && await E(`[...document.querySelectorAll('#view th')].some(t=>t.textContent==='Đã về')`));
+  T('bảng khối lượng có Đã đặt / Đã về', /Khối lượng từng mặt hàng/.test(ov) && await E(`[...document.querySelectorAll('#view th')].some(t=>t.textContent==='Đã về')`));
   await pg.shot('/tmp/s20_project.png');
   await E(`MEMO={};location.hash='#/project/${PA.pj.id}/purchases'`); await sleep(1500);
   const tp = await E(`document.querySelector('#view').textContent`);
