@@ -1,4 +1,5 @@
 // Bản 202: Dashboard 3 tab trên màn hình: chuyển kỳ, chỉ số biểu đồ, bảng số, bảng khách, vận hành, nhập số năm trước (dán Excel), in, hình, Excel
+process.env.HATO_TEST_DATE = '2026-12-20';
 const { launch, open } = require('./cdp'); const fs = require('fs'); const sleep = ms => new Promise(r => setTimeout(r, ms));
 let ok = 0, bad = 0; const T = (n, c, x) => { if (c) { ok++; console.log('  ✓', n); } else { bad++; console.log('  ✗ FAIL:', n, JSON.stringify(x === undefined ? '' : x).slice(0, 700)); } };
 let C0;

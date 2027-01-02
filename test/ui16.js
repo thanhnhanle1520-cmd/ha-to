@@ -1,4 +1,5 @@
 // Bản 16: định nghĩa tài chính (doanh thu = hàng đã giao) · danh sách dự án · trang dự án (tài chính + quy trình) · Dashboard
+process.env.HATO_TEST_DATE = '2026-12-20';
 const { launch, open } = require('./cdp'); const sleep = ms => new Promise(r => setTimeout(r, ms));
 let ok = 0, bad = 0; const T = (n, c, x) => { if (c) { ok++; console.log('  ✓', n); } else { bad++; console.log('  ✗ FAIL:', n, JSON.stringify(x === undefined ? '' : x).slice(0, 400)); } };
 (async () => {

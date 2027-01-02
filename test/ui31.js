@@ -1,5 +1,6 @@
 // Bản 31: Tờ khai nhập khẩu — đọc file ECUS (mẫu GIẢ test/fixtures/tk_ecus_mau.xlsx), kiểm tra chéo, ghép mã, gắn HĐ/PO → giá vốn,
 // gắn từ trang HĐ, báo cáo thuế NK, DS xuất hóa đơn, cảnh báo trùng thuế NK, xóa tờ khai bỏ giá vốn
+process.env.HATO_TEST_DATE = '2026-12-20';
 const { launch, open } = require('./cdp'); const fs = require('fs'), path = require('path'); const sleep = ms => new Promise(r => setTimeout(r, ms));
 let ok = 0, bad = 0; const T = (n, c, x) => { if (c) { ok++; console.log('  ✓', n); } else { bad++; console.log('  ✗ FAIL:', n, JSON.stringify(x === undefined ? '' : x).slice(0, 600)); } };
 const SHOT = process.env.SHOT_DIR || '/tmp';

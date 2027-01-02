@@ -1,4 +1,5 @@
 // Bản 122: nút "Gửi quyết toán ▾" (ảnh Zalo / PNG / Excel / In, Xem trước) → hộp xác nhận → gửi + khóa; Sửa (lý do, .R1); Đã thanh toán; ảnh mẫu A.
+process.env.HATO_TEST_DATE = '2026-12-20';
 const { launch, open } = require('./cdp'); const fs = require('fs'); const sleep = ms => new Promise(r => setTimeout(r, ms));
 let ok = 0, bad = 0; const T = (n, c, x) => { if (c) { ok++; console.log('  ✓', n); } else { bad++; console.log('  ✗ FAIL:', n, JSON.stringify(x === undefined ? '' : x).slice(0, 700)); } };
 const SHOT = process.env.SHOT_DIR || '/tmp';

@@ -1,4 +1,5 @@
 // Bản 204 — giao diện: địa chỉ + điểm giao ở cửa sổ Dự án; tự điền BG, HĐ, phiếu giao, xuất xưởng; chọn điểm giao có nhãn
+process.env.HATO_TEST_DATE = '2026-12-20';
 const { launch, open } = require('./cdp'); const sleep = ms => new Promise(r => setTimeout(r, ms));
 const { build } = require('./giao63');
 let ok = 0, bad = 0; const T = (n, c, x) => { if (c) { ok++; console.log('  ✓', n); } else { bad++; console.log('  ✗ FAIL:', n, JSON.stringify(x === undefined ? '' : x).slice(0, 700)); } };

@@ -3488,7 +3488,7 @@ document.addEventListener('mousedown', function (e) { var t = e.target; DL_.was 
 document.addEventListener('click', function (e) { var t = e.target; if (t.tagName !== 'INPUT' || !t.hasAttribute('data-dl')) return; if (DL_.inp === t) return dlClose(); if (!t.closest('table.le:not(.le-fit)') || DL_.was || e.offsetX > t.clientWidth - 20) dlOpen(t, true); });
 document.addEventListener('input', function (e) { var t = e.target; if (!DL_.skip && t.tagName === 'INPUT' && t.hasAttribute('data-dl') && document.activeElement === t) dlOpen(t, !t.value.trim()); });
 document.addEventListener('keydown', function (e) {
-  var t = e.target; if (!t.hasAttribute || !t.hasAttribute('data-dl') || e.ctrlKey || e.metaKey || e.altKey || e.isComposing) return; var k = e.key;
+  var t = e.target; if (!t.hasAttribute || !t.hasAttribute('data-dl') || e.ctrlKey || e.metaKey || e.shiftKey || e.isComposing) return; var k = e.key; if (!DL_.box && !e.altKey && t.closest('table.le:not(.le-fit)')) return;      // bảng dòng hàng: ↑ ↓ chuyển ô như Excel, Alt+↓ mới mở danh sách
   if (k === 'ArrowDown' || k === 'ArrowUp') {
     if (!DL_.box) dlOpen(t, true); if (!DL_.box) return; e.preventDefault(); e.stopPropagation();
     var it = DL_.box.querySelectorAll('.cb-it'); DL_.cur = DL_.cur < 0 && k === 'ArrowUp' ? it.length - 1 : (DL_.cur + (k === 'ArrowDown' ? 1 : -1) + it.length) % it.length; it.forEach(function (x, i) { x.classList.toggle('hi', i === DL_.cur); }); it[DL_.cur].scrollIntoView({ block: 'nearest' });
