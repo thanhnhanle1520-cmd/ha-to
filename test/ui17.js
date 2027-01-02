@@ -7,7 +7,7 @@ let ok = 0, bad = 0; const T = (n, c, x) => { if (c) { ok++; console.log('  ✓'
   await A('save', { table: 'customers', rec: { name: 'Khách cũ', tax_code: '0300000001' } }); await E('reloadLookups()');
   console.log('— Form chuẩn');
   await E(`MEMO={};location.hash='#/customers'`); await sleep(1000);
-  await E(`[...document.querySelectorAll('#acts button')].find(b=>/\\+ Khách hàng/.test(b.textContent)).click()`); await sleep(500);
+  await E(`[...document.querySelectorAll('#acts button,#view .bar2 button')].find(b=>/\\+ Khách hàng/.test(b.textContent)).click()`); await sleep(500);
   T('form khách có mục "Thông tin thêm" thu gọn', await E(`(()=>{const d=document.querySelector('.ov details.fmore');return !!d && !d.open && /Thông tin thêm \\(4 mục\\)/.test(d.textContent)})()`));
   await E(`[...document.querySelectorAll('.ov button')].find(b=>b.textContent==='Lưu khách hàng').click()`); await sleep(300);
   T('bỏ trống tên → báo lỗi ngay dưới ô, không đóng form', await E(`!!document.querySelector('.ov label.bad .ferr') && /Bắt buộc nhập tên khách hàng/.test(document.querySelector('.ov .ferr').textContent)`));

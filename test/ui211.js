@@ -72,7 +72,7 @@ let ok = 0, bad = 0; const T = (n, c, x) => { if (c) { ok++; console.log('  ✓'
   T('trùng tên: hỏi, có nút Dùng', await E(`[...document.querySelectorAll('#dupBox button')].map(b=>b.textContent).join()`) === 'Dùng'); await click('#dupBox button', 900);
   T('bấm Dùng: chọn dự án đã có, không tạo thêm', await E(`!document.querySelector('#modals .ov')&&/Kho lạnh Mẫu/.test(${fld('Dự án')}.querySelector('.ss-in').value)&&S.projects.filter(p=>p.name.trim()==='Kho lạnh Mẫu').length===1`));
   await go('#/doc/new?type=PO'); await save(); T('PO mới: báo ở ô Dự án', (await E(`[...document.querySelectorAll('#view .bad .ferr')].map(x=>x.textContent)`)).includes('Chọn dự án, hoặc gõ tên để tạo mới'), await toastT());
-  await go('#/quotes'); await E(`[...document.querySelectorAll('#acts button')].find(b=>/Báo giá/.test(b.textContent)).click()`); await sleep(300); await E(`[...document.querySelectorAll('#modals .mf button')].find(b=>b.textContent==='Tiếp tục').click()`); await sleep(200);
+  await go('#/quotes'); await E(`[...document.querySelectorAll('#acts button,#view .bar2 button.pri')].find(b=>/Báo giá/.test(b.textContent)).click()`); await sleep(300); await E(`[...document.querySelectorAll('#modals .mf button')].find(b=>b.textContent==='Tiếp tục').click()`); await sleep(200);
   T('hộp chọn dự án: báo dưới ô, có mục tạo mới', await tx('#modals .ferr') === 'Chọn dự án, hoặc gõ tên để tạo mới' && await E(`document.querySelectorAll('#modals .ss-in').length===2`));
 
   console.log('4. Màn hình nhỏ');

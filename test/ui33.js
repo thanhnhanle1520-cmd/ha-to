@@ -106,7 +106,7 @@ const SHOT = process.env.SHOT_DIR || '/tmp';
   const du = (await A('catalogDupes', {})).data;
   T('Tìm mã trùng: nhóm SP0002 + ' + d1 + ' (cùng model + hãng) và SP0001 + ' + d2, du.some(x => x.items.map(i => i.code).sort().join() === ['SP0002', d1].sort().join()) && du.some(x => x.items.map(i => i.code).sort().join() === ['SP0001', d2].sort().join()), du.map(x => [x.by, x.items.map(i => i.code)]));
   await E(`MEMO={};PL_ST=null;route()`); await sleep(1500);
-  await E(`document.querySelector('#btnPlDupes').click()`); await sleep(1200);
+  await E(`(async()=>{document.querySelector('#btnPlMore').click();await new Promise(r=>setTimeout(r,200));document.querySelector('#btnPlDupes').click()})()`); await sleep(1200);
   T('bấm "Tìm mã trùng" → modal liệt kê nhóm, có cột "đang dùng / chưa dùng"', await E(`document.querySelectorAll('.md .plgrp').length>=2 && /chưa dùng/.test(document.querySelector('.md').textContent) && /dùng: /.test(document.querySelector('.md').textContent)`));
   await pg.shot(SHOT + '/s33_5_tim_ma_trung.png');
   await E(`(()=>{const gp=[...document.querySelectorAll('.md .plgrp')].find(x=>x.textContent.indexOf('${d1}')>=0);gp.querySelector('input[aria-label="Giữ lại SP0002"]').click();gp.querySelector('button.pri').click()})()`); await sleep(400);
