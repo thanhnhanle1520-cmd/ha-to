@@ -335,7 +335,7 @@ function periodFilter(rows, q, getDate, base) {
   return { rows: out, note: h('div', { class: 'card pfnote' }, h('span', null, 'Đang lọc theo kỳ ' + D(q.from) + ' – ' + D(q.to) + ' (mở từ Dashboard): ' + out.length + ' dòng. '), h('a', { href: '#/' + base }, 'Bỏ lọc kỳ')) };
 }
 PAGES.quotes = function (p, q) {
-  setTitle('Báo giá', [S.perms.quotes.create ? h('button', { class: 'pri', onclick: function () { pickProject(function (pid) { go('quote/new?project=' + pid); }); } }, '+ Báo giá') : null,]);
+  setListTitle('Báo giá', [S.perms.quotes.create ? h('button', { class: 'pri', onclick: function () { pickProject(function (pid) { go('quote/new?project=' + pid); }); } }, '+ Báo giá') : null,]);
   return call('list', { table: 'quotes' }).then(function (rows) { var v = $('#view'), pf = periodFilter(rows, q, function (r) { return r.date; }, 'quotes'); v.innerHTML = ''; if (pf.note) v.appendChild(pf.note); v.appendChild(quotesTable(pf.rows, true)); });
 };
 function syncDocModal(qt, docs) {        // Cập nhật PO / HĐ / PL đã chuyển theo báo giá vừa lưu
@@ -795,7 +795,7 @@ function costBalanceModal(qt, opts) {
 
 /* ---- Hợp đồng / PO / Phụ lục HĐ ---- */
 PAGES.docs = function (p, q) {
-  setTitle('Hợp đồng / PO / Phụ lục HĐ', [S.perms.docs.create ? h('button', { class: 'pri', onclick: function () {
+  setListTitle('Hợp đồng / PO / Phụ lục HĐ', [S.perms.docs.create ? h('button', { class: 'pri', onclick: function () {
     pickProject(function (pid) {
       var P0 = by(S.projects, 'id')[pid] || {};
       safe(call('list', { table: 'docs', project_id: pid })).then(function (ds) {
@@ -1303,7 +1303,7 @@ function poPicker(doc, le, f) {
 
 /* ---- Giao hàng ---- */
 PAGES.deliveries = function () {
-  setTitle('Giao hàng', [S.perms.deliveries.create ? h('button', { class: 'pri', onclick: function () { go('delivery/new'); } }, '+ Phiếu giao hàng') : null]);
+  setListTitle('Giao hàng', [S.perms.deliveries.create ? h('button', { class: 'pri', onclick: function () { go('delivery/new'); } }, '+ Phiếu giao hàng') : null]);
   return call('list', { table: 'deliveries' }).then(function (rows) { var v = $('#view'); v.innerHTML = ''; v.appendChild(deliveriesTable(rows, true)); });
 };
 /* bản 68: gợi ý ô "Thời gian giao dự kiến" (gõ tay tự do) */

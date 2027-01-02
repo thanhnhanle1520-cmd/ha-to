@@ -22,7 +22,7 @@ function rfqColName(c) { return XlsxPatch.colName(c); }
 function rfqSrcLabel(rows) { rows = rows.slice().sort(function (a, b) { return a - b; }); if (rows.length === 1) return 'dòng ' + rows[0]; var cont = rows[rows.length - 1] - rows[0] + 1 === rows.length; return (cont ? 'dòng ' + rows[0] + '–' + rows[rows.length - 1] : 'dòng ' + rows.slice(0, 4).join(', ') + (rows.length > 4 ? '…' : '')) + ' (' + rows.length + ' dòng)'; }
 
 PAGES.rfqs = function () {
-  setTitle('Bản nhập Excel khách', [S.perms.quotes.create ? h('button', { class: 'pri', onclick: function () { go('rfq/new'); } }, '+ Nhập Excel khách') : null]);
+  setListTitle('Bản nhập Excel khách', [S.perms.quotes.create ? h('button', { class: 'pri', onclick: function () { go('rfq/new'); } }, '+ Nhập Excel khách') : null]);
   return call('rfqList', {}).then(function (rows) {
     var v = $('#view'); v.innerHTML = '';
     v.appendChild(table({ rows: rows, search: function (r) { return [r.code, r.file_name, r.project_name, r.project_code, r.quote_code].join(' '); }, onRow: function (r) { go('rfq/' + r.id); }, empty: 'Chưa có bản nhập nào. Bấm “+ Nhập Excel khách”.',

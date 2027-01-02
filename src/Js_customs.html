@@ -62,7 +62,7 @@ function tkFileInput() {
 /* ---- Danh sách tờ khai + báo cáo thuế NK ---- */
 PAGES.imports = function (p, q) {
   var tab = q.tab === 'report' ? 'report' : 'list', inp = tkFileInput(), v = $('#view');
-  setTitle('Tờ khai nhập khẩu', [S.perms.imports.create ? h('button', { class: 'pri', onclick: function () { inp.click(); } }, '+ Nhập file tờ khai') : null, inp]);
+  setListTitle('Tờ khai nhập khẩu', [S.perms.imports.create ? h('button', { class: 'pri', onclick: function () { inp.click(); } }, '+ Nhập file tờ khai') : null, inp]);
   var tabs = h('div', { class: 'tabs' }, [['list', 'Tờ khai'], ['report', 'Báo cáo thuế nhập khẩu']].map(function (t) { return h('a', { class: t[0] === tab ? 'on' : '', onclick: function () { go('imports' + (t[0] === 'list' ? '' : '?tab=' + t[0])); } }, t[1]); }));
   if (tab === 'report') return impReport(v, tabs);
   return call('importList', {}).then(function (rows) {

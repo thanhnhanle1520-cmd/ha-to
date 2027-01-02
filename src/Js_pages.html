@@ -277,7 +277,7 @@ PAGES.dashboard = function () {
     two.append(dashBox('Báo giá đã gửi: ' + N(a.sent), '', h('div', null, a.sent ? h('div', { class: 'dstk' }, part(a.won, DASH_C_.cur, 1), part(w, DASH_C_.ly), part(a.lost, GRY)) : h('div', { class: 'mut dnone' }, 'Kỳ này chưa gửi báo giá nào.'), a.sent ? dashLg([[DASH_C_.cur, 'Đã chốt'], [DASH_C_.ly, 'Đang chờ khách'], [GRY, 'Không chốt']]) : null,
       dashTb([['Quý'], ['Đã gửi', 'r'], ['Đã chốt', 'r'], ['Tỷ lệ chốt', 'r']], d.quarters.map(function (q) { var c = q.cur; return { c: ['Quý ' + q.n + '/' + d.year, q.future ? '' : N(c.sent), q.future ? '' : N(c.won), q.future ? '' : c.sent ? P(c.won / c.sent) : '—'] }; }), 'dq'))));
     var bl = d.backlog.rows, bb = h('div'), many = bl.length > 6, putB = function () {
-      bb.innerHTML = ''; bb.appendChild(bl.length ? dashTb([['Khách, HĐ / PO'], ['Còn phải giao', 'r'], ['Hẹn giao']], (many ? bl.slice(0, 6) : bl).map(function (r) { return { c: [h('span', null, h('a', { href: '#/doc/' + r.id }, r.no), h('div', { class: 'mut' }, [r.customer, r.project].filter(Boolean).join(' · '))), M(r.left), r.next ? D(r.next) : h('span', { class: 'mut' }, 'chưa hẹn')] }; }), 'dbl') : h('div', { class: 'mut dnone' }, 'Mọi HĐ, PO đã giao đủ.'));
+      bb.innerHTML = ''; bb.appendChild(bl.length ? dashTb([['Khách, HĐ / PO'], ['Còn phải giao', 'r'], ['Hẹn giao']], (many ? bl.slice(0, 6) : bl).map(function (r) { return { c: [h('span', null, h('a', { href: r.pid ? '#/project/' + r.pid + '/deliveries/' + r.id : '#/doc/' + r.id, title: 'Xem hàng chưa giao của ' + r.no }, r.no), h('div', { class: 'mut' }, [r.customer, r.project].filter(Boolean).join(' · '))), M(r.left), r.next ? D(r.next) : h('span', { class: 'mut' }, 'chưa hẹn')] }; }), 'dbl') : h('div', { class: 'mut dnone' }, 'Mọi HĐ, PO đã giao đủ.'));
       if (many) bb.appendChild(h('button', { class: 'mini', id: 'dBlMore', onclick: function () { many = false; putB(); } }, 'Xem đủ ' + bl.length + ' HĐ, PO'));
     }; putB();
     two.append(dashBox('Đã ký, chưa giao: ' + M(d.backlog.total), 'tính đến hôm nay, chưa VAT', bb)); view.appendChild(two);
@@ -480,11 +480,10 @@ function plDupesModal(done) {
 var PL_ST = null;
 PAGES.pricelist = function () {
   var ed = S.perms.pricelist.edit || S.perms.pricelist.create;
-  setTitle('Bảng giá', [ed ? h('button', { class: 'pri', onclick: function () { plEditModal(null, function (r) { meta = null; load(r && r.code); }, meta); } }, '+ Thêm hàng') : null,
+  setListTitle('Bảng giá', [ed ? h('button', { class: 'pri', onclick: function () { plEditModal(null, function (r) { meta = null; load(r && r.code); }, meta); } }, '+ Thêm hàng') : null,
     ed ? h('button', { onclick: function () { plImport(function () { meta = null; load(); }); } }, 'Nhập hàng loạt') : null,
-    ed ? h('button', { onclick: plDownloadTemplate }, 'Tải file mẫu') : null, h('button', { onclick: function () { plDownloadCurrent(); } }, 'Tải Bảng giá hiện tại'),
-    ed ? h('button', { onclick: function () { plCoefModal(function () { load(); }); } }, 'Hệ số') : null,
-    ed ? h('button', { id: 'btnPlDupes', onclick: function () { plDupesModal(function () { meta = null; load(); }); } }, 'Tìm mã trùng') : null]);
+    menuBtn('⋯', [ed ? { label: 'Hệ số giá bán', id: 'miPlCoef', fn: function () { plCoefModal(function () { load(); }); } } : null, ed ? { label: 'Tìm mã trùng', id: 'btnPlDupes', fn: function () { plDupesModal(function () { meta = null; load(); }); } } : null, ed ? { sep: true } : null,
+      ed ? { label: 'Tải file mẫu', fn: plDownloadTemplate } : null, { label: 'Tải Bảng giá hiện tại', fn: function () { plDownloadCurrent(); } }], { id: 'btnPlMore', title: 'Hệ số, tìm mã trùng, tải file', 'aria-label': 'Thêm thao tác bảng giá' }, true)]);
   // st giữ bộ lọc / trang đang xem cả khi trang vẽ lại (PL_ST chỉ xóa khi mở Bảng giá từ menu)
   var view = $('#view'), st = PL_ST || (PL_ST = { q: '', brand: '', group: '', page: 1 }), host = h('div'), meta = null;
   function load(hl) {
@@ -496,7 +495,7 @@ PAGES.pricelist = function () {
         view.appendChild(h('div', { class: 'bar2' }, h('input', { type: 'search', value: st.q, placeholder: 'Tìm theo tên, model, hãng, size, quy cách…', oninput: debounce(function (e) { st.q = e.target.value; st.page = 1; load(); }, 300) }),
           sel(r.brands.map(function (b) { return [b, b]; }), st.brand, function (e) { st.brand = e.target.value; st.page = 1; load(); }, 'Tất cả hãng'),
           sel(r.groups.map(function (b) { return [b, b]; }), st.group, function (e) { st.group = e.target.value; st.page = 1; load(); }, 'Tất cả nhóm'),
-          h('span', { class: 'sp' }), h('button', { id: 'btnPlXls', type: 'button', title: 'Xuất Excel các mặt hàng đang lọc (theo ô tìm, hãng, nhóm). Không lọc thì xuất cả bảng giá.', onclick: function () { plDownloadCurrent(st); } }, 'Excel')));
+          h('span', { class: 'sp' }), h('button', { id: 'btnPlXls', type: 'button', title: 'Xuất Excel các mặt hàng đang lọc (theo ô tìm, hãng, nhóm). Không lọc thì xuất cả bảng giá.', onclick: function () { plDownloadCurrent(st); } }, 'Excel'))); if (S.barActs && !S.barActs.host) barActsInto(view.querySelector('.bar2'));
         view.appendChild(host);
       }
       host.innerHTML = '';
@@ -551,7 +550,7 @@ function customerModal(c, done) {
 }
 PAGES.customers = function () {
   var acts = [S.perms.customers.create ? h('button', { onclick: function () { importCustomers(route); } }, 'Nhập file') : null, S.perms.customers.create ? h('button', { class: 'pri', onclick: function () { customerModal(null, route); } }, '+ Khách hàng') : null];
-  setTitle('Khách hàng', acts);
+  setListTitle('Khách hàng', acts);
   return call('list', { table: 'customers' }).then(function (rows) {
     var v = $('#view'); v.innerHTML = '';
     var dash = function (x) { return x ? x : h('span', { class: 'mut' }, '—'); };
