@@ -1715,7 +1715,7 @@ PAGES.delivery = function (p, q) {
         var blank = function (l) { return l.doc_item_id && !(num(l.qty) > 0) && num(leftOfL(l)) > 0; }, ars = [], fillQ = function (a) { le.step(a == null ? 'Đã điền hết phần còn lại' : 'Đã điền hết khu vực ' + (a || 'chưa ghi'), function () { lines.forEach(function (l) { if (blank(l) && (a == null || arL(l) === a)) l.qty = leftOfL(l); }); }); };
         if (!towers.length && lines.some(function (l) { return l.doc_item_id; })) {
           lines.forEach(function (l) { if (l.doc_item_id && ars.indexOf(arL(l)) < 0) ars.push(arL(l)); });
-          more.appendChild(h('button', { type: 'button', id: 'btnDlAll', title: 'Dòng chưa gõ số: điền bằng số còn lại', onclick: function () { fillQ(null); } }, 'Điền hết phần còn lại'));
+          more.appendChild(h('button', { type: 'button', id: 'btnDlAll', title: 'Dòng chưa gõ số: điền bằng số còn lại', onclick: function () { fillQ(null); } }, 'Điền hết', h('span', { class: 'hide-sm' }, '\u00a0phần còn lại')));
           if (ars.length > 1) { var fb = h('button', { type: 'button', id: 'btnDlArea', onclick: function () { qpPop(fb, 'Điền hết theo khu vực', ars.map(function (a) { var n = lines.filter(function (l) { return arL(l) === a && blank(l); }).length; return { v: a || ' ', label: a || 'Chưa ghi khu vực', sub: n ? n + ' dòng chưa gõ SL' : 'đã gõ hết', dis: !n }; }), function (v0) { fillQ(v0.trim()); }); } }, 'Điền theo khu vực ▾'); more.appendChild(fb); }
           more.appendChild(h('button', { type: 'button', id: 'btnDlClear', onclick: function () { le.step('Đã xóa hết SL giao', function () { lines.forEach(function (l) { if (l.doc_item_id) l.qty = ''; }); }); } }, 'Xóa hết SL'));
         }

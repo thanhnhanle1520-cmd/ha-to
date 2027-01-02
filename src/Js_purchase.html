@@ -11,8 +11,8 @@ PAGES.suppliers = function (p, q) {
   return call('supplierList', {}).then(function (rows) {
     var v = $('#view'); v.innerHTML = '';
     v.appendChild(table({ rows: rows, empty: 'Chưa có nhà cung cấp nào.', search: function (r) { return [r.code, r.name, r.tax_code, r.contact, r.phone].join(' '); },
-      cols: [{ k: 'code', label: 'Mã' }, { k: 'name', label: 'Tên nhà cung cấp', max: 40, fmt: function (r) { return h('span', { title: r.address || '' }, r.name); } }, { k: 'tax_code', label: 'MST', fmt: function (r) { return r.tax_code || '—'; } },
-        { k: 'contact', label: 'Người liên hệ', fmt: function (r) { return r.contact || '—'; } }, { k: 'phone', label: 'Điện thoại', fmt: function (r) { return r.phone ? h('a', { href: 'tel:' + r.phone, onclick: function (e) { e.stopPropagation(); } }, r.phone) : '—'; } },
+      cols: [{ k: 'code', label: 'Mã', m: 'f' }, { k: 'name', label: 'Tên nhà cung cấp', max: 40, m: 't', fmt: function (r) { return h('span', { title: r.address || '' }, r.name); } }, { k: 'tax_code', label: 'MST', fmt: function (r) { return r.tax_code || '—'; } },
+        { k: 'contact', label: 'Người liên hệ', fmt: function (r) { return r.contact || '—'; } }, { k: 'phone', label: 'Điện thoại', m: 'v', fmt: function (r) { return r.phone ? h('a', { href: 'tel:' + r.phone, onclick: function (e) { e.stopPropagation(); } }, r.phone) : '—'; } },
         { k: 'n_purchases', label: 'Số đơn mua', cls: 'r' }],
       onRow: function (r) { supplierModal(r, route); } }));
     var pick = q && q.id && rows.filter(function (r) { return r.id === q.id; })[0];   // bản 52: mở từ Tìm nhanh
@@ -45,10 +45,10 @@ function puOrdered(r, back) { toast('Đã đặt ' + r.purchase.code + (r.cost_f
 
 /* ---- Danh sách đơn mua ---- */
 function purchasesTable(rows, showProjects) {
-  var cols = [{ k: 'code', label: 'Mã ĐM' }, { k: 'supplier_name', label: 'Nhà cung cấp', max: 30 }, { k: 'order_date', label: 'Ngày đặt', x: 1, fmt: function (r) { return D(r.order_date); } }, { k: 'eta', label: 'Dự kiến về', fmt: function (r) { return D(r.eta); } }];
-  if (showProjects) cols.push({ k: 'project_codes', label: 'Dự án', max: 30 });
-  cols.push({ k: 'value', label: 'Giá trị (chưa VAT)', cls: 'r', fmt: function (r) { return M(r.value); } }, { k: 'received_pct', label: 'Đã về', cls: 'r', fmt: function (r) { return r.disp_status === 'NHAP' || r.disp_status === 'HUY' ? '' : P(r.received_pct); } },
-    { k: 'disp_status', label: 'Trạng thái', val: function (r) { return PUR_ST[r.disp_status]; }, fmt: function (r) { return purBadge(r.disp_status); } }, clipCol(1));
+  var cols = [{ k: 'code', label: 'Mã ĐM', m: 't' }, { k: 'supplier_name', label: 'Nhà cung cấp', max: 30, m: 's' }, { k: 'order_date', label: 'Ngày đặt', x: 1, fmt: function (r) { return D(r.order_date); } }, { k: 'eta', label: 'Dự kiến về', m: 'f', ml: 'Dự kiến về ', fmt: function (r) { return D(r.eta); } }];
+  if (showProjects) cols.push({ k: 'project_codes', label: 'Dự án', max: 30, m: 's' });
+  cols.push({ k: 'value', label: 'Giá trị (chưa VAT)', cls: 'r', m: 'v', fmt: function (r) { return M(r.value); } }, { k: 'received_pct', label: 'Đã về', cls: 'r', fmt: function (r) { return r.disp_status === 'NHAP' || r.disp_status === 'HUY' ? '' : P(r.received_pct); } },
+    { k: 'disp_status', label: 'Trạng thái', m: 'b', val: function (r) { return PUR_ST[r.disp_status]; }, fmt: function (r) { return purBadge(r.disp_status); } }, clipCol(1));
   return table({ rows: rows, cols: cols, empty: 'Chưa có đơn mua nào.', search: function (r) { return [r.code, r.supplier_name, r.project_codes, r.note].join(' '); },
     filters: [{ label: 'Mọi trạng thái', opts: Object.keys(PUR_ST).map(function (k) { return [k, PUR_ST[k]]; }), get: function (r) { return r.disp_status; } }],
     onRow: function (r) { go('purchase/' + r.id); } });
