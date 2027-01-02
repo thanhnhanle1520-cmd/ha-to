@@ -66,8 +66,8 @@ const NOTOAST = pg => pg.ev(`document.querySelectorAll('.toast').forEach(x=>x.re
   await NOTOAST(pg); await pg.shot(SHOT + '/ui55_msg_ncc.png');
   await E(`document.querySelector('#modals .ov:last-child').remove()`);
   await btn('#btnPuCopy'); await sleep(400); await okBtn(); await sleep(1500);
-  const np = await E(`({h:location.hash,st:${FI('Trạng thái')}.value,rows:document.querySelectorAll('#view table.t tbody tr').length})`);
-  T('nhân bản đơn mua → mở đơn mới, trạng thái Nháp', /purchase\/PU/.test(np.h) && np.h.indexOf(pu.id) < 0 && np.st === 'NHAP', np);
+  const np = await E(`({h:location.hash,st:(document.querySelector('#puHead .badge')||{}).textContent,rows:document.querySelectorAll('#view table.t tbody tr').length})`);
+  T('nhân bản đơn mua → mở đơn mới, trạng thái Nháp', /purchase\/PU/.test(np.h) && np.h.indexOf(pu.id) < 0 && /Nháp/.test(np.st), np);
 
   console.log('— 3. Giao hàng: tin Zalo');
   const dv = (await A('save', { table: 'deliveries', rec: { project_id: p1.id, date: await add(2), status: 'NHAP', place: 'Cổng số 2, Trường tiểu học Lạc Hồng', receiver: 'Anh Tùng 0909 000 111', deliverer: 'Tài xế Minh' }, items: [{ doc_id: hd.id, doc_item_id: hdIts[0].id, name: 'Bình chữa cháy bột ABC 4kg', model: 'MFZL4', unit: 'Bình', qty: 6 }], force: true })).data.delivery;
