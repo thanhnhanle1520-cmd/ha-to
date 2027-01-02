@@ -68,6 +68,10 @@ let ok = 0, bad = 0; const T = (n, c, x) => { if (c) { ok++; console.log('  ✓'
   T('sửa giá mua → hiện chênh lệch +50.000', /\+50\.000/.test(await E(`document.querySelector('#view tbody').textContent`)));
   await E(`[...document.querySelectorAll('#acts button')].find(b=>b.textContent==='Lưu').click()`); await sleep(2500);
   T('lưu → mở trang đơn mua vừa tạo', /^#\/purchase\/PU/.test(await E('location.hash')) && /Còn chờ về/.test(await E(`document.querySelector('#view').textContent`)), await E('location.hash'));
+  /* bản 219: Lưu = nháp, chưa ghi hàng về; bấm Đặt hàng + xác nhận mới là đã đặt */
+  T('bản 219: lưu xong là Nháp, không có thanh trạng thái, chưa cho ghi hàng về', /Nháp/.test(await E(`document.querySelector('#puHead').textContent`)) && await E(`!document.querySelector('#puHead .seg')&&![...document.querySelectorAll('#view button')].some(b=>b.textContent==='+ Đợt hàng về')`));
+  await E(`document.querySelector('#btnPuOrder').click()`); await sleep(500); T('hộp xác nhận đặt hàng nêu NCC và tổng có VAT', /tổng có VAT/.test(await E(`document.querySelector('#puAsk').textContent`)));
+  await E(`document.querySelector('#btnPuOk').click()`); await sleep(2500);
   await E(`[...document.querySelectorAll('#view button')].find(b=>b.textContent==='+ Đợt hàng về').click()`); await sleep(800);
   const RI = n => `[...document.querySelectorAll('.ov tbody tr')].find(t=>/${n}/.test(t.textContent)).querySelector('input')`;
   T('hộp đợt hàng về: mặc định về đủ phần còn chờ (bình 4, tủ 5)', await E(`${RI('Bình')}.value`) === '4' && await E(`${RI('Tủ')}.value`) === '5');

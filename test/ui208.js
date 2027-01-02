@@ -29,7 +29,7 @@ let ok = 0, bad = 0; const T = (n, c, x) => { if (c) { ok++; console.log('  ✓'
 
   console.log('— 2. Bảng báo giá: gõ như Excel');
   await go('#/quote/new?project=' + pj.id);
-  T('thanh nhập: ô tìm, Dán bảng Excel, Chép ra Excel, Bảng / Từng dòng, Trường hiển thị', await E(`['#btnQImp','#btnCopyX','#btnLeTbl','#btnLeRow','#btnLeCols'].every(s=>{const e=document.querySelector('.le-bar '+s);return e&&e.offsetParent})&&document.querySelector('.le-pk input').placeholder==='Gõ tên hàng, model để thêm dòng'`));
+  await E(`document.getElementById('btnLeTools').click()`); T('thanh nhập: ô tìm và Công cụ bảng có: Dán bảng Excel, Chép ra Excel, Bảng / Từng dòng, Trường hiển thị', await E(`['#btnQImp','#btnCopyX','#btnLeTbl','#btnLeRow','#btnLeCols'].every(s=>{const e=document.querySelector('.le-bar '+s);return e&&e.offsetParent})&&document.querySelector('.le-pk input').placeholder==='Gõ tên hàng, model để thêm dòng'`)); await E(`document.getElementById('btnLeTools').click()`);
   T('3 dòng trống đánh số tiếp ở cuối', await E(`[...document.querySelectorAll('.le-gn')].map(x=>x.textContent).join()`) === '1,2,3');
   await click(gh(0, 'name')); await type('Van A'); 
   T('gõ vào dòng trống → thành dòng thật, chữ đủ', await nL() === 1 && await V(0, 'name') === 'Van A', [await nL(), await V(0, 'name')]);
@@ -70,7 +70,7 @@ let ok = 0, bad = 0; const T = (n, c, x) => { if (c) { ok++; console.log('  ✓'
   function num(s) { return Number(String(s || '').replace(/\./g, '').replace(',', '.')); }
 
   console.log('— 5. Từng dòng');
-  const tot0 = await E(`LE_ACTIVE.total()`); await click(`document.getElementById('btnLeRow')`); await sleep(300);
+  const tot0 = await E(`LE_ACTIVE.total()`); await E(`document.getElementById('btnLeTools').click()`); await click(`document.getElementById('btnLeRow')`); await sleep(300);
   T('danh sách bên trái, bảng điền bên phải, bảng Excel ẩn', await E(`document.querySelector('.le-rv').offsetParent!==null&&document.querySelector('table.le').offsetParent===null&&document.querySelectorAll('.le-rvl tbody:first-of-type tr').length>=6`));
   await E(`document.querySelectorAll('.le-rvl tbody tr')[1].click()`); await sleep(200); T('bấm dòng 2 → "Dòng 2 / 6"', await E(`document.getElementById('lelnPos').textContent`) === 'Dòng 2 / 6');
   await click(`document.getElementById('leln_qty')`); await type('30'); await key('Enter'); T('Enter sang ô kế, SL vào danh sách', await E(`LE_ACTIVE.lines()[1].qty`) === 30 && await E(`document.querySelectorAll('.le-rvl tbody tr')[1].cells[2].textContent`) === '30' && await E(`document.activeElement.id`) !== 'leln_qty', await E(`document.activeElement.id`));
@@ -80,11 +80,11 @@ let ok = 0, bad = 0; const T = (n, c, x) => { if (c) { ok++; console.log('  ✓'
   await E(`LE_ACTIVE.undo()`); await sleep(150); T('hoàn tác dùng được ở Từng dòng', !(await E(`LE_ACTIVE.lines()[1].note`)), await E(`LE_ACTIVE.lines()[1].note`));
   await E(`LE_ACTIVE.undo()`); await sleep(150); T('tổng tiền đúng như trước khi sửa', await E(`LE_ACTIVE.total()`) === tot0, [await E(`LE_ACTIVE.total()`), tot0]);
   T('dòng tổng thanh toán hiện ở kiểu Từng dòng', await E(`/Tổng thanh toán/.test(document.querySelector('.le-rvt').textContent)`));
-  await click(`document.getElementById('btnLeTbl')`); await sleep(200); T('về Bảng: đủ dòng, tổng nằm lại dưới bảng', await E(`document.querySelector('table.le').offsetParent!==null&&/Tổng thanh toán/.test(document.querySelector('table.le tfoot').textContent)`));
+  await E(`document.getElementById('btnLeTools').click()`); await sleep(300); await click(`document.getElementById('btnLeTbl')`); await sleep(200); T('về Bảng: đủ dòng, tổng nằm lại dưới bảng', await E(`document.querySelector('table.le').offsetParent!==null&&/Tổng thanh toán/.test(document.querySelector('table.le tfoot').textContent)`));
 
   console.log('— 6. File Excel khác mẫu');
   const F = 'CÔNG TY CP CƠ ĐIỆN MẪU\nBẢNG KHỐI LƯỢNG MỜI CHÀO GIÁ\n\nMã hiệu CV\tDiễn giải công tác\tĐơn vị tính\tKL mời thầu\tĐG vật tư\tNhãn hiệu\tLưu ý\nI\tTẦNG HẦM\t\t\t\t\t\nPC.01\tBình chữa cháy bột ABC 8 kg\tBình\t24\t310,000\tHa To\t\nPC.02\tBình chữa cháy khí CO2 5 kg\tBình\t12\t690,000\tHa To\t\nII\tTẦNG 1\t\t\t\t\t\nPC.03\tĐèn thoát hiểm 1 mặt\tCái\t36\t165,000\t\tgiao trước\nPC.04\tĐèn chiếu sáng sự cố\tCái\t40\t215,000\t\t\n\tTỔNG CỘNG\t\t112\t\t\t';
-  await E(`document.querySelectorAll('.toast').forEach(x=>x.remove())`); await click(`document.getElementById('btnQImp')`); await sleep(300); await paste(`document.getElementById('qiPaste')`, F); await sleep(1500);
+  await E(`document.querySelectorAll('.toast').forEach(x=>x.remove())`); await E(`document.getElementById('btnQImp').click()`); await sleep(300); await paste(`document.getElementById('qiPaste')`, F); await sleep(1500);
   const info = () => E(`document.querySelector('.qinfo').textContent`), roles = () => E(`[...document.querySelectorAll('.qirc select')].map(s=>s.value).join()`);
   T('tóm tắt đúng: 4 dòng hàng, tiêu đề dòng 4, 2 khu vực, bỏ 1 dòng cộng', /^4 dòng hàng\. Tiêu đề ở dòng 4\. 2 dòng đưa vào Khu vực\. Bỏ 1 dòng cộng\./.test(await info()), await info());
   T('nhận cột: Diễn giải = Tên hàng, KL = SL, Nhãn hiệu = Hãng', await roles() === 'code,name,unit,qty,,brand,note', await roles());
@@ -109,17 +109,17 @@ let ok = 0, bad = 0; const T = (n, c, x) => { if (c) { ok++; console.log('  ✓'
   const it = [{ name: 'Tủ mẫu', unit: 'Cái', qty: 10, cost: 800000, coef: 1.25, price: 1000000, vat_line: 10, area: 'Tầng 1' }, { name: 'Bình mẫu', unit: 'Bình', qty: 5, cost: 200000, coef: 1.5, price: 300000, vat_line: 8 }];
   const q = (await A('save', { table: 'quotes', rec: { project_id: pj.id, vat_pct: 10, status: 'Nháp' }, items: it })).data.quote, hd = (await A('save', { table: 'docs', rec: { type: 'HD', project_id: pj.id, vat_pct: 10, doc_no: '01/HĐ-MẪU', sign_date: await E('today()') }, items: it })).data.doc;
   await E('MEMO={};reloadLookups()'); await go('#/quote/' + q.id);
-  T('đang xem: chỉ còn Chép ra Excel, kiểu xem và Trường hiển thị; không có dòng trống', await E(`(()=>{const v=s=>{const e=document.querySelector(s);return !!(e&&e.offsetParent)};return v('#btnCopyX')&&v('#btnLeCols')&&!v('#btnQImp')&&!v('.le-pk')&&!document.querySelector('.le-gh tr')&&!v('.le-ft')})()`));
+  await E(`document.getElementById('btnLeTools').click()`); T('đang xem: chỉ còn Chép ra Excel, kiểu xem và Trường hiển thị; không có dòng trống', await E(`(()=>{const v=s=>{const e=document.querySelector(s);return !!(e&&e.offsetParent)};return v('#btnCopyX')&&v('#btnLeCols')&&!v('#btnQImp')&&!v('.le-pk')&&!document.querySelector('.le-gh tr')&&!v('.le-ft')})()`));
   await E(`window.__c=null;copyText=t=>{window.__c=t;return Promise.resolve(true)};document.addEventListener('copy',e=>setTimeout(()=>0),true);document.getElementById('btnCopyX').click()`); await sleep(300); T('Chép ra Excel lúc đang xem: báo số dòng', /Đã chép 2 dòng/.test(await toastT()), await toastT());
-  await NOPOP(); await E(`document.getElementById('btnEdit').click()`); await sleep(400); T('bấm Sửa: thanh nhập và dòng trống hiện lại', await E(`!!document.querySelector('#btnQImp').offsetParent&&document.querySelectorAll('.le-gh tr').length===3`));
-  const same = async (h, n) => { await go(h, 2800); await E(`(()=>{const b=document.querySelector('#docTabs .dtab[data-k=lines]');if(b)b.click()})()`); await sleep(300); T(n + ': cùng thanh nhập, cùng dòng trống', await E(`['.le-pk input','#btnQImp','#btnCopyX','#btnLeRow','.le-gh td'].every(s=>{const e=document.querySelector(s);return e&&e.offsetParent})&&!/Nhập file/.test(document.getElementById('view').textContent)`)); };
+  await NOPOP(); await E(`document.getElementById('btnEdit').click()`); await sleep(400); T('bấm Sửa: thanh nhập và dòng trống hiện lại', await E(`!!document.querySelector('#btnLeTools').offsetParent&&document.querySelectorAll('.le-gh tr').length===3`));
+  const same = async (h, n) => { await go(h, 2800); await E(`(()=>{const b=document.querySelector('#docTabs .dtab[data-k=lines]');if(b)b.click()})()`); await sleep(300); T(n + ': cùng thanh nhập, cùng dòng trống', await E(`['.le-pk input','#btnLeTools','.le-gh td'].every(s=>{const e=document.querySelector(s);return e&&e.offsetParent})&&!/Nhập file/.test(document.getElementById('view').textContent)`)); };
   await same('#/doc/new?type=HD&project=' + pj.id, 'Hợp đồng'); await paste(gh(0, 'name'), 'Tên hàng\tĐVT\tSL\tĐơn giá\nVan mẫu\tCái\t7\t1.250.000'); await sleep(300);
   T('HĐ: dán theo tên cột, thành tiền đúng', await E(`LE_ACTIVE.lines().length===1&&LE_ACTIVE.total()===8750000`), await E(`JSON.stringify(LE_ACTIVE.lines())`));
   await click(cell(0, 'cost')); await type('=500000+100000'); await key('Enter'); await sleep(200); T('HĐ: gõ phép tính ở Giá mua chốt', await E(`LE_ACTIVE.lines()[0].cost`) === 600000);
   await same('#/doc/new?type=PLHD&project=' + pj.id + '&parent=' + hd.id, 'Phụ lục'); await same('#/doc/new?type=PO&project=' + pj.id, 'PO');
   await same('#/delivery/new?project=' + pj.id, 'Phiếu giao');
   T('phiếu giao: bảng không có cột tiền', await E(`!/Đơn giá|Thành tiền/.test(document.querySelector('table.le thead').textContent)`)); const n1 = await nL();
-  await click(`document.getElementById('btnQImp')`); await sleep(300); await paste(`document.getElementById('qiPaste')`, 'Tên hàng\tĐVT\tSL\tĐơn giá\nVan ngoài\tCái\t3\t100.000'); await sleep(500);
+  await E(`document.getElementById('btnQImp').click()`); await sleep(300); await paste(`document.getElementById('qiPaste')`, 'Tên hàng\tĐVT\tSL\tĐơn giá\nVan ngoài\tCái\t3\t100.000'); await sleep(500);
   T('phiếu giao: ngăn dán không có loại cột tiền, không khớp mã', await E(`[...document.querySelectorAll('.qirc select')[3].options].every(o=>!/giá|Hệ số|VAT/i.test(o.textContent))&&!document.querySelector('.qimc')&&document.querySelector('.mf .pri').textContent==='Thêm 1 dòng'`));
   await E(`document.querySelector('.mf button.pri').click()`); await sleep(500); T('phiếu giao: thêm được dòng ngoài văn bản', await nL() === n1 + 1 && await E(`LE_ACTIVE.lines()[${n1}].qty`) === 3, await nL());
 

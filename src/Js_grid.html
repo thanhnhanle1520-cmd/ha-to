@@ -35,9 +35,19 @@ var LE_FIELDS = [['name_kh', 'Tên hàng theo khách'], ['spec', 'Quy cách / k�
 var LE_PRESETS = [['CB', 'Cơ bản', 'Tên, quy cách, model, giá', ['spec', 'model']], ['KV', 'Theo khu vực', 'Thêm ô Khu vực, bảng gom theo khu', ['spec', 'model', 'area']], ['KH', 'Theo tên của khách', 'Thêm tên hàng trên hệ thống khách', ['spec', 'model', 'name_kh']], ['DU', 'Đầy đủ', 'Mọi trường đều hiện', LE_FIELDS.map(function (f) { return f[0]; })]];
 function lePresetF(p) { var o = {}; LE_FIELDS.forEach(function (f) { o[f[0]] = p[3].indexOf(f[0]) >= 0 ? 's' : 'm'; }); return o; }
 function lePreset(f) { return LE_PRESETS.filter(function (p) { var x = lePresetF(p); return LE_FIELDS.every(function (k) { return x[k[0]] === f[k[0]]; }); })[0] || null; }
-function leFieldsOf(cust) {
+/* bản 219: cột chọn riêng cho một văn bản, nhớ trên máy theo văn bản. HĐ / PO mặc định theo báo giá gốc, PO theo HĐ, phiếu giao theo đơn hàng đang giao. f = kiểu cột, o = 1: lấy theo đơn hàng */
+function leDocAll() { try { return JSON.parse(localStorage.getItem('hato_le_doc') || '{}') || {}; } catch (e) { return {}; } }
+function leDocSet(k, f, ord) {
+  if (!k || /\/(new)?$/.test(k)) return; var a = leDocAll(), ks; delete a[k]; if (f) a[k] = ord ? { f: f, o: 1 } : { f: f }; ks = Object.keys(a); ks.slice(0, Math.max(0, ks.length - 300)).forEach(function (x) { delete a[x]; });
+  try { localStorage.setItem('hato_le_doc', JSON.stringify(a)); } catch (e) { console.warn('[HATO] không nhớ được cột của văn bản', e); }
+}
+function leFieldsOf(cust, ord) {      // ord = khóa của đơn hàng gốc, vd ['doc/abc']
   var c = cust && by(S.customers, 'id')[cust], d = leFieldsClean_(S.cfg && S.cfg.le_fields);
   if (S.leNow && S.leNow.k === editKey_(location.hash) && S.leNow.c === cust) return { f: S.leNow.f, src: 'now' };
+  var me = editKey_(location.hash), all = leDocAll(), own = all[me] && !all[me].o ? leFieldsClean_(all[me].f) : null; if (own) return { f: own, src: 'now' };
+  var of = (ord || []).map(function (k) { return all[k] && leFieldsClean_(all[k].f); }).filter(Boolean)[0];
+  if (of) { if (!all[me] || JSON.stringify(all[me].f) !== JSON.stringify(of)) leDocSet(me, of, true); return { f: of, src: 'ord' }; }
+  if (all[me]) leDocSet(me, null);
   if (c && c.le_fields) return { f: c.le_fields, src: 'cus' };
   return d ? { f: d, src: 'def' } : { f: null, src: '' };
 }
@@ -53,9 +63,9 @@ function leFieldsDrawer(X) {      // X: { cur, on, src, cust, mode, has(k), now(
     });
   }
   function keep(cust, f, msg, close) { safe(call('leFieldsSave', { customer_id: cust, f: f })).then(function (r) { if (!r) return; if (cust) { var c = by(S.customers, 'id')[cust]; if (c) c.le_fields = r.f; } else S.cfg.le_fields = r.f ? JSON.stringify(r.f) : ''; close(); X.saved(); toast(msg); }); }
-  var src = { now: 'Đang dùng kiểu chọn riêng cho lần này.', cus: 'Đang dùng kiểu nhớ cho ' + nm + '.', def: 'Đang dùng kiểu chung cho mọi khách.' }[X.src] || 'Chưa nhớ kiểu nào: Khu vực, Tên theo khách tự hiện khi dòng hàng có dữ liệu.';
+  var src = { now: 'Đang dùng kiểu chọn riêng cho văn bản này.', ord: 'Đang theo cột của đơn hàng gốc.', cus: 'Đang dùng kiểu nhớ cho ' + nm + '.', def: 'Đang dùng kiểu chung cho mọi khách.' }[X.src] || 'Chưa nhớ kiểu nào: Khu vực, Tên theo khách tự hiện khi dòng hàng có dữ liệu.';
   var forget = X.src === 'cus' || X.src === 'def' ? h('button', { type: 'button', class: 'linkbtn', id: 'lfForget', onclick: function () { keep(X.src === 'cus' ? X.cust : '', null, X.src === 'cus' ? 'Đã bỏ kiểu nhớ cho ' + nm : 'Đã bỏ kiểu chung', function () { md.close(); }); } }, 'Bỏ ghi nhớ') : null;
-  var btns = [{ label: 'Dùng cho mọi khách', id: 'lfAll', fn: function (close) { keep('', w, 'Đã dùng kiểu này cho mọi khách chưa nhớ kiểu riêng', close); } }, { label: 'Chỉ lần này', id: 'lfNow', fn: function (close) { close(); X.now(w); } }];
+  var btns = [{ label: 'Dùng cho mọi khách', id: 'lfAll', fn: function (close) { keep('', w, 'Đã dùng kiểu này cho mọi khách chưa nhớ kiểu riêng', close); } }, { label: 'Chỉ văn bản này', id: 'lfNow', fn: function (close) { close(); X.now(w); } }];
   if (nm) btns.unshift({ label: 'Nhớ cho khách này', cls: 'pri', id: 'lfCus', fn: function (close) { keep(X.cust, w, 'Đã nhớ cho ' + nm, close); } });
   draw();
   md = drawer({ title: 'Trường hiển thị khi nhập', size: 'sm', closeLabel: 'Hủy', buttons: btns, body: h('div', { class: 'lf' }, h('p', { class: 'mut', id: 'lfSrc' }, src + ' ', forget),

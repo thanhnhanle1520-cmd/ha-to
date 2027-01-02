@@ -21,14 +21,14 @@ let ok = 0, bad = 0; const T = (n, c, x) => { if (c) { ok++; console.log('  ✓'
   // NCC A: bình + tủ; bỏ tick đầu báo
   await E(`(()=>{const b=document.querySelector('#quickBuy');const sel=b.querySelector('select');sel.value=${JSON.stringify(sA.id)};const tr=[...b.querySelectorAll('tbody tr')];tr[2].querySelector('input[type=checkbox]').checked=false;const p0=tr[0].querySelectorAll('input[data-num]')[1];p0.value='240000';p0.dispatchEvent(new Event('input'))})()`); await sleep(200);
   await pg.shot('/tmp/s28_quick.png');
-  await E(`[...document.querySelectorAll('.ov button')].find(b=>b.textContent==='Tạo đơn mua').click()`); await sleep(2500);
+  await E(`[...document.querySelectorAll('.ov button')].find(b=>b.textContent==='Đặt hàng').click()`); await sleep(2500);
   let g = (await A('get', { table: 'docs', id: po.id })).data;
   T('đơn NCC A tạo xong → bình 240.000, tủ 1.000.000 vào giá chốt', +g.items[0].cost === 240000 && +g.items[1].cost === 1000000 && !(+g.items[2].cost), g.items.map(x => x.cost));
   // NCC B: phần còn lại
   await E(`(document.getElementById('btnDocMore').click(),document.getElementById('miQuickBuy').click())`); await sleep(1500);
   T('lần 2: chỉ còn dòng đầu báo cần mua', await E(`document.querySelectorAll('#quickBuy tbody tr').length===1 && /Đầu báo khói/.test(document.querySelector('#quickBuy tbody').textContent)`));
   await E(`(()=>{const b=document.querySelector('#quickBuy');b.querySelector('select').value=${JSON.stringify(sB.id)};const p=b.querySelector('tbody tr').querySelectorAll('input[data-num]')[1];p.value='110000'})()`);
-  await E(`[...document.querySelectorAll('.ov button')].find(b=>b.textContent==='Tạo đơn mua').click()`); await sleep(2500);
+  await E(`[...document.querySelectorAll('.ov button')].find(b=>b.textContent==='Đặt hàng').click()`); await sleep(2500);
   g = (await A('get', { table: 'docs', id: po.id })).data;
   T('đơn NCC B → đầu báo 110.000', +g.items[2].cost === 110000, g.items.map(x => x.cost));
   const lst = (await A('purchaseList', { project_id: pj.id })).data;

@@ -31,7 +31,7 @@ const SHOT = process.env.SHOT_DIR || '/tmp';
   console.log('— 1. Đơn mua: cột Mã hàng, gợi ý, gán hàng loạt');
   await E(`MEMO={};location.hash='#/purchase/${pu.id}'`); await sleep(1800);
   const th = await E(`[...document.querySelectorAll('#view table.t thead th')].map(x=>x.textContent).slice(0,6).join('|')`);
-  T('bảng dòng hàng có cột "Mã hàng" sau "Hàng hóa"', /Hàng hóa\|Mã hàng\|ĐVT/.test(th), th);
+  T('bản 219: mã hàng nằm dưới tên, trong cột Hàng hóa', /#\|Hàng hóa\|ĐVT/.test(th), th);
   const pv = await E(`(()=>{const tr=[...document.querySelectorAll('#view td.pucode')];return {n:tr.length,v:tr.map(t=>t.querySelector('input').value),sug:(tr[0].querySelector('.tksug')||{}).textContent||'',cat:tr.map(t=>!!t.querySelector('.pucat')),bs:document.querySelector('#btnPuSug').style.display===''?document.querySelector('#btnPuSug').textContent:'',bc:document.querySelector('#btnPuCat').textContent}})()`);
   T('dòng 1 hiện "Gợi ý: SP0004"; dòng chưa mã có "+ Bảng giá"; dòng 4 SP0003', pv.n === 4 && /SP0004/.test(pv.sug) && pv.cat.join() === 'true,true,true,false' && pv.v[3] === 'SP0003', pv);
   T('nút "Gán mã gợi ý (1 dòng)" và "+ Thêm 3 dòng chưa có mã vào Bảng giá"', pv.bs === 'Gán mã gợi ý (1 dòng)' && pv.bc === '+ Thêm 3 dòng chưa có mã vào Bảng giá', pv);

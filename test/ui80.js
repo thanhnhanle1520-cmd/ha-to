@@ -39,7 +39,7 @@ let ok = 0, bad = 0; const T = (n, c, x) => { if (c) { ok++; console.log('  ✓'
   T('đổi VAT dòng → nhóm 8% biến mất, 10% cộng dồn', await E(`(()=>{const t=document.querySelector('#qbTot').textContent;return !/VAT 8%/.test(t) && /VAT 10% \\(trên 40\\.420\\.000\\)/.test(t)})()`));
   await E(`(()=>{const s=document.querySelectorAll('#quickBuy tbody select.puvat')[0];s.value='8';s.dispatchEvent(new Event('change'))})()`); await sleep(150);
   await pg.shot('/tmp/s80_quick.png');
-  await E(`[...document.querySelectorAll('.ov button')].find(b=>b.textContent==='Tạo đơn mua').click()`); await sleep(2500);
+  await E(`[...document.querySelectorAll('.ov button')].find(b=>b.textContent==='Đặt hàng').click()`); await sleep(2500);
   const lst = (await A('purchaseList', { project_id: pj.id })).data;
   const pu = (await A('purchaseGet', { id: lst[0].id })).data;
   T('đơn mua lưu VAT từng dòng 8 / 10 / 5', JSON.stringify(pu.items.map(x => +x.vat_line)) === '[8,10,5]', pu.items.map(x => x.vat_line));

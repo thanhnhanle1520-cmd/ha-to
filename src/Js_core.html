@@ -1927,6 +1927,7 @@ document.addEventListener('keydown', function (e) {      // Alt+↑ / Alt+↓ �
   if (gripKey(t, e.key === 'ArrowUp' ? -1 : 1)) e.preventDefault();
 });
 function twVals(l, n) { var a = []; for (var i = 0; i < n; i++) a.push(l['t' + i] == null ? '' : l['t' + i]); return a; }      // bản 176: SL từng tháp của dòng trên màn hình
+lineEditor.n = 0;
 function lineEditor(o) {
   var lines = o.lines, mode = o.mode, canPrice = S.perms.canPrice, root = h('div'), body = h('tbody'), foot = h('tfoot');
   var cols = {
@@ -1941,7 +1942,7 @@ function lineEditor(o) {
   var dCols = cols.filter(function (c) { return c[2] !== 'lk'; });
   if (mode === 'doc') cols = cols.filter(function (c) { return c[0] !== 'cost_list' && c[0] !== 'source'; });
   /* bản 103: cột Model luôn hiện khi nhập, giống bản in (bỏ ẩn cột Model và nút "+ Cột Model" của bản 86) */
-  var FC = o.getFieldCust || o.getCustomer || function () { return ''; }, FS = leFieldsOf(FC()), F = FS.f;      // bản 211: trường hiển thị theo khách / dùng chung / lần này; F trống = tự hiện như trước
+  var FC = o.getFieldCust || o.getCustomer || function () { return ''; }, FO = o.getOrder || function () { return []; }, FS = leFieldsOf(FC(), FO()), F = FS.f;      // bản 211: trường hiển thị theo khách / dùng chung / lần này; F trống = tự hiện như trước
   function fHid(k, old) { return F && F[k] ? F[k] !== 's' : old; }
   var colsAll = cols, LH = leHideGet(), mdlHid = !!LH.model, specUser = !!LH.spec;      // bản 105: anh chọn ẩn / hiện cột Model, Quy cách (nhớ trên máy)
   /* bản 94: phiếu giao ẩn cột Quy cách khi mọi dòng trống (biên bản lấy quy cách theo dòng HĐ/PO); nút "+ Cột Quy cách" để hiện */
@@ -2477,15 +2478,15 @@ function lineEditor(o) {
   /* Bản 211: ngăn "Trường hiển thị khi nhập" thay danh sách tích cột; cùng một cách cho BG, HĐ, PO, phụ lục, phiếu giao */
   function fHas(k) { return colsAll.some(function (c) { return c[0] === k; }) || (k === 'area' && mode === 'delivery'); }
   function fCur() { var x = {}; LE_FIELDS.forEach(function (f) { var k = f[0]; x[k] = F ? F[k] : (k === 'name_kh' ? !khOn : k === 'area' ? areaHid : k === 'spec' ? specHid : k === 'model' ? mdlHid : false) ? 'm' : 's'; }); return x; }
-  function fPaint() { if (colBtn) colBtn.textContent = 'Trường hiển thị' + (F ? ': ' + (lePreset(F) || ['', 'Tự chọn'])[1] : ''); }
+  function fPaint() { if (colBtn) colBtn.textContent = 'Trường hiển thị' + (F ? ': ' + (lePreset(F) || ['', 'Tự chọn'])[1] : ''); if (tlBox && !tlBox.hidden) tlCols(); }
   function fUse(f) {      // f = kiểu đang dùng; trống = tự hiện như trước
     F = f; if (F) LE_FIELDS.forEach(function (x) { if (F[x[0]] === 's' && !cols.some(function (c) { return c[0] === x[0]; })) userShow[x[0]] = true; });      // vừa chọn Luôn hiện thì hiện cả khi đang xem mà cột trống
     if (F && F.name_kh === 's' && !o.readOnly) khOn = true; else if (!hasKh()) khOn = false;
     if (btnSpec) btnSpec.hidden = !!F || !specHid;
     reHead(); draw(); if (khOn && !fHid('name_kh')) khFill(); fPaint();
   }
-  function leNow(f, quiet) { S.leNow = { f: f, k: editKey_(location.hash), c: FC() }; FS = { f: f, src: 'now' }; F = f; if (!quiet) fUse(f); else fPaint(); }
-  function colOpen() { if (RV) flush(); leFieldsDrawer({ cur: fCur(), on: !!F, src: FS.src, cust: FC(), mode: mode, has: fHas, now: leNow, saved: function () { S.leNow = null; FS = leFieldsOf(FC()); fUse(FS.f); } }); }
+  function leNow(f, quiet) { S.leNow = { f: f, k: editKey_(location.hash), c: FC() }; leDocSet(S.leNow.k, f); FS = { f: f, src: 'now' }; F = f; if (!quiet) fUse(f); else fPaint(); }
+  function colOpen() { if (RV) flush(); leFieldsDrawer({ cur: fCur(), on: !!F, src: FS.src, cust: FC(), mode: mode, has: fHas, now: leNow, saved: function () { S.leNow = null; leDocSet(editKey_(location.hash), null); FS = leFieldsOf(FC(), FO()); fUse(FS.f); } }); }
   var hidN = h('div', { class: 'mut le-hidn vl-keep', id: 'leHidn', hidden: true });
   function hidDraw() {      // trường đang ẩn mà dòng hàng có dữ liệu → nói rõ, bấm là hiện
     var a = !F ? [] : LE_FIELDS.filter(function (f) { return fHas(f[0]) && F[f[0]] !== 's'; }).map(function (f) { var k = f[0], n = k === 'vat_line' ? (root.vatRates && root.vatRates().length > 1 ? lines.length : 0) : lines.filter(function (l) { return String(l[k] == null ? '' : l[k]).trim(); }).length; return { k: k, t: f[1], n: n }; }).filter(function (x) { return x.n; });
@@ -2516,7 +2517,7 @@ function lineEditor(o) {
   rvF._on = function (i) { [].forEach.call(rvL.children, function (t, j) { t.classList.toggle('on', i === j); }); };
   rvL.addEventListener('click', function (e) { var tr = e.target.closest('tr'), i = [].indexOf.call(rvL.children, tr); if (i >= 0) RV.show(i, ''); });
   function rvRows() { rvL.innerHTML = ''; lines.forEach(function (l, i) { rvL.appendChild(h('tr')); rvF._row(i); }); if (!lines.length) rvL.appendChild(h('tr', null, h('td', { colspan: isDl ? 4 : 5, class: 'mut c' }, 'Chưa có dòng hàng.'))); }
-  var bT = h('button', { type: 'button', class: 'vl-keep', id: 'btnLeTbl', title: 'Nhập trong bảng như Excel', onclick: function () { setView(false); } }, 'Bảng'), bR = h('button', { type: 'button', class: 'vl-keep', id: 'btnLeRow', title: 'Danh sách bên trái, bảng điền từng dòng bên phải', onclick: function () { setView(true); } }, 'Từng dòng');
+  var bT = h('button', { type: 'button', class: 'vl-keep', id: 'btnLeTbl', title: 'Nhập trong bảng như Excel', onclick: function () { tlShow(false); setView(false); } }, 'Bảng'), bR = h('button', { type: 'button', class: 'vl-keep', id: 'btnLeRow', title: 'Danh sách bên trái, bảng điền từng dòng bên phải', onclick: function () { tlShow(false); setView(true); } }, 'Từng dòng');
   function setView(on, quiet) {
     if (RV) flush(); rvOn = on; root.classList.toggle('le-rowv', on); bT.setAttribute('aria-pressed', on ? 'false' : 'true'); bR.setAttribute('aria-pressed', on ? 'true' : 'false'); bT.classList.toggle('on', !on); bR.classList.toggle('on', on);
     if (!quiet) try { localStorage.setItem('hato_le_view', on ? 'row' : ''); } catch (e) { console.warn('[HATO] không nhớ được kiểu nhập', e); }
@@ -2528,15 +2529,31 @@ function lineEditor(o) {
     var cs = cols.filter(function (c) { return !LE_ONLY[c[2]]; }); if (!lines.length) return toast('Chưa có dòng hàng để chép.', true);
     leClipPut(leClipData([['STT'].concat(cs.map(function (c) { return c[1]; }))].concat(lines.map(function (l, i) { return [i + 1].concat(cs.map(function (c) { return cellVal(l, c); })); })))).then(function (ok) { toast(ok ? 'Đã chép ' + lines.length + ' dòng. Mở Excel, bấm Ctrl+V' : 'Trình duyệt không cho chép. Dùng nút In / Xuất để tải Excel.', !ok); });
   }
-  var colBtn = h('button', { type: 'button', class: 'mbtn vl-keep', id: 'btnLeCols', title: 'Chọn trường hiện khi nhập, nhớ theo khách (khi in chọn ở In / Xuất)', onclick: colOpen }), bar = h('div', { class: 'bar2 le-bar' }, h('div', { class: 'pick le-pk le-add' }, q, h('div', { class: 'le-flt' }, h('span', { class: 'mut' }, 'Lọc'), fGroup, fBrand), dd),
-    h('button', { type: 'button', class: 'le-add', id: 'btnQImp', title: 'Dán bảng Excel mẫu nào cũng được, hoặc chọn file', onclick: function () { excelPaste(root, { mode: mode, customerId: o.getCustomer ? o.getCustomer() : '' }); } }, 'Dán bảng Excel'),
-    h('button', { type: 'button', class: 'vl-keep', id: 'btnCopyX', title: 'Chép cả bảng để dán vào Excel', onclick: copyOut }, 'Chép ra Excel'), h('div', { class: 'seg le-seg vl-keep', role: 'group', 'aria-label': 'Kiểu nhập' }, bT, bR), colBtn, khBox || '');
+  /* bản 219: một nút "Công cụ bảng" cho mọi chứng từ: nhập / xuất Excel, kiểu nhập, cột hiển thị. Ngoài thanh chỉ còn ô tìm hàng */
+  var colBtn = h('button', { type: 'button', class: 'linkbtn vl-keep', id: 'btnLeCols', title: 'Chọn trường hiện khi nhập, nhớ theo khách (khi in chọn ở In / Xuất)', onclick: function () { tlShow(false); colOpen(); } }), tlC = h('div', { class: 'tl-c', id: 'leToolCols' });
+  function tlCols() {
+    tlC.innerHTML = ''; var own = FS.src === 'now', cur = fCur(), by0 = FS.src === 'ord' ? 'Theo đơn hàng' : FS.src === 'cus' ? 'Theo khách ' + custName(FC()) : FS.src === 'def' ? 'Kiểu chung' : FO().length ? 'Theo đơn hàng' : 'Tự hiện theo dữ liệu';
+    var rd = function (on, lb, fn) { return h('label', { class: 'bp-ck' }, h('input', { type: 'radio', name: 'leTl' + tlId, checked: on, onchange: fn }), ' ' + lb); };
+    tlC.append(rd(!own, by0 + ' (mặc định)', function () { S.leNow = null; leDocSet(editKey_(location.hash), null); FS = leFieldsOf(FC(), FO()); fUse(FS.f); tlCols(); }), rd(own, 'Tự chọn cho ' + (isDl ? 'phiếu' : 'văn bản') + ' này', function () { leNow(cur); tlCols(); }));
+    tlC.appendChild(h('div', { class: 'tl-k' }, LE_FIELDS.filter(function (f) { return fHas(f[0]) && !(f[0] === 'name_kh' && khBox); }).map(function (f) { return h('label', { class: 'bp-ck' }, h('input', { type: 'checkbox', 'data-f': f[0], checked: cur[f[0]] === 's', onchange: function (e) { var x = fCur(); x[f[0]] = e.target.checked ? 's' : 'm'; leNow(x); tlCols(); var n = tlC.querySelector('[data-f="' + f[0] + '"]'); if (n) n.focus(); } }), ' ' + f[1].replace(' / kích thước', '')); })));
+  }
+  var tlId = ++lineEditor.n, tlBox = h('div', { class: 'tl-box', id: 'leTools', role: 'group', 'aria-label': 'Công cụ bảng', hidden: true },
+    h('div', { class: 'tl-h' }, 'Nhập, xuất'),
+    h('button', { type: 'button', class: 'le-add tl-i', id: 'btnQImp', title: 'Dán bảng Excel mẫu nào cũng được, hoặc chọn file', onclick: function () { tlShow(false); excelPaste(root, { mode: mode, customerId: o.getCustomer ? o.getCustomer() : '' }); } }, 'Dán bảng Excel'),
+    h('button', { type: 'button', class: 'vl-keep tl-i', id: 'btnCopyX', title: 'Chép cả bảng để dán vào Excel', onclick: function () { tlShow(false); copyOut(); } }, 'Chép ra Excel'),
+    h('div', { class: 'tl-h' }, 'Kiểu nhập'), h('div', { class: 'seg le-seg vl-keep', role: 'group', 'aria-label': 'Kiểu nhập' }, bT, bR),
+    h('div', { class: 'tl-h' }, 'Cột hiển thị'), tlC, khBox || '', colBtn);
+  var tlBtn = h('button', { type: 'button', class: 'vl-keep', id: 'btnLeTools', 'aria-expanded': 'false', 'aria-controls': 'leTools', title: 'Nhập / xuất Excel, kiểu nhập, cột hiển thị', onclick: function () { tlShow(tlBox.hidden); } }, 'Công cụ bảng ▾');
+  function tlOut(e) { if (!tlWrap.isConnected || !tlWrap.contains(e.target)) tlShow(false); }
+  function tlShow(on) { tlBox.hidden = !on; tlBtn.setAttribute('aria-expanded', on ? 'true' : 'false'); document[(on ? 'add' : 'remove') + 'EventListener']('mousedown', tlOut, true); if (on) { tlCols(); khPaint(); } }
+  var tlWrap = h('div', { class: 'tl-w vl-keep', onkeydown: function (e) { if (e.key === 'Escape' && !tlBox.hidden) { e.preventDefault(); e.stopPropagation(); tlShow(false); tlBtn.focus(); } } }, tlBtn, tlBox);
+  var bar = h('div', { class: 'bar2 le-bar' }, h('div', { class: 'pick le-pk le-add' }, q, h('div', { class: 'le-flt' }, h('span', { class: 'mut' }, 'Lọc'), fGroup, fBrand), dd), tlWrap);
   root.append(areaDl, bar, o.towers ? twBar : '', h('div', { class: 'tw' }, leTable), rvBox, hidN,
     h('div', { class: 'bar2 le-add le-ft' }, h('button', { type: 'button', onclick: function () { add({ source: 'EXTRA', price: 0 }); } }, '+ Dòng trống'), btnSpec, btnAr, stat, h('span', { class: 'mut le-kb' }, 'Gõ là ghi đè. Enter xuống dòng, Tab sang phải. Kéo góc ô để điền xuống. Ctrl+C, Ctrl+V, Ctrl+D, Ctrl+Z như Excel. Gõ được phép tính, ví dụ =1450000*1,05')));
   leTable.insertBefore(GR.ghost, foot);
   root.dropBlank = function () { for (var i = lines.length - 1; i >= 0; i--) if (!lines[i].id && !['code', 'name', 'name_kh', 'spec', 'model', 'brand', 'origin', 'unit', 'note', 'area'].some(function (k) { return String(lines[i][k] || '').trim(); }) && !num(lines[i].price) && !num(lines[i].cost)) lines.splice(i, 1); };
   root.histReload = function () { if (PH) PH.load(); root.fieldReload(); };
-  root.fieldReload = function () { var n = leFieldsOf(FC()); if (JSON.stringify(n.f) !== JSON.stringify(F)) { FS = n; fUse(n.f); } else FS = n; };   // đổi khách → tra lại (bộ nhớ tạm theo khách)
+  root.fieldReload = function () { var n = leFieldsOf(FC(), FO()); if (JSON.stringify(n.f) !== JSON.stringify(F)) { FS = n; fUse(n.f); } else FS = n; };   // đổi khách → tra lại (bộ nhớ tạm theo khách)
   root.add = add; root.addCat = addCat; root.batch = batch; root.lines = function () { return lines; }; root.redraw = draw; root.total = total;
   root.step = function (label, fn) { step(label, function () { fn(); draw(); if (o.onChange) o.onChange(); }); };      // bản 66: trang ngoài sửa dòng hàng → 1 bước hoàn tác
   root.undo = undo; root.redo = redo; root.clearUndo = function () { U.length = 0; R.length = 0; pre = null; if (lastT && lastT._close && lastT.querySelector('.ta')) lastT._close(); };
@@ -2883,7 +2900,7 @@ function parseHash() { var s = location.hash.replace(/^#\/?/, ''), a = s.split('
 function editKey_(hs) { var p = String(hs || '').split('?')[0].replace(/^#\/?/, '').split('/'); return /^(quote|doc|delivery)$/.test(p[0]) ? p[0] + '/' + (p[1] || '') : ''; }
 function noteEditFrom_(prev, cur) {
   var k = editKey_(cur), pk = editKey_(prev); S.editFrom = S.editFrom || {};
-  if (S.savedFrom && S.savedFrom.k === k) { S.editFrom[k] = S.savedFrom.from; S.savedFrom = null; return; }      // bản 206: chứng từ mới vừa lưu → nhớ chỗ mở trang soạn, không phải trang "mới"
+  if (S.savedFrom && S.savedFrom.k === k) { if (S.leNow && S.leNow.k === k.split('/')[0] + '/new') { leDocSet(k, S.leNow.f); S.leNow.k = k; } S.editFrom[k] = S.savedFrom.from; S.savedFrom = null; return; }      // bản 206: chứng từ mới vừa lưu → nhớ chỗ mở trang soạn, không phải trang "mới"
   if (!k || !prev || pk === k) return;
   if (pk && S.editFrom[pk] && editKey_(S.editFrom[pk]) === k) return;      // đang quay về trang cha (VD phiếu giao → PO) thì giữ chỗ cũ của trang cha
   S.editFrom[k] = prev;

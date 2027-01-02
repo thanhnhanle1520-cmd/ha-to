@@ -32,6 +32,17 @@ function supplierModal(rec, after) {
   modal({ title: isEdit ? 'Nhà cung cấp ' + rec.code : 'Thêm nhà cung cấp', body: f.el, buttons: btns });
 }
 
+/* bản 219: ô Nhà cung cấp rộng hết hàng, gõ để tìm theo tên / MST, dòng phụ ghi đã mua mấy đơn; "+ Nhà cung cấp mới" nằm cuối danh sách */
+function supSel(s, sups) {
+  var subs = {}, fill = function () { sups.forEach(function (x) { subs[x.id] = [x.tax_code ? 'MST ' + x.tax_code : '', x.n_purchases ? 'đã có ' + N(x.n_purchases) + ' đơn mua' : 'chưa mua lần nào'].filter(Boolean).join(', '); }); }; fill();
+  return selSearch(s, subs, S.perms.suppliers.create ? [{ label: 'Nhà cung cấp mới', fn: function (t) { supplierModal(t ? { name: t } : {}, function (x) { if (!x) return; sups.push(x); fill(); s.appendChild(h('option', { value: x.id }, x.name)); s.value = x.id; s.dispatchEvent(new Event('change', { bubbles: true })); }); } }] : []);
+}
+/* bản 219: đơn mua không còn thanh trạng thái. Lưu = nháp; "Đặt hàng" + xác nhận = đã đặt (giá mua chốt điền vào HĐ / PO); bấm nhầm thì "Chuyển về nháp" */
+function puSetStatus(id, st, then) {
+  safe(call('purchaseGet', { id: id })).then(function (d) { if (!d) return; safe(call('purchaseSave', { rec: Object.assign({}, d.purchase, { status: st }), items: d.items })).then(function (r) { if (r) { MEMO = {}; then(r); } }); });
+}
+function puOrdered(r, back) { toast('Đã đặt ' + r.purchase.code + (r.cost_filled ? ', điền giá mua chốt cho ' + N(r.cost_filled) + ' dòng HĐ / PO' : ''), false, { ms: 10000, act: ['Hoàn tác', function () { puSetStatus(r.purchase.id, 'NHAP', function () { toast(r.purchase.code + ' đã về nháp'); back(); }); }] }); }
+
 /* ---- Danh sách đơn mua ---- */
 function purchasesTable(rows, showProjects) {
   var cols = [{ k: 'code', label: 'Mã ĐM' }, { k: 'supplier_name', label: 'Nhà cung cấp', max: 30 }, { k: 'order_date', label: 'Ngày đặt', fmt: function (r) { return D(r.order_date); } }, { k: 'eta', label: 'Dự kiến về', fmt: function (r) { return D(r.eta); } }];
@@ -55,9 +66,8 @@ function quickBuyModal(doc, docIds, after) {
     var mine = all.filter(function (l) { return docIds.indexOf(l.doc_id) >= 0; });
     if (!mine.length) return toast('Văn bản này không có dòng hàng cần mua (dự án đang tính doanh thu theo văn bản khác, hoặc chưa lưu).', true);
     var supOpts = function () { return sups.map(function (x) { return [x.id, x.name]; }); };
-    var ss = sel(supOpts(), '', null, '— chọn nhà cung cấp —'), dt = h('input', { type: 'date', value: today() }), vat = puVatSel(doc.vat_pct === '' || doc.vat_pct == null ? 10 : num(doc.vat_pct), 'VAT mặc định');
-    var st = sel([['DA_DAT', 'Đã đặt (điền giá chốt vào văn bản)'], ['NHAP', 'Nháp (chưa đặt)']], 'DA_DAT'), onlyNeed = h('input', { type: 'checkbox', checked: true }), tb = h('tbody'), tot = h('table', { class: 'qbtot', id: 'qbTot' });
-    var newSup = S.perms.suppliers.create ? h('a', { href: 'javascript:void 0', style: 'font-size:var(--t-s)', onclick: function () { supplierModal({}, function (x) { if (!x) return; sups.push(x); var nv = sel(supOpts(), x.id, null, '— chọn nhà cung cấp —'); ss.innerHTML = nv.innerHTML; ss.value = x.id; }); } }, '+ Nhà cung cấp mới') : null;
+    var ss = supSel(sel(supOpts(), '', null, '— chọn nhà cung cấp —'), sups), dt = h('input', { type: 'date', value: today() }), vat = puVatSel(doc.vat_pct === '' || doc.vat_pct == null ? 10 : num(doc.vat_pct), 'VAT mặc định');
+    var onlyNeed = h('input', { type: 'checkbox', checked: true }), tb = h('tbody'), tot = h('table', { class: 'qbtot', id: 'qbTot' });
     var rows = mine.map(function (l) { var r = { l: l, ck: h('input', { type: 'checkbox', checked: l.need > 0 }), qi: h('input', { type: 'number', step: 'any', value: Math.max(0, l.need), style: 'width:80px' }), pi: h('input', { type: 'number', step: 'any', value: l.cost || '', style: 'width:110px' }), at: h('td', { class: 'r' }) };
       /* bản 80: VAT từng dòng, mặc định = VAT của dòng HĐ/PO (cùng nhà cung cấp có hạng mục 8% và 10%) */
       r.vi = puVatSel(l.vat == null || l.vat === '' ? vat.value : l.vat, 'VAT % dòng ' + l.name); r.vi.classList.add('puvat');
@@ -81,21 +91,22 @@ function quickBuyModal(doc, docIds, after) {
     }
     onlyNeed.onchange = draw; draw();
     var body = h('div', { id: 'quickBuy' },
-      h('div', { class: 'fg' }, h('label', null, h('span', null, 'Nhà cung cấp *'), ss, newSup), h('label', null, h('span', null, 'Ngày đặt'), dt), h('label', null, h('span', null, 'Trạng thái'), st), h('label', null, h('span', null, 'VAT mặc định'), h('div', { class: 'qbvat' }, vat, h('button', { type: 'button', class: 'mini', id: 'btnQbVatAll', onclick: function () {
+      h('div', { class: 'fg' }, h('label', { class: 'qb-sup' }, h('span', null, 'Nhà cung cấp *'), ss._combo || ss), h('label', null, h('span', null, 'Ngày đặt'), dt), h('label', null, h('span', null, 'VAT mặc định'), h('div', { class: 'qbvat' }, vat, h('button', { type: 'button', class: 'mini', id: 'btnQbVatAll', onclick: function () {
         var n = 0; rows.forEach(function (r) { if (r.ck.checked) { r.vi.value = vat.value; n++; } }); sum(); toast(n ? 'Đã đặt VAT ' + N(num(vat.value)) + '% cho ' + n + ' dòng đã chọn' : 'Chưa chọn dòng nào', !n);
       } }, 'Áp cho dòng đã chọn')))),
       h('div', { class: 'bar2', style: 'margin:6px 0' }, h('label', { style: 'display:flex;gap:4px;align-items:center' }, onlyNeed, 'Chỉ hiện dòng còn cần mua'), h('span', { class: 'mut' }, 'Mua nhiều nhà cung cấp: chọn dòng của nhà cung cấp này, lưu, rồi bấm "Tạo đơn mua" lần nữa cho nhà cung cấp khác.')),
       h('div', { class: 'tw', style: 'max-height:50vh;overflow:auto' }, h('table', { class: 't tgrid' }, h('thead', null, h('tr', null, h('th'), h('th', null, 'Hàng hóa'), h('th', { class: 'c' }, 'ĐVT'), ['SL văn bản', 'Đã đặt', 'Còn cần', 'SL mua', 'Giá mua'].map(function (x) { return h('th', { class: 'r' }, x); }), h('th', { class: 'c' }, 'VAT'), h('th', { class: 'r' }, 'Thành tiền'))), tb)),
       tot);
-    modal({ title: 'Tạo đơn mua từ ' + doc.code, wide: true, body: body, buttons: [{ label: 'Tạo đơn mua', cls: 'pri', fn: function (close) {
+    var mk = function (st) { return function (close) {
       if (!ss.value) return fieldErr(ss, 'Chọn nhà cung cấp');
       var items = []; rows.forEach(function (r) { var qv = num(r.qi.value); if (r.ck.checked && qv > 0) items.push({ project_id: r.l.project_id, doc_id: r.l.doc_id, doc_item_id: r.l.doc_item_id, code: r.l.code, name: r.l.name, model: r.l.model, brand: r.l.brand, unit: r.l.unit, spec: r.l.spec, qty: qv, price: num(r.pi.value), vat_line: num(r.vi.value) }); });
       if (!items.length) return toast('Chưa chọn dòng nào', true);
       if (items.some(function (x) { return !(x.price > 0); })) return toast('Nhập giá mua cho các dòng đã chọn', true);
-      safe(call('purchaseSave', { rec: { supplier_id: ss.value, order_date: dt.value, vat_pct: num(vat.value), status: st.value }, items: items })).then(function (r) {
-        if (!r) return; close(); toast('Đã tạo ' + r.purchase.code + (r.cost_filled ? ' · điền giá chốt ' + r.cost_filled + ' dòng' : '')); if (after) after(r);
+      safe(call('purchaseSave', { rec: { supplier_id: ss.value, order_date: dt.value, vat_pct: num(vat.value), status: st }, items: items })).then(function (r) {
+        if (!r) return; close(); if (st === 'DA_DAT') puOrdered(r, function () { if (after) after(r); }); else toast('Đã lưu nháp ' + r.purchase.code + ', chưa tính là đã đặt'); if (after) after(r);
       });
-    } }] });
+    }; };
+    modal({ title: 'Tạo đơn mua từ ' + doc.code, wide: true, body: body, buttons: [{ label: 'Lưu nháp', id: 'btnQbDraft', fn: mk('NHAP') }, { label: 'Đặt hàng', id: 'btnQbGo', title: 'Ghi đã đặt nhà cung cấp, điền giá mua chốt vào HĐ / PO', cls: 'pri', fn: mk('DA_DAT') }] });
   });
 }
 function buyPicker(curLines, onAdd, pid0) {
@@ -136,18 +147,18 @@ var PU_VATS = [0, 5, 8, 10];      // bản 68: các mức VAT hay dùng cho ô c
 function puVatSel(v, label) { var o = PU_VATS.slice(); v = num(v); if (o.indexOf(v) < 0) o.push(v); return sel(o.map(function (x) { return [String(x), N(x) + '%']; }), String(v), null, null, label); }
 PAGES.purchase = function (p, q) {
   var id = p[1], isNew = id === 'new', v = $('#view');
-  var ld = isNew ? Promise.resolve({ purchase: { status: 'DA_DAT', order_date: today(), vat_pct: 10, supplier_id: '' }, items: [], receipts: [] }) : call('purchaseGet', { id: id });
+  var ld = isNew ? Promise.resolve({ purchase: { status: 'NHAP', order_date: today(), vat_pct: 10, supplier_id: '' }, items: [], receipts: [] }) : call('purchaseGet', { id: id });
   return Promise.all([ld, call('supplierList', {})]).then(function (a) {
     var d = a[0], sups = a[1], pu = d.purchase, canEdit = isNew ? S.perms.purchases.create : S.perms.purchases.edit;
     var lines = d.items.map(function (x) { return Object.assign({ _saved: 1 }, x); });
     v.innerHTML = '';
     var supOpts = function () { return sups.map(function (s) { return [s.id, s.name + (s.tax_code ? ' · MST ' + s.tax_code : '')]; }); };
-    var f = form([{ k: 'supplier_id', group: 'Nhà cung cấp', w: 'l', label: 'Nhà cung cấp', req: true, type: 'select', opts: supOpts(), blank: '— chọn nhà cung cấp —' }, { k: 'order_date', group: 'Ngày và thuế', w: 's', label: 'Ngày đặt', type: 'date' }, { k: 'eta', w: 's', label: 'Dự kiến về', type: 'date' },
-      { k: 'status', w: 'l', label: 'Trạng thái', type: 'seg', opts: [['NHAP', 'Nháp (chưa đặt)'], ['DA_DAT', 'Đã đặt'], ['HUY', 'Hủy']] }, { k: 'vat_pct', w: 's', label: 'VAT mặc định %', type: 'number' }, { k: 'note', label: 'Ghi chú', type: 'textarea', full: true, grow: true }],
-      Object.assign({}, pu, { status: pu.status === 'VE_MOT_PHAN' || pu.status === 'DA_VE' ? 'DA_DAT' : pu.status }));
-    if (canEdit && S.perms.suppliers.create) f.inputs.supplier_id.closest('label').appendChild(h('a', { href: 'javascript:void 0', style: 'font-size:var(--t-s)', onclick: function () { supplierModal({}, function (s) { if (!s) return; sups.push(s); var nv = sel(supOpts(), s.id, null, '— chọn nhà cung cấp —'); f.inputs.supplier_id.innerHTML = nv.innerHTML; f.inputs.supplier_id.value = s.id; f.inputs.supplier_id.dispatchEvent(new Event('change')); }); } }, '+ Nhà cung cấp mới'));
+    var f = form([{ k: 'supplier_id', w: 'l', label: 'Nhà cung cấp', req: true, type: 'select', opts: supOpts(), blank: '— chọn nhà cung cấp —' }, { k: 'order_date', w: 's', label: 'Ngày đặt', type: 'date' }, { k: 'eta', w: 's', label: 'Dự kiến về', type: 'date' },
+      { k: 'vat_pct', w: 's', label: 'VAT mặc định %', type: 'number' }, { k: 'note', label: 'Ghi chú', type: 'textarea', full: true, grow: true }],
+      pu), st0 = pu.status === 'VE_MOT_PHAN' || pu.status === 'DA_VE' ? 'DA_DAT' : pu.status || 'NHAP';
+    (function (s) { var at = s.nextSibling, pr = s.parentNode, c = supSel(s, sups)._combo; pr.insertBefore(c, at); })(f.inputs.supplier_id);
     var head = formCard('Thông tin đơn mua', f, 'puHead'); v.appendChild(head);      // bản 72
-    if (!isNew) head.insertBefore(h('div', { style: 'display:flex;gap:10px;align-items:center;margin-bottom:8px' }, purBadge(pu.disp_status), pu.disp_status !== 'NHAP' && pu.disp_status !== 'HUY' ? h('span', { class: 'mut' }, 'Đã về ' + P(pu.received_pct)) : null, h('span', { class: 'mut', style: 'margin-left:auto' }, 'Tạo: ' + (pu.created_by || '') + ' · ' + D(pu.created_at))), f.el);
+    if (!isNew) head.insertBefore(h('div', { style: 'display:flex;gap:10px;align-items:center;margin-bottom:8px' }, purBadge(pu.disp_status), pu.disp_status !== 'NHAP' && pu.disp_status !== 'HUY' ? h('span', { class: 'mut' }, 'Đã về ' + P(pu.received_pct)) : st0 === 'NHAP' ? h('span', { class: 'mut' }, 'Chưa đặt. Bấm Đặt hàng khi đã chốt với nhà cung cấp.') : st0 === 'HUY' ? h('span', { class: 'mut' }, 'Đơn đã hủy trước đây, không tính giá vốn.') : null, h('span', { class: 'mut', style: 'margin-left:auto' }, 'Tạo: ' + (pu.created_by || '') + ' · ' + D(pu.created_at))), f.el);
     /* dòng hàng */
     var tb = h('tbody'), tf = h('tfoot');
     function draw() {
@@ -156,7 +167,7 @@ PAGES.purchase = function (p, q) {
         var amt = lineAmount(l, true); tot += amt;
         var qi = h('input', { type: 'number', step: 'any', value: l.qty, style: 'width:80px', oninput: function () { l.qty = num(qi.value); upd(); } });
         var pi = h('input', { type: 'number', step: 'any', value: l.price, style: 'width:110px', title: l.cost != null && l.cost !== '' ? 'Giá mua dự kiến: ' + M(l.cost) : null, 'aria-label': 'Giá mua thực dòng ' + (i + 1), oninput: function () { l.price = num(pi.value); upd(); } });
-        var ni = h('input', { type: 'text', value: l.note || '', style: 'width:120px', oninput: function () { l.note = ni.value; } });
+        var ni = h('input', { type: 'text', value: l.note || '', class: 'pu-note', placeholder: 'Ghi chú', 'aria-label': 'Ghi chú dòng ' + (i + 1), oninput: function () { l.note = ni.value; } });
         /* bản 68: VAT từng dòng là ô chọn 0 / 5 / 8 / 10 %, đặt sát giá mua; dòng cũ để trống vẫn theo VAT mặc định của đơn */
         var vOpts = PU_VATS.slice(), vCur = l.vat_line === '' || l.vat_line == null ? '' : String(num(l.vat_line));
         if (vCur !== '' && vOpts.indexOf(num(vCur)) < 0) vOpts.push(num(vCur));
@@ -166,23 +177,27 @@ PAGES.purchase = function (p, q) {
         function diff() { var c = num(l.cost); dif.innerHTML = ''; if (c > 0 && num(l.price) > 0 && Math.round(num(l.price)) !== Math.round(c)) dif.appendChild(h('span', { class: num(l.price) > c ? 'neg' : 'pos', title: 'So với giá mua dự kiến ' + M(c) }, (num(l.price) > c ? '+' : '') + M(num(l.price) - c) + ' so dự kiến')); }
         diff();
         var full = num(l.received) > 0 && num(l.received) >= num(l.qty) - 1e-9;      // bản 100: dòng đã về đủ tô xám, ghi ✓
-        tb.appendChild(h('tr', { class: full ? 'pu-done' : '' }, h('td', { class: 'c mut le-nocell' }, canEdit ? rowGrip(i, moveLine) : null, i + 1), h('td', null, h('span', { class: 'code' }, l.project_code || ''), h('div', { class: 'mut', style: 'font-size:var(--t-s)' }, drefEl(l.doc_code, l.doc_no))), h('td', null, l.name + (l.model ? ' · ' + l.model : ''), l.brand ? h('div', { class: 'mut', style: 'font-size:var(--t-s)' }, l.brand) : null), codeCell(l, i), h('td', { class: 'c' }, l.unit || ''),
-          h('td', { class: 'r' }, qi), h('td', { class: 'r' }, pi, dif), h('td', { class: 'r' }, vi), at, h('td', { class: 'r', title: full ? 'Đã về đủ. Sửa / xóa ở mục Hàng về bên dưới' : '' }, l.received ? (full ? '✓ ' : '') + N(l.received) : ''), h('td', null, ni),
+        /* bản 219: bảng vừa màn hình laptop: tên hàng xuống dòng hiện đủ; mã hàng, model, dự án, văn bản, ghi chú nằm dưới tên */
+        tb.appendChild(h('tr', { class: full ? 'pu-done' : '' }, h('td', { class: 'c mut le-nocell' }, canEdit ? rowGrip(i, moveLine) : null, i + 1), codeCell(l, i, ni), h('td', null, l.unit || ''),
+          h('td', { class: 'r' }, canEdit ? qi : N(num(l.qty))), h('td', { class: 'r', title: full ? 'Đã về đủ. Sửa / xóa ở mục Hàng về bên dưới' : '' }, l.received ? (full ? '✓ ' : '') + N(l.received) : h('span', { class: 'mut' }, '0')),
+          h('td', { class: 'r' }, canEdit ? pi : M(num(l.price)), dif), h('td', { class: 'r' }, vi), at,
           h('td', null, num(l.received) > 0 ? null : h('button', { class: 'dng', type: 'button', title: 'Xóa dòng', 'aria-label': 'Xóa dòng ' + (i + 1), onclick: function (ev) { delAsk(ev, 'Xóa dòng ' + (i + 1) + (l.name ? ' “' + String(l.name).split('\n')[0].slice(0, 60) + '”' : '') + ' khỏi đơn mua?', function () { lines.splice(i, 1); draw(); }, { label: 'Xóa dòng' }); } }, '✕'))));
       });
-      if (!lines.length) tb.appendChild(h('tr', null, h('td', { colspan: 12, class: 'mut' }, 'Chưa có dòng hàng. Bấm "Chọn hàng cần mua" để lấy dòng từ HĐ/PO của các dự án.')));
+      if (!lines.length) tb.appendChild(h('tr', null, h('td', { colspan: 9, class: 'mut' }, 'Chưa có dòng hàng. Bấm "Chọn hàng cần mua" để lấy dòng từ HĐ/PO của các dự án.')));
       total();
     }
     function moveLine(a, b) { if (!arrMove(lines, a, b)) return false; draw(); return true; }      // bản 123: thứ tự lưu theo vị trí dòng
     /* bản 34: mã hàng (Bảng giá) cho từng dòng — đơn đã lưu thì ghi ngay, Kho cập nhật liền */
     var canCat = S.perms.pricelist && S.perms.pricelist.create;
-    function codeCell(l, i) {
-      var nm = h('div', { class: 'mut', style: 'font-size:var(--t-s);max-width:170px' }, l.code_name || '', l.code_bad ? h('span', { class: 'badge b-bad', style: 'font-size:var(--t-s)' }, 'mã không có trong Bảng giá') : null, l._dirty ? h('span', { class: 'badge b-warn', style: 'margin-left:4px;font-size:var(--t-s)', title: 'Bấm "Lưu" để ghi' }, 'chưa lưu') : null);
+    function codeCell(l, i, ni) {
+      var nm = h('span', { class: 'mut pu-cn' }, l.code_name && l.code_name !== l.name ? l.code_name : '', l.code_bad ? h('span', { class: 'badge b-bad', style: 'font-size:var(--t-s)' }, 'mã không có trong Bảng giá') : null, l._dirty ? h('span', { class: 'badge b-warn', style: 'margin-left:4px;font-size:var(--t-s)', title: 'Bấm "Lưu" để ghi' }, 'chưa lưu') : null);
       var ci = h('input', { type: 'text', value: l.code || '', placeholder: 'mã hàng', style: 'width:84px', 'aria-label': 'Mã hàng dòng ' + (i + 1), oninput: function () { l.code = ci.value.trim().toUpperCase(); l.code_name = ''; l.code_bad = false; l._dirty = 1; nm.innerHTML = ''; nm.appendChild(h('span', { class: 'badge b-warn', style: 'font-size:var(--t-s)' }, 'chưa lưu')); } });
       var pick = h('button', { type: 'button', class: 'mini', title: 'Tìm mã trong Bảng giá', 'aria-label': 'Tìm mã hàng dòng ' + (i + 1), onclick: function () { catPick(l.model || l.name, function (t) { setCodes([{ l: l, code: t.code, name: t.name }]); }); } }, icx('search'));
-      return h('td', { class: 'pucode' }, h('div', { style: 'display:flex;gap:3px;align-items:center' }, ci, canEdit ? pick : null), nm,
-        !l.code && l.suggest ? h('div', { class: 'tksug' }, (l.suggest.by === 'hd' ? 'Theo HĐ/PO: ' : 'Gợi ý: '), h('b', null, l.suggest.code), ' ', l.suggest.name || '', canEdit ? h('button', { type: 'button', class: 'mini', style: 'display:block;margin-top:3px', onclick: function () { setCodes([{ l: l, code: l.suggest.code, name: l.suggest.name }]); } }, 'Gán') : null) : null,
-        canEdit && canCat && !l.code ? h('button', { type: 'button', class: 'mini pucat', title: 'Hàng chưa có trong Bảng giá: thêm mã mới (điền sẵn theo dòng đơn mua)', onclick: function () { puCatAdd([l], setCodes); } }, '+ Bảng giá') : null);
+      var sub = [l.model, l.brand, l.project_code].filter(Boolean).join(' · ');
+      return h('td', { class: 'pucode' }, h('div', { class: 'pu-nm' }, l.name || ''), h('div', { class: 'mut pu-sub' }, canEdit ? null : l.code ? h('b', { class: 'code' }, l.code) : h('span', { class: 'badge b-warn' }, 'chưa có mã'), canEdit || !sub ? null : ' · ', sub, l.doc_code ? [sub ? ' · ' : canEdit ? '' : ' · ', drefEl(l.doc_code, l.doc_no)] : null, !canEdit && l.note ? ' · ' + l.note : ''),
+        canEdit ? h('div', { class: 'pu-ed' }, ci, pick, canCat && !l.code ? h('button', { type: 'button', class: 'mini pucat', title: 'Hàng chưa có trong Bảng giá: thêm mã mới (điền sẵn theo dòng đơn mua)', onclick: function () { puCatAdd([l], setCodes); } },'+ Bảng giá') : null, ni) : h('input', { type: 'hidden', value: l.code || '' }), nm,
+        !l.code && l.suggest ? h('div', { class: 'tksug' }, (l.suggest.by === 'hd' ? 'Theo HĐ/PO: ' : 'Gợi ý: '), h('b', null, l.suggest.code), ' ', l.suggest.name || '', ' ', canEdit ? h('button', { type: 'button', class: 'mini', onclick: function () { setCodes([{ l: l, code: l.suggest.code, name: l.suggest.name }]); } }, 'Gán') : null) : null);
+
     }
     function setCodes(list) {
       if (!list.length) return;
@@ -202,14 +217,15 @@ PAGES.purchase = function (p, q) {
     function codeBtns() { var n = lines.filter(function (x) { return !x.code; }).length, ns = lines.filter(function (x) { return !x.code && x.suggest; }).length;
       sugBtn.style.display = canEdit && ns ? '' : 'none'; sugBtn.textContent = 'Gán mã gợi ý (' + ns + ' dòng)';
       catBtn.style.display = canEdit && canCat && n ? '' : 'none'; catBtn.textContent = '+ Thêm ' + n + ' dòng chưa có mã vào Bảng giá'; }
-    function total() { codeBtns(); var tt = moneyTotals(lines, f.inputs.vat_pct.value, null, true), gs = tt.groups, t = tt.gross, vt = tt.vat; tf.innerHTML = ''; tf.appendChild(h('tr', null, h('td', { colspan: 8, class: 'r' }, 'Cộng (chưa VAT) · ' + gs.map(function (g) { return 'VAT ' + N(g.rate) + '%: ' + M(g.vat); }).join(' · ') + ' · Tổng có VAT'), h('td', { class: 'r' }, h('b', null, M(t)), h('div', { class: 'mut' }, M(t + vt))), h('td', { colspan: 3 }))); }
+    function total() { codeBtns(); var tt = moneyTotals(lines, f.inputs.vat_pct.value, null, true), gs = tt.groups, t = tt.gross, vt = tt.vat; tf.innerHTML = ''; var rw = function (lb, v, c) { tf.appendChild(h('tr', { class: c || null }, h('td', { colspan: 7, class: 'r' }, lb), h('td', { class: 'r' }, v), h('td'))); };
+      rw('Cộng (chưa VAT)', M(t)); gs.forEach(function (g) { rw('VAT ' + N(g.rate) + '%', M(g.vat), 'mut'); }); rw(h('b', null, 'Tổng có VAT'), h('b', null, M(t + vt))); }
     f.inputs.vat_pct.addEventListener('input', function () { draw(); });
     /* bản 83: VAT đã chọn ở từng dòng → ẩn ô "VAT mặc định" phía trên (vẫn giữ giá trị cũ khi lưu); dòng cũ để trống điền đúng mức VAT chung cũ (tiền không đổi) */
-    f.inputs.vat_pct.closest('label').style.display = 'none';
+    f.inputs.vat_pct.closest('label').classList.add('fhid');
     var puVat0 = f.inputs.vat_pct.value === '' ? 10 : num(f.inputs.vat_pct.value);
     lines.forEach(function (l) { if (l.vat_line === '' || l.vat_line == null) l.vat_line = puVat0; });
     function puNewVat(l) { if (l && l.vat !== '' && l.vat != null) return num(l.vat); var last = lines[lines.length - 1]; return last && last.vat_line !== '' && last.vat_line != null ? num(last.vat_line) : puVat0; }
-    var tblWrap = h('div', { class: 'tw' }, h('table', { class: 't tgrid' }, h('thead', null, h('tr', null, ['#', 'Dự án / văn bản', 'Hàng hóa', 'Mã hàng', 'ĐVT', 'SL đặt', 'Giá mua thực', 'VAT %', 'Thành tiền', 'Đã về', 'Ghi chú', ''].map(function (x, i) { return h('th', { class: i >= 5 && i <= 9 ? 'r' : i === 4 ? 'c' : '' }, x); }))), tb, tf));
+    var tblWrap = h('div', { class: 'tw' }, h('table', { class: 't tgrid pu-t' }, h('thead', null, h('tr', null, ['#', 'Hàng hóa', 'ĐVT', 'SL đặt', 'Đã về', 'Giá mua', 'VAT', 'Thành tiền', ''].map(function (x, i) { return h('th', { class: i >= 3 && i <= 7 ? 'r' : '' }, x || h('span', { class: 'vh' }, 'Xóa dòng')); }))), tb, tf));
     var pickBtn = canEdit ? h('button', { class: 'pri', type: 'button', onclick: function () {
       buyPicker(lines, function (add) {
         add.forEach(function (l) {
@@ -226,13 +242,24 @@ PAGES.purchase = function (p, q) {
     if (!isNew) v.appendChild(receiptsCard(pu, d));
     if (!isNew && S.perms.files.view) { var fpid = (lines[0] || {}).project_id; v.appendChild(fpid ? refFilesCard(fpid, 'purchase', pu.id, 'DM', pu.code) : h('div', { class: 'card mut' }, 'Tệp đính kèm: cần ít nhất 1 dòng hàng (tệp lưu theo dự án của dòng đầu).')); }
     if (!canEdit) v.querySelectorAll('.card input, .card select, .card textarea').forEach(function (e) { if (!e.closest('.rcard') && !e.closest('.refiles')) e.disabled = true; });
-    function save() {
+    function save(order) {
       if (!f.check()) return;
       if (!lines.length) return toast('Đơn mua chưa có dòng hàng', true);
-      var rec = Object.assign({ id: isNew ? '' : pu.id }, f.get());
+      var rec = Object.assign({ id: isNew ? '' : pu.id }, f.get(), { status: order === true ? 'DA_DAT' : st0 });
+      if (order === true) { var bad = lines.filter(function (l) { return !(num(l.price) > 0); }); if (bad.length) return toast('Nhập giá mua cho ' + N(bad.length) + ' dòng trước khi đặt hàng', true); return puAsk(rec, go1); }
+      go1(rec);
+    }
+    function puAsk(rec, then) {
+      var tt = moneyTotals(lines, f.inputs.vat_pct.value, null, true), sp = by(sups, 'id')[rec.supplier_id] || {}, d1 = dateInput(rec.order_date || today()), d2 = dateInput(rec.eta || ''); d1.id = 'puDate'; d2.id = 'puEta';
+      modal({ title: 'Xác nhận đặt hàng' + (pu.code ? ' ' + pu.code : '') + '?', noKey: true, closeLabel: 'Chưa đặt', body: h('div', { id: 'puAsk' }, h('p', { class: 'gh-s' }, h('b', null, sp.name || ''), ', ' + N(lines.length) + ' dòng hàng, tổng có VAT ' + M(tt.total) + 'đ.'),
+        h('div', { class: 'fg' }, h('label', { class: 'f-date' }, h('span', { class: 'fl' }, 'Ngày đặt'), d1), h('label', { class: 'f-date' }, h('span', { class: 'fl' }, 'Dự kiến về (trống = chưa hẹn)'), d2)),
+        h('p', { class: 'mut gh-s' }, 'Sau khi xác nhận, app điền giá mua chốt vào HĐ / PO và tính các dòng này là đã đặt. App không tự gửi tin cho nhà cung cấp.')),
+        buttons: [{ label: 'Xác nhận đã đặt', cls: 'pri', id: 'btnPuOk', fn: function (close) { if (!d1.value) return toast('Chọn ngày đặt', true); close(); then(Object.assign(rec, { order_date: d1.value, eta: d2.value }), true); } }] });
+    }
+    function go1(rec, ordered) {
       safe(call('purchaseSave', { rec: rec, items: lines.map(function (l) { return { id: l._saved ? l.id : '', project_id: l.project_id, doc_id: l.doc_id, doc_item_id: l.doc_item_id, code: l.code, name: l.name, model: l.model, brand: l.brand, unit: l.unit, spec: l.spec, qty: l.qty, price: l.price, note: l.note, vat_line: l.vat_line == null ? '' : l.vat_line }; }) })).then(function (r) {
         if (!r) return;
-        toast('Đã lưu ' + r.purchase.code + (r.cost_filled ? ' · đã điền giá mua chốt cho ' + r.cost_filled + ' dòng HĐ / PO' : '') + (r.doc_filled ? ' · điền mã hàng vào ' + r.doc_filled + ' dòng HĐ / PO' : ''));
+        if (ordered) puOrdered(r, function () { route(); }); else toast('Đã lưu ' + (st0 === 'NHAP' ? 'nháp ' : '') + r.purchase.code + (r.cost_filled ? ' · đã điền giá mua chốt cho ' + r.cost_filled + ' dòng HĐ / PO' : '') + (r.doc_filled ? ' · điền mã hàng vào ' + r.doc_filled + ' dòng HĐ / PO' : ''));
         var done = 0, next = function () { if (done++) return; if (isNew) go('purchase/' + r.purchase.id); else route(); };
         if (r.price_diffs && r.price_diffs.length && S.perms.pricelist.edit) {
           modal({ title: 'Giá mua thực khác bảng giá', body: h('div', null, h('p', null, 'Cập nhật giá mua vào Bảng giá cho các mã sau? (lưu lịch sử giá)'),
@@ -243,13 +270,16 @@ PAGES.purchase = function (p, q) {
       });
     }
     var acts = [];
-    if (canEdit) acts.push(h('button', { class: 'pri', onclick: save }, 'Lưu'));
+    var btnPu = canEdit && st0 === 'NHAP' ? h('button', { type: 'button', id: 'btnPuOrder', title: 'Xác nhận đã đặt nhà cung cấp, điền giá mua chốt vào HĐ / PO', onclick: function () { save(true); } }, 'Đặt hàng') : null, btnLuu = canEdit ? h('button', { class: 'pri', title: st0 === 'NHAP' ? 'Lưu nháp, chưa tính là đã đặt' : null, onclick: function () { save(); } }, 'Lưu') : null;
+    acts.push(btnPu, btnLuu);
+    if (!isNew && canEdit && st0 !== 'NHAP' && !(d.receipts || []).length) acts.push(menuBtn('⋯', [{ id: 'miPuDraft', label: 'Chuyển về nháp', title: 'Bấm nhầm Đặt hàng, hoặc nhà cung cấp không nhận đơn', fn: function () { confirmBox(pu.code + ' về nháp. Giá mua chốt đã điền vào HĐ / PO theo đơn này được bỏ ra, các dòng báo lại là chưa đặt.', function () { puSetStatus(pu.id, 'NHAP', function () { toast(pu.code + ' đã về nháp'); route(); }); }, 'Chuyển về nháp', { title: 'Chuyển về nháp?' }); } }], { title: 'Thao tác khác' }, true));
     if (lines.length || !isNew) acts.push(h('button', { id: 'btnPuMsg', title: 'Tin gửi nhà cung cấp để dán Zalo / email (chỉ sao chép, không tự gửi)', onclick: function () { var sp = sups.filter(function (s) { return s.id === f.inputs.supplier_id.value; })[0]; msgModal('Tin gửi nhà cung cấp', purchaseMsgText(Object.assign({ code: pu.code }, f.get()), sp ? sp.name : '', lines)); } }, 'Tin gửi NCC'));
     if (!isNew && S.perms.purchases.create) acts.push(h('button', { id: 'btnPuCopy', title: 'Tạo đơn mua mới (Nháp) chép NCC, dòng hàng, giá mua từ ' + pu.code, onclick: function () { confirmBox('Tạo đơn mua mới (Nháp) chép từ ' + pu.code + '? Không chép đợt hàng về, ngày dự kiến về.', function () { safe(call('copyPurchase', { id: pu.id })).then(function (r) { if (r) { MEMO = {}; toast('Đã tạo ' + r.code + ' (Nháp)'); go('purchase/' + r.id); } }); }, 'Nhân bản'); } }, 'Nhân bản'));
     if (!isNew && S.perms.purchases.edit) acts.push(h('button', { class: 'dng', onclick: function () { confirmBox('Xóa đơn mua ' + pu.code + '? Mất ' + lines.length + ' dòng hàng đã đặt, HĐ / PO báo lại các dòng này là chưa đặt mua.', function () { safe(call('purchaseRemove', { id: pu.id })).then(function (x) { if (x) { toast('Đã xóa'); go('purchases'); } }); }, 'Xóa ' + pu.code); } }, 'Xóa đơn mua'));
     setTitle(isNew ? 'Tạo đơn mua' : 'Đơn mua ' + pu.code + (pu.supplier_name ? ' · ' + pu.supplier_name : ''), acts);
     /* bản 104: đơn mua đã lưu → chế độ xem; đợt hàng về vẫn ghi như cũ */
-    if (canEdit && !isNew) { var can0 = canEdit; viewLock({ parts: [head, tblWrap.closest('.card')], onToggle: function (lk) { canEdit = can0 && !lk; draw(); } }); }
+    if (canEdit && !isNew) { var can0 = canEdit; viewLock({ parts: [head, tblWrap.closest('.card')], onToggle: function (lk) { canEdit = can0 && !lk; draw();
+      var ed = document.getElementById('btnEdit'); if (!btnPu || !ed) return; btnPu.classList.toggle('pri', lk); ed.classList.toggle('pri', !lk); btnLuu.parentNode.insertBefore(btnPu, lk ? ed.nextSibling : btnLuu); } }); }
   });
 };
 /* bản 34: thêm dòng (đơn mua / chứng từ kho) chưa có mã vào Bảng giá — list: [{name, model, brand, unit, price}], done([{l, code, name}]) */

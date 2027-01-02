@@ -96,7 +96,7 @@ const NOTOAST = pg => pg.ev(`document.querySelectorAll('.toast').forEach(x=>x.re
   T('đơn cũ dòng VAT trống: tổng có VAT 5.000.000 + 4.200.000 + 10% = 10.120.000', vOld === 10120000, vOld);
   await go('#/purchase/' + puOld.id, 2500); await SUA();
   const th = await E(`[...document.querySelector('#view table.t').querySelectorAll('thead th')].map(x=>x.textContent).join('|')`);
-  T('bảng 12 cột: Giá mua thực | VAT % | Thành tiền liền nhau, bỏ cột Dự kiến / Chênh lệch', th === '#|Dự án / văn bản|Hàng hóa|Mã hàng|ĐVT|SL đặt|Giá mua thực|VAT %|Thành tiền|Đã về|Ghi chú|', th);
+  T('bản 219: bảng 9 cột, Giá mua | VAT | Thành tiền liền nhau', th === '#|Hàng hóa|ĐVT|SL đặt|Đã về|Giá mua|VAT|Thành tiền|Xóa dòng', th);
   const vs = await E(`[...document.querySelectorAll('#view select.puvat')].map(s=>[s.value,s.options[s.selectedIndex].textContent,[...s.options].map(o=>o.value).join()])`);
   T('dòng cũ VAT trống hiện đúng VAT chung cũ 10% (bản 83), có chọn 0/5/8/10', vs.length === 2 && vs.every(x => x[0] === '10' && x[1] === '10%' && x[2] === '0,5,8,10'), vs);
   T('bản 83: ẩn ô "VAT mặc định %", bỏ nút "Áp cho tất cả dòng"', await E(`(()=>{const i=${FI('VAT mặc định %')};return (!i||i.offsetParent===null) && !document.querySelector('#btnPuVatAll')})()`));
@@ -107,7 +107,7 @@ const NOTOAST = pg => pg.ev(`document.querySelectorAll('.toast').forEach(x=>x.re
   await go('#/purchase/' + puOld.id, 2500); await SUA();
   await E(`(()=>{const s=document.querySelectorAll('#view select.puvat')[1];s.value='8';s.dispatchEvent(new Event('change'))})()`); await sleep(300);
   const ft = await E(`document.querySelector('#view table.t tfoot').textContent`);
-  T('đổi dòng 2 sang 8% → chân bảng tách VAT 10%: 500.000 · VAT 8%: 336.000', /VAT 10%: 500\.000/.test(ft) && /VAT 8%: 336\.000/.test(ft) && /10\.036\.000/.test(ft), ft);
+  T('đổi dòng 2 sang 8% → chân bảng tách VAT 10%: 500.000 · VAT 8%: 336.000', /VAT 10%500\.000/.test(ft) && /VAT 8%336\.000/.test(ft) && /10\.036\.000/.test(ft), ft);
   await NOTOAST(pg); await pg.shot(SHOT + '/ui68_4_don_mua.png');
   await E(`(()=>{const s=document.querySelectorAll('#view select.puvat')[0];s.value='8';s.dispatchEvent(new Event('change'))})()`); await sleep(300);
   const va = await E(`[...document.querySelectorAll('#view select.puvat')].map(s=>s.value)`);

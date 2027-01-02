@@ -1,0 +1,55 @@
+// Bản 219: Công cụ bảng (một nút cho mọi chứng từ), cột theo đơn hàng, đơn mua vừa màn hình laptop, Lưu = nháp + nút Đặt hàng, ô NCC gõ để tìm.
+const { launch, open } = require('./cdp'); const sleep = ms => new Promise(r => setTimeout(r, ms));
+let ok = 0, bad = 0; const T = (n, c, x) => { if (c) { ok++; console.log('  ✓', n); } else { bad++; console.log('  ✗ FAIL:', n, JSON.stringify(x === undefined ? '' : x).slice(0, 900)); } };
+const SHOT = process.env.SHOT_DIR || '/tmp';
+(async () => {
+  const c = await launch(); const pg = await open(c.port, 'http://127.0.0.1:8765/index.html?local=1'); await sleep(4500);
+  const E = s => pg.ev(s), A = async (a, p) => { const r = await E(`api(${JSON.stringify(a)},${JSON.stringify(p || {})})`); return r && r.ok ? r.data : { ERR: r }; };
+  for (let i = 0; i < 40; i++) { const r0 = await A('list', { table: 'customers' }); if (r0 && !r0.ERR) break; await sleep(500); }
+  await pg.send('Emulation.setDeviceMetricsOverride', { width: 1536, height: 730, deviceScaleFactor: 1, mobile: false });
+  const go = async (h, w) => { await E(`MEMO={};location.hash=${JSON.stringify(h)}`); await sleep(w || 2200); await E(`document.querySelectorAll('.toast').forEach(x=>x.remove())`); };
+  const click = async (q, w) => { await E(`document.querySelector(${JSON.stringify(q)}).click()`); await sleep(w || 300); }, heads = () => E(`[...document.querySelectorAll('table.le:not(.le-fit) thead th')].map(x=>x.textContent)`);
+  const LONG = 'Tủ chữa cháy đôi có viền gồm: 01 vỏ tủ, lọt lòng 1250x890x200, tính viền 1300x940x200, thép tấm dày 1.5mm, sơn tĩnh điện màu đỏ, cửa kính mica';
+  const cu = await A('save', { table: 'customers', rec: { name: 'Công ty Mẫu 219' } }), pj = await A('save', { table: 'projects', rec: { name: 'Dự án mẫu 219', customer_id: cu.id, status: 'Đang thực hiện' } });
+  const items = [{ name: LONG, model: 'TCC-01', brand: 'Ha To', origin: 'Việt Nam', unit: 'bộ', qty: 5, price: 3000000, cost: 2000000, vat_line: 10, area: 'Tầng 1' }, { name: 'Lăng phun', model: 'LP-65', brand: 'Mẫu', origin: 'Việt Nam', unit: 'Cái', qty: 10, price: 100000, cost: 85000, vat_line: 8 }];
+  const hd = (await A('save', { table: 'docs', rec: { type: 'HD', project_id: pj.id, customer_id: cu.id, doc_no: '01/HĐ-MẪU', sign_date: await E('today()') }, items })).doc, its = (await A('get', { table: 'docs', id: hd.id })).items;
+  const dl = (await A('save', { table: 'deliveries', rec: { project_id: pj.id, status: 'NHAP' }, items: its.map(t => ({ doc_id: hd.id, doc_item_id: t.id, name: t.name, model: t.model, unit: t.unit, qty: 1, note: 'giao sáng' })) })).delivery;
+  const s1 = await A('supplierSave', { rec: { name: 'CÔNG TY CỔ PHẦN KỸ THUẬT VÀ CÔNG NGHỆ MẪU B' } }), s2 = await A('supplierSave', { rec: { name: 'Công ty TNHH Phòng cháy Mẫu D', tax_code: '0312345678' } });
+  await E(`MEMO={};reloadLookups()`); await sleep(300);
+  console.log('— 1. Công cụ bảng');
+  await go('#/doc/' + hd.id); await click('#btnEdit'); await E(`document.querySelector('#docTabs .dtab[data-k=lines]').click()`); await sleep(300);
+  T('thanh nhập chỉ còn ô tìm và một nút Công cụ bảng', await E(`[...document.querySelector('.le-bar').children].filter(x=>x.offsetParent).length`) === 2);
+  await click('#btnLeTools'); T('bấm ra: nhập / xuất, kiểu nhập, cột hiển thị', await E(`['#btnQImp','#btnCopyX','#btnLeTbl','#btnLeRow','#btnLeCols','#ckKh'].every(q=>document.querySelector(q).offsetParent)`));
+  await click('#leToolCols [data-f=origin]'); await click('#leToolCols [data-f=brand]'); let h = await heads(); T('bỏ tích Xuất xứ, Thương hiệu: bảng đổi ngay, menu còn mở', !h.includes('Xuất xứ') && !h.includes('Thương hiệu') && await E(`!document.querySelector('#leTools').hidden`), h);
+  await click('#leToolCols [data-f=note]');
+  await E(`document.querySelector('#leTools').dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}))`); await sleep(100); T('Esc đóng, con trỏ về nút', await E(`document.querySelector('#leTools').hidden&&document.activeElement.id==='btnLeTools'`));
+  console.log('— 2. Phiếu giao theo cột của đơn hàng');
+  await E(`document.getElementById('btnCancelEdit').click()`); await sleep(1500); await E(`(()=>{const b=[...document.querySelectorAll('#modals button')].find(x=>x.textContent==='Bỏ thay đổi');if(b)b.click()})()`); await sleep(1500);
+  await go('#/delivery/' + dl.id); await click('#btnEdit'); h = await heads(); T('HĐ ẩn Ghi chú thì phiếu giao cũng ẩn', !h.includes('Ghi chú'), h);
+  await click('#btnLeTools'); T('ghi rõ "Theo đơn hàng (mặc định)" đang chọn', await E(`document.querySelector('#leToolCols label').textContent.trim()==='Theo đơn hàng (mặc định)'&&document.querySelector('#leToolCols input').checked`), await E(`document.querySelector('#leToolCols').textContent`));
+  await click('#leToolCols [data-f=note]'); h = await heads(); T('tự chọn cho phiếu này: hiện Ghi chú, HĐ không đổi theo', h.includes('Ghi chú') && await E(`leDocAll()['doc/${hd.id}'].f.note`) === 'm', h);
+  await E(`document.querySelector('#leToolCols input[type=radio]').click()`); await sleep(300); h = await heads(); T('chọn lại "Theo đơn hàng" → về cột của HĐ', !h.includes('Ghi chú'), h);
+  console.log('— 3. Đơn mua: nháp → đặt hàng');
+  await go('#/purchase/new'); T('đơn mới không có thanh trạng thái; có Lưu và Đặt hàng', await E(`!document.querySelector('#puHead .seg')&&!!document.querySelector('#btnPuOrder')&&[...document.querySelectorAll('#acts button')].some(b=>/^\\s*Lưu/.test(b.textContent))`));
+  T('ô Nhà cung cấp rộng, chiếm nửa hàng trở lên', await E(`document.querySelector('#puHead .ss').offsetWidth`) > 600, await E(`document.querySelector('#puHead .ss').offsetWidth`));
+  await E(`(()=>{const i=document.querySelector('#puHead .ss-in');i.focus();i.value='phong chay';i.dispatchEvent(new Event('input',{bubbles:true}))})()`); await sleep(150);
+  T('gõ không dấu tìm ra NCC, dòng phụ có MST, cuối có "+ Nhà cung cấp mới"', await E(`(()=>{const a=[...document.querySelectorAll('#puHead .ss .cb-it')].map(x=>x.textContent);return a.length===2&&/Phòng cháy Mẫu D.*MST 0312345678/.test(a[0])&&/Nhà cung cấp mới/.test(a[1])})()`), await E(`document.querySelector('#puHead .ss .cb-list').textContent`));
+  const pu = (await A('purchaseSave', { rec: { supplier_id: s1.id || s1.supplier && s1.supplier.id, order_date: await E('today()'), vat_pct: 10, status: 'NHAP' }, items: its.map((t, i) => ({ project_id: pj.id, doc_id: hd.id, doc_item_id: t.id, name: t.name, model: t.model, brand: t.brand, unit: t.unit, qty: t.qty, price: [2100000, 90000][i], vat_line: [10, 8][i] })) })).purchase;
+  const cost = async () => (await A('get', { table: 'docs', id: hd.id })).items.map(x => x.cost).join();
+  T('lưu nháp: giá mua ở HĐ chưa đổi', await cost() === '2000000,85000', await cost());
+  await go('#/purchase/' + pu.id); T('1536px: bảng không kéo ngang, tên dài hiện đủ chữ', await E(`(()=>{const t=document.querySelector('.pu-t').parentNode,n=document.querySelector('.pu-nm');return t.scrollWidth<=t.clientWidth&&n.textContent.length>100&&n.scrollWidth<=n.clientWidth})()`));
+  for (const w of [1366, 1280]) { await pg.send('Emulation.setDeviceMetricsOverride', { width: w, height: 730, deviceScaleFactor: 1, mobile: false }); await sleep(250); await click('#btnEdit'); T(w + 'px đang sửa: vẫn không kéo ngang', await E(`(()=>{const t=document.querySelector('.pu-t').parentNode;return t.scrollWidth<=t.clientWidth})()`), await E(`[document.querySelector('.pu-t').scrollWidth,document.querySelector('.pu-t').parentNode.clientWidth]`)); await E(`document.getElementById('btnCancelEdit').click()`); await sleep(1800); }
+  T('đang xem nháp: Đặt hàng là nút chính, đứng cuối', await E(`(()=>{const b=[...document.querySelectorAll('#acts button')].filter(x=>!x.hidden);const l=b[b.length-1];return l.id==='btnPuOrder'&&l.classList.contains('pri')})()`));
+  await click('#btnPuOrder', 500); T('hộp xác nhận nêu NCC, số dòng, tổng có VAT', /MẪU B, 2 dòng hàng, tổng có VAT 12\.522\.000đ/.test(await E(`document.querySelector('#puAsk').textContent`)), await E(`document.querySelector('#puAsk').textContent`));
+  await pg.shot(SHOT + '/s219_dat_hang.png'); await click('#btnPuOk', 1500);
+  T('đã đặt: giá mua chốt điền vào HĐ', await cost() === '2100000,90000', await cost());
+  await E(`[...document.querySelectorAll('.toast button,.toast a')].find(b=>b.textContent==='Hoàn tác').click()`); await sleep(2500);
+  let r = (await A('purchaseGet', { id: pu.id })).purchase; T('Hoàn tác: về nháp', r.status === 'NHAP', r.status);
+  await A('purchaseSave', { rec: Object.assign({}, r, { status: 'DA_DAT' }), items: (await A('purchaseGet', { id: pu.id })).items }); await go('#/purchases', 1200); await go('#/purchase/' + pu.id);
+  T('đã đặt: không còn nút Đặt hàng, có "Chuyển về nháp" trong ⋯', await E(`!document.querySelector('#btnPuOrder')`) && await E(`(()=>{[...document.querySelectorAll('#acts button')].find(b=>b.textContent.trim()==='⋯').click();return !!document.querySelector('#miPuDraft')})()`));
+  const old = (await A('purchaseSave', { rec: { supplier_id: r.supplier_id, order_date: r.order_date, vat_pct: 10, status: 'HUY' }, items: [{ project_id: pj.id, name: 'Hàng hủy', unit: 'Cái', qty: 1, price: 1 }] })).purchase;
+  await go('#/purchase/' + old.id); T('đơn hủy cũ vẫn mở được, ghi rõ', /Đơn đã hủy trước đây/.test(await E(`document.querySelector('#puHead').textContent`)));
+  await pg.send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 1, mobile: true }); await go('#/purchase/' + pu.id); T('điện thoại: trang không kéo ngang', await E(`document.documentElement.scrollWidth<=390`));
+  T('không có lỗi console', pg.logs.length === 0, pg.logs.slice(0, 3));
+  console.log(`\nui219: ${ok} đạt, ${bad} lỗi`); process.exit(bad ? 1 : 0);
+})().catch(e => { console.log('CRASH', e); process.exit(1); });

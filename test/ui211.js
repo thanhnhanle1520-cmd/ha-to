@@ -37,7 +37,7 @@ let ok = 0, bad = 0; const T = (n, c, x) => { if (c) { ok++; console.log('  ✓'
   await go('#/quote/' + q1.id); await edit(); await click('#btnLeRow'); T('Từng dòng: 5 trường nằm trong mục Thêm', /Thêm 5 trường ít dùng/.test(await tx('#lelnMore')) && !await E(`!!document.getElementById('leln_brand')`), await tx('#lelnMore'));
   await click('#lelnMore'); T('bấm Thêm: ô Thương hiệu hiện, đúng dữ liệu', await E(`document.getElementById('leln_brand').value`) === 'Hãng Mẫu'); await click('#btnLeTbl');
   await click('#btnHidShow'); T('bấm Hiện: các cột có dữ liệu hiện lại, chỉ lần này', (await heads()).includes('Thương hiệu') && await tx('#btnLeCols') === 'Trường hiển thị: Tự chọn' && (await E(`S.customers.find(c=>c.id==='${cA.id}').le_fields.brand`)) === 'm');
-  await save(); T('lưu xong vẫn giữ kiểu chọn cho lần này', (await heads()).includes('Thương hiệu')); await go('#/quote/' + q1.id); T('mở lại sau: về kiểu nhớ của khách', !(await heads()).includes('Thương hiệu'));
+  await save(); T('lưu xong vẫn giữ kiểu chọn cho lần này', (await heads()).includes('Thương hiệu')); await go('#/quote/' + q1.id); T('mở lại sau: vẫn giữ cột chọn riêng của văn bản này (bản 219)', (await heads()).includes('Thương hiệu')); await E(`localStorage.removeItem('hato_le_doc')`);
 
   console.log('2. Dùng chung, khu vực, tên theo khách');
   await go('#/quote/' + q2.id); await edit(); await click('#btnLeCols'); await click('.lf-p[data-p=KV]'); await click('#lfAll', 900);
@@ -47,7 +47,7 @@ let ok = 0, bad = 0; const T = (n, c, x) => { if (c) { ok++; console.log('  ✓'
   await click('#btnArSort'); T('gom: dòng cùng khu đứng cạnh nhau, nút ẩn', await E(`[...document.querySelectorAll('table.le tbody [data-k="area"][data-i]')].map(x=>x.value).join()`) === 'Tầng hầm,Tầng hầm,Tầng 1' && await E(`document.getElementById('btnArSort').hidden`));
   await click('#btnLeCols'); await click('.lf-p[data-p=KH]'); await click('#lfNow'); h = await heads(); T('Theo tên của khách: thêm cột tên theo khách, ô tích theo', h.includes('Tên hàng hóa (theo khách)') && await E(`document.getElementById('ckKh').checked`) && !h.includes('Khu vực'), h);
   T('Khu vực vừa ẩn mà có dữ liệu: ghi ra', /Khu vực \(3 dòng\)/.test(await tx('#leHidn')), await tx('#leHidn'));
-  await go('#/quote/' + q1.id); T('khách có kiểu riêng không theo kiểu chung', /Cơ bản/.test(await tx('#btnLeCols')) && !(await heads()).includes('Khu vực'));
+  await E(`localStorage.removeItem('hato_le_doc')`); await go('#/quote/' + q1.id); T('khách có kiểu riêng không theo kiểu chung', /Cơ bản/.test(await tx('#btnLeCols')) && !(await heads()).includes('Khu vực'));
   await click('#btnLeCols'); await click('#lfForget', 900); T('Bỏ ghi nhớ: về kiểu chung', /Theo khu vực/.test(await tx('#btnLeCols')), await tx('#btnLeCols'));
   await click('#btnLeCols'); await click('#lfForget', 900); T('bỏ luôn kiểu chung: tự hiện như trước', await tx('#btnLeCols') === 'Trường hiển thị' && (await heads()).includes('Thương hiệu'));
 
