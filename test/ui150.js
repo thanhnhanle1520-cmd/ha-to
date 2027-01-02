@@ -11,8 +11,8 @@ const iso = d => new Date(d.getTime() - d.getTimezoneOffset() * 6e4).toISOString
   await pg.send('Emulation.setDeviceMetricsOverride', { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false });
   const go = async (hs, w) => { await E(`MEMO={};if(location.hash===${JSON.stringify(hs)})route();else location.hash=${JSON.stringify(hs)}`); await sleep(600);
     if (await E(`!!document.getElementById('leaveBox')`)) { await E(`[...document.querySelectorAll('#modals .ov button')].find(b=>b.textContent.trim()==='Bỏ thay đổi').click()`); } await sleep(w || 2800); };
-  const PASS = async () => { if (!(await E(`!!document.getElementById('askQ')`))) return false;
-    await E(`(()=>{const i=document.getElementById('askWhy');i.value='Khách quen, thanh toán sau';i.dispatchEvent(new Event('input',{bubbles:true}));[...document.querySelectorAll('#askQ button,#modals button')].find(b=>/^Vẫn giao hàng$/.test(b.textContent.trim())).click()})();1`); await sleep(3000); return true; };
+  const PASS = async () => { if (!(await E(`!!document.getElementById('giaoWhy')`))) return false;
+    await E(`(()=>{document.getElementById('giaoWhy').value='Khách quen, thanh toán sau';document.getElementById('btnGiaoOk').click()})();1`); await sleep(3000); return true; };
   const NOTOAST = () => E(`document.querySelectorAll('#toasts .toast').forEach(x=>x.remove());1`);
   const cu = (await A('save', { table: 'customers', rec: { name: 'Khách 150' } })).data;
   const pj = (await A('save', { table: 'projects', rec: { name: 'Dự án 150', customer_id: cu.id, status: 'Đang thực hiện' } })).data;
@@ -44,8 +44,8 @@ const iso = d => new Date(d.getTime() - d.getTimezoneOffset() * 6e4).toISOString
   T('dòng Hóa đơn VAT còn, không có "Gửi Zalo kế toán", có nút ghi số', await E(`(()=>{const r=document.querySelector('tr[data-ref="invoice"]');return !!r&&!/Zalo/.test(r.textContent)&&/Đã xuất/.test(r.textContent)&&!r.classList.contains('hub-miss')})()`));
 
   console.log('— 4. Vừa giao xong → báo phải thu theo điều khoản');
-  await E(`(()=>{const s=document.querySelector('select[aria-label="Trạng thái đợt giao"]');s.value='DA_GIAO';s.dispatchEvent(new Event('change',{bubbles:true}));const q=document.querySelector('input.qd-q');q.value='3';q.dispatchEvent(new Event('input',{bubbles:true}))})();1`);
-  await E(`[...document.querySelectorAll('button')].find(b=>b.textContent.trim()==='Lưu đợt giao').click();1`); await sleep(2500);
+  await E(`(()=>{const q=document.querySelector('input.qd-q');q.value='3';q.dispatchEvent(new Event('input',{bubbles:true}))})();1`);
+  await E(`document.getElementById('btnQdGiao').click();1`); await sleep(1500);
   T('đợt giao trước quá hạn → vẫn hỏi trước khi giao (bản 142)', await PASS());
   const box = await E(`(document.getElementById('payInfo')||{}).textContent||''`);
   const t3 = await E(`(document.querySelector('#modals .md b')||{}).textContent||''`);
@@ -60,9 +60,9 @@ const iso = d => new Date(d.getTime() - d.getTimezoneOffset() * 6e4).toISOString
 
   console.log('— 5. PO không có đợt tính từ giao → giao xong không hiện hộp; vẫn hỏi trước giao (bản 142)');
   await go('#/doc/' + po.id + '/giao', 3500);
-  await E(`(()=>{const s=document.querySelector('select[aria-label="Trạng thái đợt giao"]');s.value='DA_GIAO';s.dispatchEvent(new Event('change',{bubbles:true}));document.getElementById('btnQdAll').click()})();1`);
-  await E(`[...document.querySelectorAll('button')].find(b=>b.textContent.trim()==='Lưu đợt giao').click();1`); await sleep(2500);
-  T('hỏi "Chưa thu tiền: vẫn giao hàng?" (đợt 1 quá hạn)', /Chưa thu tiền: vẫn giao hàng\?/.test(await E(`document.getElementById('modals').textContent`)));
+  await E(`(()=>{document.getElementById('btnQdAll').click()})();1`);
+  await E(`document.getElementById('btnQdGiao').click();1`); await sleep(1500);
+  T('hộp xác nhận nhắc chưa thu đủ tiền (đợt 1 quá hạn)', /Chưa thu đủ tiền theo điều khoản/.test(await E(`document.getElementById('modals').textContent`)));
   await PASS();
   T('đã lưu phiếu giao PO', (await A('list', { table: 'deliveries', project_id: pj.id })).data.filter(x => x.status === 'DA_GIAO').length === 3);
   T('PO thuộc HĐ → giao xong báo theo điều khoản HĐ: phải thu 540.000 đ', /HĐ-150\): phải thu 540\.000 đ/.test(await E(`(document.getElementById('payInfo')||{}).textContent||''`)), await E(`document.getElementById('modals').textContent`));
@@ -71,8 +71,7 @@ const iso = d => new Date(d.getTime() - d.getTimezoneOffset() * 6e4).toISOString
   const pj2 = (await A('save', { table: 'projects', rec: { name: 'Dự án 150B', customer_id: cu.id, status: 'Đang thực hiện' } })).data;
   const po2 = (await A('save', { table: 'docs', rec: { type: 'PO', project_id: pj2.id, customer_id: cu.id, sign_date: addD(-1), doc_no: 'PO-150B', terms: [{ name: 'Đợt 1', pct: 100, days: 30, base: 'sign', remind: 7 }] }, items: [{ name: 'Bình', unit: 'Bình', qty: 1, price: 500000, vat_line: 8 }] })).data.doc;
   await go('#/doc/' + po2.id + '/giao', 3500);
-  await E(`(()=>{const s=document.querySelector('select[aria-label="Trạng thái đợt giao"]');s.value='DA_GIAO';s.dispatchEvent(new Event('change',{bubbles:true}))})();1`);
-  await E(`[...document.querySelectorAll('button')].find(b=>b.textContent.trim()==='Lưu đợt giao').click();1`); await sleep(3000);
+  await E(`document.getElementById('btnQdAll').click();document.getElementById('btnQdGiao').click();1`); await sleep(1500); T('không đòi lý do khi không có gì phải nhắc', await E(`!!document.getElementById('giaoAsk')&&!document.getElementById('giaoWhy')`)); await E(`document.getElementById('btnGiaoOk').click();1`); await sleep(3000);
   T('PO riêng thu theo ngày ký → giao xong không hiện hộp, không hỏi', await E(`!document.getElementById('payInfo')&&!document.getElementById('askQ')`), await E(`document.getElementById('modals').textContent`));
   T('không lỗi console', !pg.logs.length, pg.logs);
   console.log(`\n${ok} đạt, ${bad} lỗi`); c.proc.kill(); process.exit(0);

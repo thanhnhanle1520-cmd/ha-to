@@ -50,8 +50,8 @@ const SHOT = process.env.SHOT_DIR || '/tmp';
   await E(`LE_ACTIVE.undo()`); await sleep(400);
   R = await mx(); T('hoàn tác → lại 2 PO, cột gộp, số đã sửa', await E(`document.querySelectorAll('.dl-chip').length`) === 2 && R[0][4] === '60/ 173' && (await head())[4] === 'Tháp A', [R, await head()]);
   console.log('— 3. Lưu, trừ khối lượng từng PO, in');
-  await E(`(()=>{const i=document.querySelectorAll('.mx tbody tr')[1].querySelectorAll('.mx-c input')[1];i.value=0;i.dispatchEvent(new Event('input',{bubbles:true}));const s=document.querySelector('[data-v=DA_GIAO]');if(s)s.click()})()`); await sleep(200);
-  await E(`[...document.querySelectorAll('#acts button')].find(b=>/^Lưu/.test(b.textContent.trim())).click()`); await sleep(2500);
+  await E(`(()=>{const i=document.querySelectorAll('.mx tbody tr')[1].querySelectorAll('.mx-c input')[1];i.value=0;i.dispatchEvent(new Event('input',{bubbles:true}));})()`); await sleep(200);
+  await E(`[...document.querySelectorAll('#acts button')].find(b=>b.id==='btnGiao').click()`); await sleep(1500); await E(`(()=>{const w=document.getElementById('giaoWhy');if(w)w.value='thử';document.getElementById('btnGiaoOk').click()})()`); await sleep(2500);
   for (let i = 0; i < 3; i++) { await E(`(()=>{const b=[...document.querySelectorAll('#modals button')].find(b=>/Vẫn lưu|Để sau|Bỏ qua|Không|Đóng/.test(b.textContent));if(b)b.click()})()`); await sleep(800); }
   const ds = await A('list', { table: 'deliveries', project_id: pj.id }), dl = (await A('get', { table: 'deliveries', id: (ds[0] || {}).id }));
   T('lưu 3 dòng (dòng để 0 không lưu), nhớ cách xem + tên cột', dl.items && dl.items.length === 3 && dl.delivery.po_cols.v === 'COT' && dl.delivery.po_cols.n[pa.id] === 'Tháp A', dl);

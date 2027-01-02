@@ -24,9 +24,8 @@ const iso = d => new Date(d.getTime() - d.getTimezoneOffset() * 6e4).toISOString
 
   console.log('— 1. Nhập nhanh đợt giao "Đã giao" → hỏi ghi hàng về');
   await go('#/doc/' + hd.id + '/giao', 3500);
-  await E(`(()=>{const s=document.querySelector('#quickDeliv .qd-f select');s.value='DA_GIAO';s.dispatchEvent(new Event('change',{bubbles:true}))})()`);
-  await E(`document.getElementById('btnQdAll').click();document.getElementById('btnQdSave').click()`); await sleep(2500);
-  if (await E(`!!${btn('Vẫn lưu')}`)) { await E(`${btn('Vẫn lưu')}.click()`); await sleep(2500); }
+  await E(`document.getElementById('btnQdAll').click();document.getElementById('btnQdGiao').click()`); await sleep(1500);
+  await E(`document.getElementById('btnGiaoOk').click()`); await sleep(2500);
   const ask = await E(`(()=>{const b=document.getElementById('recvAsk');return b?b.textContent:''})()`);
   T('hiện hộp "Ghi nhận hàng về (giao thẳng)?" với ' + pu.code + ', ghi về thêm 320', /đã giao nhưng đơn mua chưa ghi hàng về đủ/.test(ask) && ask.includes(pu.code) && /320 Bình/.test(ask), ask);
   await NOTOAST(); await pg.shot(SHOT + '/s100_1_hoi_giao_thang.png');

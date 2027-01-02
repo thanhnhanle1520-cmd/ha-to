@@ -11,7 +11,7 @@ const NOTOAST = pg => pg.ev(`document.querySelectorAll('.toast').forEach(x=>x.re
   for (let i = 0; i < 40; i++) { const r0 = await A('list', { table: 'customers' }); if (r0 && r0.ok) break; await sleep(500); }
   await pg.send('Emulation.setDeviceMetricsOverride', { width: 1366, height: 900, deviceScaleFactor: 1, mobile: false });
   const go = async (hs, w) => { await E(`MEMO={};location.hash=${JSON.stringify(hs)}`); await sleep(w || 2200); };
-  const FI = l => `([...document.querySelectorAll('#view label')].find(x=>x.querySelector('.fl')&&x.querySelector('.fl').textContent.trim()===${JSON.stringify(l)})||{querySelector:()=>null}).querySelector('input,select,textarea')`;
+  const FI = l => `([...document.querySelectorAll('#view label, #view .flab')].find(x=>x.querySelector('.fl')&&x.querySelector('.fl').textContent.trim()===${JSON.stringify(l)})||{querySelector:()=>null}).querySelector('input,select,textarea')`;
   const EX = async (k, id) => txt((await A('export', { kind: k, id, format: 'html' })).data.html);
 
   const cu = (await A('save', { table: 'customers', rec: { name: 'Công ty TNHH Xây dựng Minh Phát' } })).data;
@@ -57,15 +57,16 @@ const NOTOAST = pg => pg.ev(`document.querySelectorAll('.toast').forEach(x=>x.re
   console.log('— 4. Màn phiếu giao');
   await E('reloadLookups()'); await sleep(500);
   await go('#/delivery/' + d0.id, 2800); await SUA();
-  const f0 = await E(`({eta:!!${FI('Thời gian giao dự kiến')},pd:(${FI('Ngày trên TBGH / biên bản')}||{}).value,det:(()=>{const d=[...document.querySelectorAll('#view details.fmore')].find(x=>/Thông tin in biên bản/.test(x.querySelector('summary').textContent));return d?{open:d.open,s:d.querySelector('summary').textContent,has:/Căn cứ theo/.test(d.textContent)&&!/Bên A giữ/.test(d.textContent)&&/Bên A giữ/.test(document.querySelector("#dlLines").textContent)}:null})()})`);
-  T('có ô "Thời gian giao dự kiến" và "Ngày trên TBGH / biên bản" (mặc định Theo ngày giao)', f0.eta && f0.pd === '', f0);
-  T('mục "Thông tin in biên bản (3 mục)" đóng sẵn, chứa Căn cứ + ngày in; số bản nằm dưới bảng hàng (bản 213)', f0.det && !f0.det.open && f0.det.has && /\(3 mục/.test(f0.det.s), f0.det);
+  const f0 = await E(`({eta:!!${FI('Thời gian giao dự kiến')},pd:(${FI('Ngày trên biên bản')}||{}).value,det:!document.querySelector('#view details.fmore')&&/Căn cứ theo/.test(document.querySelector('#dlHead').textContent)&&/Bên A giữ/.test(document.querySelector('#dlLines').textContent)})`);
+  T('có ô "Thời gian giao dự kiến" và "Ngày trên biên bản" (mặc định Theo ngày giao)', f0.eta && f0.pd === '', f0);
+  T('bản 218: căn cứ + ngày in nằm ngoài, không còn mục gập; số bản nằm dưới bảng hàng (bản 213)', f0.det, f0.det);
   await E(`document.querySelector('#btnEtaDate').click()`); await sleep(200);
   T('nút "Lấy ngày giao" → "Ngày 22/11/2026"', await E(`${FI('Thời gian giao dự kiến')}.value`) === 'Ngày 22/11/2026');
+  await E(`document.querySelector('#btnEtaText').click();1`); await sleep(200);
   await E(`(()=>{const i=${FI('Thời gian giao dự kiến')};i.value='';i.focus();i.dispatchEvent(new Event('input'))})()`); await sleep(300);
   const sug = await E(`[...document.querySelectorAll('.cb-list [role=option], .cb-list div')].map(x=>x.textContent).filter(Boolean)`);
   T('gợi ý có "1–2 ngày kể từ ngày giao hàng (chuyển phát nhanh)"', sug.some(x => /1–2 ngày kể từ ngày giao hàng/.test(x)), sug);
-  await E(`(()=>{const i=${FI('Thời gian giao dự kiến')};i.value='1–2 ngày kể từ ngày giao hàng (chuyển phát nhanh)';i.dispatchEvent(new Event('input'));const s=${FI('Ngày trên TBGH / biên bản')};s.value='TRONG';s.dispatchEvent(new Event('change'));document.activeElement.blur();document.querySelectorAll('.cb-list').forEach(x=>x.style.display='none')})()`); await sleep(200);
+  await E(`(()=>{const i=${FI('Thời gian giao dự kiến')};i.value='1–2 ngày kể từ ngày giao hàng (chuyển phát nhanh)';i.dispatchEvent(new Event('input'));const s=${FI('Ngày trên biên bản')};s.value='TRONG';s.dispatchEvent(new Event('change'));document.activeElement.blur();document.querySelectorAll('.cb-list').forEach(x=>x.style.display='none')})()`); await sleep(200);
   await NOTOAST(pg); await E(`window.scrollTo(0,0)`); await pg.shot(SHOT + '/ui68_1_phieu_giao.png');
   T('chỉ còn 1 nút "In / Xuất" thay cho TBGH / BBGH / BBCT', await E(`!!document.querySelector('#btnDlPrint') && !document.querySelector('#btnTBGH') && !document.querySelector('#btnBBGH')`));
   await E(`document.querySelector('#btnDlPrint').click()`); await sleep(1800);

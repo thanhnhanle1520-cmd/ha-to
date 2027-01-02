@@ -658,7 +658,7 @@ function deliveriesTable(rows, showProject, showHs) {
   if (showHs) [['has_cert', 'Xuất xưởng'], ['has_war', 'Bảo hành']].forEach(function (x) { if (rows.length && rows[0][x[0]] !== undefined) cols.push({ k: x[0], label: x[1], val: function (r) { return r[x[0]] ? 'Có' : 'Chưa có'; }, fmt: function (r) { return r[x[0]] ? 'Có' : r.status === 'HUY' ? '' : h('span', { class: 'mut' }, 'Chưa có'); } }); });
   cols.push({ k: 'deliverer', label: 'Người giao' }, { k: 'place', label: 'Địa điểm' }, { k: 'receiver', label: 'Người nhận' }, { k: 'line_count', label: 'Số dòng', cls: 'r' }, clipCol());
   return table({ rows: rows, cols: cols, search: function (r) { return [r.code, r.project_name, r.customer_name, r.place, r.receiver].join(' '); }, onRow: function (r) { go('delivery/' + r.id); },
-    filters: [{ label: 'Mọi trạng thái', opts: [['NHAP', 'Nháp'], ['DA_GIAO', 'Đã giao'], ['HUY', 'Hủy']], get: function (r) { return r.status; } }] });
+    filters: [{ label: 'Mọi trạng thái', opts: [['NHAP', 'Nháp'], ['DA_GIAO', 'Đã giao']].concat(rows.some(function (r) { return r.status === 'HUY'; }) ? [['HUY', 'Hủy']] : []), get: function (r) { return r.status; } }] });
 }
 /* ---- Tải tệp lên Drive (dùng chung cho tab Tệp của dự án và phần đính kèm của HĐ / PO / PLHD) ---- */
 var FILE_MAX = 50 * 1024 * 1024, FILE_BIG = 4 * 1024 * 1024;
