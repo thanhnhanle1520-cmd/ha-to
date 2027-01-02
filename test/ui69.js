@@ -7,7 +7,7 @@ const SHOT = process.env.SHOT_DIR || '/tmp';
   const E = s => pg.ev(s), A = (a, p) => E(`api(${JSON.stringify(a)},${JSON.stringify(p || {})})`);
   for (let i = 0; i < 40; i++) { const r0 = await A('list', { table: 'customers' }); if (r0 && r0.ok) break; await sleep(500); }
   const go = async (hs, w) => { await E(`MEMO={};location.hash=${JSON.stringify(hs)}`); await sleep(w || 2200); };
-  const click = async (txt, root) => E(`(()=>{const b=[...document.querySelectorAll(${JSON.stringify((root || '') + ' button')})].filter(b=>b.offsetParent&&b.textContent.trim()===${JSON.stringify(txt)}).pop();if(!b)return false;b.click();return true})()`);
+  const click = async (txt, root) => E(`(()=>{const b=[...document.querySelectorAll(${JSON.stringify((root || '') + ' button')})].filter(b=>b.getClientRects().length&&b.textContent.trim()===${JSON.stringify(txt)}).pop();if(!b)return false;b.click();return true})()`);
   const mTitle = () => E(`(()=>{const t=[...document.querySelectorAll('#modals .ov')].pop();return t?t.querySelector('h3,.mh,[id^=mdT]')?.textContent||t.textContent.slice(0,60):''})()`);
   const nCust = async () => (await A('list', { table: 'customers' })).data.length;
 

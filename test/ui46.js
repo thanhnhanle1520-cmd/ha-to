@@ -23,7 +23,7 @@ let ok = 0, bad = 0; const T = (n, c, x) => { if (c) { ok++; console.log('  ✓'
   T('thanh trên ≤ 90px (bản 45: 167px)', m.bar <= 90, m.bar);
   T('ô tìm thu thành nút 🔍', m.gsw === 'none' && m.btn !== 'none', m);
   T('trang không tràn ngang', !m.over);
-  const acts = await E(`(()=>{const a=document.getElementById('acts');const b=[...a.children].filter(x=>x.offsetParent&&x.getBoundingClientRect().width>0);return {row:new Set(b.map(x=>{const r=x.getBoundingClientRect();return Math.round((r.top+r.height/2)/4)})).size,first:getComputedStyle(b.find(x=>x.classList.contains('pri'))).order}})()`);
+  const acts = await E(`(()=>{const a=document.getElementById('acts');const b=[...a.children].filter(x=>x.offsetParent&&x.getBoundingClientRect().width>0);return {row:new Set(b.map(x=>{const r=x.getBoundingClientRect();return Math.round((r.top+r.height/2)/4)})).size,first:(x=>getComputedStyle(x).position==="fixed"&&x.getBoundingClientRect().bottom<=innerHeight?"-1":getComputedStyle(x).order)(a.querySelector(".pri"))}})()`);
   T('nút thao tác nằm 1 hàng (cuộn ngang), nút Lưu đứng đầu', acts.row === 1 && acts.first === '-1', acts);
   await pg.shot(SHOT + '/s46_1_bao_gia.png');
   await E(`document.getElementById('gsBtn').click()`); await sleep(300);

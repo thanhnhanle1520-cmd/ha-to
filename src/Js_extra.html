@@ -144,7 +144,7 @@ function quoteQuickSend(rec, lines) {
 var SHORTCUTS = [['Ctrl + S', 'Lưu trang / hộp thoại đang mở'], ['Ctrl + Z', 'Hoàn tác thao tác trên bảng dòng hàng (BG, HĐ / PO, phiếu giao); đang gõ dở trong ô thì xóa chữ vừa gõ'], ['Ctrl + Y  hoặc  Ctrl + Shift + Z', 'Làm lại thao tác vừa hoàn tác'], ['Ctrl + Enter', 'Bấm nút chính của hộp thoại (Lưu, Tiếp tục…)'], ['Ctrl + K  hoặc  /', 'Tìm nhanh: khách, dự án, báo giá, HĐ / PO, mã hàng, tờ khai, đơn mua, nhà cung cấp'], ['N', 'Tạo mới ở trang danh sách (nút "+ …")'], ['Esc', 'Đóng hộp thoại'], ['PageUp  hoặc  PageDown', 'Chuyển dòng trước / sau trong bảng "Chi tiết dòng" (tờ khai, BG, HĐ / PO, phiếu giao; bấm số thứ tự dòng để mở)'], ['?', 'Xem bảng phím tắt này']];
 function topModal() { var a = document.querySelectorAll('#modals .ov'); return a.length ? a[a.length - 1] : null; }
 function keyTarget(kind) {   // nút sẽ bấm: 'save' | 'ok' | 'new'; null = không có
-  var ov = topModal(), ok = function (b) { return b && !b.disabled && b.offsetParent !== null; };
+  var ov = topModal(), ok = function (b) { return b && !b.disabled && b.getClientRects().length > 0; };
   if (ov) { if (ov.getAttribute('data-nokey')) return null; var mb = ov.querySelector('.mf button.pri'); return kind !== 'new' && ok(mb) ? mb : null; }
   var bs = [].slice.call(document.querySelectorAll('#acts button.pri')).concat(S.barActs && S.barActs.nodes || []).filter(function (b) { return b.classList.contains('pri'); }).filter(ok);
   if (kind === 'new') return bs.filter(function (b) { return /^\s*\+/.test(b.textContent); })[0] || null;
