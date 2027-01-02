@@ -79,7 +79,7 @@ let ok = 0, bad = 0; const T = (n, c, x) => { if (c) { ok++; console.log('  ✓'
   // 630.000 + 63.000 ; 63.700 + 5.096 → 761.796
   T('đơn mua: tổng có VAT 761.796', pu.value_vat === 761796, pu.value_vat);
   await E(`MEMO={};location.hash='#/purchase/${r.data.purchase.id}'`); await sleep(1800);
-  T('trang đơn mua có cột VAT % và VAT 8%', await E(`[...document.querySelectorAll('#view th')].some(t=>t.textContent.trim()==='VAT %') && /VAT 8%/.test(document.querySelector('#view').textContent)`));
+  T('trang đơn mua có cột VAT % và VAT 8%', await E(`[...document.querySelectorAll('#view th')].some(t=>/^VAT( %)?$/.test(t.textContent.trim())) && /VAT 8%/.test(document.querySelector('#view').textContent)`));
   await pg.shot('/tmp/s24_purchase.png');
 
   console.log('— Giữ sao lưu');

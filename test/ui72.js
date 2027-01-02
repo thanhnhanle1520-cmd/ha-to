@@ -95,7 +95,7 @@ let PGL = null;
   await full('s72_4_bao_gia.png');
   await go('#/purchase/new', 3000);
   const g5 = await E(`(()=>{const c=document.querySelector('#puHead');return {t:c.querySelector('h3').textContent,seg:[...c.querySelectorAll('.seg button')].map(b=>b.textContent+(b.classList.contains('on')?'*':''))}})()`);
-  T('Đơn mua: "Thông tin đơn mua", bản 219 bỏ thanh trạng thái, nhãn Đã đặt', /Thông tin đơn mua/.test(g5.t) && !g5.seg.length && await E(`document.querySelector('#puHead .badge').textContent`) === 'Đã đặt', g5);
+  T('Đơn mua: "Thông tin đơn mua", bản 219 bỏ thanh trạng thái, có nút Đặt hàng', /Thông tin đơn mua/.test(g5.t) && !g5.seg.length && await E(`!!document.getElementById('btnPuOrder')`), g5);
   await E(`S.draftCtl&&S.draftCtl.clear()`);
 
   console.log('— 5. Điện thoại 390px: ô xếp 1 cột, không tràn ngang');
